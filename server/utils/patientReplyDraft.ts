@@ -1,4 +1,4 @@
-import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
+import { withTeamBackOn } from '~/utils/receptionistHandover'
 import { bookedPriceCheck } from '~/utils/receptionistBookedPrice'
 import type { H3Event } from 'h3'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
@@ -11,9 +11,11 @@ import { recentImages, withImages, type StoredImage } from '~/server/utils/recep
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { addressedToTeamMember, answersTimesAPersonProposed, teamPersonalChat, onlySaysItWasAMistake, autoReplyHeldBack, sentBySystem, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
+import { addressedToTeamMember, answersTimesAPersonProposed, teamPersonalChat, onlySaysItWasAMistake, autoReplyHeldBack, sentBySystem, campaignNeedsNoAnswer, campaignReplyIsPlainBooking, writesFromTheTeam, handoverStillOpen, isSharedPost, personsConversation, isNoReply, isNoReplyMessage, personActiveUntil, personRepliedSince, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadUsualPartOfDay, loadClinicDetails, loadFamilyAdults, loadPhoneSharers, loadOfferedTypes, loadTeamNames, loadSeparateWork, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, toneWording, uniqueTypes, clinicTodayStart } from '~/server/utils/receptionist'
+import { AWAY_ORIGIN } from '~/utils/receptionistAwayMessage'
+import { onlineBookingMeanwhile } from '~/server/utils/receptionistOnlineBooking'
 import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type FreeTimesForWhom, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, choseAutoOfferedTime, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
@@ -122,7 +124,9 @@ export async function draftPatientReply(
   const waRows = [...((wa ?? []) as { id: string; direction: string; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; transcript?: string | null }[])].reverse()
   await transcribeVoiceNotes(service, waRows, useRuntimeConfig().mistralApiKey)
   const turns: Turn[] = [
-    ...((wa ?? []) as { direction: string; body_preview: string | null; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; template_name?: string | null; purpose?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; media_filename?: string | null; transcript?: string | null }[]).map((m) => ({
+    // The phone's own "estamos cerrados" is nobody's answer, and read after
+    // their message it hid that the message was still waiting (24 Dec 2026).
+    ...((wa ?? []) as { direction: string; body_preview: string | null; created_at: string; sent_by_ai?: boolean | null; channel?: string | null; template_name?: string | null; purpose?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; media_filename?: string | null; transcript?: string | null }[]).filter((m) => m.origin !== AWAY_ORIGIN).map((m) => ({
       direction: m.direction,
       // As the model reads it: a reminder marked as the system's, a voice
       // note or a photo as what it is rather than dropped (historyLine).
@@ -357,7 +361,7 @@ export async function draftPatientReply(
   const lastInbound = [...turns].reverse().find((m) => m.direction === 'inbound')
   const channel: 'app' | 'whatsapp' | null = lastInbound?.channel === 'app' ? 'app' : lastInbound?.channel === 'whatsapp' ? 'whatsapp' : null
   const patientApp: PatientAppFacts = { exercises: exercisesError ? null : (exercises ?? 0), hasAccount: Boolean(patient.user_id), writingFromApp: channel === 'app', clinicCode: account?.slug ?? null }
-  const asTurns = turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at }))
+  const asTurns = turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at, body: m.body }))
   let handoverOpen = false
   let handover: { handed_over_at: string | null; handover_lifts_on_reply: boolean | null } | null = null
   if (opts.send) {
@@ -419,7 +423,7 @@ export async function draftPatientReply(
     const name = patient.first_name ?? 'Paciente'
     await record('voice_note', null, { handedOver: true })
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(voiceNoteText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(voiceNoteText, calendar.teamBackOn ?? null, theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
       await announceHandover(service, accountId, target, name, `${VOICE_NOTE_REASON} ${sendFailedReason(err)}`)
@@ -445,7 +449,7 @@ export async function draftPatientReply(
     const name = patient.first_name ?? 'Paciente'
     await record('sent', null, { handedOver: true })
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(imageText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(imageText, calendar.teamBackOn ?? null, theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
       await announceHandover(service, accountId, target, name, `${BODY_IMAGE_REASON} ${sendFailedReason(err)}`)
@@ -495,6 +499,21 @@ export async function draftPatientReply(
     // person proposed that is not going out on its own: a person's, and no
     // draft or task (teamPersonalChat, answersTimesAPersonProposed).
     const worded = turns.map((m) => ({ direction: m.direction, body: m.body, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at }))
+    // Only reels or posts shared: nothing to answer, and nothing to draft.
+    if (sinceOurs.length > 0 && sinceOurs.every(isSharedPost)) {
+      await record('no_reply', null)
+      return leaveAlone()
+    }
+    // Where it only drafts, a person who has just written in it, or whose
+    // conversation it is, gets no draft beside theirs; unanswered in an hour,
+    // it is their task (resumeHeldReplies, UNANSWERED_NO_DRAFT_REASON).
+    if (!mayAutoSend && !handoverOpen && !minorsRecord) {
+      const heldFor = autoReplyHeldBack(asTurns, new Date()) === 'person' ? personActiveUntil(asTurns) : null
+      if (heldFor || personsConversation(worded)) {
+        await record('held_person', null, { heldUntil: heldFor ?? new Date(Date.now() + PERSON_ACTIVE_MINUTES * 60_000) })
+        return leaveAlone()
+      }
+    }
     if (!handoverOpen && (teamPersonalChat(worded) || (!sends && answersTimesAPersonProposed(worded)))) {
       await record('no_reply', null)
       return leaveAlone()
@@ -533,7 +552,7 @@ export async function draftPatientReply(
     const name = patient.first_name ?? 'Paciente'
     await record('campaign', null, { handedOver: true })
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(handedOverText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
+      await sendAsReceptionist(opts.send.event, service, accountId, target, withTeamBackOn(handedOverText, calendar.teamBackOn ?? null, theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to patient ${patientId}:`, (err as Error)?.message ?? err)
       await announceHandover(service, accountId, target, name, `${reason} ${sendFailedReason(err)}`)
@@ -696,13 +715,22 @@ export async function draftPatientReply(
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: `patient ${patientId}`,
-    teamBackOn: teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours),
+    teamBackOn: calendar.teamBackOn ?? null,
     style: { typeNames: bookable.map((type) => type.name), knowledge: JSON.stringify(config.knowledge ?? []), personaName: config.personaName },
   })
   const { refused, handedOver, toolUses } = run
   // A "correction" of a reply from another day is not one (withoutStaleCorrection).
-  const draft = run.text ? withoutStaleCorrection(run.text, turns.filter((m) => m.direction === 'outbound' && m.sent_by_ai === true).map((m) => m.created_at), new Date(), calendar.timeZone) : run.text
+  let draft = run.text ? withoutStaleCorrection(run.text, turns.filter((m) => m.direction === 'outbound' && m.sent_by_ai === true).map((m) => m.created_at), new Date(), calendar.timeZone) : run.text
   if (draft !== run.text) run.checks.push('stale_correction_dropped')
+  // They booked on the web while this was being written: their visit is said,
+  // not two other times (onlineBookingMeanwhile).
+  const bookedMeanwhile = !refused && draft && run.choices === 'times' && newestInboundAt ? await onlineBookingMeanwhile(service, accountId, { patientId, phone: null }, newestInboundAt, calendar.timeZone, language) : null
+  if (bookedMeanwhile) {
+    draft = bookedMeanwhile
+    run.choices = null
+    run.offer = null
+    run.checks.push('booked_online_meanwhile')
+  }
   // The model judged that nothing needs saying (a thanks the list missed).
   if (!refused && draft && (isNoReply(draft) || saysNothing(draft))) {
     await record('no_reply', run)
@@ -725,7 +753,7 @@ export async function draftPatientReply(
       // And they are told so, unless a person is already writing to them:
       // handed over in silence, a lead who proposed a time at 19:49 heard
       // nothing until 9:27 the next morning (11 Nov 2026).
-      const told = await tellHandedOver(opts.send.event, service, accountId, target, { patientId, leadId: null }, readAt, calendar.timeZone, calendar.businessHours, theirs)
+      const told = await tellHandedOver(opts.send.event, service, accountId, target, { patientId, leadId: null }, readAt, calendar.timeZone, calendar.teamBackOn ?? null, theirs)
       await announceHandover(service, accountId, target, name, told ? REFUSED_REASON : 'La recepcionista no ha podido responder a su último mensaje.')
       return { status: 'refused' }
     }
@@ -751,7 +779,9 @@ export async function draftPatientReply(
     if (recordError) throw new Error(`could not record the reply before sending: ${recordError.message}`)
     // Read again now: written from a diary or a conversation that has moved
     // on, it stays the waiting draft recorded above rather than going out.
-    const heldBack = await heldBackBeforeSending(service, accountId, { patientId, leadId: null }, readAt, draft, calendar.timeZone, replyActed(toolUses) ? null : newestInboundAt)
+    const holdsBack = await heldBackBeforeSending(service, accountId, { patientId, leadId: null }, readAt, draft, calendar.timeZone, replyActed(toolUses) ? null : newestInboundAt)
+    // The change to their diary is that booking, and what the reply is about.
+    const heldBack = holdsBack === 'diary' && bookedMeanwhile ? null : holdsBack
     // They wrote again meanwhile: answered whole on the next tick, which sees
     // a message newer than drafted_through_at; this draft is put away.
     if (heldBack === 'newer_message') {

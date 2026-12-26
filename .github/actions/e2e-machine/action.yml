@@ -1,0 +1,47 @@
+name: A machine for the browser specs
+description: node_modules, the built app in .output, a migrated Supabase and the environment the specs and the app read.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+        cache: npm
+
+    - id: keys
+      shell: bash
+      run: scripts/ci-supabase.sh keys >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@v4
+      with:
+        path: ~/.supabase-cli
+        key: ${{ steps.keys.outputs.cli }}
+    - uses: actions/cache/restore@v4
+      with:
+        path: ~/supabase-images
+        key: ${{ steps.keys.outputs.images }}
+    - uses: actions/cache/restore@v4
+      with:
+        path: ~/supabase-database
+        key: ${{ steps.keys.outputs.database }}
+    # In the background, while everything else here is fetched.
+    - shell: bash
+      run: scripts/ci-supabase.sh start
+
+    - id: modules
+      uses: actions/cache@v4
+      with:
+        path: node_modules
+        key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      run: npm ci
+
+    - uses: actions/download-artifact@v4
+      with:
+        name: e2e-app
+        path: .output
+
+    - shell: bash
+      run: |
+        scripts/ci-supabase.sh wait
+        grep -E '^[A-Z]' .github/e2e.env >> "$GITHUB_ENV"

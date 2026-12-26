@@ -1100,18 +1100,18 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             </button>
           </div>
           <div v-else class="grid grid-cols-2 gap-2" data-cy="create-new-patient-form">
-            <input v-model="newPatientFirstName" type="text" :placeholder="t('First name', 'Nombre')" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" />
-            <input v-model="newPatientLastName" type="text" :placeholder="t('Last name', 'Apellidos')" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" />
-            <input v-model="newPatientEmail" type="email" :placeholder="t('Email', 'Email')" class="col-span-2 h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" />
+            <UiInput v-model="newPatientFirstName" type="text" :placeholder="t('First name', 'Nombre')" required />
+            <UiInput v-model="newPatientLastName" type="text" :placeholder="t('Last name', 'Apellidos')" />
+            <UiInput v-model="newPatientEmail" type="email" :placeholder="t('Email', 'Email')" class="col-span-2" />
             <!-- Width pinned: a select takes the width of its LONGEST option
             ("+971 United Arab Emirates") and would leave the number field one
             character wide. The dial code is at the front, so clipping the name
             costs nothing. -->
             <div class="col-span-2 flex min-w-0 gap-2">
-              <select v-model="newPatientPhoneCountry" class="h-9 touch:h-11 w-[120px] shrink-0 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+              <UiSelect v-model="newPatientPhoneCountry" class="w-[120px] shrink-0">
                 <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
-              </select>
-              <input v-model="newPatientPhone" type="tel" :placeholder="t('Phone', 'Teléfono')" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-700 focus:border-brand focus:outline-none" />
+              </UiSelect>
+              <UiInput v-model="newPatientPhone" type="tel" :placeholder="t('Phone', 'Teléfono')" class="min-w-0 flex-1" />
             </div>
             <!-- Beside the field, not in the panel's general error slot at the
             bottom: this body scrolls, the phone is near the top of it, and a
@@ -1222,13 +1222,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <section>
           <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t(`Time · ${duration} min`, `Hora · ${duration} min`) }}</span>
           <div class="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">
-            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Date', 'Fecha') }}<input v-model="date" type="date" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-700" /></label>
-            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<input v-model="time" type="time" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-700" /></label>
+            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiInput v-model="date" type="date" required /></label>
+            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<UiInput v-model="time" type="time" required /></label>
             <label class="col-span-2 flex flex-col gap-1 text-[12px] font-normal text-ink-600 min-[420px]:col-span-1">{{ t('Room', 'Sala') }}
-              <select v-model="roomId" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13.5px] text-ink-700">
+              <UiSelect v-model="roomId">
                 <option value="">{{ t('No room', 'Sin sala') }}</option>
                 <option v-for="r in rooms" :key="r.id" :value="r.id">{{ r.name }}</option>
-              </select>
+              </UiSelect>
             </label>
           </div>
 
@@ -1277,11 +1277,11 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <summary class="flex min-h-9 touch:min-h-11 cursor-pointer items-center px-3.5 text-[13.5px] font-semibold text-ink-700">{{ t('More options', 'Más opciones') }}</summary>
           <div class="space-y-4 border-t border-line-divider px-3.5 py-3">
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Note (optional)', 'Nota (opcional)') }}
-              <textarea v-model="note" rows="2" :placeholder="t('Any additional notes…', 'Notas adicionales…')" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+              <UiTextarea v-model="note" rows="2" :placeholder="t('Any additional notes…', 'Notas adicionales…')" />
             </label>
             <template v-if="!isGroup">
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Repeat', 'Repetir') }}
-              <select v-model="repeat" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
+              <UiSelect v-model="repeat">
                 <option value="none">{{ t('Does not repeat', 'No se repite') }}</option>
                 <option value="daily">{{ t('Daily (8 occurrences)', 'Diariamente (8 repeticiones)') }}</option>
                 <option value="weekly">{{ t('Weekly (8 occurrences)', 'Semanalmente (8 repeticiones)') }}</option>
@@ -1289,7 +1289,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
                 <option v-if="carePlan && carePlanRemaining > 0" value="care_plan">
                   {{ carePlanOptionLabel }}
                 </option>
-              </select>
+              </UiSelect>
             </label>
             <p v-if="repeat === 'care_plan' && carePlan" class="text-[12px] text-ink-muted2">
               {{ t(`Books ${Math.min(carePlanRemaining, 26)} appointments from “${carePlan.name}”, ${carePlanFrequencyLabel}, starting at the date and time above.`, `Reserva ${Math.min(carePlanRemaining, 26)} citas de «${carePlan.name}», ${carePlanFrequencyLabel}, empezando en la fecha y hora de arriba.`) }}
@@ -1299,13 +1299,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
               <UiSwitch :aria-label="t('Collect payment now', 'Cobrar ahora')" data-cy="create-collect-payment" :model-value="collectPayment" @update:model-value="collectPayment = !collectPayment" />
             </div>
             <div v-if="collectPayment" class="grid grid-cols-2 gap-3">
-              <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}<input v-model="paymentAmount" type="number" min="0" step="0.01" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-700" /></label>
+              <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}<UiInput v-model="paymentAmount" type="number" min="0" step="0.01" /></label>
               <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">{{ t('Method', 'Método') }}
-                <select v-model="paymentMethod" data-cy="create-payment-method" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700">
+                <UiSelect v-model="paymentMethod" data-cy="create-payment-method">
                   <option value="cash">{{ t('Cash', 'Efectivo') }}</option>
                   <option value="card">{{ t('Card', 'Tarjeta') }}</option>
                   <option v-if="canSpendCredit" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(bookingSpendableCreditCents) }})</option>
-                </select>
+                </UiSelect>
               </label>
             </div>
             </template>

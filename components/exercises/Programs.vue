@@ -100,7 +100,6 @@ const dose = (i: ProgramItem) => exerciseDoseLabel(i, t)
 // The count is for the page's tab label.
 defineExpose({ reload: load, count: computed(() => programs.value.length) })
 
-const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -116,27 +115,27 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
     <form v-if="editing" class="flex flex-col gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-4" data-cy="program-form" @submit.prevent="submit">
       <label class="block text-[12.5px] font-normal text-ink-700">
         {{ t('Name', 'Nombre') }}
-        <input v-model="editing.name" type="text" :class="[input, 'mt-1']" :placeholder="t('e.g. Low back basics', 'p. ej. Lumbalgia básica')" data-cy="program-name" />
+        <UiInput v-model="editing.name" type="text" class="w-full mt-1" :placeholder="t('e.g. Low back basics', 'p. ej. Lumbalgia básica')" data-cy="program-name" />
       </label>
       <label class="block text-[12.5px] font-normal text-ink-700">
         {{ t('For (optional, only staff see it)', 'Para qué (opcional, solo lo ve el equipo)') }}
-        <input v-model="editing.description" type="text" :class="[input, 'mt-1']" data-cy="program-description" />
+        <UiInput v-model="editing.description" type="text" class="w-full mt-1" data-cy="program-description" />
       </label>
       <div class="space-y-2">
         <p class="text-[12.5px] font-normal text-ink-700">{{ t('Exercises', 'Ejercicios') }}</p>
         <div v-for="(item, idx) in editing.items" :key="idx" class="grid grid-cols-[1fr_auto] gap-2 border-b border-line-row pb-2 sm:border-0 sm:pb-0 sm:grid-cols-[minmax(0,2fr)_4rem_minmax(0,1fr)_minmax(0,1.3fr)_auto]" data-cy="program-item">
-          <select v-model="item.exercise_id" :class="input" :aria-label="t('Exercise', 'Ejercicio')" data-cy="program-item-exercise">
+          <UiSelect v-model="item.exercise_id" class="w-full" :aria-label="t('Exercise', 'Ejercicio')" data-cy="program-item-exercise">
             <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
             <option v-for="ex in optionsFor(item)" :key="ex.id" :value="ex.id">{{ ex.name }}</option>
-          </select>
+          </UiSelect>
           <UiIconBtn icon="close" size="md" class="sm:order-last" :label="t('Remove from the programme', 'Quitar del programa')" data-cy="program-item-remove" @click="editing.items.splice(idx, 1)" />
           <div class="col-span-2 grid grid-cols-3 gap-2 sm:col-span-3 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.3fr)]">
             <template v-if="!item.progressive">
-              <input v-model="item.sets" inputmode="numeric" :class="input" :placeholder="t('Sets', 'Series')" data-cy="program-item-sets" />
-              <input v-model="item.reps" :class="input" :placeholder="t('Reps or time', 'Reps o tiempo')" data-cy="program-item-reps" />
+              <UiInput v-model="item.sets" inputmode="numeric" class="w-full" :placeholder="t('Sets', 'Series')" data-cy="program-item-sets" />
+              <UiInput v-model="item.reps" class="w-full" :placeholder="t('Reps or time', 'Reps o tiempo')" data-cy="program-item-reps" />
             </template>
             <span v-else class="col-span-2 flex items-center text-[13px] text-ink-muted sm:col-span-2">{{ t('Progressive: no fixed number', 'Progresivo: sin número fijo') }}</span>
-            <input v-model="item.frequency" :class="input" :placeholder="t('How often', 'Frecuencia')" data-cy="program-item-frequency" />
+            <UiInput v-model="item.frequency" class="w-full" :placeholder="t('How often', 'Frecuencia')" data-cy="program-item-frequency" />
             <label class="col-span-full flex items-center gap-2 text-[12.5px] text-ink-700">
               <input v-model="item.progressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="program-item-progressive" />
               {{ t('Progressive: the patient builds up as they can', 'Progresivo: el paciente va aumentando según pueda') }}

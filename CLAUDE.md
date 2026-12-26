@@ -12,8 +12,8 @@ gate behind it. Because of that:
   (from the latest `main`) for any change, however small.
 - **Open a pull request** for every change and let CI run on it. CI
   (`.github/workflows/e2e.yml`) runs a `typecheck` job (preflight), a
-  `build` job (the e2e app, then the production build) and fourteen
-  sharded `cypress` e2e jobs. It runs on pull requests and on merge-queue
+  `build` job (the production build), the `mobile` app's, and the browser
+  specs in up to four sharded `e2e` jobs. It runs on pull requests and on merge-queue
   entries, never after a merge.
 - **Merge through the merge queue** once the PR's own CI is green:
   `gh pr merge <n> --merge` (or "Merge when ready" on GitHub) adds it to the
@@ -31,7 +31,7 @@ gate behind it. Because of that:
   the typecheck inside `preflight` does not compile templates: it exits 0
   on a tree that cannot build. That is how a stray
   `v-else` shipped — preflight clean, every route 500ing, and the only
-  signal was three Cypress shards failing on pages unrelated to the
+  signal was three e2e shards failing on pages unrelated to the
   change. `npm run build` names it outright in about a minute.
   Run preflight **after committing**, then push: a pass records the tree it
   checked, and the pre-push hook skips its own run when the commit being
@@ -46,27 +46,57 @@ gate behind it. Because of that:
   so taking something out of a shared composable broke the app's screens
   unseen. It needs `npm ci --prefix mobile`; without it preflight says SKIPPED
   and only CI checks it.
-- **Do not run the Cypress suite locally before opening a PR.** CI runs
-  every spec on every PR across its shards. Locally it needs a build, a
+- **The browser specs are written for Cypress and run by Playwright.** They
+  stay in `cypress/e2e/**/*.cy.ts`, with `cy.` commands;
+  `tests/playwright/compat` understands those commands and does the clicks and
+  the typing with a real mouse and keyboard, four files at once per machine.
+  Since 26 Dec 2026 that is what CI runs: ~35 machine-minutes a pass where
+  Cypress took ~110. A command it does not know fails saying so: add it to
+  `tests/playwright/compat/cy.ts`, with a case in `layer.cy.ts`. A test that
+  passes in one runner only is usually looking too early, or relying on
+  Cypress clicking something nobody could click. To run Cypress itself:
+  `gh workflow run cypress.yml --ref <branch> -f specs=<file>` (all of them
+  without `specs`). Nothing requires it.
+- **A PR runs the specs its changes can reach; the merge queue runs all of
+  them.** CI's `plan` job (`scripts/e2e-affected.mjs`) puts together two things:
+  the pages and server routes each spec used in the last green queue run, and
+  what each page and route is made of, followed through imports, component tags
+  and auto-imported names. Its summary says which specs and because of which
+  file. A migration, a dependency, `nuxt.config.ts`, a stylesheet or a piece
+  every page uses means all of them, and so does anything it cannot tell; docs,
+  `mobile/` and unit tests alone mean none. So a green PR can still be turned
+  down by the queue, for a spec it did not run: read that run, fix, queue again.
+  To see it here: `gh run download <queue run> -p 'touches-*' -D touches`, then
+  `node scripts/e2e-affected.mjs --base origin/main --touches touches --why`.
+  When a spec should have run and did not, fix the rule and add the case to
+  `tests/unit/e2e-affected.test.ts`.
+- **Do not run the browser specs locally before opening a PR.** CI runs
+  them across its shards. Locally it needs a build, a
   `db reset` on the Supabase stack every worktree shares, and a quiet
   machine, and it still fails for reasons that are not the change. Run one
   spec locally only when you are writing it or reproducing a CI failure
-  (`npx cypress run --spec <file>`), and otherwise open the PR and read the
-  shards' results.
-- **CI's Cypress shards are computed, not listed.** `scripts/e2e-shard.mjs`
+  (`npx playwright test <file>`, against the built app on port 3000; the first
+  time, `npx playwright install --only-shell chromium`), and otherwise open the
+  PR and read the shards' results. Each shard keeps a screenshot of what failed
+  in its `playwright-results-N` artifact.
+- **CI's e2e shards are computed, not listed.** `scripts/e2e-shard.mjs`
   spreads every spec on disk across the shards by its measured time in
-  `cypress/e2e-timings.json`, so a new spec or folder runs with no workflow
-  edit. (It used to be hand-written folder globs, and a new folder belonged
-  to none of them: `cypress/e2e/growth` had two spec files merged that CI
-  never ran.) `npm run check:e2e-shards`, part of `preflight`, proves the
+  `tests/playwright/timings.json`, so a new spec or folder runs with no
+  workflow edit. (It used to be hand-written folder globs, and a new folder
+  belonged to none of them: `cypress/e2e/growth` had two spec files merged that
+  CI never ran.) `npm run check:e2e-shards`, part of `preflight`, proves the
   plan covers every spec exactly once. When one shard has become clearly
   slower than the rest, `npm run e2e:timings` refreshes the timings from
   the last green runs; never hand-edit them.
-- **A test that opens no page is not a Cypress spec.** One that needs the
+- **Specs share one database with the three running beside them.** Make your
+  own clinic (`cy.task('db:createStaffAccount')`) and look only at its rows. A
+  spec that calls a `-cron` endpoint acts on every clinic, so
+  `scripts/e2e-shard-run.sh` runs those one at a time, after the rest.
+- **A test that opens no page is not a browser spec.** One that needs the
   server or the database but no browser goes in `tests/api` (Vitest,
   `npm run test:api`), written with the same `cy.task` / `cy.request` /
   `cy.login`, which `tests/api/support/cy.ts` runs in Node. One that needs
-  neither goes in `tests/unit`. The API tests run inside one Cypress shard
+  neither goes in `tests/unit`. The API tests run inside one e2e shard
   (`API_TESTS` in `scripts/e2e-shard.mjs`), before its specs, because they
   need the same app and Supabase it already has up.
 - Queuing is a decision, not a reflex: auto-merge is off, and a green PR
@@ -83,7 +113,7 @@ exempt from the classic rules, so a direct push by the owner's own token
 still lands — the rules above still apply to agents working under it.
 
 The queue lets two batches build at once and merges up to five PRs
-together when the newest batch passes (`HEADGREEN`): every run is ~16
+together when the newest batch passes (`HEADGREEN`): every run is ~10
 jobs against a ceiling of 20 concurrent ones, so building one run per PR
 would only queue runners behind each other. A queue entry that has not
 reported `ci` within 45 minutes is dropped, which leaves room for a run to
@@ -131,7 +161,7 @@ ERROR: duplicate key value violates unique constraint "schema_migrations_pkey"
 Key (version)=(0174) already exists.
 ```
 
-`supabase db reset` never finishes, so every Cypress shard fails and no fresh
+`supabase db reset` never finishes, so every e2e shard fails and no fresh
 environment can be built at all. That happened between #201 and #202; the gaps
 at `0126` and `0169` are older numbers claimed and then abandoned.
 
@@ -594,8 +624,10 @@ What a reply DOES is now decided by code wherever it can be:
   after an offer or a booking, or names times other than the ones under it,
   goes out as `offerInWords` / `confirmationInWords` instead of being handed
   to a person.
-- **A reply with nothing to send is tried once on the default model** before
-  anyone is handed over, unless the first try already changed the diary.
+- **A reply with nothing to send is tried once more on the same model** before
+  anyone is handed over, unless the first try already changed the diary. Never
+  on a dearer one: the prompt is cached per model, so one retry on Sonnet cost
+  more than the day's replies on Haiku.
 - **The 15-minute job looks for the result, not the cause**
   (`handOverAcceptedUnbooked`): a time somebody accepted, no visit at that
   time, nobody having answered -- a person is told which time.
@@ -718,7 +750,7 @@ and every write fails without saying why. Do not use them for anything about
 production.
 
 **Locally nothing changed.** `supabase start` still runs the database, auth
-and API for development and for Cypress. `npm run build` still defaults to
+and API for development and for the specs. `npm run build` still defaults to
 the `netlify` preset. What ships is the Docker image, which sets
 `NITRO_PRESET=node-server` (`Dockerfile`).
 

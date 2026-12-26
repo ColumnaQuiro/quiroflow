@@ -48,7 +48,6 @@ async function commitEdit() {
   if (ok) editingIndex.value = null
 }
 
-const inputClass = 'h-8 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none'
 </script>
 
 <template>
@@ -65,8 +64,8 @@ const inputClass = 'h-8 min-w-0 rounded-ctl border border-line-control bg-surfac
       >
         <template v-if="editingIndex === i">
           <div class="grid gap-1.5 sm:grid-cols-2">
-            <input v-model="editRule" type="text" :class="inputClass" :aria-label="t('When', 'Cuando')" data-test="edit-rule-when">
-            <input v-model="editAction" type="text" :class="inputClass" :aria-label="t('Then', 'Entonces')" data-test="edit-rule-then">
+            <UiInput v-model="editRule" type="text" size="sm" class="min-w-0" :aria-label="t('When', 'Cuando')" data-test="edit-rule-when" />
+            <UiInput v-model="editAction" type="text" size="sm" class="min-w-0" :aria-label="t('Then', 'Entonces')" data-test="edit-rule-then" />
           </div>
           <div class="flex items-center gap-2">
             <UiBtn variant="primary" size="sm" :disabled="saving || !editRule.trim() || !editAction.trim()" data-test="edit-rule-save" @click="commitEdit">{{ t('Save', 'Guardar') }}</UiBtn>
@@ -88,18 +87,18 @@ const inputClass = 'h-8 min-w-0 rounded-ctl border border-line-control bg-surfac
 
     <div class="flex flex-col gap-1.5 border-t border-line-divider pt-2.5">
       <div class="grid gap-1.5 sm:grid-cols-2">
-        <input
+        <UiInput
           v-model="newRule"
           type="text"
           :placeholder="t('When… e.g. they mention chest pain', 'Cuando… p. ej. mencionan dolor torácico')"
-          :class="inputClass"
+          size="sm" class="min-w-0"
           data-test="rule-when"
         />
-        <input
+        <UiInput
           v-model="newAction"
           type="text"
           :placeholder="t('Then… e.g. hand to a chiropractor now', 'Entonces… p. ej. pasar a un quiropráctico ya')"
-          :class="inputClass"
+          size="sm" class="min-w-0"
           data-test="rule-then"
         />
       </div>

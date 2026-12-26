@@ -24,13 +24,27 @@ on:
       - package-lock.json
       - .github/workflows/e2e.yml
       - .github/workflows/warm-caches.yml
+      - .github/actions/supabase-cache/**
+      - scripts/ci-supabase.sh
+      # The database the shards start from has every migration applied.
+      - supabase/**
   # Caches unread for 7 days are evicted. PR runs reading them keeps them
   # alive; this covers a quiet week, and costs seconds when everything hits.
   schedule:
     - cron: '17 5 * * 1'
   workflow_dispatch:
 
+env:
+  CYPRESS_INSTALL_BINARY: '0'
+
 jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/supabase-cache
+
   warm:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -51,46 +65,17 @@ jobs:
           path: node_modules
           key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
 
-      - name: Read the Cypress version
-        id: cypress-version
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/cypress'].version")" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Cypress binary
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/Cypress
-          key: cypress-${{ runner.os }}-${{ steps.cypress-version.outputs.version }}
-
       - run: npm ci
         if: steps.modules.outputs.cache-hit != 'true'
 
-      - run: npx cypress install
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
 
-      # Read from e2e.yml rather than repeated here, so a version bump there
-      # cannot leave this warming the old one.
-      - name: Read the Supabase CLI version
-        id: supabase-version
-        run: |
-          version="$(sed -n 's/^  SUPABASE_CLI_VERSION: *//p' .github/workflows/e2e.yml)"
-          if [ -z "$version" ]; then
-            echo "::error::No SUPABASE_CLI_VERSION in e2e.yml's top-level env -- update this step to match"
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Supabase CLI
-        id: supabase-cli
+      - name: Restore Playwright's Chromium
         uses: actions/cache@v4
         with:
-          path: ~/.supabase-cli
-          key: supabase-cli-${{ runner.os }}-${{ runner.arch }}-${{ steps.supabase-version.outputs.version }}
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
 
-      - name: Download the Supabase CLI
-        if: steps.supabase-cli.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/.supabase-cli
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
-            https://github.com/supabase/cli/releases/download/v${{ steps.supabase-version.outputs.version }}/supabase_linux_amd64.tar.gz \
-            | tar -xz -C ~/.supabase-cli supabase
-          chmod +x ~/.supabase-cli/supabase
-          ~/.supabase-cli/supabase --version
+      - run: npx playwright install --only-shell chromium

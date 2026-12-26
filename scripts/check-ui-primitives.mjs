@@ -192,7 +192,8 @@ for (const file of DIRS.flatMap((d) => walk(join(root, d)))) {
 // The folders whose fields have moved over; add one as its last field does.
 const FIELD_DIRS = [
   'pages/settings/', 'components/settings/', 'pages/patients/', 'components/patients/', 'pages/billing/', 'components/billing/',
-  'pages/automations/', 'components/automations/',
+  'pages/automations/', 'components/automations/', 'pages/calendar.vue', 'components/calendar/',
+  'components/exercises/', 'pages/growth/', 'components/growth/',
 ]
 const NOT_TEXT = /\stype="(checkbox|radio|file|hidden|range|color)"/
 // UI_CONTROL_CLASS is the kit's look on a native control.

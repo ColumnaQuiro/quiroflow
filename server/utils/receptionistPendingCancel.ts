@@ -1,3 +1,4 @@
+import { NOT_AWAY } from '~/utils/receptionistAwayMessage'
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { asksToChangeVisit, asksWhetherToCancel, cancelQuestionDue, offersTimes } from '~/utils/receptionistFollowThrough'
 import { isFollowUpMessage } from '~/utils/receptionistConversion'
@@ -86,7 +87,7 @@ async function handOverOne(supabase: any, key: string, a: Asked, now: Date): Pro
   const after = (query: any) => query.eq('account_id', a.accountId).gt('created_at', a.askedAt).order('created_at').limit(5)
   const reads: Promise<{ data: { text: string | null }[] | null }>[] = []
   // A reminder or an automation since is not an answer: left out.
-  const notAutomated = (query: any) => query.is('template_name', null).is('rule_id', null).is('automation_action_id', null)
+  const notAutomated = (query: any) => query.is('template_name', null).is('rule_id', null).is('automation_action_id', null).or(NOT_AWAY)
   if (a.leadId) reads.push(notAutomated(after(supabase.from('whatsapp_messages').select('text:body_preview')).eq('lead_id', a.leadId)))
   if (a.patientId) {
     reads.push(notAutomated(after(supabase.from('whatsapp_messages').select('text:body_preview')).eq('patient_id', a.patientId)))

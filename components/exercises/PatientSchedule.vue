@@ -124,7 +124,6 @@ async function stop() {
 }
 
 const fieldId = useId()
-const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -174,19 +173,19 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
       <p class="text-[13px] font-normal text-ink-700">{{ editing.id ? t('Edit the schedule', 'Editar la pauta') : t('Schedule by visit', 'Programar por visitas') }}</p>
       <label v-if="!editing.id && templates.length" class="block text-[12.5px] font-normal text-ink-700">
         {{ t('Start from', 'Partir de') }}
-        <select v-model="templateId" :class="[input, 'mt-1']" data-cy="patient-schedule-template">
+        <UiSelect v-model="templateId" class="w-full mt-1" data-cy="patient-schedule-template">
           <option value="">{{ t('Blank', 'En blanco') }}</option>
           <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }}</option>
-        </select>
+        </UiSelect>
       </label>
       <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
         <label :for="`${fieldId}-name`" class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
-          <input :id="`${fieldId}-name`" v-model="editing.name" :class="[input, 'mt-1']" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="patient-schedule-name-input" />
+          <UiInput :id="`${fieldId}-name`" v-model="editing.name" class="w-full mt-1" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="patient-schedule-name-input" />
         </label>
         <label :for="`${fieldId}-from`" class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Count visits from', 'Contar visitas desde') }}
-          <input :id="`${fieldId}-from`" v-model="editing.countsFrom" type="date" :class="[input, 'mt-1']" data-cy="patient-schedule-from" />
+          <UiInput :id="`${fieldId}-from`" v-model="editing.countsFrom" type="date" class="w-full mt-1" data-cy="patient-schedule-from" />
         </label>
       </div>
       <p class="text-[12px] text-ink-muted">{{ t('Visits they attend (completed or checked in) from that day count. A step reaches them once they attend its visit; one already reached is given when you save.', 'Cuentan las visitas a las que acude (completadas o con llegada registrada) desde ese día. Cada paso le llega cuando acude a su visita; si ya la ha pasado, se asigna al guardar.') }}</p>

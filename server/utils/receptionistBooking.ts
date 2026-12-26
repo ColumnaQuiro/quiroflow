@@ -33,6 +33,7 @@ import { takenBackRefusal, tookBack, type BookedDetails, type StoredOffer, type 
 import { ILL_OR_EMERGENCY_NOTE, askedPairs, askedTimes, daysNamed, endsBeforeWork, illOrEmergency, keepsOtherVisit, pairLabel, startsWorkAt } from '~/utils/receptionistAskedTimes'
 import { asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks, weekStartOf } from '~/utils/receptionistHabits'
 import type { PartOfDay } from '~/utils/receptionistFullClaims'
+import { fitsAsked, saysTheyMissedIt, weekdaysAsked } from '~/utils/receptionistReplyChecks'
 
 // The AI receptionist booking a visit, or moving one, on its own -- only when
 // it is answering on its own (utils/receptionistAutoReply.ts): a draft a
@@ -223,7 +224,7 @@ export const OFFER_TIMES: Anthropic.Tool = {
 export const WRITE_BACK_ON: Anthropic.Tool = {
   name: 'write_back_on',
   description:
-    'Has the clinic write to them first on a day you have agreed, to find their visit. Call it when they will not choose a time now and say they will get back to you ("ya te aviso", "mañana te digo", "cuando vuelva del viaje", "te confirmo el lunes") AND a day is settled: one they gave ("vuelvo el 2 de diciembre" -> the 2nd), or one you proposed in an earlier message and they accepted. If no day is settled yet, do not call it: propose one in your reply ("¿Te escribo yo el lunes por la mañana y lo vemos?") and call it once they agree. After it confirms, tell them in one sentence that you will write to them that day. Never promise to write without it.',
+    'Has the clinic write to them first on a day you have agreed, to find their visit. Call it only when they ask you to write to them, or give the day they are back or free without saying they will write themselves ("vuelvo el 2 de diciembre" -> the 2nd, "escríbeme el lunes"). Never when they say they will write ("ya te aviso", "mañana te digo", "te confirmo el lunes"): then say that is fine, and do not propose writing. After it confirms, tell them in one sentence that you will write to them that day. Never promise to write without it.',
   input_schema: {
     type: 'object',
     properties: {
@@ -373,6 +374,10 @@ export interface BookingContext {
   theirWords?: string[]
   /** offer_times was refused once because they keep another visit that week: a second call is theirs to make. */
   offerAfterKeptRefused?: boolean
+  /** offer_times was refused once because they missed a visit and have the next one booked: the second call stands. */
+  missedVisitRefused?: boolean
+  /** offer_times was refused once for times on other weekdays, or in the other part of the day, than they asked for. */
+  weekdaysRefused?: boolean
   /** offer_times was refused once for leaving out a free time they asked for: the second call stands. */
   askedTimeRefused?: boolean
   /** ask_why_cancelled is offered in this reply, so a cancelled first visit's reason is asked with it. */
@@ -415,6 +420,10 @@ export interface OfferHints {
   chiropractor?: string | null
   forName?: string | null
 }
+
+/** How far ahead a weekday they asked for is looked for. */
+const ASKED_WEEKDAYS_AHEAD = 31
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 const HH_MM = /^([01]\d|2[0-3]):[0-5]\d$/
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -1580,7 +1589,7 @@ function afterCancellingNote(stage: 'first' | 'report' | null, reason: Cancellat
   // was the answer to 34 of 48, and 5 of those people booked again.
   const offer = `In this same reply offer two free times for a new visit of the same type -- from that type's own list under Booking, or find_free_times -- on ${opts.today ? 'another day (never today again)' : 'another day than the one cancelled'}, one this week or next and one the week after when there are, at about the same time of day as the one cancelled, and call offer_times with them. Never end with "escríbenos cuando quieras" or "cuando sepas qué día".`
   const later = opts.canWriteBack
-    ? 'If they have said they are away, ill or busy with no date to come back to, do not offer times: ask which day you should write to them to find a new one ("¿Te escribo yo el lunes 30 y lo vemos?"), and once a day is settled call write_back_on.'
+    ? 'If they have said they are away, ill or busy with no date to come back to, do not offer times: ask which day you should write to them to find a new one ("¿Te escribo yo el lunes 30 y lo vemos?"), and once a day is settled call write_back_on -- unless they have said they will write themselves: then say that is fine.'
     : 'If they have said they are away, ill or busy with no date to come back to, do not offer times: ask them roughly when they expect to be able to come.'
   if (!firstVisit) {
     if (reason === 'feeling_better' || reason === 'price') return 'Thank them briefly, and say they can write whenever they want to come.'
@@ -1789,6 +1798,15 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         return { content: bookedWeekRefusal(moveOn, keep), isError: true }
       }
     }
+    // They missed a visit and have another ahead: that one is said first
+    // (24 Dec 2026). Once: a second call is because they want to come sooner.
+    if (!moveOn && !forOther && !ctx.missedVisitRefused && saysTheyMissedIt(theirWords)) {
+      const ahead = ownStamps.filter((stamp) => stamp > localStamp(new Date().toISOString(), ctx.timeZone)).sort()[0]
+      if (ahead) {
+        ctx.missedVisitRefused = true
+        return { content: `Not offered: they missed a visit, and they already have the next one on ${pairLabel({ date: ahead.slice(0, 10), time: ahead.slice(11, 16) })}. Tell them that one first, with its day and time, and offer nothing else yet: ask at most whether they would rather come sooner. Only if they have already asked to come sooner, call offer_times again.`, isError: true }
+      }
+    }
     // The part of the day they nearly always come, unless they asked for a
     // time or a part of the day themselves. Once a reply: with nothing in
     // their part, the second call goes, and they are told so.
@@ -1894,6 +1912,29 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
           const inOffer = pairs.filter(isOffered)
           if (inOffer.length) askedLine += ` They asked for ${inOffer.map(pairLabel).join(' or ')}: free, and among these -- say that first.`
           if (takenAsked.length) askedLine += ` They asked for ${takenAsked.map(pairLabel).join(' or ')}: not free. Begin the reply by saying so in a few words, then offer these.`
+        }
+        // "Lunes o viernes por la mañana", offered an afternoon and a
+        // Wednesday after looking as far as that Friday (20 Dec 2026); "un
+        // martes a partir del mediodía", offered two at 11:30 (23 Dec). The
+        // weeks ahead are looked at here for what they asked.
+        const weekdays = ctx.weekdaysRefused ? [] : weekdaysAsked(theirWords)
+        if (weekdays.length) {
+          const part = asksPartOfDay(theirWords)
+          const wanted = Math.min(2, asked.length)
+          if (free.filter((slot) => fitsAsked(slot, weekdays, part)).length < wanted) {
+            const place = free.every((slot) => slot.clinicId === free[0]!.clinicId) ? free[0]!.clinicId : null
+            const ahead = await loadReceptionistCalendar(ctx.service, ctx.accountId, configAtClinic(ctx.config, place ?? undefined), [typeThere], new Date(), { from: new Date(), days: ASKED_WEEKDAYS_AHEAD, maxTimesPerList: 400 }, candidates.length ? candidates : own, ctx.conversation?.key ?? null, onDutyWith)
+            const fitting = (ahead.availability?.groups ?? []).flatMap((group) => group.days.flatMap((day) => day.times.map((time) => ({ date: day.date, time: time.replace(/\*+$/, '') })))).filter((slot) => fitsAsked(slot, weekdays, part))
+              // A move stays out of the weeks that have a visit of theirs, as above.
+              .filter((slot) => !moveOn || !visitInWeekOf(slot.date, visitsInOtherWeeks(ownStamps, moveOn)))
+            // One a day, so that two are two days to choose from.
+            const oneADay = [...new Map(fitting.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map((slot) => [slot.date, slot])).values()].reverse().slice(0, 4)
+            if (oneADay.length) {
+              ctx.weekdaysRefused = true
+              return { content: `Not offered: they asked for ${weekdays.map((d) => WEEKDAY_NAMES[d]).join(' or ')}${part ? ` in the ${part}` : ''}, and there is something free that fits: ${oneADay.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Call offer_times again with the earliest of those that suit them, even if they are some weeks away, and say in a few words why if they are. Offer another day only if they prefer to come sooner.`, isError: true }
+            }
+            askedLine += ` They asked for ${weekdays.map((d) => WEEKDAY_NAMES[d]).join(' or ')}${part ? ` in the ${part}` : ''}: nothing fits in the next ${ASKED_WEEKDAYS_AHEAD} days. Say so first, then offer these.`
+          }
         }
         const { data: team } = await ctx.service.from('team_members').select('id, full_name').in('id', [...new Set(free.map((slot) => slot.practitionerId).filter((id): id is string => Boolean(id)))])
         const nameOf = new Map(((team ?? []) as { id: string; full_name: string | null }[]).map((m) => [m.id, m.full_name]))

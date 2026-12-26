@@ -43,7 +43,7 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
         :value="config.personaName"
         type="text"
         maxlength="40"
-        class="h-10 w-full max-w-[320px] rounded-ctl border border-line bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-900 focus:outline-none touch:h-11"
+        :class="[UI_CONTROL_CLASS, 'w-full max-w-[320px]']"
         data-test="persona-name"
         @change="save({ personaName: ($event.target as HTMLInputElement).value })"
       >
@@ -90,7 +90,7 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
         :value="config.neverSays"
         rows="3"
         :placeholder="t('e.g. Never quote a discount. Never say we treat children.', 'p. ej. Nunca ofrece descuentos. Nunca dice que tratamos a niños.')"
-        class="w-full resize-y rounded-ctl border border-line bg-surface px-3 py-2.5 text-[14px] leading-[1.5] text-ink-900 placeholder:text-ink-faint focus:border-ink-900 focus:outline-none"
+        :class="[UI_TEXTAREA_CLASS, 'w-full resize-y']"
         data-test="never-says"
         @change="save({ neverSays: ($event.target as HTMLTextAreaElement).value })"
       />

@@ -1,3 +1,4 @@
+import { NOT_AWAY } from '~/utils/receptionistAwayMessage'
 import type { H3Event } from 'h3'
 import { textLanguage, type CheckedLanguage } from '~/utils/receptionistLanguageCheck'
 import { sendInboxMessage, withChoiceLines } from '~/server/utils/inboxSend'
@@ -7,8 +8,9 @@ import { slotChoices, type OfferedSlot } from '~/utils/receptionistConversion'
 import { notifyInboxTeamMembers, sendPushToPatients } from '~/server/utils/pushNotifications'
 import { changesTheDiary, offersPastTimeToday } from '~/utils/receptionistAutoReply'
 import { handedOverReply } from '~/utils/receptionistFollowThrough'
-import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
-import type { BusinessHours } from '~/utils/businessHours'
+import { withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
+import { VISIT_SOON_HOURS, handoverTaskTitle, withOwnCancellation } from '~/utils/handoverReminder'
+import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { sendWebchatText } from '~/server/utils/webchat'
 import { sendMessengerToLead } from '~/server/utils/messengerSend'
 import { sendInstagramToLead } from '~/server/utils/instagramSend'
@@ -166,12 +168,12 @@ export async function tellHandedOver(
   who: { patientId: string | null; leadId: string | null },
   readAt: string,
   timeZone: string,
-  // The clinic's hours: out of them, the message says the day the team is back (teamAnswersOn).
-  businessHours: BusinessHours | null = null,
+  // The day the team is back when nobody can answer today (teamAnswersOn): the message says it.
+  teamBackOn: TeamBackOn | null = null,
   // The language they write in (theirLanguage): the fixed words go out in it, Spanish when unknown.
   language: CheckedLanguage | null = null,
 ): Promise<boolean> {
-  const text = withTeamBackOn(handedOverReply(language), teamAnswersOn(new Date(), timeZone, businessHours), language === 'en' ? 'en' : 'es')
+  const text = withTeamBackOn(handedOverReply(language), teamBackOn, language === 'en' ? 'en' : 'es')
   const held = await heldBackBeforeSending(service, accountId, who, readAt, text, timeZone)
   if (held === 'person' || held === 'diary') return false
   try {
@@ -197,9 +199,9 @@ export async function heldBackBeforeSending(
   // A person's message: not the receptionist's, not a template or automation.
   const byPerson = (query: any) => query.eq('account_id', accountId).eq('direction', 'outbound').not('sent_by_ai', 'is', true).gt('created_at', readAt).limit(1)
   const reads: Promise<{ data: unknown[] | null }>[] = []
-  if (who.leadId) reads.push(byPerson(service.from('whatsapp_messages').select('id')).eq('lead_id', who.leadId).is('template_name', null).is('rule_id', null).is('automation_action_id', null))
+  if (who.leadId) reads.push(byPerson(service.from('whatsapp_messages').select('id')).eq('lead_id', who.leadId).is('template_name', null).is('rule_id', null).is('automation_action_id', null).or(NOT_AWAY))
   if (who.patientId) {
-    reads.push(byPerson(service.from('whatsapp_messages').select('id')).eq('patient_id', who.patientId).is('template_name', null).is('rule_id', null).is('automation_action_id', null))
+    reads.push(byPerson(service.from('whatsapp_messages').select('id')).eq('patient_id', who.patientId).is('template_name', null).is('rule_id', null).is('automation_action_id', null).or(NOT_AWAY))
     reads.push(byPerson(service.from('patient_app_messages').select('id')).eq('patient_id', who.patientId))
   }
   const written = await Promise.all(reads)
@@ -257,14 +259,70 @@ export async function noteInConversation(service: any, accountId: string, target
  * the Inbox notifies about it. The caller records the state that keeps the
  * receptionist quiet there (a lead's ai_state, a patient's handed_over_at).
  */
-export async function announceHandover(service: any, accountId: string, target: ReceptionistTarget, personName: string, reason: string) {
+export async function announceHandover(service: any, accountId: string, target: ReceptionistTarget, personName: string, givenReason: string) {
+  const { timeZone, patientId } = await whoAndWhere(service, accountId, target)
+  const reason = withOwnCancellation(givenReason, await ownCancellation(service, accountId, patientId, givenReason), timeZone)
   // Mejoras sugeridas finds the week's handovers by this note (receptionistSuggestions.ts).
   await noteInConversation(service, accountId, target, `${HANDOVER_NOTE_PREFIX}${reason}`)
   await notifyInboxTeamMembers(service, accountId, `${personName} · necesita a una persona`, reason, {
     type: target.kind === 'patient' && target.channel === 'app' ? 'patient_app_message' : 'whatsapp_message',
     key: conversationKeyFor(target),
   })
-  await handoverTask(service, accountId, target, personName, reason)
+  await handoverTask(service, accountId, target, personName, reason, { timeZone, patientId })
+}
+
+/** The patient behind the conversation (a lead's, once it has one) and the clinic's zone. */
+async function whoAndWhere(service: any, accountId: string, target: ReceptionistTarget): Promise<{ timeZone: string; patientId: string | null }> {
+  try {
+    const [{ data: clinics }, { data: lead }] = await Promise.all([
+      service.from('clinics').select('timezone').eq('account_id', accountId).is('archived_at', null).order('created_at').limit(1),
+      target.kind === 'lead' ? service.from('leads').select('patient_id').eq('id', target.leadId).eq('account_id', accountId).maybeSingle() : Promise.resolve({ data: null }),
+    ])
+    return { timeZone: ((clinics ?? []) as { timezone: string | null }[])[0]?.timezone || DEFAULT_CLINIC_TIMEZONE, patientId: target.kind === 'patient' ? target.patientId : (lead?.patient_id ?? null) }
+  } catch {
+    return { timeZone: DEFAULT_CLINIC_TIMEZONE, patientId: target.kind === 'patient' ? target.patientId : null }
+  }
+}
+
+/**
+ * When the receptionist itself cancelled a visit of theirs in the last day,
+ * read only for a reason that speaks of one already cancelled: null otherwise.
+ */
+async function ownCancellation(service: any, accountId: string, patientId: string | null, reason: string): Promise<string | null> {
+  if (!patientId || !/cancelad|anulad/i.test(reason)) return null
+  try {
+    const { data } = await service
+      .from('audit_logs')
+      .select('created_at, changes')
+      .eq('account_id', accountId)
+      .eq('entity_type', 'appointment')
+      .eq('patient_id', patientId)
+      .eq('actor', 'receptionist')
+      .gt('created_at', new Date(Date.now() - 86_400_000).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(10)
+    return ((data ?? []) as { created_at: string; changes: { status?: { to?: string | null } } | null }[]).find((row) => row.changes?.status?.to === 'cancelled')?.created_at ?? null
+  } catch {
+    return null
+  }
+}
+
+/** Their next booked visit within VISIT_SOON_HOURS, or null. */
+async function visitSoon(service: any, accountId: string, patientId: string | null): Promise<string | null> {
+  if (!patientId) return null
+  const now = Date.now()
+  const { data } = await service
+    .from('appointments')
+    .select('starts_at')
+    .eq('account_id', accountId)
+    .eq('patient_id', patientId)
+    .eq('status', 'booked')
+    .is('deleted_at', null)
+    .gt('starts_at', new Date(now).toISOString())
+    .lte('starts_at', new Date(now + VISIT_SOON_HOURS * 3600_000).toISOString())
+    .order('starts_at')
+    .limit(1)
+  return ((data ?? []) as { starts_at: string }[])[0]?.starts_at ?? null
 }
 
 /**
@@ -275,7 +333,7 @@ export async function announceHandover(service: any, accountId: string, target: 
  * earns one more push (handover-reminder-cron). Best-effort -- the note and
  * the push have already gone out.
  */
-async function handoverTask(service: any, accountId: string, target: ReceptionistTarget, personName: string, reason: string) {
+async function handoverTask(service: any, accountId: string, target: ReceptionistTarget, personName: string, reason: string, who: { timeZone: string; patientId: string | null }) {
   try {
     const { data: roleId } = await service.rpc('inbox_task_role_id', { p_account_id: accountId })
     if (!roleId) return
@@ -284,7 +342,7 @@ async function handoverTask(service: any, accountId: string, target: Receptionis
       role_id: roleId,
       patient_id: target.kind === 'patient' ? target.patientId : null,
       lead_id: target.kind === 'lead' ? target.leadId : null,
-      title: `Responder a ${personName}: ${reason}`.slice(0, 300),
+      title: handoverTaskTitle(personName, reason, await visitSoon(service, accountId, who.patientId), who.timeZone),
       due_at: new Date(Date.now() + 2 * 3600_000).toISOString(),
       // What handover-reminder-cron looks for: still open and overdue, with
       // nobody having written since, it pushes the team once more.

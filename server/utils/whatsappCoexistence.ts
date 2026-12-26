@@ -1,3 +1,4 @@
+import { AWAY_ORIGIN, isAwayMessage } from '~/utils/receptionistAwayMessage'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { inboundNonTextBody, reactionOn, type InboundNonTextMessage } from '~/utils/whatsappInbound'
@@ -158,14 +159,31 @@ export async function storeBusinessAppEcho(service: Service, account: Coexistenc
     insert.body_preview = textOf(echo)
   }
 
+  // The app's own greeting or holiday message is nobody answering: stored as
+  // one, it neither takes the lead over nor keeps the receptionist out.
+  const away = !media && isAwayMessage(insert.body_preview, await secondsSinceInbound(service, account.id, { patientId, leadId }, insert.created_at!))
+  if (away) insert.origin = AWAY_ORIGIN
+
   const { error } = await service.from('whatsapp_messages').insert(insert)
   if (error) {
     if (error.code !== '23505') console.error(`[whatsapp] could not store business-app echo ${echo.id} for account ${account.id}: ${error.message}`)
     return false
   }
 
-  if (leadId) await personAnsweredLead(service, account.id, leadId, 'Replied from the WhatsApp Business app')
+  if (leadId && !away) await personAnsweredLead(service, account.id, leadId, 'Replied from the WhatsApp Business app')
   return true
+}
+
+/** Seconds between their newest message and one the clinic sent at `sentAt`; null when they have written nothing. */
+async function secondsSinceInbound(service: Service, accountId: string, who: { patientId: string | null; leadId: string | null }, sentAt: string): Promise<number | null> {
+  if (!who.patientId && !who.leadId) return null
+  const query = service.from('whatsapp_messages').select('created_at').eq('account_id', accountId).eq('direction', 'inbound')
+    // Up to a few seconds after it: the two clocks do not quite agree.
+    .lte('created_at', new Date(Date.parse(sentAt) + 10_000).toISOString())
+    .order('created_at', { ascending: false })
+    .limit(1)
+  const { data } = await (who.leadId ? query.eq('lead_id', who.leadId) : query.eq('patient_id', who.patientId!)).maybeSingle()
+  return data ? (Date.parse(sentAt) - Date.parse(data.created_at)) / 1000 : null
 }
 
 /**

@@ -7,7 +7,7 @@
 //
 // A plain module (no Nuxt auto-imports) so the unit tests can pin it.
 
-import { campaignNeedsNoAnswer, onlySaysItWasAMistake } from './receptionistAutoReply'
+import { campaignNeedsNoAnswer, needsNoAnswer, onlySaysItWasAMistake } from './receptionistAutoReply'
 
 /** How long a message in a paused conversation waits for a person before it becomes a task. */
 export const PAUSED_UNANSWERED_MINUTES = 60
@@ -16,6 +16,11 @@ export const PAUSED_UNANSWERED_MAX_HOURS = 20
 
 /** The reason the task and the push give. */
 export const PAUSED_UNANSWERED_REASON = 'Ha escrito en una conversación que tienes en pausa para la recepcionista y nadie le ha contestado en una hora. Contéstale tú.'
+
+/** The same for a message WhatsApp delivered late, which the receptionist leaves alone (handOverLateDelivered). */
+export const LATE_DELIVERED_REASON = 'Su mensaje nos llegó con mucho retraso y la recepcionista no contesta sola a los mensajes atrasados. Nadie le ha contestado: escríbele tú.'
+/** Sent longer ago than this when it arrived: the backlog of a number just connected, not somebody waiting. */
+export const LATE_DELIVERED_MAX_HOURS = 12
 
 export interface PausedMessage {
   direction: string
@@ -42,5 +47,5 @@ export function pausedMessageDue(messages: PausedMessage[], taskSince: string | 
   for (let i = sorted.length - 1; i >= 0 && sorted[i]!.direction === 'inbound'; i--) since.unshift(sorted[i]!)
   if (taskSince && taskSince >= since[0]!.createdAt) return false
   const texts = since.map((m) => m.body)
-  return !campaignNeedsNoAnswer(texts) && !onlySaysItWasAMistake(texts)
+  return !campaignNeedsNoAnswer(texts) && !needsNoAnswer(texts) && !onlySaysItWasAMistake(texts)
 }

@@ -107,8 +107,9 @@ const rules: Rule[] = [
   { test: (p) => p.startsWith('/dashboard'), check: (s) => scopeNotNone(s, 'dashboard_scope') },
   { test: (p) => p.startsWith('/calendar'), check: (s) => scopeNotNone(s, 'calendar_scope') },
   { test: (p) => p.startsWith('/practitioner'), check: (s) => scopeNotNone(s, 'calendar_scope') },
-  // A video visit is charted like one on Mi día (pages/videoconsulta).
-  { test: (p) => p.startsWith('/videoconsulta'), check: (s) => scopeNotNone(s, 'calendar_scope') },
+  // A video visit is charted like one on Mi día (pages/videoconsulta); its
+  // call is in a window of its own (pages/llamada).
+  { test: (p) => p.startsWith('/videoconsulta') || p.startsWith('/llamada/'), check: (s) => scopeNotNone(s, 'calendar_scope') },
   // Importing into a list creates patient records in bulk, as Settings >
   // Import does, so it needs what that page needs besides seeing patients.
   { test: (p) => p === '/patients/import', check: (s) => scopeNotNone(s, 'patients_scope') && can(s, 'data_admin') },

@@ -88,12 +88,12 @@ function percent(value: number | null) {
           <tr v-for="row in rows" :key="row.channel" class="border-b border-line-row text-ink-700">
             <td class="py-2.5 pr-2.5 text-ink-900">{{ row.label }}</td>
             <td class="px-2.5 py-2 text-right">
-              <input
+              <UiInput
                 v-if="editing === row.channel"
                 v-model="draft"
                 type="text"
                 inputmode="decimal"
-                class="w-20 rounded-ctl border border-line-control bg-surface px-1.5 py-0.5 text-right text-[13px] text-ink-900 focus:border-ink-500 focus:outline-none"
+                size="sm" class="-my-1 w-20 text-right"
                 :data-test="`spend-input-${row.channel}`"
                 autofocus
                 @keyup.enter="commit(row.channel)"

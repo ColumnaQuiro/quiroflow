@@ -99,10 +99,10 @@ const DOT: Record<LeadTimelineKind, string> = {
           <div class="flex flex-col">
             <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Estimated value', 'Valor estimado') }}</span>
             <form v-if="editingValue" class="flex items-center gap-1" data-test="lead-value-form" @submit.prevent="saveValue">
-              <input
+              <UiInput
                 v-model="valueDraft"
                 inputmode="decimal"
-                class="h-7 w-20 rounded-ctlSm touch:h-10 border border-line-control bg-surface px-1.5 tabular-nums text-[11.5px] text-ink-700"
+                size="sm" class="w-24 tabular-nums"
                 :placeholder="t('Default', 'Por defecto')"
                 :aria-label="t('Estimated value in euros', 'Valor estimado en euros')"
                 data-test="lead-value-input"

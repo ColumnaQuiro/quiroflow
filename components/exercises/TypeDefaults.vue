@@ -65,7 +65,6 @@ async function syncNow() {
 }
 
 const program = computed(() => programs.programs.value.find((p) => p.id === selected.value?.exercise_program_id) ?? null)
-const select = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60'
 const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(`${n} patients`, `${n} pacientes`))
 </script>
 
@@ -117,20 +116,20 @@ const membersLabel = (n: number) => (n === 1 ? t('1 patient', '1 paciente') : t(
           <div class="flex flex-col gap-3 px-4 py-3">
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
               {{ t('Programme, assigned when the type is given', 'Programa, se asigna al poner el tipo') }}
-              <select :value="selected.exercise_program_id ?? ''" :class="select" :disabled="saving" data-cy="type-defaults-program" @change="setDefault('exercise_program_id', ($event.target as HTMLSelectElement).value)">
+              <UiSelect :model-value="selected.exercise_program_id ?? ''" class="w-full" :disabled="saving" data-cy="type-defaults-program" @update:model-value="setDefault('exercise_program_id', String($event))">
                 <option value="">{{ t('None', 'Ninguno') }}</option>
                 <option v-for="p in programs.programs.value" :key="p.id" :value="p.id">{{ p.name }}</option>
-              </select>
+              </UiSelect>
             </label>
             <ul v-if="program" class="flex flex-wrap gap-1.5">
               <li v-for="i in program.exercise_program_items" :key="i.exercise_id" class="rounded-pill bg-chip-bg px-2 py-0.5 text-[12px] text-chip-text">{{ i.exercises?.name }}</li>
             </ul>
             <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
               {{ t('Schedule by visit', 'Pauta por visita') }}
-              <select :value="selected.exercise_schedule_id ?? ''" :class="select" :disabled="saving" data-cy="type-defaults-schedule" @change="setDefault('exercise_schedule_id', ($event.target as HTMLSelectElement).value)">
+              <UiSelect :model-value="selected.exercise_schedule_id ?? ''" class="w-full" :disabled="saving" data-cy="type-defaults-schedule" @update:model-value="setDefault('exercise_schedule_id', String($event))">
                 <option value="">{{ t('None', 'Ninguna') }}</option>
                 <option v-for="s in schedules.templates.value" :key="s.id" :value="s.id">{{ s.name }}</option>
-              </select>
+              </UiSelect>
               <span class="font-normal text-ink-faint">{{ t('Only for patients who are not already following a schedule.', 'Solo para quien no siga ya una pauta.') }}</span>
             </label>
             <p v-if="programs.programs.value.length === 0" class="text-[12.5px] text-ink-faint">

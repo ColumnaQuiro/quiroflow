@@ -55,14 +55,14 @@ function save() {
     <div class="flex flex-wrap items-end gap-x-3 gap-y-1">
       <div>
         <label :for="`${fieldId}-special-price`" class="block text-[12px] font-normal text-ink-600">{{ withCurrencySymbol(t('Special price (€)', 'Precio especial (€)')) }}</label>
-        <input
+        <UiInput
           :id="`${fieldId}-special-price`"
           v-model="priceInput"
           type="text"
           inputmode="decimal"
           autocomplete="off"
           :placeholder="(normalCents / 100).toFixed(2).replace('.', ',')"
-          class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
+          class="mt-1 w-24 tabular-nums"
           data-cy="appt-special-price-input"
         />
       </div>
@@ -93,14 +93,14 @@ function save() {
           {{ t('Other', 'Otro') }}
         </button>
       </div>
-      <input
+      <UiInput
         v-if="priceReason === 'other'"
         v-model="priceReasonOther"
         type="text"
         maxlength="80"
         :aria-label="t('Reason for the special price', 'Motivo del precio especial')"
         :placeholder="t('Why this price? It shows on the receipt', '¿Por qué este precio? Sale en el recibo')"
-        class="mt-1.5 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
+        class="mt-1.5 w-full"
       />
       <p v-if="needsReason" class="mt-1.5 text-[12px] text-ink-muted" data-cy="appt-special-price-needs-reason">{{ t('Pick a reason to save it: it shows on the receipt.', 'Elige un motivo para guardarlo: sale en el recibo.') }}</p>
     </fieldset>

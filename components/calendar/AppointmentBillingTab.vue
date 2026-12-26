@@ -424,15 +424,15 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         </UiBtn>
       </div>
 
-      <select
+      <UiSelect
         v-if="can('billing_access') && receiptEditable"
         v-model="addServiceId"
-        class="mt-2 h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11"
+        class="mt-2 w-full"
         @change="addLineItem"
       >
         <option value="" disabled>{{ t('Add a service or product…', 'Añadir un servicio o producto…') }}</option>
         <option v-for="s in services" :key="s.id" :value="s.id">{{ s.name }} ({{ formatMoney(s.price_cents) }})</option>
-      </select>
+      </UiSelect>
 
       <div class="mt-2 space-y-0.5 border-t border-line-divider pt-2 text-right">
         <p class="text-ink-muted2">{{ t('Total:', 'Total:') }} <span class="tabular-nums">{{ formatMoney(invoice.total_cents) }}</span></p>
@@ -448,14 +448,14 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
         <div v-for="(row, i) in paymentRows" :key="i" class="flex items-end gap-2">
           <div>
             <label :for="`${fieldId}-amount-${i}`" class="block text-[12px] font-normal text-ink-600">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}</label>
-            <input :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" step="0.01" min="0" class="mt-1 h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" />
+            <UiInput :id="`${fieldId}-amount-${i}`" v-model="row.amount" type="number" step="0.01" min="0" class="mt-1 w-24 tabular-nums" />
           </div>
           <div>
             <label :for="`${fieldId}-method-${i}`" class="block text-[12px] font-normal text-ink-600">{{ t('Method', 'Método') }}</label>
-            <select :id="`${fieldId}-method-${i}`" v-model="row.method" class="mt-1 h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11">
+            <UiSelect :id="`${fieldId}-method-${i}`" v-model="row.method" class="mt-1">
               <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
               <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
-            </select>
+            </UiSelect>
           </div>
           <UiBtn v-if="paymentRows.length > 1" variant="ghost" @click="removePaymentRow(i)">
             {{ t('Remove', 'Quitar') }}

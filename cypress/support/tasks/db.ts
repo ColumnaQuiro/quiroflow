@@ -36,6 +36,15 @@ function assertOk(result: { error: unknown }): void {
   if (result.error) throw result.error
 }
 
+// The two passwords the specs use, hashed at bcrypt's lowest cost. Creating a
+// person and signing them in hashes the password each time, and at the cost
+// real accounts get that was a third of a second per test.
+const QUICK_HASHES: Record<string, string> = {
+  'Test1234!': '$2a$04$s/m5cln3e5KhJe7nZ5QsLO/fOnvbdJwWfXk2GzAomsAT4GezFCcyi',
+  valencia2026: '$2a$04$WXMYWulXws1dylasTwFm3Ox5MQ6ViH4JguvTb650YLun4vHVKzFBC',
+}
+const withPassword = (password: string) => (QUICK_HASHES[password] ? { password_hash: QUICK_HASHES[password] } : { password })
+
 /** Creates a fresh auth user + account + clinic + default roles via the same RPC onboarding uses. */
 async function createStaffAccount(opts: {
   email: string
@@ -48,7 +57,7 @@ async function createStaffAccount(opts: {
 
   const { data: userData, error: userErr } = await admin.auth.admin.createUser({
     email,
-    password,
+    ...withPassword(password),
     email_confirm: true,
   })
   if (userErr) throw userErr
@@ -68,22 +77,22 @@ async function createStaffAccount(opts: {
   if (rpcErr) throw rpcErr
   const { account_id: accountId, clinic_id: clinicId } = (rpcRows as { account_id: string; clinic_id: string }[])[0]
 
-  const account = unwrap(await admin.from('accounts').select('id, slug, name').eq('id', accountId).single())
-  const teamMember = unwrap(
-    await admin.from('team_members').select('id').eq('account_id', accountId).eq('user_id', userId).single(),
-  )
-  const roles = unwrap(await admin.from('account_roles').select('id, name').eq('account_id', accountId))
+  const [account, teamMember, roles] = (await Promise.all([
+    admin.from('accounts').select('id, slug, name').eq('id', accountId).single().then(unwrap),
+    admin.from('team_members').select('id').eq('account_id', accountId).eq('user_id', userId).single().then(unwrap),
+    admin.from('account_roles').select('id, name').eq('account_id', accountId).then(unwrap),
+  ])) as [{ id: string; slug: string; name: string }, { id: string }, { id: string; name: string }[]]
 
   return {
     email,
     password,
     userId,
     accountId,
-    accountSlug: account.slug as string,
-    accountName: account.name as string,
+    accountSlug: account.slug,
+    accountName: account.name,
     clinicId,
-    teamMemberId: teamMember.id as string,
-    roles: roles as { id: string; name: string }[],
+    teamMemberId: teamMember.id,
+    roles,
   }
 }
 
@@ -101,7 +110,7 @@ async function createTeamMemberWithRole(opts: {
 
   const { data: userData, error: userErr } = await admin.auth.admin.createUser({
     email,
-    password,
+    ...withPassword(password),
     email_confirm: true,
   })
   if (userErr) throw userErr
@@ -140,7 +149,7 @@ async function createTeamMemberWithRole(opts: {
  * is in between signing up and accepting their invite.
  */
 async function createLoneUser(opts: { email: string; password: string }) {
-  const { data, error } = await admin.auth.admin.createUser({ email: opts.email, password: opts.password, email_confirm: true })
+  const { data, error } = await admin.auth.admin.createUser({ email: opts.email, ...withPassword(opts.password), email_confirm: true })
   if (error) throw error
   return { email: opts.email, password: opts.password, userId: data.user!.id }
 }
@@ -553,6 +562,8 @@ async function createAppointmentType(opts: {
   sortOrder?: number
   /** Its calendar colour (Settings -> Appointment Types); the column's default when omitted. */
   color?: string
+  /** 'online' for a videoconsulta. */
+  visitMode?: 'in_clinic' | 'online'
 }) {
   const { accountId, name, durationMinutes, defaultPriceCents, onlineBookingEnabled } = opts
   const row = unwrap(
@@ -570,6 +581,7 @@ async function createAppointmentType(opts: {
         ...(opts.archivedAt !== undefined ? { archived_at: opts.archivedAt } : {}),
         ...(opts.sortOrder !== undefined ? { sort_order: opts.sortOrder } : {}),
         ...(opts.color !== undefined ? { color: opts.color } : {}),
+        ...(opts.visitMode !== undefined ? { visit_mode: opts.visitMode } : {}),
       })
       .select('id, name, duration_minutes')
       .single(),
@@ -1826,7 +1838,7 @@ async function setAppointmentTypeBookingRules(opts: {
  * them in the app.
  */
 async function givePatientAppLogin(opts: { accountId: string; patientId: string; email: string; password: string }) {
-  const { data, error } = await admin.auth.admin.createUser({ email: opts.email, password: opts.password, email_confirm: true })
+  const { data, error } = await admin.auth.admin.createUser({ email: opts.email, ...withPassword(opts.password), email_confirm: true })
   if (error) throw error
   assertOk(await admin.from('patients').update({ user_id: data.user!.id, email: opts.email }).eq('id', opts.patientId))
   assertOk(await admin.from('accounts').update({ patient_app_booking_enabled: true }).eq('id', opts.accountId))

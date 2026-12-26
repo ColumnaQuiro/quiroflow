@@ -336,6 +336,7 @@ describe('A reply held while the owner was talking to them, picked up again', ()
         eq: (c: string, v: unknown) => { state.filters.push(['eq', c, v]); return chain },
         in: (c: string, v: unknown) => { state.filters.push(['in', c, v]); return chain },
         is: (c: string, v: unknown) => { state.filters.push(['is', c, v]); return chain },
+        or: () => chain,
         gt: (c: string, v: unknown) => { state.filters.push(['gt', c, v]); return chain },
         lte: () => chain,
         order: () => chain,

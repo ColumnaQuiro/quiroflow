@@ -150,13 +150,16 @@ function start(e: PointerEvent) {
   // own lines are dark, and a mark that can't be told from the drawing under
   // it answers nothing.
   ctx.strokeStyle = '#dc2626'
+  // A tap that never moves is a legitimate answer -- "it hurts here" is one
+  // point, not a scribble -- so the dot is drawn as a circle. A zero-length
+  // line will not do: canvas drops those from the path, round cap or not, and
+  // whether a tap left a mark depended on how the browser painted.
+  ctx.fillStyle = ctx.strokeStyle
+  ctx.beginPath()
+  ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2)
+  ctx.fill()
   ctx.beginPath()
   ctx.moveTo(x, y)
-  // A tap that never moves is a legitimate answer -- "it hurts here" is one
-  // point, not a scribble -- and moveTo alone draws nothing. With a round
-  // cap, a zero-length line is the dot the finger meant.
-  ctx.lineTo(x, y)
-  ctx.stroke()
 }
 
 function move(e: PointerEvent) {

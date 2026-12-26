@@ -18,7 +18,7 @@ import { depositOfferNote, mentionsDeposit } from '~/utils/depositRelease'
 import { findTypeByName, movesWithAnyone, namedByThem, typeForMove } from '~/utils/receptionistTypes'
 import { cleanReply, clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason, handoverReasonSaysNothing, UNEXPLAINED_HANDOVER_REASON } from '~/utils/receptionistFollowThrough'
-import { claimEndOnClosedDay, contradictingTimes, fullClaimNote, nextFreeNote, nextFreeTimes, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
+import { bareOnlyClaim, claimCovered, claimEndOnClosedDay, contradictingTimes, fullClaimNote, nextFreeNote, nextFreeTimes, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { NO_TIME_SUITS_NOTE, REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, closesWithWriteToUs, noTimeSuits, reasonAsksForTimes, rejectedTimesNote, rejectedTimesOfferedAgain, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
@@ -26,6 +26,7 @@ import { callsTimeInvalid, declinedNote, declinesForDistanceOrMoney, impossibleT
 import { bookedWeeksNote, visitsInOtherWeeks, weekStartOf } from '~/utils/receptionistHabits'
 import { teamBackOnNote, withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 import { bookedPriceNote, misstatedBookedPrice, withBookedPrice, type BookedPriceCheck } from '~/utils/receptionistBookedPrice'
+import { ANNOUNCES_NO_TIMES_NOTE, CLOSED_DAY_NOTE, DENIED_FOR_THE_WEEK_NOTE, THEY_WILL_WRITE_NOTE, announcesNoTimes, closedDayAndNothingElse, deniesForTheWeek, noteToSelf, noteToSelfNote, offersToWrite, oneColleague, onlyTheirPractitioner, saysTheyWillWrite, teamGender, unansweredQuestion, unansweredQuestionNote, withRightWeek, withTeamGender, withoutClinicWord, withoutEmptyAnnouncement, withoutNotesToSelf, withoutOfferToWrite, withoutRepeats, wrongWeek, wrongWeekNote } from '~/utils/receptionistReplyChecks'
 
 // How the receptionist talks to the model, for all three of its callers --
 // lead drafts, patient drafts and "Try Alba" -- so they cannot drift apart.
@@ -62,16 +63,19 @@ export function receptionistModelName(): string {
 
 /**
  * The model a reply is tried on once more when the first came back with
- * nothing to send (runReceptionistModel): the default, when the receptionist
- * runs on the cheaper one. Null when it already runs on the default.
+ * nothing to send (runReceptionistModel): the same one, when the
+ * receptionist runs on the cheaper model. Null when it runs on the default,
+ * where a second try costs as much as fifteen of the other's.
  *
- * Haiku costs about $0.003 a reply and Sonnet about $0.05 (21-23 Nov 2026).
- * A reply with nothing to send was 2 in 57 on Haiku, each one a patient
- * passed to a person at night; one more try at Sonnet's price on those is
- * a tenth of a cent a reply, averaged.
+ * It was the default model, Sonnet, until 26 Dec 2026. The clinic's prompt is
+ * cached per model, so that one retry paid to write it all again: $0.17 to
+ * $0.27 each time, four times in five weeks, more than the whole day's
+ * replies beside it. The same model has the prompt in its cache, and a second
+ * try costs what a reply does.
  */
 export function receptionistFallbackModel(): string | null {
-  return receptionistModelName() === RECEPTIONIST_MODELS[0] ? null : RECEPTIONIST_MODELS[0]
+  const model = receptionistModelName()
+  return model === RECEPTIONIST_MODELS[0] ? null : model
 }
 
 const FIND_FREE_TIMES: Anthropic.Tool = {
@@ -427,14 +431,15 @@ function messageText(content: Anthropic.MessageParam['content']): string {
 export type ReceptionistRunOptions = Parameters<typeof runOnce>[1]
 
 /**
- * One reply (runOnce), tried once more on `fallbackModel` when it came back
+ * One reply (runOnce), tried once more on `fallbackModel` -- which may be the
+ * same model (receptionistFallbackModel) -- when it came back
  * with nothing to send. Only when the first try did nothing a second could
  * repeat: no visit booked or cancelled, nobody handed over.
  */
 export async function runReceptionistModel(client: Anthropic, opts: ReceptionistRunOptions): Promise<ReceptionistRun> {
   const first = await runOnce(client, opts)
   const fallback = opts.fallbackModel
-  if (!fallback || fallback === opts.model || !first.refused || first.handedOver || replyActed(first.toolUses)) return first
+  if (!fallback || !first.refused || first.handedOver || replyActed(first.toolUses)) return first
   try {
     const second = await runOnce(client, { ...opts, model: fallback })
     return {
@@ -712,6 +717,13 @@ async function runOnce(
   const lastUser = [...opts.messages].reverse().find((m) => m.role === 'user')
   const styleContext: StyleContext = { ...opts.style, lastInbound: lastUser ? lastInboundText(messageText(lastUser.content)) : undefined }
   let languageRewritten = false
+  // Their last message whole, for the checks on what they asked; whether the
+  // team is all men or all women; and what has already gone back once.
+  const theirLastWords = lastUser ? messageText(lastUser.content) : ''
+  const gender = teamGender(opts.teamNames ?? [], opts.style?.knowledge ?? '')
+  const slipsSent = new Set<string>()
+  let weekRewritten = false
+  let uncheckedLooked = false
   // The clinic's last message, to tell an offer of the same times again
   // (sameTimesAsLastOffer), and whether such a reply was sent back once.
   const lastAssistant = [...opts.messages].reverse().find((m) => m.role === 'assistant')
@@ -782,6 +794,14 @@ async function runOnce(
           checks.push('offer_lead_kept')
         }
       }
+      // The same sentence twice, once from each of the two turns.
+      if (text && !isNoReply(text)) {
+        const once = withoutRepeats(text)
+        if (once !== text) {
+          text = once
+          checks.push('repeat_dropped')
+        }
+      }
       // "Corrijo lo anterior" in front of times the diary was checked for
       // (withoutSelfCorrection): the sentence goes.
       if (text && offering) {
@@ -806,7 +826,9 @@ async function runOnce(
       // left out, or more times than the clinic allows, and the words are
       // written from the buttons instead of sent back to be written again.
       if (text && offering && !isNoReply(text) && !wordsMatchOffer(clockTimes(text), offeredSlots, { standing: opts.standingTimes, max: opts.maxTimesPerReply })) {
-        text = offerInWords(offer?.slots ?? offeredSlots, language)
+        // Its own sentences -- the answer to what they asked -- stay in front:
+        // the price somebody asked for went with the words (20 Dec 2026).
+        text = withoutRepeats(withOfferLead(text, offerInWords(offer?.slots ?? offeredSlots, language)))
         checks.push('offer_words_in_code')
       }
       // A price or a time in a reply that was to ask first.
@@ -909,7 +931,20 @@ async function runOnce(
       // else is what such a sentence is then about, so the prompt's
       // team-wide list does not count against it.
       const fullClaim = opts.freeTimes && text && !booked && !isNoReply(text) ? noFreeTimeClaim(text, opts.freeTimes.from, opts.teamNames) : null
-      const sources = lookedUpTimes.some((source) => source.scoped) ? lookedUpTimes : [...lookedUpTimes, ...(opts.freeTimes ? [opts.freeTimes] : [])]
+      const allSources = () => (lookedUpTimes.some((source) => source.scoped) ? lookedUpTimes : [...lookedUpTimes, ...(opts.freeTimes ? [opts.freeTimes] : [])])
+      // Days called full that nobody looked at: looked up now, so the claim
+      // is read against the diary and not against what the model supposes
+      // (the 29th and 30th refused without a look, 21 Dec 2026).
+      if (fullClaim && opts.findFreeTimes && !fullClaimRewritten && !uncheckedLooked && !claimCovered(fullClaim, allSources())) {
+        uncheckedLooked = true
+        const last = shiftDate(fullClaim.from, FREE_TIMES_MAX_DAYS - 1)
+        const found = await opts.findFreeTimes({ ...lastLookup, from_date: fullClaim.from, to_date: fullClaim.to < last ? fullClaim.to : last }).catch(() => null)
+        if (found && !found.isError && found.source) {
+          checks.push('unchecked_claim_looked_up')
+          lookedUpTimes.push(found.source)
+        }
+      }
+      const sources = allSources()
       const contradicted = fullClaim ? contradictingTimes(fullClaim, sources) : null
       if (fullClaim && contradicted) {
         if (fullClaimRewritten) {
@@ -936,6 +971,66 @@ async function runOnce(
         messages.push({ role: 'assistant', content: message.content })
         messages.push({ role: 'user', content: unsent(onlyClaimNote(onlyClaim, others)) })
         continue
+      }
+      // "Es el único hueco libre por ahora", with no dates to it, said after
+      // looking two weeks ahead -- and two more offered to somebody else 38
+      // minutes later (23 Dec 2026): the weeks after are looked at too.
+      if (opts.freeTimes && text && !booked && !onlyClaim && !fullClaimRewritten && !isNoReply(text) && opts.findFreeTimes) {
+        const bare = bareOnlyClaim(text, opts.freeTimes.from, shiftDate(opts.freeTimes.to, FREE_TIMES_MAX_DAYS), opts.teamNames)
+        if (bare) {
+          const from = shiftDate(opts.freeTimes.to, 1)
+          const found = await opts.findFreeTimes({ ...lastLookup, from_date: from, to_date: shiftDate(from, FREE_TIMES_MAX_DAYS - 1) }).catch(() => null)
+          const further = found && !found.isError && found.source ? [found.source] : []
+          const more = otherFreeTimes(bare, [...sources, ...further])
+          if (more) {
+            lookedUpTimes.push(...further)
+            fullClaimRewritten = true
+            checks.push('only_claim_rewritten')
+            messages.push({ role: 'assistant', content: message.content })
+            messages.push({ role: 'user', content: unsent(onlyClaimNote(bare, more)) })
+            continue
+          }
+        }
+      }
+      // A week named that the times offered are not in (wrongWeek): "antes de
+      // la semana que viene" is put right from the times; the rest goes back.
+      const misplaced = text && offering && opts.freeTimes && language === 'es' && !isNoReply(text) ? wrongWeek(text, offeredSlots, opts.freeTimes.from) : null
+      if (misplaced) {
+        const mended = withRightWeek(text, offeredSlots)
+        if (mended !== text) {
+          text = mended
+          checks.push('week_mended')
+        } else if (!weekRewritten) {
+          weekRewritten = true
+          checks.push('week_rewritten')
+          messages.push({ role: 'assistant', content: message.content })
+          messages.push({ role: 'user', content: unsent(wrongWeekNote(misplaced, offeredSlots)) })
+          continue
+        }
+      }
+      // What goes back once, whatever it is, and only while nothing has been
+      // done that a second round could do again (utils/receptionistReplyChecks.ts).
+      if (text && !booked && !isNoReply(text)) {
+        const slip = replySlip(text, { offering, asked: theirLastWords, lookedUp: lookedUpTimes.length > 0, canLook: Boolean(opts.findFreeTimes), questionsFirst: Boolean(opts.questionsFirst), handedOver: Boolean(handedOver || mustHandOver) }, slipsSent)
+        if (slip) {
+          slipsSent.add(slip.check)
+          checks.push(slip.check)
+          messages.push({ role: 'assistant', content: message.content })
+          messages.push({ role: 'user', content: unsent(slip.note) })
+          continue
+        }
+      }
+      // The second time, what can be cut out in code is.
+      if (text && !isNoReply(text)) {
+        const cut = [
+          (t: string) => (noteToSelf(t) ? withoutNotesToSelf(t) : t),
+          (t: string) => (!offering && announcesNoTimes(t) ? withoutEmptyAnnouncement(t, language) : t),
+          (t: string) => (saysTheyWillWrite([theirLastWords]) && offersToWrite(t) ? withoutOfferToWrite(t) ?? t : t),
+        ].reduce((t, mend) => mend(t), text)
+        if (cut !== text) {
+          text = cut
+          checks.push('slip_mended')
+        }
       }
       // "No tenemos huecos por la mañana hasta el domingo 20": the lead chose
       // the Sunday and was told the clinic is closed on Sundays (7 Dec 2026).
@@ -988,7 +1083,8 @@ async function runOnce(
         repeatRewritten = true
         checks.push('repeated_offer_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: unsent(REPEATED_OFFER_NOTE) })
+        // What the reply answered beside the times is not to be lost with them.
+        messages.push({ role: 'user', content: unsent(`${REPEATED_OFFER_NOTE} If your reply also answered something they asked (a price, the insurance, the address), keep that answer in the new one.`) })
         continue
       }
       // A time they turned down in their last message, offered again
@@ -1066,7 +1162,8 @@ async function runOnce(
         messages.push({ role: 'user', content: unsent(styleNote(needsWords)) })
         continue
       }
-      const reply = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleNow) : text
+      const styled = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleNow) : text
+      const reply = styled && !isNoReply(styled) ? houseWords(styled, { language, gender, teamNames: opts.teamNames ?? [], bookedWith: bookedDetails && !bookedDetails.moved && !bookedDetails.forSomeoneElse ? bookedDetails.practitionerName : null, theirWords: theirLastWords }) : styled
       const leak = reply ? briefingLeak(reply, opts.internalNotes) : null
       if (leak) {
         console.warn(`[receptionist] withheld a draft for ${opts.logLabel}: it ${leak}`)
@@ -1235,6 +1332,36 @@ async function runOnce(
     }
     messages.push({ role: 'user', content: results })
   }
+}
+
+/** What a reply gets wrong that it has not been sent back for yet, with the note it goes back with. */
+function replySlip(
+  text: string,
+  on: { offering: boolean; asked: string; lookedUp: boolean; canLook: boolean; questionsFirst: boolean; handedOver: boolean },
+  sent: ReadonlySet<string>,
+): { check: string; note: string } | null {
+  const slips: [string, () => string | null][] = [
+    ['note_to_self_rewritten', () => { const said = noteToSelf(text); return said && noteToSelfNote(said) }],
+    ['no_times_rewritten', () => (!on.offering && announcesNoTimes(text) ? ANNOUNCES_NO_TIMES_NOTE : null)],
+    ['week_denied_rewritten', () => (!on.offering && !on.lookedUp && on.canLook && deniesForTheWeek(text) ? DENIED_FOR_THE_WEEK_NOTE : null)],
+    ['closed_day_rewritten', () => (!on.offering && !on.handedOver && closedDayAndNothingElse(text, on.asked) ? CLOSED_DAY_NOTE : null)],
+    ['they_will_write_rewritten', () => (saysTheyWillWrite([on.asked]) && offersToWrite(text) ? THEY_WILL_WRITE_NOTE : null)],
+    ['question_unanswered_rewritten', () => { const what = on.questionsFirst || on.handedOver ? null : unansweredQuestion(on.asked, text); return what && unansweredQuestionNote(what) }],
+  ]
+  for (const [check, find] of slips) {
+    if (sent.has(check)) continue
+    const note = find()
+    if (note) return { check, note }
+  }
+  return null
+}
+
+/** The words every reply is put right in, once written: the clinic's, the team's and the visit's. */
+function houseWords(text: string, on: { language: SlotLanguage; gender: 'male' | 'female' | null; teamNames: string[]; bookedWith: string | null; theirWords: string }): string {
+  const named = onlyTheirPractitioner(text, on.bookedWith, on.teamNames, on.theirWords)
+  if (on.language !== 'es') return named
+  const only = on.teamNames.length === 1 ? (on.teamNames[0]!.trim().split(/\s+/)[0] ?? null) : null
+  return oneColleague(withTeamGender(withoutClinicWord(named), on.gender, only))
 }
 
 const HAND_OVER: Anthropic.Tool = {

@@ -28,7 +28,7 @@ const time = computed(() => new Date(props.message.created_at).toLocaleTimeStrin
 const by = computed(() => {
   const m = props.message
   if (m.sent_by_ai) return { cy: 'message-ai', text: t('Receptionist', 'Recepcionista') }
-  if (m.origin === 'business_app') return { cy: 'message-business-app', text: m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }
+  if (m.origin === 'business_app' || m.origin === 'auto_reply') return { cy: 'message-business-app', text: m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }
   if (m.sent_by_name) return { cy: 'message-family', text: t(`Sent by ${m.sent_by_name}`, `Enviado por ${m.sent_by_name}`) }
   return null
 })

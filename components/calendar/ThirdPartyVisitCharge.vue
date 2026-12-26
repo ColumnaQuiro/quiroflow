@@ -197,8 +197,6 @@ async function remove() {
   await load()
   emit('changed')
 }
-
-const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-2 py-1.5 text-sm text-ink-700 focus:border-brand focus:outline-none'
 </script>
 
 <template>
@@ -239,24 +237,24 @@ const field = 'mt-1 w-full rounded-ctl border border-line-control bg-surface px-
       <p class="text-[13px] font-normal text-ink-700">{{ t('Bill a third party', 'Facturar a un tercero') }}</p>
       <div>
         <label class="block text-xs font-normal text-ink-700" for="tp-visit-payer">{{ t('Who pays', 'Quién paga') }}</label>
-        <select id="tp-visit-payer" v-model="payer" data-cy="tp-visit-payer" :class="field">
+        <UiSelect id="tp-visit-payer" v-model="payer" data-cy="tp-visit-payer" class="mt-1 w-full">
           <optgroup v-if="covers.length" :label="t(`This patient's cover`, 'Coberturas del paciente')">
             <option v-for="c in covers" :key="c.id" :value="`cover:${c.id}`">{{ coverLabel(c) }}</option>
           </optgroup>
           <optgroup v-if="otherThirdParties.length" :label="covers.length ? t('Other third parties', 'Otros terceros') : t('Third parties', 'Terceros')">
             <option v-for="tp in otherThirdParties" :key="tp.id" :value="`tp:${tp.id}`">{{ tp.name }}</option>
           </optgroup>
-        </select>
+        </UiSelect>
       </div>
       <p v-for="w in warnings" :key="w" data-cy="tp-visit-warning" class="rounded-ctl bg-warning-bg px-2 py-1 text-[12.5px] font-normal text-warning-text">{{ w }}</p>
       <div class="flex flex-wrap gap-3">
         <div>
           <label class="block text-xs font-normal text-ink-700" for="tp-visit-tp-amount">{{ withCurrencySymbol(t('Third party pays (€)', 'Paga el tercero (€)')) }}</label>
-          <input id="tp-visit-tp-amount" v-model="tpAmount" data-cy="tp-visit-tp-amount" type="text" inputmode="decimal" :class="field" class="!w-28" />
+          <UiInput id="tp-visit-tp-amount" v-model="tpAmount" data-cy="tp-visit-tp-amount" type="text" inputmode="decimal" class="mt-1 w-28" />
         </div>
         <div>
           <label class="block text-xs font-normal text-ink-700" for="tp-visit-patient-amount">{{ withCurrencySymbol(t('Patient pays (€)', 'Paga el paciente (€)')) }}</label>
-          <input id="tp-visit-patient-amount" v-model="patientAmount" data-cy="tp-visit-patient-amount" type="text" inputmode="decimal" :class="field" class="!w-28" />
+          <UiInput id="tp-visit-patient-amount" v-model="patientAmount" data-cy="tp-visit-patient-amount" type="text" inputmode="decimal" class="mt-1 w-28" />
         </div>
       </div>
       <p class="text-[12px] text-ink-muted2">

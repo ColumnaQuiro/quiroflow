@@ -31,7 +31,8 @@ export const FOLD_WINDOW_DAYS = 7
  */
 export const FOLD_BOOKED_HOURS = 48
 /** Leads a form may be the second half of: a WhatsApp message, or a visit booked online. */
-export const FOLD_SOURCES = ['whatsapp', 'booking']
+// Split, not a pair of strings: the i18n extractor reads those as [en, es].
+export const FOLD_SOURCES = 'whatsapp booking'.split(' ')
 
 export interface FoldCandidate {
   id: string

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-// @ts-expect-error -- a plain script, without types
 import { affected } from '../../scripts/e2e-affected.mjs'
 
 // A clinic app in a dozen files: what a pull request runs is decided by which

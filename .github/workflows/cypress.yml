@@ -1,0 +1,53 @@
+name: Cypress, by hand
+
+# The browser specs run by Cypress itself. CI runs the same files with
+# Playwright (e2e.yml); this is for checking whether a failure there is the
+# app's or the runner's. Nothing requires it.
+#
+#   gh workflow run cypress.yml --ref <branch> -f specs='cypress/e2e/auth/**'
+on:
+  workflow_dispatch:
+    inputs:
+      specs:
+        description: Only these specs (a path or a glob, comma separated). Empty runs all of them on 14 machines.
+        default: ''
+
+concurrency:
+  group: cypress-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  app:
+    uses: ./.github/workflows/e2e-app.yml
+
+  cypress:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(inputs.specs && '[1]' || '[1,2,3,4,5,6,7,8,9,10,11,12,13,14]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/e2e-machine
+      - run: npx cypress install
+      # Cypress reads the root tsconfig.json, which extends .nuxt/tsconfig.json.
+      - run: npx nuxt prepare
+      - name: Run Cypress (shard ${{ matrix.shard }})
+        env:
+          SPECS: ${{ inputs.specs }}
+          SHARD: ${{ matrix.shard }}
+          TOTAL: ${{ strategy.job-total }}
+        run: |
+          export SPECS="${SPECS:-$(E2E_RUNNER=cypress node scripts/e2e-shard.mjs "$SHARD" "$TOTAL")}"
+          npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 'npx cypress run --spec "$SPECS"'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: cypress-screenshots-${{ matrix.shard }}
+          path: cypress/screenshots
+          if-no-files-found: ignore

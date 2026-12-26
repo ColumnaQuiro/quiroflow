@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config'
 // API tests: the server and the database, no browser.
 //
 // They need the built app on CYPRESS_baseUrl and a local Supabase, the same
-// two things a Cypress shard has, so CI runs them inside one
+// two things an e2e shard has, so CI runs them inside one
 // (scripts/e2e-shard-run.sh). They were Cypress specs that never opened a
 // page; tests/api/support/cy.ts says how they run here unchanged.
 export default defineConfig({

@@ -287,7 +287,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
               {{ KIND_LABEL[k] }} · {{ kindCount(k) }}
             </button>
           </template>
-          <input
+          <UiInput
             v-model="search"
             type="search"
             autocomplete="off"
@@ -295,29 +295,29 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
             data-1p-ignore
             data-lpignore="true"
             :placeholder="t('Number, name, NIF…', 'Número, nombre, NIF…')"
-            class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11 sm:ml-auto sm:w-56"
+            size="sm" class="w-full sm:ml-auto sm:w-56"
             data-cy="facturas-search"
           />
-          <select
+          <UiSelect
             v-if="hasAeat"
             v-model="aeat"
             data-cy="facturas-aeat-filter"
             :aria-label="t('AEAT status', 'Estado en la AEAT')"
-            class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-ink-500 focus:outline-none touch:h-11"
+            size="sm"
           >
             <option value="">{{ t('AEAT: all', 'AEAT: todas') }}</option>
             <option v-for="a in AEAT_FILTERS" :key="a" :value="a">{{ AEAT_LABEL[a] }} · {{ aeatCount(a) }}</option>
-          </select>
-          <select
+          </UiSelect>
+          <UiSelect
             v-if="methodCounts.length > 1 || method"
             v-model="method"
             data-cy="facturas-method-filter"
             :aria-label="t('Payment method', 'Forma de pago')"
-            class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-ink-500 focus:outline-none touch:h-11"
+            size="sm"
           >
             <option value="">{{ t('Payment method: all', 'Forma de pago: todas') }}</option>
             <option v-for="m in methodCounts" :key="m.method" :value="m.method">{{ labelFor(m.method) }} · {{ m.count }}</option>
-          </select>
+          </UiSelect>
         </div>
 
         <p v-if="!filtered.length" class="mt-4 text-[13px] text-ink-muted" data-cy="facturas-empty">{{ t('No facturas in this period.', 'No hay facturas en este periodo.') }}</p>

@@ -316,13 +316,13 @@ const meta = computed(() => {
         <div class="min-w-0">
           <NuxtLink to="/reports" class="-ml-1 inline-flex items-center gap-0.5 text-[12.5px] text-ink-muted2 hover:text-ink-600"><UiChevron dir="left" />{{ t('Reports', 'Informes') }}</NuxtLink>
           <div class="flex flex-wrap items-baseline gap-x-2.5">
-            <input
+            <UiInput
               v-if="editing"
               v-model="nameDraft"
               type="text"
               maxlength="120"
               data-cy="report-page-name"
-              class="-ml-1.5 h-8 min-w-[240px] rounded-ctl border border-line-control px-1.5 text-[18px] font-semibold text-ink-900 focus:border-brand focus:outline-none"
+              size="sm" class="-ml-1.5 min-w-[240px] !px-1.5 !text-[18px] !font-semibold"
               :aria-label="t('Page name', 'Nombre de la página')"
             />
             <h1 v-else class="truncate text-[18px] font-semibold tracking-tightTitle text-ink-900" data-cy="report-page-title">
@@ -371,11 +371,11 @@ const meta = computed(() => {
         <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6">
           <div class="flex flex-wrap items-center gap-2">
             <UiDateRangeSelect v-model="range" :presets="PERIODS.map((p) => p.preset)" />
-            <select v-model="compare" data-cy="report-page-compare" class="h-8 rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-500 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11" :aria-label="t('Compare with', 'Comparar con')">
+            <UiSelect v-model="compare" data-cy="report-page-compare" size="sm" :aria-label="t('Compare with', 'Comparar con')">
               <option value="previous_period">{{ t('Compare: previous period', 'Comparar: periodo anterior') }}</option>
               <option value="previous_year">{{ t('Compare: a year before', 'Comparar: un año antes') }}</option>
               <option value="none">{{ t('No comparison', 'Sin comparación') }}</option>
-            </select>
+            </UiSelect>
             <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" :locked-to="reportsPractitionerId" />
             <span class="flex-1" />
             <UiBtn variant="link" tone="muted" size="sm" data-cy="report-page-refresh" @click="refresh">

@@ -4,13 +4,15 @@
 definePageMeta({ layout: 'portal' })
 
 const t = useT()
-const { settings, zoneOf } = usePatientAppInfo()
+const { settings, zoneOf, reload: reloadInfo } = usePatientAppInfo()
+const { features } = usePatientAppExtras()
 const { patient } = usePortalPatient()
 const patientId = computed(() => patient.value?.id ?? '')
 
 const { upcoming, past, loading, loadError, reload, busyId, canChange, cancel, confirmAttendance, confirmingId, hasCertificate, openCertificate, certificateBusyId } = usePatientAppointments(
   () => patientId.value,
   () => settings.value,
+  reloadInfo,
 )
 
 // In the CLINIC's time zone, as the app shows them (PatientHome, visits):
@@ -65,7 +67,7 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
                 >
                   {{ busyId === appt.id ? t('Cancelling…', 'Cancelando…') : t('Cancel appointment', 'Cancelar cita') }}
                 </UiBtn>
-                <span v-if="settings.rescheduleEnabled" class="text-[12px] text-ink-faint">
+                <span v-if="settings.rescheduleEnabled && !changesAreUsedUp(settings)" class="text-[12px] text-ink-faint">
                   {{ t('To move it, use the app or call the clinic.', 'Para cambiarla, usa la app o llama a la clínica.') }}
                 </span>
               </template>
@@ -73,6 +75,7 @@ const timeOnly = (a: Visit) => fmt(a, { hour: '2-digit', minute: '2-digit' })
                 {{ t(`It's less than ${settings.changeNoticeHours} h away. To change it, contact the clinic.`, `Faltan menos de ${settings.changeNoticeHours} h. Para cambiarla, contacta con la clínica.`) }}
               </p>
             </div>
+            <PatientChangeLimit v-if="canChange(appt) && settings.rescheduleEnabled && changesAreUsedUp(settings)" class="mt-2 max-w-[360px]" :max="settings.maxChanges ?? 0" :when="formatWhen(appt)" :messages-to="features.messages ? '/portal/messages' : undefined" />
           </div>
         </li>
       </ul>

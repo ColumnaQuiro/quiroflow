@@ -21,7 +21,7 @@ const props = defineProps<{
   preferredLanguage?: string
   /** Under age or "do not contact": the history is not sent to them, by any channel. */
   contactBlocked?: boolean
-  /** May cancel their visits ahead in one go (patients_edit): Próximas' ⋯ › «Cancelar todas». */
+  /** May edit the patient (patients_edit): Próximas' ⋯ › «Cancelar todas», and «Permitir otro cambio». */
   canCancelAll?: boolean
 }>()
 // The page owns the dialog (CancelFutureAppointmentsModal), so the record's
@@ -267,6 +267,8 @@ const stats = computed(() => [
         </dd>
       </div>
     </dl>
+
+    <PatientsChangeAllowance :patient-id="patientId" :can-edit="canCancelAll" />
 
     <template v-for="group in [
       { key: 'upcoming', title: t('Upcoming', 'Próximas'), rows: upcoming },

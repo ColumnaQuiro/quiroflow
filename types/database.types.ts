@@ -2106,9 +2106,11 @@ export type Database = {
           patient_app_brand_color: string | null
           patient_app_brand_logo_path: string | null
           patient_app_brand_name: string | null
+          patient_app_cancel_counts_as_change: boolean
           patient_app_cancel_enabled: boolean
           patient_app_change_notice_hours: number
           patient_app_features: Json
+          patient_app_max_changes: number | null
           patient_app_review_after_visit: number
           patient_app_review_enabled: boolean
           patient_app_review_min_stars: number
@@ -2258,9 +2260,11 @@ export type Database = {
           patient_app_brand_color?: string | null
           patient_app_brand_logo_path?: string | null
           patient_app_brand_name?: string | null
+          patient_app_cancel_counts_as_change?: boolean
           patient_app_cancel_enabled?: boolean
           patient_app_change_notice_hours?: number
           patient_app_features?: Json
+          patient_app_max_changes?: number | null
           patient_app_review_after_visit?: number
           patient_app_review_enabled?: boolean
           patient_app_review_min_stars?: number
@@ -2411,9 +2415,11 @@ export type Database = {
           patient_app_brand_color?: string | null
           patient_app_brand_logo_path?: string | null
           patient_app_brand_name?: string | null
+          patient_app_cancel_counts_as_change?: boolean
           patient_app_cancel_enabled?: boolean
           patient_app_change_notice_hours?: number
           patient_app_features?: Json
+          patient_app_max_changes?: number | null
           patient_app_review_after_visit?: number
           patient_app_review_enabled?: boolean
           patient_app_review_min_stars?: number
@@ -8486,6 +8492,8 @@ export type Database = {
           email: string | null
           emergency_contact: string | null
           external_reference: string | null
+          extra_changes: number
+          extra_changes_at: string | null
           first_name: string
           first_visit_deferred_at: string | null
           gender: string | null
@@ -8553,6 +8561,8 @@ export type Database = {
           email?: string | null
           emergency_contact?: string | null
           external_reference?: string | null
+          extra_changes?: number
+          extra_changes_at?: string | null
           first_name: string
           first_visit_deferred_at?: string | null
           gender?: string | null
@@ -8620,6 +8630,8 @@ export type Database = {
           email?: string | null
           emergency_contact?: string | null
           external_reference?: string | null
+          extra_changes?: number
+          extra_changes_at?: string | null
           first_name?: string
           first_visit_deferred_at?: string | null
           gender?: string | null
@@ -12367,6 +12379,12 @@ export type Database = {
       }
     }
     Functions: {
+      allow_patient_change: { Args: { p_patient_id: string }; Returns: Json }
+      get_my_change_allowance: { Args: { p_patient_id?: string }; Returns: Json }
+      get_patient_change_allowance: {
+        Args: { p_patient_id: string }
+        Returns: Json
+      }
       oauth_authorization_for_consent: {
         Args: { p_authorization_id: string }
         Returns: {
@@ -12379,6 +12397,14 @@ export type Database = {
       deposit_due_at: {
         Args: { p_booked_at: string; p_hours: number; p_starts_at: string }
         Returns: string
+      }
+      patient_change_state: {
+        Args: { p_patient_id: string }
+        Returns: {
+          changed_today: boolean
+          max_changes: number
+          used: number
+        }[]
       }
       release_unpaid_appointment: {
         Args: { p_appointment_id: string }

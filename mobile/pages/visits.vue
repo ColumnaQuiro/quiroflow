@@ -29,7 +29,8 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
 const t = useT()
 const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
-const { settings } = usePatientAppInfo()
+const { settings, reload: reloadInfo } = usePatientAppInfo()
+const usedUp = computed(() => changesAreUsedUp(settings.value))
 // What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
 const { features } = usePatientAppExtras()
 const { patient, loading: identityLoading } = useIdentity()
@@ -38,6 +39,7 @@ const patientId = computed(() => patient.value?.id ?? '')
 const { upcoming, past: allPast, loading, loadError, reload, busyId, canChange, cancel, confirmAttendance, confirmingId, hasCertificate, openCertificate, certificateBusyId } = usePatientAppointments(
   () => patientId.value,
   () => settings.value,
+  reloadInfo,
 )
 const next = computed(() => upcoming.value[0] ?? null)
 const later = computed(() => upcoming.value.slice(1))
@@ -146,15 +148,16 @@ function timeOnly(a: When) {
           </div>
           <PatientCheckIn v-if="features.check_in" class="mt-3" :appt="next" />
           <PatientConfirmVisit class="mt-3" :appt="next" :busy="confirmingId === next.id" @confirm="confirmAttendance" />
-          <div v-if="canChange(next) && (settings.rescheduleEnabled || settings.cancelEnabled)" class="mt-3 flex gap-2">
-            <button v-if="settings.rescheduleEnabled" type="button" class="h-11 flex-1 rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-700 disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-reschedule" @click="goReschedule(next.id)">
+          <PatientChangeLimit v-if="canChange(next) && settings.rescheduleEnabled && usedUp" class="mt-3" :max="settings.maxChanges ?? 0" :when="formatWhen(next)" :messages-to="features.messages ? '/messages' : undefined" />
+          <div v-if="canChange(next) && ((settings.rescheduleEnabled && !usedUp) || settings.cancelEnabled)" class="mt-3 flex gap-2">
+            <button v-if="settings.rescheduleEnabled && !usedUp" type="button" class="h-11 flex-1 rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-700 disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-reschedule" @click="goReschedule(next.id)">
               {{ t('Reschedule', 'Cambiar') }}
             </button>
             <button v-if="settings.cancelEnabled" type="button" class="h-11 flex-1 rounded-ctl border border-danger-border text-[13.5px] font-normal text-danger-text disabled:opacity-60" :disabled="busyId === next.id" data-cy="patient-plan-cancel" @click="cancel(next, formatWhen(next))">
               {{ busyId === next.id ? t('Cancelling…', 'Cancelando…') : t('Cancel', 'Cancelar') }}
             </button>
           </div>
-          <p v-else-if="next.status === 'booked'" class="mt-3 text-[12.5px] text-ink-muted">
+          <p v-else-if="next.status === 'booked' && !(canChange(next) && settings.rescheduleEnabled)" class="mt-3 text-[12.5px] text-ink-muted">
             {{ t('To change or cancel this visit, message or call the clinic.', 'Para cambiar o cancelar esta cita, escribe o llama a la clínica.') }}
           </p>
           <PatientVisitPay class="mt-3" :pay="visitPayment(next.id)" :card="payCard" :busy="payingVisitId === next.id" upcoming @pay="payVisit(next.id)" />
@@ -229,8 +232,8 @@ function timeOnly(a: When) {
               <span class="min-w-0 flex-1 text-[13.5px] text-ink-700">{{ timeOnly(appt) }} &middot; {{ appt.appointment_types?.name ?? t('Appointment', 'Cita') }}</span>
             </div>
             <PatientConfirmVisit class="mt-2" :appt="appt" :busy="confirmingId === appt.id" @confirm="confirmAttendance" />
-            <div v-if="canChange(appt) && (settings.rescheduleEnabled || settings.cancelEnabled)" class="mt-1.5 flex items-center gap-4">
-              <button v-if="settings.rescheduleEnabled" type="button" class="min-h-9 text-[12.5px] font-normal text-brand-text" :disabled="busyId === appt.id" @click="goReschedule(appt.id)">{{ t('Reschedule', 'Cambiar') }}</button>
+            <div v-if="canChange(appt) && ((settings.rescheduleEnabled && !usedUp) || settings.cancelEnabled)" class="mt-1.5 flex items-center gap-4">
+              <button v-if="settings.rescheduleEnabled && !usedUp" type="button" class="min-h-9 text-[12.5px] font-normal text-brand-text" :disabled="busyId === appt.id" @click="goReschedule(appt.id)">{{ t('Reschedule', 'Cambiar') }}</button>
               <button v-if="settings.cancelEnabled" type="button" class="min-h-9 text-[12.5px] font-normal text-danger-text" :disabled="busyId === appt.id" @click="cancel(appt, formatWhen(appt))">
                 {{ busyId === appt.id ? t('Cancelling…', 'Cancelando…') : t('Cancel', 'Cancelar') }}
               </button>

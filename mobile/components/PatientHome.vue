@@ -208,7 +208,7 @@ onBeforeUnmount(() => { homeReady.value = false })
           <PatientNextVisitActions class="mt-3" :appointment-id="next.id" :clinic-id="next.clinic_id" />
           <div class="mt-1 flex flex-wrap gap-x-5">
             <!-- Changing it only where the clinic lets patients, and far enough off -->
-            <NuxtLink v-if="settings.rescheduleEnabled && canChange(next)" :to="`/book?reschedule=${next.id}`" class="inline-flex min-h-11 items-center gap-1 text-[14px] font-normal text-ink-900" data-cy="patient-home-reschedule">
+            <NuxtLink v-if="settings.rescheduleEnabled && canChange(next) && !changesAreUsedUp(settings)" :to="`/book?reschedule=${next.id}`" class="inline-flex min-h-11 items-center gap-1 text-[14px] font-normal text-ink-900" data-cy="patient-home-reschedule">
               {{ t('Change this visit', 'Cambiar esta cita') }} <AppChevron :size="12" />
             </NuxtLink>
             <NuxtLink to="/visits" class="inline-flex min-h-11 items-center gap-1 text-[14px] font-normal text-ink-900">

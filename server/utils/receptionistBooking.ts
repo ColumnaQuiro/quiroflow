@@ -21,7 +21,7 @@ import { asksWhyCancelledStage, deferFirstVisit, findLastCancelledVisit, isFirst
 import { leadPhoneAsContactNumber, phoneMatches, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { inverseRelation, type FamilyRelation } from '~/utils/familyRelations'
 import { MAX_SLOTS_TO_TAP, SLOT_HOLD_MINUTES, agreedDayOutsideWindow, agreedDueAt, cleanSlots, changeNoticeNote, changeNoticeStaffNote, isNoticeWorthStating, noticeHours, priorChangeNotices, LATE_NOTICE_WINDOW_DAYS, type LateChangeRow, type OfferedSlot } from '~/utils/receptionistConversion'
-import { BROUGHT_RELATIONS, MINOR_AGE, REPEAT_CHANGE_LIMIT, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, movesWithAnyone, newPatientDetails, pastVisitMoveRefusal, typePrice, visitHasStarted } from '~/utils/receptionistTypes'
+import { BROUGHT_RELATIONS, MINOR_AGE, changeLimits, type ChangeLimits, repeatChangeRefusal, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, accentBlindPrefix, findTypeByExactName, findTypeByName, matchChild, matchReferrer, movesWithAnyone, newPatientDetails, pastVisitMoveRefusal, typePrice, visitHasStarted } from '~/utils/receptionistTypes'
 import { offeredTypeAt } from '~/utils/receptionistFollowThrough'
 import { offeredAtClinic } from '~/utils/typeClinics'
 import { atAnotherTeamsClinic, clinicForCall, configAtClinic, typeForItsClinic, visitElsewhereRefusal } from '~/server/utils/receptionistClinics'
@@ -312,10 +312,12 @@ export interface BookingContext {
   booked: { appointments: BookedAppointment[]; types: OfferedType[] }
   /**
    * Times their own visit was changed without them coming
-   * (loadRepeatChanges). From REPEAT_CHANGE_LIMIT on, book_appointment
-   * refuses a visit of their own, moved or new: it is a person's.
+   * (loadRepeatChanges). From changeLimits on, book_appointment refuses a
+   * visit of their own, moved or new: it is a person's.
    */
   changesWithoutComing?: number
+  /** From how many, for a move and for a new visit. The receptionist's own when not given. */
+  changeLimits?: ChangeLimits
   /**
    * One of those changes was today already, so another today is not a new
    * one (changes are counted by day). Kept current within the reply: a
@@ -443,6 +445,11 @@ export function untreatedConditionRefusal(condition: string): string {
   return `Not booked: they asked about ${condition}, which is not on the clinic's own list of what it treats, and the clinic's rule is that the chiropractor answers that first. Do not say whether the clinic treats it, do not describe what they told you as something else, and do not offer times. Call hand_over_to_colleague saying they ask whether ${condition} can be treated, and tell them the chiropractor will write to them.`
 }
 
+/** Whether the next change of their own visit -- a move, or a new visit -- is a person's (changeLimits). */
+function pastChangeLimit(ctx: BookingContext, what: keyof ChangeLimits): boolean {
+  return (ctx.changesWithoutComing ?? 0) >= (ctx.changeLimits ?? changeLimits(null))[what]
+}
+
 export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<BookingResult> {
   const used = new Set<string>()
   return async (input) => {
@@ -541,7 +548,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     // Changed twice already without coming: the next one is a person's, said
     // here too in case the prompt's own section was not followed. Their own
     // visits only -- a child's or a relative's is not theirs to answer for.
-    if (whom === 'self' && (ctx.changesWithoutComing ?? 0) >= REPEAT_CHANGE_LIMIT) {
+    if (whom === 'self' && pastChangeLimit(ctx, typeof value.move_visit_on === 'string' && value.move_visit_on.trim() ? 'move' : 'book')) {
       return { content: repeatChangeRefusal(ctx.changesWithoutComing!), isError: true }
     }
 
@@ -1529,7 +1536,7 @@ export function cancelTool(ctx: BookingContext): (input: unknown) => Promise<Too
     // the count again in this same reply.
     ctx.changesWithoutComing = countWithChangeToday(ctx.changesWithoutComing ?? 0, ctx.changedToday === true)
     ctx.changedToday = true
-    const atLimit = ctx.changesWithoutComing >= REPEAT_CHANGE_LIMIT
+    const atLimit = pastChangeLimit(ctx, 'book')
     const format = (locale: string) => new Date(visit.startsAt).toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: ctx.timeZone })
     console.info(`[receptionist] cancelled appointment ${visit.id} (account ${ctx.accountId})`)
     if (reason === 'later' && firstVisit) await deferFirstVisit(writer, ctx.accountId, patientId)
@@ -1726,7 +1733,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
     }
     // Their own visit, changed too often without them coming: no times to
     // tap, since book_appointment would refuse whichever they chose.
-    if (!forOther && (ctx.changesWithoutComing ?? 0) >= REPEAT_CHANGE_LIMIT) {
+    if (!forOther && pastChangeLimit(ctx, moveOn ? 'move' : 'book')) {
       // Only for a day that can be booked. Asked for the 26th or 27th, both
       // closed, a patient was told her visit had been changed twice and her
       // place could not be guaranteed, and answered that "la IA se ha

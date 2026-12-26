@@ -90,7 +90,7 @@ function when(v: Visit) {
 // The same rule the Visits tab applies (usePatientAppointments.canChange):
 // the RPC refuses a move inside the clinic's notice window anyway.
 function canMove(v: Visit) {
-  return !!props.rescheduleTo && settings.value.rescheduleEnabled && new Date(v.starts_at).getTime() >= Date.now() + settings.value.changeNoticeHours * 3600_000
+  return !!props.rescheduleTo && settings.value.rescheduleEnabled && !changesAreUsedUp(settings.value) && new Date(v.starts_at).getTime() >= Date.now() + settings.value.changeNoticeHours * 3600_000
 }
 function changeTime(v: Visit) {
   if (canMove(v)) return navigateTo(props.rescheduleTo!(v.id))

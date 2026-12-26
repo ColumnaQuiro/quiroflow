@@ -5,7 +5,7 @@ import { CONFIDENTIALITY_SECTION, promptSafeName } from './receptionistGuard'
 import { escalationSection } from './receptionistBaseRules'
 import type { PromptClinic, SeparateWork } from './receptionistClinic'
 import { earlierVisitPromptSection } from './earlierVisitOffer'
-import { audienceSection, CONFIRM_BEFORE_BOOKING, familySection, phoneSharersSection, type PhoneSharer, laterPricesSection, minorsSection, offeredTypesSection, promptAmount, rescheduleSection, repeatChangeSection, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptRelative, type PromptType, type ReceptionistAudience } from './receptionistTypes'
+import { audienceSection, type ChangeLimits, CONFIRM_BEFORE_BOOKING, familySection, phoneSharersSection, type PhoneSharer, laterPricesSection, minorsSection, offeredTypesSection, promptAmount, rescheduleSection, repeatChangeSection, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptRelative, type PromptType, type ReceptionistAudience } from './receptionistTypes'
 import { receptionistBookingSection, receptionistClockSection, type ReceptionistAvailability } from './receptionistSlots'
 import { WAITLIST_SECTION } from './receptionistHistory'
 import { usualPartOfDaySection } from './receptionistHabits'
@@ -332,6 +332,8 @@ export function buildPatientReplyPrompt(
     bookedVisits?: BookedVisit[]
     /** Times their visit was changed without them coming (loadRepeatChanges). */
     changesWithoutComing?: number
+    /** From how many on the next is a person's (changeLimits). */
+    changeLimits?: ChangeLimits
     /** Sent without a person reading it first; see buildSystemPrompt's sendsItself. */
     sendsItself?: boolean
     /** Booking for a child of the person writing (minorsSection); absent, nothing is said about it. */
@@ -428,7 +430,7 @@ export function buildPatientReplyPrompt(
     // Listed under "What you already know", so not again here.
     rescheduleSection(booked, opts.calendar.timeZone || DEFAULT_CLINIC_TIMEZONE, { listVisits: false, canBook: opts.canBook }),
     opts.usualPartOfDay ? usualPartOfDaySection(opts.usualPartOfDay) : '',
-    repeatChangeSection(opts.changesWithoutComing ?? 0, { canBook: opts.canBook, sendsItself: opts.sendsItself }),
+    repeatChangeSection(opts.changesWithoutComing ?? 0, { canBook: opts.canBook, sendsItself: opts.sendsItself, limit: opts.bookedVisits?.length ? opts.changeLimits?.move : opts.changeLimits?.book }),
     earlierVisitPromptSection(opts.earlierVisit, opts.calendar.timeZone || DEFAULT_CLINIC_TIMEZONE, { canBook: opts.canBook, canStop: opts.canStopEarlier }),
     hasTimes
       ? receptionistBookingSection({ availability, slotsPerReply: config.slotsPerReply, bookingWindowDays: config.bookingWindowDays, searchTool: opts.searchTool && Boolean(availability), withWhom: opts.calendar.withWhom })

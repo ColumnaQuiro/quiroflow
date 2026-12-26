@@ -102,7 +102,7 @@ function goBackFromBook() {
 }
 const rescheduleTarget = ref<RescheduleTarget | null>(null)
 
-const phase = ref<'loading' | 'not_available' | 'select' | 'datetime' | 'confirm' | 'success'>('loading')
+const phase = ref<'loading' | 'not_available' | 'change_limit' | 'select' | 'datetime' | 'confirm' | 'success'>('loading')
 
 const info = ref<BookingInfo | null>(null)
 const clinicId = ref('')
@@ -242,6 +242,7 @@ onMounted(async () => {
     return
   }
   info.value = parsed
+  if (await patientChangesUsedUp(supabase, forPatient(), !!rescheduleId.value)) return void (phase.value = 'change_limit')
   await Promise.all([loadLocationHours(parsed), loadDayHours(parsed), loadTypeWindows(parsed), loadTypeClinics(parsed), loadMinNotice(parsed), loadOpenRoom(parsed)])
 
   if (rescheduleId.value) {
@@ -532,10 +533,7 @@ async function submitBooking() {
     <div class="mx-auto flex w-full min-h-0 max-w-[44rem] flex-1 flex-col p-4">
 
     <AppSkeletonList v-if="phase === 'loading'" :rows="4" class="flex-1" />
-    <div v-else-if="phase === 'not_available'" class="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">
-      <template v-if="rescheduleId">{{ t("This appointment can't be moved from the app — please contact the clinic.", 'Esta cita no se puede cambiar desde la app: contacta con la clínica.') }}</template>
-      <template v-else>{{ t("Online booking isn't available for your clinic right now — please contact them directly.", 'Ahora mismo tu clínica no tiene disponible la reserva online: contacta directamente con ella.') }}</template>
-    </div>
+    <BookingUnavailable v-else-if="phase === 'not_available' || phase === 'change_limit'" :rescheduling="!!rescheduleId" :change-limit="phase === 'change_limit'" :can-write="features.messages" />
 
     <div v-else-if="phase === 'select'" class="space-y-4">
       <fieldset v-if="family.hasFamily.value && features.family" data-cy="book-for-whom">

@@ -16,7 +16,6 @@ const lastDate = computed(() => {
   d.setDate(d.getDate() + (props.weekCount - 1) * 7)
   return d
 })
-const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-700'
 </script>
 
 <template>
@@ -26,8 +25,8 @@ const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface 
     <template v-else>{{ t(', and it is full. Open it on the calendar to add somebody to its waitlist.', ', y está completa. Ábrela en el calendario para apuntar a alguien en su lista de espera.') }}</template>
   </div>
   <div v-else class="mt-2 grid grid-cols-2 gap-2">
-    <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Places', 'Plazas') }}<input v-model.number="places" type="number" min="1" max="200" required :class="field" data-cy="create-places" /></label>
-    <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Weeks (same day and time)', 'Semanas (mismo día y hora)') }}<input v-model.number="weeks" type="number" min="1" max="52" required :class="field" data-cy="create-weeks" /></label>
+    <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Places', 'Plazas') }}<UiInput v-model.number="places" type="number" min="1" max="200" required data-cy="create-places" /></label>
+    <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Weeks (same day and time)', 'Semanas (mismo día y hora)') }}<UiInput v-model.number="weeks" type="number" min="1" max="52" required data-cy="create-weeks" /></label>
     <p v-if="weekCount > 1 && !Number.isNaN(lastDate.getTime())" class="col-span-2 text-[12.5px] text-ink-muted">
       {{ t(`${weekCount} sessions, every week until ${formatShortDate(lastDate)}.`, `${weekCount} sesiones, cada semana hasta el ${formatShortDate(lastDate)}.`) }}
     </p>

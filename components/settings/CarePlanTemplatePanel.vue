@@ -201,7 +201,7 @@ const h3 = 'flex flex-1 items-center gap-1 text-[15px] font-medium text-ink-900'
         <UiInput v-model.number="p.visits_per_period" type="number" min="1" max="7" :aria-label="t(`Visits per period, phase ${i + 1}`, `Visitas por periodo, fase ${i + 1}`)" class="min-w-0 w-[52px] text-center tabular-nums !px-2" data-cy="template-phase-visits" @change="save" />
         <span class="text-ink-500">{{ t('every', 'cada') }}</span>
         <UiInput v-model.number="p.frequency_value" type="number" min="1" max="52" :aria-label="t(`Every how many, phase ${i + 1}`, `Cada cuántas, fase ${i + 1}`)" class="min-w-0 w-[52px] text-center tabular-nums !px-2" data-cy="template-phase-every" @change="save" />
-        <UiSelect v-model="p.frequency_unit" :aria-label="t(`Unit, phase ${i + 1}`, `Unidad, fase ${i + 1}`)" class="min-w-0 w-[104px] !px-2" data-cy="template-phase-unit" @change="save">
+        <UiSelect v-model="p.frequency_unit" :aria-label="t(`Unit, phase ${i + 1}`, `Unidad, fase ${i + 1}`)" class="min-w-0 w-[104px] !pl-2" data-cy="template-phase-unit" @change="save">
           <option value="week">{{ p.frequency_value === 1 ? t('week', 'semana') : t('weeks', 'semanas') }}</option>
           <option value="month">{{ p.frequency_value === 1 ? t('month', 'mes') : t('months', 'meses') }}</option>
         </UiSelect>

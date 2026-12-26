@@ -139,7 +139,7 @@ function confirmMove() {
       </UiField>
 
       <UiField v-slot="{ id }" :label="t('Note (optional)', 'Nota (opcional)')">
-        <textarea :id="id" v-model="note" rows="2" :placeholder="t('Anything worth remembering about the change…', 'Algo que convenga recordar del cambio…')" :class="[UI_CONTROL_CLASS, '!h-auto py-2']" />
+        <UiTextarea :id="id" v-model="note" rows="2" :placeholder="t('Anything worth remembering about the change…', 'Algo que convenga recordar del cambio…')" />
       </UiField>
 
       <div class="flex flex-col gap-2">

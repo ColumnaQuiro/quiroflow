@@ -40,35 +40,35 @@ const t = useT()
   <div class="flex flex-col gap-2 text-[12.5px] font-normal text-ink-600">
     <label class="flex items-center gap-2">
       {{ t('Bono', 'Bono') }}
-      <select v-model="id" data-cy="checkout-sell-select" :disabled="disabled" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+      <UiSelect v-model="id" data-cy="checkout-sell-select" :disabled="disabled" class="min-w-0 flex-1">
         <option value="" disabled>{{ templates.length ? t('Choose a bono…', 'Elige un bono…') : t('No bonos set up', 'No hay bonos configurados') }}</option>
         <option v-for="b in templates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatMoney(b.price_cents) }})</option>
-      </select>
+      </UiSelect>
     </label>
     <label v-if="template && options.length" class="flex items-center gap-2">
       {{ t('How it is paid', 'Forma de pago') }}
-      <select v-model.number="installments" data-cy="checkout-sell-installments" :disabled="disabled" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+      <UiSelect v-model.number="installments" data-cy="checkout-sell-installments" :disabled="disabled" class="min-w-0 flex-1">
         <option :value="1">{{ t(`At once · ${formatMoney(template.price_cents)}`, `En un pago · ${formatMoney(template.price_cents)}`) }}</option>
         <option v-for="o in options" :key="o.installments" :value="o.installments">
           {{ installmentOptionLabel(o, formatMoney, t) }}
         </option>
-      </select>
+      </UiSelect>
     </label>
     <div v-if="template" class="flex flex-wrap items-center gap-2">
       <label v-if="installments === 1 && discounting" class="flex items-center gap-2">
         {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}
-        <input v-model="price" data-cy="checkout-sell-price" type="number" min="0" :max="template.price_cents / 100" step="0.01" inputmode="decimal" :disabled="disabled" class="h-9 touch:h-11 w-24 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+        <UiInput v-model="price" data-cy="checkout-sell-price" type="number" min="0" :max="template.price_cents / 100" step="0.01" inputmode="decimal" :disabled="disabled" class="w-24" />
       </label>
       <label class="flex items-center gap-2">
         {{ withCurrencySymbol(t('Paid now (€)', 'Pagado ahora (€)')) }}
-        <input v-model="amount" data-cy="checkout-sell-amount" type="number" min="0" step="0.01" inputmode="decimal" :disabled="disabled" class="h-9 touch:h-11 w-24 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none" />
+        <UiInput v-model="amount" data-cy="checkout-sell-amount" type="number" min="0" step="0.01" inputmode="decimal" :disabled="disabled" class="w-24" />
       </label>
       <label v-if="amountCents > 0" class="flex min-w-[12rem] flex-1 items-center gap-2">
         {{ t('Method', 'Método') }}
-        <select v-model="method" data-cy="checkout-sell-method" :disabled="disabled" class="h-9 touch:h-11 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700 focus:border-brand focus:outline-none">
+        <UiSelect v-model="method" data-cy="checkout-sell-method" :disabled="disabled" class="min-w-0 flex-1">
           <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
           <option v-if="spendableCreditCents > 0" value="credit">{{ t('Credit on account', 'Crédito en cuenta') }} ({{ formatMoney(spendableCreditCents) }} {{ t('available', 'disponible') }})</option>
-        </select>
+        </UiSelect>
       </label>
     </div>
     <UiBtn v-if="template && installments === 1" variant="link" size="sm" :disabled="disabled" class="self-start" data-cy="checkout-sell-discount-toggle" @click="discounting = !discounting">

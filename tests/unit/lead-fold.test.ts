@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { FOLD_WINDOW_DAYS, whatsAppLeadToFoldInto, type FoldCandidate } from '../../utils/leadFold'
+import { FOLD_BOOKED_HOURS, FOLD_WINDOW_DAYS, hasBooked, whatsAppLeadToFoldInto, type FoldCandidate } from '../../utils/leadFold'
 
 // An ad form that ends in WhatsApp: the message arrives first and becomes a
 // lead, the form arrives minutes later. On 21-23 Nov 2026 the form became a
@@ -36,14 +36,28 @@ describe('Filing an ad form onto the WhatsApp lead it came from', () => {
     expect(whatsAppLeadToFoldInto([whatsapp()], undefined, now)).toBeNull()
   })
 
-  it('only joins a lead a WhatsApp message started, not another form', () => {
+  it('only joins a lead a WhatsApp message or an online booking started, not another form', () => {
     expect(whatsAppLeadToFoldInto([whatsapp({ external_source: 'facebook' })], '34600111222', now)).toBeNull()
+    expect(whatsAppLeadToFoldInto([whatsapp({ external_source: 'booking' })], '34600111222', now)?.id).toBe('wa')
   })
 
-  it('leaves an enquiry that is over alone: converted, a patient, or lost', () => {
-    expect(whatsAppLeadToFoldInto([whatsapp({ stage: 'converted' })], '34600111222', now)).toBeNull()
-    expect(whatsAppLeadToFoldInto([whatsapp({ patient_id: 'p1' })], '34600111222', now)).toBeNull()
+  it('joins one that booked before its form arrived, for two days', () => {
+    // Booked by the receptionist twenty minutes after writing; the form came
+    // 42 minutes after the message and became a second lead (21 Dec 2026).
+    expect(whatsAppLeadToFoldInto([whatsapp({ patient_id: 'p1', stage: 'booked' })], '34600111222', now)?.id).toBe('wa')
+    const before = minutesAgo(FOLD_BOOKED_HOURS * 60 + 1)
+    expect(whatsAppLeadToFoldInto([whatsapp({ patient_id: 'p1', created_at: before })], '34600111222', now)).toBeNull()
+    expect(whatsAppLeadToFoldInto([whatsapp({ stage: 'converted', created_at: before })], '34600111222', now)).toBeNull()
+  })
+
+  it('leaves a lost enquiry alone', () => {
     expect(whatsAppLeadToFoldInto([whatsapp({ stage: 'lost' })], '34600111222', now)).toBeNull()
+  })
+
+  it('knows who already has a visit', () => {
+    expect(hasBooked(whatsapp())).toBe(false)
+    expect(hasBooked(whatsapp({ patient_id: 'p1' }))).toBe(true)
+    expect(hasBooked(whatsapp({ external_source: 'booking' }))).toBe(true)
   })
 
   it('leaves a conversation older than the window alone', () => {

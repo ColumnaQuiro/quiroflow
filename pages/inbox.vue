@@ -2488,7 +2488,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
                 <!-- Written in the channel's own app -- the WhatsApp Business
                 app the number is shared with, or Instagram: not from here,
                 so nobody looks for who on the team sent it. -->
-                <p v-else-if="m.origin === 'business_app'" class="mb-0.5 text-[11.5px] opacity-75" data-cy="thread-message-business-app">{{ m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }}</p>
+                <p v-else-if="m.origin === 'business_app' || m.origin === 'auto_reply'" class="mb-0.5 text-[11.5px] opacity-75" data-cy="thread-message-business-app">{{ m.channel === 'instagram' ? t('From Instagram', 'Desde Instagram') : t('From the phone', 'Desde el móvil') }}</p>
               </template>
               <InboxMessageBody
                 :side="m.direction === 'outbound' ? 'right' : 'left'"

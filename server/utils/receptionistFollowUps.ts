@@ -6,6 +6,7 @@ import { isWithin24hWindow } from '~/server/utils/whatsappSend'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { offersTimes } from '~/utils/receptionistFollowThrough'
 import { NUDGE_EVERY_DAYS, agreedText, followUpDecision, followUpLanguage, followUpTaskReason, nudgeDueAt, nudgeText, type FollowUpKind } from '~/utils/receptionistConversion'
+import { AWAY_ORIGIN } from '~/utils/receptionistAwayMessage'
 import { isAiPaused } from '~/server/utils/receptionistPause'
 
 // The receptionist writing first.
@@ -154,15 +155,23 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
   // The conversation since it was scheduled, newest first.
   const scope = (query: any) => (leadId ? query.eq('lead_id', leadId) : query.eq('patient_id', patientId))
   const { data: wa } = await scope(
-    supabase.from('whatsapp_messages').select('direction, sent_by_ai, template_name, rule_id, automation_action_id, created_at').eq('account_id', row.account_id).gt('created_at', row.created_at).order('created_at', { ascending: false }).limit(40),
+    supabase.from('whatsapp_messages').select('direction, sent_by_ai, template_name, rule_id, automation_action_id, origin, created_at').eq('account_id', row.account_id).gt('created_at', row.created_at).order('created_at', { ascending: false }).limit(40),
   )
-  const since = ((wa ?? []) as { direction: string; sent_by_ai: boolean | null; template_name: string | null; rule_id: string | null; automation_action_id: string | null; created_at: string }[]).map((m) => ({
+  const since = ((wa ?? []) as { direction: string; sent_by_ai: boolean | null; template_name: string | null; rule_id: string | null; automation_action_id: string | null; origin: string | null; created_at: string }[]).map((m) => ({
     inbound: m.direction === 'inbound',
-    person: m.direction === 'outbound' && m.sent_by_ai !== true && !m.template_name && !m.rule_id && !m.automation_action_id,
+    person: m.direction === 'outbound' && m.sent_by_ai !== true && !m.template_name && !m.rule_id && !m.automation_action_id && m.origin !== AWAY_ORIGIN,
   }))
   if (!leadId && patientId) {
     const { data: app } = await supabase.from('patient_app_messages').select('direction, sent_by_ai').eq('account_id', row.account_id).eq('patient_id', patientId).gt('created_at', row.created_at).limit(40)
     for (const m of (app ?? []) as { direction: string; sent_by_ai: boolean | null }[]) since.push({ inbound: m.direction === 'inbound', person: m.direction === 'outbound' && m.sent_by_ai !== true })
+  }
+
+  // Times offered to somebody who has a visit ahead all the same: asked
+  // whether they saw them, a patient was not told she was already booked for
+  // the 5th (24 Dec 2026). The visit stands, so the question is let go.
+  if (row.kind === 'nudge' && patientId) {
+    const { data: ahead } = await supabase.from('appointments').select('id').eq('account_id', row.account_id).eq('patient_id', patientId).eq('status', 'booked').is('deleted_at', null).gt('starts_at', now.toISOString()).limit(1)
+    if ((ahead ?? []).length) return drop()
   }
 
   let visitChangedSince = false

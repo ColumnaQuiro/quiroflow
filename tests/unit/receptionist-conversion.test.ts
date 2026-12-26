@@ -238,9 +238,11 @@ describe('the rules that go with them', () => {
     expect(rules).not.toContain('near the date they had. Do not ask')
   })
 
-  it('agrees a day to write on instead of "cuando quieras"', () => {
-    expect(rules).toContain('never close with "cuando quieras", "sin prisa", "aquí estoy" or "quedo atenta"')
-    expect(rules).toContain('call write_back_on')
+  // Until 26 Dec 2026 it proposed a day to write to everyone who said "ya te
+  // aviso". The owner asked for the opposite for those who say they will write.
+  it('takes at their word somebody who says they will write', () => {
+    expect(rules).toContain('Never offer to write to them yourself')
+    expect(rules).toContain('write_back_on is only for somebody who asks YOU to write, or who gives the day they are back or free')
   })
 
   it('books a tapped time without asking again', () => {

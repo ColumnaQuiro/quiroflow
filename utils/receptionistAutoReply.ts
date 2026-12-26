@@ -16,6 +16,7 @@
 import type { BusinessHours } from './businessHours'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, wallClock } from './clinicClock'
 import { isReactionBody } from './whatsappInbound'
+import { AWAY_ORIGIN } from './receptionistAwayMessage'
 
 const DAY_KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
 
@@ -60,6 +61,8 @@ export interface ConversationMessage {
    */
   automated?: boolean
   createdAt: string
+  /** What it said, when the caller has it (closesTheMatter). */
+  body?: string | null
 }
 
 /**
@@ -71,6 +74,8 @@ export interface ConversationMessage {
  */
 export function sentBySystem(m: { template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }): boolean {
   if (m.rule_id || m.automation_action_id) return true
+  // The phone's own "estamos cerrados por vacaciones" (receptionistAwayMessage.ts).
+  if (m.origin === AWAY_ORIGIN) return true
   return Boolean(m.template_name) && m.origin !== 'team'
 }
 
@@ -139,7 +144,27 @@ export function answeringAPersonUntil(messages: ConversationMessage[], now: Date
     .filter((m) => m.direction === 'outbound' && new Date(m.createdAt).getTime() < latest)
     .sort((x, y) => new Date(y.createdAt).getTime() - new Date(x.createdAt).getTime())[0]
   if (!before || !byAPerson(before)) return null
+  // Past the hour, a person's message that asked nothing left nothing to
+  // answer: what they write now is new, and the receptionist's. A patient
+  // asked for another time three hours after a colleague had closed the
+  // last matter; the reply was held for that colleague, and nobody
+  // answered all day (17 Dec 2026).
+  if (latest - new Date(before.createdAt).getTime() >= PERSON_ACTIVE_MINUTES * 60_000 && closesTheMatter(before.body)) return null
   return latest - new Date(before.createdAt).getTime() < ANSWERING_A_PERSON_HOURS * 3600_000 ? new Date(until) : null
+}
+
+/** "Hecho", "apuntada", "te confirmo el jueves a las 17:00": a time said to say it is settled. */
+const SETTLED = /\b(?:hecho|list[oa]|apuntad[oa]|anotad[oa]|reservad[oa]|confirmad[oa]|cambiad[oa]|cancelad[oa]|te (?:apunto|anoto|reservo|confirmo)|queda(?:s|n)? (?:apuntad|reservad|confirmad|para)|nos vemos|hasta (?:el|la|manana|luego|pronto)|gracias|de nada|a ti|igualmente|feliz|felices|booked|done|see you)/
+
+/**
+ * Whether a person's message asked nothing and proposed nothing: it has no
+ * question in it, and either names no time or says one is settled. False
+ * when what it said is not known.
+ */
+export function closesTheMatter(body: string | null | undefined): boolean {
+  const text = (body ?? '').trim()
+  if (!text || text.includes('?')) return false
+  return !PROPOSED_TIME.test(text) || SETTLED.test(normalized(text))
 }
 
 /**
@@ -184,6 +209,42 @@ export function handoverStillOpen(messages: ConversationMessage[], handover: { h
  * a new conversation.
  */
 export const HANDOVER_STALE_HOURS = 24
+
+/** A post, a reel or a story shared or mentioned on Instagram, or its link alone: not a question. */
+const SHARED_POST = /^\s*(?:\((?:ig_reel|ig_post|ig_story|reel|share|story_mention|story_reply|template|fallback|sticker)\)|(?:https?:\/\/)?(?:www\.)?(?:instagram\.com|vm\.tiktok\.com|tiktok\.com|youtube\.com|youtu\.be|facebook\.com|fb\.watch)\/\S+)\s*$/i
+
+/** Whether a message is only something shared (SHARED_POST). */
+export function isSharedPost(text: string): boolean {
+  return SHARED_POST.test(text)
+}
+
+/** The reminder's button, already recorded by the reminder itself. */
+const CONFIRMS = /^(?:confirmar|confirmo|confirmad[oa]|confirm(?:ed)?)$/
+/** How a goodbye or a season's greeting begins. */
+const FAREWELL = /^(?:(?:muchas )?gracias |muy bien |vale |ok |perfecto |genial |igualmente |buenas (?:noches|tardes) )*(?:hasta (?:luego|pronto|manana|entonces|otra|la (?:semana que viene|proxima)|el (?:lunes|martes|miercoles|jueves|viernes|sabado|domingo))|nos vemos|que (?:tengas|tengais|pases|paseis|vaya)|buen (?:fin de semana|finde|dia|ano)|feliz|felices|bones festes|bon nadal|igualmente|un (?:abrazo|saludo|beso)|cuidate|cuidaos|see you|have a (?:good|nice|great)|happy|merry)(?!\p{L})/u
+/** Something wanted, whatever it is dressed in. */
+const WANTS = /(?<!\p{L})(?:quiero|quisiera|quería|queria|necesito|puedo|puedes|podeis|podria|podrias|podriais|me (?:das|dais|dices|podeis)|cita|cancelar|cancela|anular|cambiar|mover|hora|precio|cuanto|cuando|donde|como|pero|vendra|vendre|voy|ire|llego|llegare|llegamos|retraso|en cuenta|duele|dolor|can|could|need|want|how|when|where)(?!\p{L})/u
+
+/**
+ * Whether nothing they wrote waits for an answer: a thanks, a goodbye, the
+ * season's greetings, a reaction, a shared reel, a tap on "Confirmar". Every
+ * message has to be one: "Felices fiestas, ¿a qué hora era?" is a question.
+ *
+ * For what tells a PERSON something is waiting -- tasks, pushes. "Confirmar"
+ * tapped a minute after the owner had booked the visit became a task saying
+ * nobody had answered her in an hour (25 Dec 2026), and so did a mention in a
+ * story and a "hasta el jueves" (17 Dec).
+ */
+export function needsNoAnswer(texts: string[]): boolean {
+  return texts.length > 0 && texts.every((text) => {
+    if (isReactionBody(text) || isSharedPost(text)) return true
+    if (text.includes('?')) return false
+    const said = normalized(text)
+    if (CONFIRMS.test(said)) return true
+    if (campaignNeedsNoAnswer([text]) && !/(?<!\p{L})no(?!\p{L})/u.test(said)) return true
+    return FAREWELL.test(said) && !WANTS.test(said) && said.split(' ').length <= 25
+  })
+}
 
 /** A message with what it said, for the checks that read the words. */
 export interface WordedMessage extends ConversationMessage {
@@ -275,7 +336,7 @@ export function teamPersonalChat(messages: WordedMessage[]): boolean {
 }
 
 // Somebody selling to the clinic: an agency, a supplier, a "colaboración".
-const PITCH = /(?<!\p{L})(?:colaboraci[oó]n|colaborar\s+con\s+(?:vosotros|ustedes|tu\s+cl[ií]nica|vuestra\s+cl[ií]nica)|propuesta\s+(?:comercial|de\s+colaboraci[oó]n)|nuestros\s+servicios|agencia|marketing|posicionamiento|seo|captaci[oó]n\s+de\s+pacientes|m[aá]s\s+pacientes|proveedor|distribuidor|te\s+escribo\s+de\s+parte\s+de|somos\s+una\s+empresa|partnership|collab(?:oration)?|influencer|patrocinio|sponsor)(?!\p{L})/iu
+const PITCH = /(?<!\p{L})(?:ayud(?:amos|o)\s+a\s+(?:cl[ií]nicas|negocios|empresas|quiropr[aá]cticos|profesionales|emprendedores)|(?:tu|vuestro|su)\s+(?:negocio|marca|cuenta\s+de\s+instagram)|conseguir\s+(?:m[aá]s\s+)?(?:clientes|seguidores)|m[aá]s\s+(?:clientes|seguidores)|redes\s+sociales|creador[a]?\s+de\s+contenido|p[aá]ginas?\s+web|embudos?|automatizaci[oó]n(?:es)?|inteligencia\s+artificial|cat[aá]logo|presupuesto\s+sin\s+compromiso|videollamada\s+(?:gratuita|sin\s+compromiso)|grow\s+your|your\s+(?:business|brand)|colaboraci[oó]n|colaborar\s+con\s+(?:vosotros|ustedes|tu\s+cl[ií]nica|vuestra\s+cl[ií]nica)|propuesta\s+(?:comercial|de\s+colaboraci[oó]n)|nuestros\s+servicios|agencia|marketing|posicionamiento|seo|captaci[oó]n\s+de\s+pacientes|m[aá]s\s+pacientes|proveedor|distribuidor|te\s+escribo\s+de\s+parte\s+de|somos\s+una\s+empresa|partnership|collab(?:oration)?|influencer|patrocinio|sponsor)(?!\p{L})/iu
 // Anything about their own health or a visit: then it is a patient after all.
 const CARE = /(?<!\p{L})(?:dolor|duele|espalda|cuello|lumbar|cervical|ci[aá]tica|cita|consulta|primera\s+visita|ajuste|precio\s+de\s+la\s+(?:visita|consulta)|me\s+pasa|molestia|hernia|pain|appointment)(?!\p{L})/iu
 
@@ -480,6 +541,29 @@ export function isNoReplyMessage(
   // miércoles 11" was answered with the same confirmation again (31 Oct
   // 2026), because only "Gracias" on its own was on the list.
   return messagesSinceLastReply.every((text) => listed(text) || onlyCourtesy(text)) && messagesSinceLastReply.some(saysThanks)
+}
+
+/** How many messages of a person's in a row of turns make the conversation theirs. */
+const PERSONS_MESSAGES = 3
+
+/**
+ * Whether a conversation is one somebody of the team is having themselves:
+ * they have written at least three times in it lately, the receptionist
+ * never, and what has just come in is not about a visit, a price or pain.
+ *
+ * A patient whose house the owner was "cleaning", a service of his own, asked
+ * him whether her quartz was big enough; the draft told her that was not
+ * something the clinic does (25 Dec 2026). Four earlier drafts in five days
+ * went into that conversation and others like it.
+ */
+export function personsConversation(messages: WordedMessage[]): boolean {
+  const sorted = [...messages].sort((x, y) => new Date(x.createdAt).getTime() - new Date(y.createdAt).getTime())
+  if (sorted.some((m) => m.direction === 'outbound' && m.sentByAi)) return false
+  if (sorted.filter(byAPerson).length < PERSONS_MESSAGES) return false
+  const since: string[] = []
+  for (let i = sorted.length - 1; i >= 0 && (sorted[i]!.direction === 'inbound' || sorted[i]!.automated); i--) if (sorted[i]!.direction === 'inbound') since.push(sorted[i]!.body)
+  const said = since.join(' \n ')
+  return since.length > 0 && !ABOUT_A_VISIT.test(normalized(said)) && !CARE.test(said)
 }
 
 /** Words a sign-off is made of. Never "sí": after an offer it is a yes. */

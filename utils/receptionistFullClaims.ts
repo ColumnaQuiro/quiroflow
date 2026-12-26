@@ -253,6 +253,31 @@ export function onlyFreeTimeClaim(text: string, today: string, teamNames: string
   return null
 }
 
+/**
+ * "Es el único hueco libre por ahora": one time called the only one, with no
+ * dates to it. Read as covering from today to `until`, as far as was looked.
+ */
+export function bareOnlyClaim(text: string, today: string, until: string, teamNames: string[] = []): OnlyFreeTimeClaim | null {
+  const names = teamNames.map((name) => plain(name).split(/\s+/)[0]).filter((name): name is string => Boolean(name && name.length > 1))
+  for (const sentence of text.split(/(?<=[.!?\n])\s*/)) {
+    const s = plain(sentence)
+    if (!/\b(?:el unico hueco|la unica hora|la unica cita libre|el unico dia)\b/.test(s) || s.includes('?')) continue
+    if (names.some((name) => new RegExp(`\\b${name}\\b`).test(s))) continue
+    const named = [...plain(text).matchAll(/\b(\d{1,2})[:.](\d{2})\b/g)].map((m) => `${m[1]!.padStart(2, '0')}:${m[2]}`)
+    return { sentence: sentence.trim(), part: MORNING.test(s) ? 'morning' : AFTERNOON.test(s) ? 'afternoon' : null, from: today, to: until, named }
+  }
+  return null
+}
+
+/** Whether what was looked up reaches every day a claim speaks of, one source or several end to end. */
+export function claimCovered(claim: Pick<NoFreeTimeClaim, 'from' | 'to'>, sources: FreeTimesSource[]): boolean {
+  let reached = claim.from
+  for (const source of [...sources].sort((a, b) => a.from.localeCompare(b.from))) {
+    if (source.from <= reached && source.to >= reached) reached = shiftDate(source.to, 1)
+  }
+  return reached > claim.to
+}
+
 /** Free times besides the ones the claim names, within its dates: what makes "el único" untrue. */
 export function otherFreeTimes(claim: OnlyFreeTimeClaim, sources: FreeTimesSource[]): { date: string; time: string }[] | null {
   const found = contradictingTimes(claim, sources.map((source) => ({

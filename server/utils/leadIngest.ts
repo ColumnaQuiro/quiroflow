@@ -3,7 +3,7 @@ import { definedOnly } from '~/server/utils/publicApiBody'
 import { insertLead, type LEAD_CHANNELS } from '~/server/utils/leads'
 import { sequenceRunForSamePerson, startLeadSequence } from '~/server/utils/automationEngine'
 import { hasGrowth } from '~/server/utils/requireGrowth'
-import { FOLD_WINDOW_DAYS, whatsAppLeadToFoldInto, type FoldCandidate } from '~/utils/leadFold'
+import { FOLD_SOURCES, FOLD_WINDOW_DAYS, hasBooked, whatsAppLeadToFoldInto, type FoldCandidate } from '~/utils/leadFold'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
 
 // Filing an enquiry, once it has been read and checked.
@@ -164,14 +164,14 @@ export async function fileLead(supabase: any, accountId: string, lead: LeadToFil
   if (created?.deduplicated) return created
   const filed = (onto ?? created)!
 
-  async function foldIntoWhatsAppLead(): Promise<(FiledLead & { aiHandling: boolean }) | 'raced' | null> {
+  async function foldIntoWhatsAppLead(): Promise<(FiledLead & { aiHandling: boolean; booked: boolean }) | 'raced' | null> {
     if (!lead.phone) return null
     const since = new Date(Date.now() - FOLD_WINDOW_DAYS * 86_400_000).toISOString()
     const { data: candidates, error: readError } = await loose(supabase)
       .from('leads')
       .select('id, reference, phone, stage, patient_id, external_source, ai_state, created_at, email, clinic_id')
       .eq('account_id', accountId)
-      .eq('external_source', 'whatsapp')
+      .in('external_source', FOLD_SOURCES)
       .is('deleted_at', null)
       .gte('created_at', since)
       .order('created_at', { ascending: false })
@@ -191,7 +191,8 @@ export async function fileLead(supabase: any, accountId: string, lead: LeadToFil
     // external id becomes the form's, so Meta redelivering it finds this
     // lead; their next message still finds it by its number.
     const update = definedOnly({
-      full_name: lead.fullName,
+      // A patient by now: the record has their name as they gave it to book.
+      full_name: match.patient_id ? undefined : lead.fullName,
       email: match.email ? undefined : lead.email,
       clinic_id: match.clinic_id ? undefined : lead.clinicId,
       source: lead.source,
@@ -208,7 +209,7 @@ export async function fileLead(supabase: any, accountId: string, lead: LeadToFil
       .from('leads')
       .update(update as never)
       .eq('id', match.id)
-      .eq('external_source', 'whatsapp')
+      .eq('external_source', match.external_source)
       .select('id')
     if (error) {
       console.error(`[${logTag}] could not file the form onto WhatsApp lead`, match.id, error.message)
@@ -220,9 +221,9 @@ export async function fileLead(supabase: any, accountId: string, lead: LeadToFil
       lead_id: match.id,
       kind: 'note',
       title: 'Form joined to this conversation',
-      detail: 'They filled in the form and wrote on WhatsApp: one lead, not two.',
+      detail: match.external_source === 'booking' ? 'They filled in the form and booked online: one lead, not two.' : 'They filled in the form and wrote on WhatsApp: one lead, not two.',
     } as never)
-    return { id: match.id, reference: match.reference, stage: match.stage, created_at: match.created_at, deduplicated: false, aiHandling: match.ai_state === 'handling' }
+    return { id: match.id, reference: match.reference, stage: match.stage, created_at: match.created_at, deduplicated: false, aiHandling: match.ai_state === 'handling', booked: hasBooked(match) }
   }
 
   async function insertNew(): Promise<FiledLead> {
@@ -323,13 +324,14 @@ export async function fileLead(supabase: any, accountId: string, lead: LeadToFil
       // each other, the drip welcoming at 9:00 somebody offered times at
       // midnight, neither seeing the other (22 Nov 2026). Where the
       // receptionist is off, the drip is the only one writing, and starts.
-      if (onto?.aiHandling) {
+      // Nor is somebody who already has their visit welcomed as new.
+      if (onto?.aiHandling || onto?.booked) {
         await loose(supabase).from('lead_events').insert({
           account_id: accountId,
           lead_id: filed.id,
           kind: 'note',
           title: 'Automation not started',
-          detail: `"${rule.name ?? 'Automation'}" did not start: the AI receptionist is already answering them on WhatsApp.`,
+          detail: `"${rule.name ?? 'Automation'}" did not start: ${onto.booked ? 'they already have a visit booked' : 'the AI receptionist is already answering them on WhatsApp'}.`,
         } as never)
         continue
       }
@@ -358,7 +360,8 @@ export async function fileLead(supabase: any, accountId: string, lead: LeadToFil
   // over. Deliberately not inside the try above -- a rule that throws must
   // not also silence the notification.
   try {
-    await notifyStaffOfNewLead(supabase, accountId, filed.id)
+    // Booked already: the clinic was told when they did.
+    if (!onto?.booked) await notifyStaffOfNewLead(supabase, accountId, filed.id)
   } catch (err) {
     console.error(`[${logTag}] new lead notification failed:`, (err as Error)?.message ?? err)
   }

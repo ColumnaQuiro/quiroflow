@@ -24,7 +24,8 @@ import {
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { practitionerHoursAt, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
 import { offeredAtClinic } from '~/utils/typeClinics'
-import { hoursTheTeamAnswers } from '~/utils/receptionistHandover'
+import { closedTeamDates, hoursTheTeamAnswers, teamAnswersOn, TEAM_BACK_MAX_DAYS, type TeamBackOn } from '~/utils/receptionistHandover'
+import { teamProposedHolds } from '~/server/utils/receptionistTeamHolds'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
 import { patientAge } from '~/utils/patientAge'
 import { typeAsksForDeposit } from '~/utils/depositRelease'
@@ -832,6 +833,12 @@ export interface ReceptionistCalendar {
    * conversation handed to them (teamAnswersOn). Null or absent when unknown.
    */
   businessHours?: BusinessHours | null
+  /**
+   * The day the team is back when nobody can answer today (teamAnswersOn),
+   * the days blocked in the diary skipped. Null while it is open; absent for
+   * a later stretch of days (find_free_times), which nobody asks it of.
+   */
+  teamBackOn?: TeamBackOn | null
 }
 
 /**
@@ -878,7 +885,8 @@ export async function loadReceptionistCalendar(
   // (their usual one) does not.
   onDutyWith: string | null = null,
 ): Promise<ReceptionistCalendar> {
-  const fallback = (timeZone = DEFAULT_CLINIC_TIMEZONE, businessHours: BusinessHours | null = null): ReceptionistCalendar => ({ now, timeZone, availability: null, withWhom: null, businessHours })
+  let teamBackOn: TeamBackOn | null = null
+  const fallback = (timeZone = DEFAULT_CLINIC_TIMEZONE, businessHours: BusinessHours | null = null): ReceptionistCalendar => ({ now, timeZone, availability: null, withWhom: null, businessHours, teamBackOn })
 
   const { data: clinics, error: clinicError } = await supabase
     .from('clinics')
@@ -896,12 +904,13 @@ export async function loadReceptionistCalendar(
   // leaves the clinic's hours as they are.
   const { data: seeing } = await supabase
     .from('team_members')
-    .select('business_hours')
+    .select('id, business_hours')
     .eq('account_id', accountId)
     .eq('is_practitioner', true)
     .eq('online_booking_enabled', true)
     .is('deleted_at', null)
   const businessHours = hoursTheTeamAnswers((clinics?.[0]?.business_hours ?? null) as BusinessHours | null, ((seeing ?? []) as { business_hours: unknown }[]).map((m) => m.business_hours as BusinessHours | null))
+  if (!window) teamBackOn = await loadTeamBackOn(supabase, accountId, { now, timeZone, businessHours, clinicId: clinics?.[0]?.id ?? null, members: ((seeing ?? []) as { id: string; business_hours: unknown }[]).map((m) => ({ id: m.id, hours: m.business_hours as BusinessHours | null })) })
   // The clinics it works for (receptionist_config.clinic_ids). All of them
   // closed since leaves none, never the rest.
   const itsClinics = (clinics ?? []).filter((c) => offeredAtClinic(config.clinicIds, c.id))
@@ -986,6 +995,9 @@ export async function loadReceptionistCalendar(
       const { data: holds, error: holdError } = await query
       if (holdError) console.error('[receptionist] could not read held times:', holdError.message)
       else held.push(...((holds ?? []) as { starts_at: string; ends_at: string }[]))
+      // And what somebody of the team has just proposed to somebody else on
+      // WhatsApp, which no diary has yet (receptionistTeamTimes.ts).
+      held.push(...await teamProposedHolds(supabase, accountId, offeredTo, timeZone, now))
     }
 
     // «Sala abierta»: what each clinic has left of the types on duty there,
@@ -1058,11 +1070,41 @@ export async function loadReceptionistCalendar(
     // Named only when narrowed: "with Natacha" is what a patient of hers
     // expects to hear, and a list of everyone tells a new person nothing.
     const withWhom = practitionerIds && availability ? practitioners.filter((p) => practitionerIds.includes(p.id)).map((p) => p.full_name).filter(Boolean) : null
-    return { now, timeZone, availability, withWhom, businessHours }
+    return { now, timeZone, availability, withWhom, businessHours, teamBackOn }
   } catch (err) {
     console.error('[receptionist] could not compute free times:', (err as Error)?.message ?? err)
     return fallback(timeZone, businessHours)
   }
+}
+
+/**
+ * The day the team can next answer (teamAnswersOn), read with the diary's
+ * blocks: a clinic closed for Christmas is closed whatever its week says. A
+ * read that fails leaves the weekly hours, as before.
+ */
+async function loadTeamBackOn(
+  supabase: SupabaseClient<Database>,
+  accountId: string,
+  opts: { now: Date; timeZone: string; businessHours: BusinessHours | null; clinicId: string | null; members: { id: string; hours: BusinessHours | null }[] },
+): Promise<TeamBackOn | null> {
+  if (!opts.businessHours) return null
+  const { data, error } = await supabase
+    .from('availability_blocks')
+    .select('clinic_id, practitioner_id, room_id, starts_at, ends_at')
+    .eq('account_id', accountId)
+    .gt('ends_at', startOfLocalDate(clinicDateOf(opts.now, opts.timeZone), opts.timeZone).toISOString())
+    .lt('starts_at', new Date(opts.now.getTime() + (TEAM_BACK_MAX_DAYS + 1) * 86400000).toISOString())
+    .order('starts_at')
+    .limit(1000)
+  if (error) console.error('[receptionist] could not read the closed days:', error.message)
+  const blocks = (data ?? [])
+    // Nobody's in particular: the first clinic's own, whose hours these are.
+    .filter((b) => b.practitioner_id || !opts.clinicId || b.clinic_id === opts.clinicId)
+    .map((b) => ({ practitionerId: b.practitioner_id, roomId: b.room_id, starts_at: b.starts_at, ends_at: b.ends_at }))
+  // From today's start, not from now: a block that began this morning has to
+  // cover the hours already gone too, and it does.
+  const closed = closedTeamDates({ from: clinicDateOf(opts.now, opts.timeZone), days: TEAM_BACK_MAX_DAYS + 1, timeZone: opts.timeZone, clinicHours: opts.businessHours, members: opts.members, blocks })
+  return teamAnswersOn(opts.now, opts.timeZone, opts.businessHours, closed)
 }
 
 /**

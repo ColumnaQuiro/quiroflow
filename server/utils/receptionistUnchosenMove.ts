@@ -8,6 +8,7 @@ import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellati
 import { isWithin24hWindow } from '~/server/utils/whatsappSend'
 import { DEFAULT_CLINIC_TIMEZONE, wallClockToUtc } from '~/utils/clinicClock'
 import { followUpLanguage } from '~/utils/receptionistConversion'
+import { AWAY_ORIGIN } from '~/utils/receptionistAwayMessage'
 import { matchAcceptedSlot, type StoredOfferSlot } from '~/utils/receptionistOffers'
 import {
   UNCHOSEN_MOVE_MAX_AGE_HOURS,
@@ -103,15 +104,15 @@ async function checkOne(event: H3Event, supabase: any, row: OfferRow, now: Date)
   // reminder or an automation is neither them nor a person.
   const from = new Date(new Date(row.created_at).getTime() - UNCHOSEN_MOVE_REQUEST_WINDOW_HOURS * 3600_000).toISOString()
   const [{ data: wa }, { data: app }] = await Promise.all([
-    supabase.from('whatsapp_messages').select('direction, body_preview, sent_by_ai, template_name, rule_id, automation_action_id, created_at').eq('account_id', row.account_id).eq('patient_id', patientId).gte('created_at', from).order('created_at').limit(200),
+    supabase.from('whatsapp_messages').select('direction, body_preview, sent_by_ai, template_name, rule_id, automation_action_id, origin, created_at').eq('account_id', row.account_id).eq('patient_id', patientId).gte('created_at', from).order('created_at').limit(200),
     supabase.from('patient_app_messages').select('direction, body, sent_by_ai, created_at').eq('account_id', row.account_id).eq('patient_id', patientId).gte('created_at', from).order('created_at').limit(200),
   ])
   const messages: Message[] = [
-    ...((wa ?? []) as { direction: string; body_preview: string | null; sent_by_ai: boolean | null; template_name: string | null; rule_id: string | null; automation_action_id: string | null; created_at: string }[]).map((m) => ({
+    ...((wa ?? []) as { direction: string; body_preview: string | null; sent_by_ai: boolean | null; template_name: string | null; rule_id: string | null; automation_action_id: string | null; origin: string | null; created_at: string }[]).map((m) => ({
       inbound: m.direction === 'inbound',
       text: m.body_preview ?? '',
       at: m.created_at,
-      byPerson: m.direction === 'outbound' && m.sent_by_ai !== true && !m.template_name && !m.rule_id && !m.automation_action_id,
+      byPerson: m.direction === 'outbound' && m.sent_by_ai !== true && !m.template_name && !m.rule_id && !m.automation_action_id && m.origin !== AWAY_ORIGIN,
       app: false,
     })),
     ...((app ?? []) as { direction: string; body: string | null; sent_by_ai: boolean | null; created_at: string }[]).map((m) => ({

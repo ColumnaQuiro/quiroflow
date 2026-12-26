@@ -6,13 +6,11 @@ import type { MyDayHistoryFilter, MyDayHistoryKind } from '~/composables/useMyDa
 // newest first, a note showing its first lines. "Ampliar" opens the history
 // in full over the note (PractitionerHistoryPanel); "Ocultar" folds the
 // column to a thin strip, remembered on this device. Below lg it sits under
-// the note and does not fold. `stacked` keeps it there at any width: the
-// videoconsulta's side panel is narrow whatever the screen.
-const props = defineProps<{ patientId: string; appointmentId: string; patientName: string; canEditNotes: boolean; stacked?: boolean }>()
+// the note and does not fold.
+const props = defineProps<{ patientId: string; appointmentId: string; patientName: string; canEditNotes: boolean }>()
 const emit = defineEmits<{ bring: [section: 'Subjective', text: string] }>()
 const t = useT()
-const isLg = useMediaQuery('(min-width: 1024px)')
-const beside = computed(() => isLg.value && !props.stacked)
+const beside = useMediaQuery('(min-width: 1024px)')
 
 const history = useMyDayHistory({ patientId: () => props.patientId, appointmentId: () => props.appointmentId })
 const { items, loading, counts, firstAt, day, ago } = history
@@ -74,8 +72,7 @@ defineExpose({ openPanel })
   </div>
   <aside
     v-else
-    class="flex shrink-0 flex-col border-t border-line bg-surface-subtle2"
-    :class="stacked ? '' : 'lg:min-h-0 lg:w-[380px] lg:border-l lg:border-t-0'"
+    class="flex shrink-0 flex-col border-t border-line bg-surface-subtle2 lg:min-h-0 lg:w-[380px] lg:border-l lg:border-t-0"
     :aria-label="t('History', 'Historial')"
     data-cy="myday-history"
   >
@@ -85,7 +82,6 @@ defineExpose({ openPanel })
         <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </UiIconBtn>
       <UiIconBtn
-        v-if="!stacked"
         size="md"
         class="hidden lg:flex"
         :label="t('Hide the history', 'Ocultar el historial')"
@@ -107,7 +103,7 @@ defineExpose({ openPanel })
         @click="filter = f.key"
       >{{ f.label }}</button>
     </div>
-    <div class="px-[22px]" :class="stacked ? '' : 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'">
+    <div class="px-[22px] lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
       <div v-if="loading" class="space-y-3 py-4" aria-busy="true">
         <UiSkeleton v-for="i in 4" :key="i" class="h-12 w-full rounded-ctlSm" />
       </div>

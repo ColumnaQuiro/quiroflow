@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// The professional's side of a video visit: the call on the left, and on the
-// right the same patient, note (with the clinic's note templates) and
-// history as Mi día, in one column. The patient waits at /v/<code> until
-// "Empezar" here opens the call; "Terminar" signs the note as Mi día does,
-// closes the call for both, and opens the visit's window in the calendar to
-// charge it and give the next appointment.
+// The professional's side of a video visit: the same patient, note (with the
+// clinic's note templates) and history as Mi día. The call itself is in a
+// window of its own (pages/llamada/[id].vue), so it goes on while they look
+// something up elsewhere in the app or change account. The patient waits at
+// /v/<code> until "Empezar" here opens the call; "Terminar" signs the note as
+// Mi día does, closes the call for both, and opens the visit's window in the
+// calendar to charge it and give the next appointment.
 import { formatTime } from '~/utils/billing'
 
 const route = useRoute()
@@ -49,11 +50,11 @@ async function load() {
   loading.value = false
 }
 
-// The call.
-const call = ref<{ url: string; token: string } | null>(null)
+const callWindow = useVideoCallWindow(id)
+const isLg = useMediaQuery('(min-width: 1024px)')
 
-// Whether the patient is in the waiting room, read every few seconds until
-// the call starts. Once it has, Daily's own screen shows who is there.
+// Whether the patient is in the waiting room and the call has started, read
+// every few seconds. Once in it, Daily's own screen shows who is there.
 async function refreshVideo() {
   const { data } = await supabase.from('video_visits').select('join_code, started_at, patient_joined_at, ended_at').eq('appointment_id', id).maybeSingle()
   if (data) video.value = data as VideoRow
@@ -62,7 +63,7 @@ let timer: ReturnType<typeof setInterval> | undefined
 onMounted(async () => {
   await load()
   timer = setInterval(() => {
-    if (!call.value) refreshVideo()
+    if (!callWindow.isOpen.value || !video.value?.started_at) refreshVideo()
   }, 5000)
 })
 onBeforeUnmount(() => clearInterval(timer))
@@ -73,28 +74,22 @@ const visitMeta = computed(() => [visit.value?.appointment_types?.name, t('Video
 const patientLink = computed(() => (video.value && import.meta.client ? `${window.location.origin}/v/${video.value.join_code}` : ''))
 const cancelled = computed(() => !!visit.value && (!!visit.value.deleted_at || visit.value.status === 'cancelled' || visit.value.status === 'no_show'))
 
-const starting = ref(false)
-const startError = ref('')
-async function start() {
-  starting.value = true
-  startError.value = ''
-  try {
-    const r = await useStaffFetch<{ url: string; token: string }>(`/api/video/${id}/start`, { method: 'POST' })
-    call.value = { url: r.url, token: r.token }
-    void refreshVideo()
-  } catch (e: any) {
-    startError.value = e?.statusCode === 503
-      ? t('Video calls are not switched on yet. Write to QuiroFlow.', 'Las videoconsultas todavía no están activadas. Escribe a QuiroFlow.')
-      : t('The call could not be opened. Try again.', 'No se ha podido abrir la llamada. Vuelve a intentarlo.')
-  } finally {
-    starting.value = false
-  }
-}
-function onCallLeft() {
-  // Left from Daily's own button: the call stays open for the patient and can
-  // be entered again. "Terminar" is what ends it.
-  call.value = null
-}
+const callLabel = computed(() =>
+  callWindow.isOpen.value
+    ? t('Show the call', 'Ver la llamada')
+    : video.value?.started_at
+      ? t('Go back into the call', 'Volver a la llamada')
+      : t('Start the video call', 'Empezar videoconsulta'),
+)
+const callState = computed(() => {
+  if (cancelled.value) return t('This visit was cancelled.', 'Esta cita está anulada.')
+  if (callWindow.isOpen.value) return t('The call is open in its own window. You can move around QuiroFlow without cutting it off.', 'La llamada está abierta en su ventana. Puedes moverte por QuiroFlow sin que se corte.')
+  if (video.value?.ended_at) return t('The video call has ended.', 'La videoconsulta ha terminado.')
+  if (video.value?.started_at) return t('You are not in the call. The patient can still be in it.', 'No estás en la llamada. El paciente puede seguir dentro.')
+  return video.value?.patient_joined_at
+    ? t('The patient has opened the waiting room.', 'El paciente ha abierto la sala de espera.')
+    : t('The patient has not opened their link yet.', 'El paciente aún no ha abierto su enlace.')
+})
 
 async function copyLink() {
   if (!patientLink.value) return
@@ -120,7 +115,7 @@ async function finish() {
   }
 }
 async function onDone(completed: boolean) {
-  call.value = null
+  callWindow.end()
   try {
     await useStaffFetch(`/api/video/${id}/end`, { method: 'POST' })
   } catch {
@@ -155,9 +150,13 @@ const finishLabel = computed(() => (viewRef.value?.signing || ending.value ? t('
             <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 014.5 9l1-1" stroke-linecap="round" /></svg>
             {{ t('Patient link', 'Enlace del paciente') }}
           </UiBtn>
+          <UiBtn v-if="!cancelled" :variant="video.started_at ? 'secondary' : 'primary'" data-cy="video-staff-start" @click="callWindow.open">
+            <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
+            {{ callLabel }}
+          </UiBtn>
           <UiBtn
             v-if="!cancelled"
-            variant="primary"
+            :variant="video.started_at ? 'primary' : 'secondary'"
             :loading="ending || viewRef?.signing"
             data-cy="video-staff-finish"
             @click="finish"
@@ -165,37 +164,29 @@ const finishLabel = computed(() => (viewRef.value?.signing || ending.value ? t('
         </div>
       </header>
 
-      <div class="flex min-h-0 flex-1 flex-col lg:flex-row">
-        <!-- The call. -->
-        <section class="relative flex min-h-[360px] min-w-0 flex-1 flex-col bg-[#18181b]" :aria-label="t('Video call', 'Videoconsulta')">
-          <VideoCallFrame v-if="call" :url="call.url" :token="call.token" :lang="t('en', 'es')" @left="onCallLeft" @error="startError = t('The call was cut off. Start it again.', 'Se ha cortado la llamada. Vuelve a empezarla.')" />
-          <div v-else class="m-auto flex max-w-sm flex-col items-center gap-4 px-6 text-center" data-cy="video-staff-lobby">
-            <p v-if="cancelled" class="text-[14.5px] text-white/80">{{ t('This visit was cancelled.', 'Esta cita está anulada.') }}</p>
-            <template v-else>
-              <p class="text-[14.5px] text-white/85" data-cy="video-staff-patient-state">
-                <span class="mr-1.5 inline-block size-2 rounded-full align-middle" :class="video.patient_joined_at ? 'bg-emerald-400' : 'bg-white/30'" aria-hidden="true" />
-                {{ video.patient_joined_at
-                  ? t('The patient has opened the waiting room.', 'El paciente ha abierto la sala de espera.')
-                  : t('The patient has not opened their link yet.', 'El paciente aún no ha abierto su enlace.') }}
-              </p>
-              <button
-                type="button"
-                class="flex h-11 items-center gap-2 rounded-ctl bg-white px-5 text-[14px] text-[#18181b] disabled:opacity-60"
-                :disabled="starting"
-                data-cy="video-staff-start"
-                @click="start"
-              >
-                <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
-                {{ starting ? t('Opening…', 'Abriendo…') : video.started_at ? t('Go back into the call', 'Volver a la llamada') : t('Start the video call', 'Empezar videoconsulta') }}
-              </button>
-              <p class="text-[12.5px] text-white/55">{{ t('The patient goes in when you start. Nothing is recorded.', 'El paciente entra cuando empiezas. No se graba nada.') }}</p>
-            </template>
-            <p v-if="startError" role="alert" class="text-[12.5px] text-red-300">{{ startError }}</p>
-          </div>
-        </section>
+      <!-- Where the call is. -->
+      <div class="border-b border-line px-5 py-2.5 text-[13px] text-ink-700">
+        <p data-cy="video-staff-patient-state">
+          <span class="mr-1.5 inline-block size-2 rounded-full align-middle" :class="!cancelled && (callWindow.isOpen.value || (video.patient_joined_at && !video.ended_at)) ? 'bg-emerald-500' : 'bg-line-control'" aria-hidden="true" />
+          {{ callState }}
+          <span v-if="!cancelled && !video.started_at" class="text-ink-muted2">{{ t('The patient goes in when you start. Nothing is recorded.', 'El paciente entra cuando empiezas. No se graba nada.') }}</span>
+        </p>
+        <p v-if="callWindow.blocked.value" role="alert" class="mt-1 text-danger-text" data-cy="video-staff-blocked">{{ t('The browser has blocked the call window. Allow pop-ups for QuiroFlow and try again.', 'El navegador ha bloqueado la ventana de la llamada. Permite las ventanas emergentes de QuiroFlow y vuelve a intentarlo.') }}</p>
+      </div>
 
-        <!-- The patient, today's note and the history, as on Mi día. -->
-        <aside class="min-h-0 w-full shrink-0 overflow-y-auto border-line bg-surface lg:w-[min(46vw,620px)] lg:border-l" :aria-label="t('Patient', 'Paciente')" data-cy="video-staff-notes">
+      <!-- The patient, today's note and the history, laid out as on Mi día. -->
+      <div class="flex min-h-0 flex-1" data-cy="video-staff-notes">
+        <aside v-if="isLg" class="w-[280px] shrink-0 overflow-y-auto border-r border-line bg-surface" :aria-label="t('Patient', 'Paciente')">
+          <PractitionerPatientRail
+            :patient-id="visit.patient_id"
+            :appointment-id="visit.id"
+            :starts-at="visit.starts_at"
+            :status="visit.status"
+            :visit-meta="visitMeta"
+            :appointment-note="visit.note"
+          />
+        </aside>
+        <div class="min-w-0 flex-1 overflow-y-auto lg:overflow-hidden">
           <PractitionerMyDayPatientView
             :key="visit.id"
             ref="viewRef"
@@ -203,11 +194,10 @@ const finishLabel = computed(() => (viewRef.value?.signing || ending.value ? t('
             :visit-meta="visitMeta"
             :appointment-note="visit.note"
             :patient-name="patientName"
-            pinned-patient
-            stacked
+            :pinned-patient="!isLg"
             @done="onDone"
           />
-        </aside>
+        </div>
       </div>
     </template>
   </div>

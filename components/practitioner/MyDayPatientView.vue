@@ -35,9 +35,7 @@ interface Appointment {
 // note had no way left to do it. It is a link at the top of the note, there
 // only while nothing has been typed.
 // Finishing is the page header's button, which calls `finish` here.
-// `stacked`: one column at any width -- the patient, the note, then the
-// history under it -- for the videoconsulta's side panel beside the call.
-const props = defineProps<{ appointment: Appointment; rooms?: RoomOption[]; visitMeta?: string; appointmentNote?: string | null; pinnedPatient?: boolean; patientName?: string; stacked?: boolean }>()
+const props = defineProps<{ appointment: Appointment; rooms?: RoomOption[]; visitMeta?: string; appointmentNote?: string | null; pinnedPatient?: boolean; patientName?: string }>()
 // `done`: the visit is finished (signed, and completed where this role can
 // complete it), and My Day takes it from there -- see signAndComplete.
 const emit = defineEmits<{ charted: []; done: [completed: boolean] }>()
@@ -270,7 +268,7 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
 </script>
 
 <template>
-  <div class="relative flex min-h-full flex-col" :class="stacked ? '' : 'lg:h-full lg:min-h-0 lg:flex-row'">
+  <div class="relative flex min-h-full flex-col lg:h-full lg:min-h-0 lg:flex-row">
     <!-- Below lg: the patient, pinned over the note while it scrolls. -->
     <div v-if="pinnedPatient" class="sticky top-0 z-10 border-b border-line bg-surface">
       <PractitionerPatientRail
@@ -284,7 +282,7 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
       />
     </div>
 
-    <section class="relative flex min-w-0 flex-1 flex-col" :class="stacked ? '' : 'lg:overflow-y-auto'" :aria-label="t(`Today's note`, 'Nota de hoy')" data-cy="myday-today">
+    <section class="relative flex min-w-0 flex-1 flex-col lg:overflow-y-auto" :aria-label="t(`Today's note`, 'Nota de hoy')" data-cy="myday-today">
       <div ref="noteRoot" class="w-full flex-1 px-4 pb-6 pt-3 sm:px-9">
         <!-- Which note this is: SOAP or one of the clinic's templates. Fixed once written. -->
         <div v-if="showNoteMode" ref="templateMenu" class="relative flex items-center gap-3 border-b border-line py-4">
@@ -409,7 +407,6 @@ defineExpose({ finish: signAndComplete, signing, readOnlyCalendar })
       :appointment-id="appointment.id"
       :patient-name="patientName ?? ''"
       :can-edit-notes="canEditNotes"
-      :stacked="stacked"
       @bring="bring"
     />
   </div>

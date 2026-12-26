@@ -6,9 +6,6 @@ name: Cypress, by hand
 #
 #   gh workflow run cypress.yml --ref <branch> -f specs='cypress/e2e/auth/**'
 on:
-  # TEMPORARY, to prove this workflow before it is on main.
-  push:
-    branches: ['ci/playwright']
   workflow_dispatch:
     inputs:
       specs:

@@ -3,8 +3,8 @@ import { globSync, readFileSync } from 'node:fs'
 import './tests/playwright/compat/globals'
 
 // The browser specs under cypress/e2e, the same files, run by Playwright
-// (tests/playwright/compat/cy.ts says how). Needs what
-// any browser spec does: the built app on localhost:3000 and a local Supabase.
+// (tests/playwright/compat/cy.ts says how). They need the
+// built app on localhost:3000 and a local Supabase.
 
 // The stand-ins for Meta and GoCardless listen on one port each, so the specs
 // that start one take turns, beside all the others.

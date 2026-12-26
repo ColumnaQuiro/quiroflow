@@ -91,19 +91,19 @@ async function disconnect() {
       </p>
       <div>
         <label :for="`${fieldId}-site`" class="block text-sm font-normal text-ink-700">{{ t('Site id', 'Id del centro') }}</label>
-        <input :id="`${fieldId}-site`" v-model="siteId" type="text" inputmode="numeric" placeholder="123456" data-cy="mb-site"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+        <UiInput :id="`${fieldId}-site`" v-model="siteId" type="text" inputmode="numeric" placeholder="123456" data-cy="mb-site"
+          class="mt-1 w-full" />
       </div>
       <div>
         <label :for="`${fieldId}-user`" class="block text-sm font-normal text-ink-700">{{ t('Staff username', 'Usuario del equipo') }}</label>
-        <input :id="`${fieldId}-user`" v-model="username" type="text" autocomplete="off" data-cy="mb-username"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+        <UiInput :id="`${fieldId}-user`" v-model="username" type="text" autocomplete="off" data-cy="mb-username"
+          class="mt-1 w-full" />
       </div>
       <div>
         <label :for="`${fieldId}-password`" class="block text-sm font-normal text-ink-700">{{ t('Password', 'Contraseña') }}</label>
-        <input :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" data-cy="mb-password"
+        <UiInput :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" data-cy="mb-password"
           :placeholder="connection?.hasPassword ? '••••••••••••' : ''"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+          class="mt-1 w-full" />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Kept encrypted, and only used by the import. Leave it empty to keep the one saved.', 'Se guarda cifrada y solo la usa la importación. Déjala vacía para mantener la guardada.') }}</p>
       </div>
       <div class="flex flex-wrap items-center gap-3">

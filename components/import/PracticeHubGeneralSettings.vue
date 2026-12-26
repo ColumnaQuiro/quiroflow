@@ -182,21 +182,21 @@ const fieldId = useId()
     <form v-else class="mt-4 space-y-4" @submit.prevent="save">
       <div>
         <label :for="`${fieldId}-baseUrl`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub URL', 'URL de PracticeHub') }}</label>
-        <input :id="`${fieldId}-baseUrl`"
+        <UiInput :id="`${fieldId}-baseUrl`"
           v-model="baseUrl"
           type="text"
           placeholder="https://your-clinic.practicehub.io"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full"
         />
       </div>
       <div>
         <label :for="`${fieldId}-apiKey`" class="block text-sm font-normal text-ink-700">{{ t('Legacy API key', 'Clave de la Legacy API') }}</label>
-        <input :id="`${fieldId}-apiKey`"
+        <UiInput :id="`${fieldId}-apiKey`"
           v-model="apiKey"
           type="password"
           autocomplete="off"
           :placeholder="hasStoredKey ? '••••••••••••••••••••' : t('From PracticeHub → Developers → API Keys', 'Desde PracticeHub → Developers → API Keys')"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full"
         />
         <div v-if="hasStoredKey" class="mt-2 flex flex-wrap items-center gap-2">
           <UiBtn size="sm" :disabled="checkingClassic" data-cy="ph-check" @click="checkClassic">
@@ -209,13 +209,13 @@ const fieldId = useId()
       </div>
       <div>
         <label :for="`${fieldId}-v3ApiKey`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub API key', 'Clave de la PracticeHub API') }}</label>
-        <input :id="`${fieldId}-v3ApiKey`"
+        <UiInput :id="`${fieldId}-v3ApiKey`"
           v-model="v3ApiKey"
           type="password"
           autocomplete="off"
           data-cy="ph-v3-key"
           :placeholder="hasStoredV3Key ? '••••••••••••••••••••' : 'phk_…'"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full"
         />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Optional. PracticeHub’s new API, for clinics on PracticeHub 2.0 or about to switch; Patients also reads tags through it. A separate key, starting phk_, from the same Developers → API Keys page.', 'Opcional. La API nueva de PracticeHub, para clínicas en PracticeHub 2.0 o a punto de pasarse; Pacientes también lee las etiquetas con ella. Una clave aparte, que empieza por phk_, de la misma página Developers → API Keys.') }}</p>
         <p class="mt-1 text-xs text-ink-muted2" data-cy="ph-v3-rate-limit">{{ t('PracticeHub allows 120 requests a minute for the whole account, shared by every key you have made there, other integrations included. QuiroFlow reads at about 80 a minute, slows down when that budget runs low, and waits when PracticeHub asks it to. If another integration stalls while a sync runs, that is why: it catches up once the sync ends.', 'PracticeHub permite 120 peticiones por minuto para toda la cuenta, compartidas por todas las claves que hayas creado allí, también las de otras integraciones. QuiroFlow lee a unas 80 por minuto, frena cuando queda poco margen y espera cuando PracticeHub se lo pide. Si otra integración se atasca mientras corre una sincronización, es por eso: se pone al día cuando la sincronización termina.') }}</p>
@@ -258,10 +258,10 @@ const fieldId = useId()
       </div>
       <div>
         <label :for="`${fieldId}-contactEmail`" class="block text-sm font-normal text-ink-700">{{ t('Your email', 'Tu correo electrónico') }}</label>
-        <input :id="`${fieldId}-contactEmail`"
+        <UiInput :id="`${fieldId}-contactEmail`"
           v-model="contactEmail"
           type="email"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full"
         />
         <p class="mt-1 text-xs text-ink-muted2">{{ t("Sent as PracticeHub's required app identifier.", 'Se envía como identificador de aplicación requerido por PracticeHub.') }}</p>
       </div>

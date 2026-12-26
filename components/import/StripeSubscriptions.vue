@@ -240,17 +240,17 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
                 {{ formatMoney(p.amountCents) }} {{ everyLabel(p.interval, p.intervalCount) }} · {{ p.subscriptions === 1 ? t('1 subscription', '1 suscripción') : t(`${p.subscriptions} subscriptions`, `${p.subscriptions} suscripciones`) }}
               </span>
             </div>
-            <select
-              class="h-9 min-w-[220px] rounded-ctl border border-line-control bg-surface px-2 text-[13.5px]"
-              :value="p.membershipId ?? ''"
+            <UiSelect
+              class="min-w-[220px]"
+              :model-value="p.membershipId ?? ''"
               :disabled="savingPrice === p.id || p.interval === 'day'"
               data-cy="stripe-price-plan"
-              @change="mapPrice(p, ($event.target as HTMLSelectElement).value)"
+              @update:model-value="mapPrice(p, String($event))"
             >
               <option value="">{{ t('Not a membership', 'No es una membresía') }}</option>
               <option v-for="plan in plans" :key="plan.id" :value="plan.id">{{ plan.name }}</option>
               <option value="__new">{{ t(`+ New plan "${p.productName}"`, `+ Plan nuevo "${p.productName}"`) }}</option>
-            </select>
+            </UiSelect>
           </li>
         </ul>
       </section>
@@ -311,7 +311,7 @@ const statusPill = (s: SubscriptionRow): { tone: 'success' | 'warning' | 'neutra
                 </span>
               </template>
               <div v-else class="flex flex-col gap-1">
-                <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px]" :placeholder="t('Search a patient', 'Buscar un paciente')" data-cy="stripe-patient-search">
+                <UiInput v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search a patient', 'Buscar un paciente')" data-cy="stripe-patient-search" />
                 <button
                   v-for="p in results"
                   :key="p.id"

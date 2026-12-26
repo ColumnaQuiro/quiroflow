@@ -96,20 +96,20 @@ async function disconnect() {
     <form v-else class="mt-4 space-y-4" data-cy="qc-connection" @submit.prevent="save">
       <div>
         <label :for="`${fieldId}-url`" class="block text-sm font-normal text-ink-700">{{ t('Quirocitas address', 'Dirección de Quirocitas') }}</label>
-        <input :id="`${fieldId}-url`" v-model="baseUrl" type="text" placeholder="https://quirocitas-yourclinic.es/chiro" data-cy="qc-url"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+        <UiInput :id="`${fieldId}-url`" v-model="baseUrl" type="text" placeholder="https://quirocitas-yourclinic.es/chiro" data-cy="qc-url"
+          class="mt-1 w-full" />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Paste the address of any Quirocitas page you are signed in to; it is cut back to the part that is needed.', 'Pega la dirección de cualquier página de Quirocitas en la que hayas iniciado sesión; se recorta a la parte necesaria.') }}</p>
       </div>
       <div>
         <label :for="`${fieldId}-user`" class="block text-sm font-normal text-ink-700">{{ t('Username', 'Usuario') }}</label>
-        <input :id="`${fieldId}-user`" v-model="username" type="text" autocomplete="off" data-cy="qc-username"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+        <UiInput :id="`${fieldId}-user`" v-model="username" type="text" autocomplete="off" data-cy="qc-username"
+          class="mt-1 w-full" />
       </div>
       <div>
         <label :for="`${fieldId}-password`" class="block text-sm font-normal text-ink-700">{{ t('Password', 'Contraseña') }}</label>
-        <input :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" data-cy="qc-password"
+        <UiInput :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" data-cy="qc-password"
           :placeholder="hasStoredPassword ? '••••••••••••' : ''"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+          class="mt-1 w-full" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <UiBtn variant="primary" type="submit" :disabled="saving || checking" data-cy="qc-save">

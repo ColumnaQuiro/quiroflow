@@ -45,7 +45,6 @@ async function forget() {
 }
 
 const fieldId = useId()
-const inputClass = 'mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -60,7 +59,7 @@ const inputClass = 'mt-1 w-full rounded-md border border-line-control bg-surface
       </p>
       <div>
         <label :for="`${fieldId}-code`" class="block text-sm font-normal text-ink-700">{{ t('Verification code', 'Código de verificación') }}</label>
-        <input :id="`${fieldId}-code`" v-model="code" type="text" inputmode="numeric" autocomplete="one-time-code" required :class="inputClass" data-cy="ph-web-code-input" />
+        <UiInput :id="`${fieldId}-code`" v-model="code" type="text" inputmode="numeric" autocomplete="one-time-code" required class="mt-1 w-full" data-cy="ph-web-code-input" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <UiBtn variant="primary" type="submit" :disabled="busy">{{ t('Confirm code', 'Confirmar código') }}</UiBtn>
@@ -75,11 +74,11 @@ const inputClass = 'mt-1 w-full rounded-md border border-line-control bg-surface
     <form v-if="!status.email || changing" class="mt-4 max-w-md space-y-4" data-cy="ph-web-connect" @submit.prevent="connect">
       <div>
         <label :for="`${fieldId}-email`" class="block text-sm font-normal text-ink-700">{{ t('Email you sign in to PracticeHub with', 'Correo con el que entras en PracticeHub') }}</label>
-        <input :id="`${fieldId}-email`" v-model="email" type="email" autocomplete="off" required :class="inputClass" data-cy="ph-web-email" />
+        <UiInput :id="`${fieldId}-email`" v-model="email" type="email" autocomplete="off" required class="mt-1 w-full" data-cy="ph-web-email" />
       </div>
       <div>
         <label :for="`${fieldId}-password`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub password', 'Contraseña de PracticeHub') }}</label>
-        <input :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" required :class="inputClass" data-cy="ph-web-password" />
+        <UiInput :id="`${fieldId}-password`" v-model="password" type="password" autocomplete="new-password" required class="mt-1 w-full" data-cy="ph-web-password" />
         <p class="mt-1 text-[12px] text-ink-faint">{{ t('An account that only signs in with Google has no password: set one in PracticeHub first.', 'Una cuenta que solo entra con Google no tiene contraseña: ponle una antes en PracticeHub.') }}</p>
       </div>
       <div class="flex items-center gap-3">

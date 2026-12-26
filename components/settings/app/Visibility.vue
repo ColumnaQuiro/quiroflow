@@ -16,7 +16,7 @@ import { PATIENT_APP_FEATURE_KEYS } from '~/utils/patientAppFeatures'
 const props = defineProps<{ account: Record<string, unknown>; save: (update: Record<string, unknown>) => Promise<boolean> }>()
 const t = useT()
 const { can } = usePermission()
-const { row, labelCol, h1, group } = useSettingsAppStyles()
+const { row, labelCol, hint, h1, group } = useSettingsAppStyles()
 
 // --- the older columns --------------------------------------------------------
 const col = (key: string) => props.account[key] === true
@@ -31,6 +31,17 @@ function noticeLabel(h: number) {
   if (h === 0) return t('No notice', 'Sin antelación')
   if (h % 24 === 0) return h === 24 ? t('24 hours before', '24 horas antes') : t(`${h / 24} days before`, `${h / 24} días antes`)
   return t(`${h} hours before`, `${h} horas antes`)
+}
+
+// How many times they may change a visit before the clinic takes over
+// (accounts.patient_app_max_changes). Null is a clinic that has not chosen:
+// the app sets no limit and the receptionist keeps its own, two. Offered only
+// while it is so, since it is not a choice to come back to.
+const maxChanges = computed(() => (typeof props.account.patient_app_max_changes === 'number' ? props.account.patient_app_max_changes : null))
+const changeOptions = computed(() => [...new Set([0, 1, 2, 3, 5, ...(maxChanges.value === null ? [] : [maxChanges.value])])].sort((a, b) => a - b))
+function changesLabel(n: number) {
+  if (n === 0) return t('No limit', 'Sin límite')
+  return n === 1 ? t('1 time', '1 vez') : t(`${n} times`, `${n} veces`)
 }
 
 const paymentsConnected = computed(() => !!props.account.stripe_connect_account_id)
@@ -99,6 +110,30 @@ const careRows = computed<Row[]>(() => [
         >
           <option v-for="h in noticeOptions" :key="h" :value="String(h)">{{ noticeLabel(h) }}</option>
         </UiSelect>
+      </div>
+      <!-- Asked whatever the switches above say: it holds for WhatsApp and the booking page too. -->
+      <div :class="row">
+        <div :class="labelCol">
+          <span class="flex items-center gap-1"><label for="app-max-changes">{{ t('How many times they can change', 'Cuántas veces puede cambiar') }}</label> <UiInfoTip :text="t('In the app, on the booking page and with the WhatsApp receptionist. Several changes on one day count as one, and only the last 60 days count. Changes your team makes do not count.', 'En la app, en la reserva online y con la recepcionista de WhatsApp. Varios cambios el mismo día cuentan como uno, y solo cuentan los últimos 60 días. Los cambios que hace tu equipo no cuentan.')" /></span>
+          <span :class="hint">{{ t('At the limit they are asked to write to you. The count goes back to zero when they come to a visit.', 'Al llegar al límite se le pide que os escriba. El contador vuelve a cero cuando viene a una cita.') }}</span>
+        </div>
+        <UiSelect
+          id="app-max-changes"
+          :model-value="maxChanges === null ? '' : String(maxChanges)"
+          class="w-[180px]"
+          data-cy="app-max-changes"
+          @update:model-value="String($event) !== '' && save({ patient_app_max_changes: Number(String($event)) })"
+        >
+          <option v-if="maxChanges === null" value="">{{ t('Only on WhatsApp: 2', 'Solo en WhatsApp: 2') }}</option>
+          <option v-for="n in changeOptions" :key="n" :value="String(n)">{{ changesLabel(n) }}</option>
+        </UiSelect>
+      </div>
+      <div v-if="maxChanges" :class="row">
+        <div :class="labelCol">
+          {{ t('Cancelling counts too', 'Cancelar también cuenta') }}
+          <span :class="hint">{{ t('So the limit is not avoided by cancelling and booking again.', 'Así no se salta el límite cancelando y pidiendo otra cita.') }}</span>
+        </div>
+        <UiSwitch tone="ink" :model-value="col('patient_app_cancel_counts_as_change')" :aria-label="t('Cancelling counts too', 'Cancelar también cuenta')" data-cy="app-cancel-counts" @update:model-value="setColumn('patient_app_cancel_counts_as_change', $event)" />
       </div>
       <div :class="row">
         <div :class="labelCol">{{ t('See their cancelled and missed visits', 'Ver sus citas canceladas y las que perdió') }}</div>

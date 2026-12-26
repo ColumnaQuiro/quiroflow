@@ -336,7 +336,7 @@ export async function draftPatientReply(
   const { calendar, practitionerIds } = await loadPatientCalendar(service, accountId, config, bookable, own, patientId)
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
-  const { count: changesWithoutComing, changedToday } = await loadRepeatChanges(service as never, accountId, patientId, calendar.timeZone)
+  const { count: changesWithoutComing, changedToday, limits: changeLimits } = await loadRepeatChanges(service as never, accountId, patientId, calendar.timeZone)
   // Mornings or afternoons, as nearly all their visits are (usualPartOfDaySection).
   const usualPart = await loadUsualPartOfDay(service as never, accountId, patientId, calendar.timeZone)
   // A child's or a relative's times, by name: with their own practitioner,
@@ -582,6 +582,7 @@ export async function draftPatientReply(
           types: [...types, ...adOnly],
           booked: { appointments: booked.appointments, types: booked.types },
           changesWithoutComing,
+          changeLimits,
           changedToday,
           practitionerIds,
           usualPartOfDay: usualPart,
@@ -690,7 +691,7 @@ export async function draftPatientReply(
     heldTime: accepted?.kind === 'held' ? accepted.slot : null,
     language,
     maxTokens: MAX_TOKENS,
-    system: withAccepted(buildPatientReplyPrompt({ ...config, toneLine: toneWording(config.tone) }, { facts, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, family: { forNew: family.forNew, forReturning: family.forReturning, members: family.members }, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, app: patientApp, reactivationType, canStopFollowUps: Boolean(stopFollowUps), phoneSharers, earlierVisit, canStopEarlier: Boolean(stopEarlier) })),
+    system: withAccepted(buildPatientReplyPrompt({ ...config, toneLine: toneWording(config.tone) }, { facts, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, family: { forNew: family.forNew, forReturning: family.forReturning, members: family.members }, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, app: patientApp, reactivationType, canStopFollowUps: Boolean(stopFollowUps), phoneSharers, earlierVisit, canStopEarlier: Boolean(stopEarlier) })),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(asHistory(withDayMarks(turns.map((m) => ({ direction: m.direction, content: m.body, at: m.created_at })), calendar.timeZone)), images),

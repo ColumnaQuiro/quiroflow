@@ -304,7 +304,7 @@ export async function draftLeadReply(
   const { calendar, practitionerIds } = await loadPatientCalendar(calendarClient, accountId, config, bookable, own, `lead:${leadId}`)
   // Changed twice already without coming: the next change is a person's
   // (repeatChangeSection).
-  const { count: changesWithoutComing, changedToday } = await loadRepeatChanges(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
+  const { count: changesWithoutComing, changedToday, limits: changeLimits } = await loadRepeatChanges(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
   // Mornings or afternoons, as nearly all their visits are (usualPartOfDaySection).
   const usualPart = await loadUsualPartOfDay(calendarClient as never, accountId, lead.patient_id ?? null, calendar.timeZone)
   // Everything they wrote here: naming the chiropractor of a first visit
@@ -427,6 +427,7 @@ export async function draftLeadReply(
           types: [...types, ...adOnly],
           booked: { appointments: booked.appointments, types: booked.types },
           changesWithoutComing,
+          changeLimits,
           changedToday,
           practitionerIds,
           usualPartOfDay: usualPart,
@@ -517,7 +518,7 @@ export async function draftLeadReply(
     alreadyBooked: accepted?.kind === 'booked' ? { input: accepted.input, details: accepted.details } : null,
     heldTime: accepted?.kind === 'held' ? accepted.slot : null,
     maxTokens: MAX_TOKENS,
-    system: withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first }))),
+    system: withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first }))),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(withDayMarks(dated, calendar.timeZone).map(({ role, content }: { role: 'user' | 'assistant'; content: string }) => ({ role, content })), images),

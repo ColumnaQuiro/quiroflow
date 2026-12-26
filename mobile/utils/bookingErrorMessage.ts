@@ -12,6 +12,7 @@ const REASONS: [prefix: string, en: string, es: string][] = [
   ['That date is too far in advance', 'That date is too far ahead to book from the app.', 'Esa fecha está demasiado lejos para reservarla desde la app.'],
   ['Please choose a time further ahead', 'Please choose a time further ahead, or contact the clinic.', 'Elige una hora más adelante o contacta con la clínica.'],
   ['Too close to the appointment', 'It is too close to the appointment to change it here — please contact the clinic.', 'Queda muy poco para la cita para cambiarla desde aquí: contacta con la clínica.'],
+  ['No changes left', 'You have used the changes you can make on your own. Write to the clinic and they will sort it out with you.', 'Ya has hecho los cambios que puedes hacer por tu cuenta. Escribe a la clínica y lo ven contigo.'],
   ['This appointment can no longer be changed', 'This appointment can no longer be changed.', 'Esta cita ya no se puede cambiar.'],
   ['Booking from the app is not enabled', 'Booking from the app is not enabled for this clinic.', 'Esta clínica no tiene activadas las reservas desde la app.'],
   ['Rescheduling from the app is not enabled', 'Changing appointments from the app is not enabled for this clinic.', 'Esta clínica no permite cambiar citas desde la app.'],

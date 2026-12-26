@@ -467,6 +467,8 @@ const BOOKING_REFUSALS: Record<string, Record<BookingLanguage, string>> = {
   // patient was filling in the form.
   'That class is full': { es: 'Esa sesión se acaba de completar. Elija otra, por favor.', en: 'That session has just filled up. Please choose another one.', fr: 'Cette séance vient d’être complète. Veuillez en choisir une autre.' },
   'That class has been cancelled': { es: 'Esa sesión se ha cancelado. Elija otra, por favor.', en: 'That session has been cancelled. Please choose another one.', fr: 'Cette séance a été annulée. Veuillez en choisir une autre.' },
+  // They cancelled more often than the clinic allows without coming (20261226193000).
+  'No changes left -- please contact the clinic': { es: 'Esta cita no se puede reservar online. Llame o escriba a la clínica, por favor.', en: 'This appointment cannot be booked online. Please call or message the clinic.', fr: 'Ce rendez-vous ne peut pas être réservé en ligne. Veuillez appeler le cabinet ou lui écrire.' },
   'This appointment type is only available to new patients': { es: 'Este servicio solo pueden reservarlo pacientes nuevos.', en: 'This service can only be booked by new patients.', fr: 'Ce service est réservé aux nouveaux patients.' },
   // A first-visit type, booked by someone with a completed visit on record,
   // whatever the type's own "who can book" says.

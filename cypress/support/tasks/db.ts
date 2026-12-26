@@ -1849,13 +1849,14 @@ async function givePatientAppLogin(opts: { accountId: string; patientId: string;
  * Patient app -> "Patients can reschedule" and the notice it needs, as
  * Settings -> App sets them.
  */
-async function setPatientAppReschedule(opts: { accountId: string; enabled: boolean; noticeHours?: number }) {
+async function setPatientAppReschedule(opts: { accountId: string; enabled: boolean; noticeHours?: number; maxChanges?: number }) {
   assertOk(
     await admin
       .from('accounts')
       .update({
         patient_app_reschedule_enabled: opts.enabled,
         ...(opts.noticeHours !== undefined ? { patient_app_change_notice_hours: opts.noticeHours } : {}),
+        ...(opts.maxChanges !== undefined ? { patient_app_max_changes: opts.maxChanges } : {}),
       })
       .eq('id', opts.accountId),
   )

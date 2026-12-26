@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { REPEAT_CHANGE_LIMIT, changeDaysWithoutComing, changesWithoutComing, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, type DiaryChange } from '../../utils/receptionistTypes'
+import { REPEAT_CHANGE_LIMIT, changeDaysWithoutComing, changeLimits, repeatChangeSection, changesWithoutComing, countWithChangeToday, repeatChangeAfterCancelNote, repeatChangeOfferRefusal, type DiaryChange } from '../../utils/receptionistTypes'
 
 vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => null }))
 
@@ -90,5 +90,36 @@ describe('offer_times at the limit', () => {
     const result = await offerTimesTool(ctx(1), offered)({ times: times.times })
     expect(result.content).not.toMatch(/^Not offered\./)
     expect(offered).toHaveBeenCalled()
+  })
+})
+
+// Settings › App de pacientes › «Cuántas veces puede cambiar».
+describe("The clinic's own number", () => {
+  it('keeps the receptionist\'s two for a clinic that has not chosen', () => {
+    expect(changeLimits(null)).toEqual({ move: REPEAT_CHANGE_LIMIT, book: REPEAT_CHANGE_LIMIT })
+  })
+
+  it('never stops anyone at "no limit"', () => {
+    expect(changeLimits(0)).toEqual({ move: Infinity, book: Infinity })
+    expect(repeatChangeSection(9, { limit: changeLimits(0).move })).toBe('')
+  })
+
+  // Cancelling was the change; the visit booked in its place is its other half.
+  it('refuses a new visit one later than a move', () => {
+    expect(changeLimits(3)).toEqual({ move: 3, book: 4 })
+  })
+
+  it('speaks of one change as one', () => {
+    expect(repeatChangeSection(1, { limit: changeLimits(1).move })).toContain('una vez')
+  })
+
+  it('is what offer_times goes by', async () => {
+    const { offerTimesTool } = await import('../../server/utils/receptionistBooking')
+    const ctx = (changes: number, max: number) =>
+      ({ timeZone: TZ, config: { slotsPerReply: 2 }, types: [], booked: { appointments: [], types: [] }, changesWithoutComing: changes, changeLimits: changeLimits(max), practitionerIds: null, person: { kind: 'patient', patientId: 'p1' } }) as never
+    const times = { times: [{ date: '2099-12-09', time: '12:45' }, { date: '2099-12-10', time: '12:15' }], appointment_type: 'Mantenimiento Quiropractico' }
+    expect((await offerTimesTool(ctx(2, 5), vi.fn())(times)).content).not.toMatch(/^Not offered\./)
+    expect((await offerTimesTool(ctx(2, 2), vi.fn())(times)).content).not.toMatch(/^Not offered\./)
+    expect((await offerTimesTool(ctx(3, 2), vi.fn())(times)).content).toMatch(/^Not offered\./)
   })
 })

@@ -838,6 +838,30 @@ export function rescheduleSection(visits: BookedVisit[], timeZone: string, opts:
  * the place cannot be guaranteed, and hands it over.
  */
 export const REPEAT_CHANGE_LIMIT = 2
+/**
+ * From how many changes on the next one is a person's: `move` for changing a
+ * visit they have, `book` for a new one.
+ */
+export interface ChangeLimits {
+  move: number
+  book: number
+}
+
+/**
+ * The limits for the clinic's own number (accounts.patient_app_max_changes,
+ * with what the desk allowed on top): null is a clinic that has not chosen,
+ * which keeps the receptionist's own REPEAT_CHANGE_LIMIT; 0 is no limit.
+ *
+ * With a number, a new visit is refused one later than a move, as the
+ * database does for the app (appointment_change_limit): cancelling was the
+ * change, and the visit booked in its place is its other half.
+ */
+export function changeLimits(max: number | null): ChangeLimits {
+  if (max === null) return { move: REPEAT_CHANGE_LIMIT, book: REPEAT_CHANGE_LIMIT }
+  if (max === 0) return { move: Infinity, book: Infinity }
+  return { move: max, book: max + 1 }
+}
+
 /** How far back a change still counts. */
 export const REPEAT_CHANGE_WINDOW_DAYS = 60
 
@@ -876,8 +900,8 @@ export function changeDaysWithoutComing(rows: DiaryChange[], lastCameAt: string 
   return days
 }
 
-const timesInWords = (n: number) => (n === 2 ? 'twice' : `${n} times`)
-const vecesInWords = (n: number) => (n === 2 ? 'dos veces' : n === 3 ? 'tres veces' : `${n} veces`)
+const timesInWords = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`)
+const vecesInWords = (n: number) => (n === 1 ? 'una vez' : n === 2 ? 'dos veces' : n === 3 ? 'tres veces' : `${n} veces`)
 
 /** What book_appointment answers for their own visit once the limit is reached. */
 export function repeatChangeRefusal(changes: number): string {
@@ -913,8 +937,8 @@ export function repeatChangeOfferRefusal(changes: number): string {
  * own section rather than inside rescheduleSection: someone who cancelled
  * twice has no visit booked, and asks for a new one.
  */
-export function repeatChangeSection(changes: number, opts: { canBook?: boolean; sendsItself?: boolean }): string {
-  if (changes < REPEAT_CHANGE_LIMIT) return ''
+export function repeatChangeSection(changes: number, opts: { canBook?: boolean; sendsItself?: boolean; limit?: number }): string {
+  if (changes < (opts.limit ?? REPEAT_CHANGE_LIMIT)) return ''
   return [
     `# They have changed their visit ${timesInWords(changes)} without coming`,
     `Their visit has already been changed or cancelled ${timesInWords(changes)}, and they have not come since. This comes before everything under "Moving a visit they already have" and before any time you could offer them:`,

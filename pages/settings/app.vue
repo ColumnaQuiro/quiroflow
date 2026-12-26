@@ -56,6 +56,7 @@ const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 const account = shallowRef<Record<string, unknown> | null>(null)
 const COLUMNS = [
   'patient_app_booking_enabled', 'patient_app_cancel_enabled', 'patient_app_reschedule_enabled', 'patient_app_change_notice_hours',
+  'patient_app_max_changes', 'patient_app_cancel_counts_as_change',
   'patient_app_features', 'stripe_app_payments_enabled', 'stripe_connect_account_id', 'referral_program_enabled',
   'patient_app_review_enabled', 'patient_app_review_after_visit', 'patient_app_review_min_stars', 'google_review_url',
   'patient_app_brand_name', 'patient_app_brand_color', 'patient_app_brand_logo_path',

@@ -35,7 +35,8 @@ export interface PatientAppointmentRow {
 // (usePatientAppInfo().zoneOf), not the phone's.
 const SELECT = 'id, clinic_id, starts_at, ends_at, status, confirmation_status, checked_in_at, flow_with_practitioner_at, flow_checkout_at, appointment_types(name, visit_mode, video_opens_minutes_before), video_visits(join_code), team_members(full_name)'
 
-export function usePatientAppointments(patientId: () => string, settings: () => PatientAppSettings) {
+/** onCancelled: the changes they have left are one fewer (usePatientAppInfo). */
+export function usePatientAppointments(patientId: () => string, settings: () => PatientAppSettings, onCancelled?: () => void) {
   const supabase = useSupabaseClient()
   const t = useT()
   const { ask } = useConfirm()
@@ -80,7 +81,9 @@ export function usePatientAppointments(patientId: () => string, settings: () => 
   async function cancel(appt: PatientAppointmentRow, whenLabel: string) {
     const sure = await ask({
       title: t(`Cancel your appointment on ${whenLabel}?`, `¿Cancelar tu cita del ${whenLabel}?`),
-      body: t("If you change your mind, you'll need to book again.", 'Si cambias de idea, tendrás que reservarla de nuevo.'),
+      body: settings().cancelClosesBooking
+        ? t('You have used your changes: to book another one afterwards you will have to write to the clinic.', 'Ya has hecho los cambios que puedes hacer por tu cuenta: para pedir otra después tendrás que escribir a la clínica.')
+        : t("If you change your mind, you'll need to book again.", 'Si cambias de idea, tendrás que reservarla de nuevo.'),
       confirmLabel: t('Cancel appointment', 'Cancelar cita'),
       cancelLabel: t('Keep it', 'Mantenerla'),
       danger: true,
@@ -105,6 +108,7 @@ export function usePatientAppointments(patientId: () => string, settings: () => 
         ? t(`Appointment cancelled. ${formatMoney(refundedCents)} is on its way back to your card; it can take a few days to show.`, `Cita cancelada. Te devolvemos ${formatMoney(refundedCents)} a tu tarjeta; puede tardar unos días en aparecer.`)
         : t('Appointment cancelled.', 'Cita cancelada.'),
     )
+    onCancelled?.()
     await load()
   }
 

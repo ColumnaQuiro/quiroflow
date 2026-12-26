@@ -12,14 +12,26 @@ import type { Database } from '~/types/database.types'
 // The header is believed only from a service_role request, which a browser
 // cannot make -- the same rule as attachAuditActor's (auditActor.ts).
 export function receptionistServiceClient(event: H3Event) {
+  return serviceClientAs(event, 'receptionist')
+}
+
+// The same for what a patient did by answering a message: a visit cancelled
+// with the reminder's own button is recorded as the patient's
+// (20261226193000_patient_change_limit.sql), which is also what makes it
+// count towards the changes the clinic lets them make on their own.
+export function patientServiceClient(event: H3Event) {
+  return serviceClientAs(event, 'patient')
+}
+
+function serviceClientAs(event: H3Event, actor: 'receptionist' | 'patient') {
   const config = useRuntimeConfig(event) as unknown as {
     supabase?: { secretKey?: string; serviceKey?: string }
     public: { supabase: { url: string } }
   }
   const key = config.supabase?.secretKey || config.supabase?.serviceKey
-  if (!key) throw new Error('No service key: the receptionist cannot write to the calendar')
+  if (!key) throw new Error('No service key: cannot write to the calendar')
   return createClient<Database>(config.public.supabase.url, key, {
     auth: { detectSessionInUrl: false, persistSession: false, autoRefreshToken: false },
-    global: { headers: { 'x-audit-actor': 'receptionist' } },
+    global: { headers: { 'x-audit-actor': actor } },
   })
 }

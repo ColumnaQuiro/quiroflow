@@ -668,7 +668,8 @@ export default defineEventHandler(async (event) => {
               // fee (that's a staff judgment call made from a confirm()
               // dialog elsewhere, not something to apply automatically off
               // an inbound message).
-              await supabase.from('appointments').update({ status: 'cancelled' }).eq('id', appt.id)
+              // Written as the patient, whose tap it was.
+              await patientServiceClient(event).from('appointments').update({ status: 'cancelled' }).eq('id', appt.id)
               // No staff session on a Meta webhook call, so this can't go
               // through fire.post.ts (requireTeamMember-gated): the
               // practitioner told, appointment.cancelled automations run,

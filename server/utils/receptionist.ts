@@ -4,7 +4,7 @@ import { readOpenRoomNeeds, readOpenRoomSlots } from '~/server/utils/openRoomSlo
 import { escalationSection } from '~/utils/receptionistBaseRules'
 import { separateWork, type PromptClinic, type SeparateWork } from '~/utils/receptionistClinic'
 import { QUESTIONS_ASKED_LINE, questionsFirstSection, type QuestionsFirst } from '~/utils/receptionistQuestionsFirst'
-import { CONFIRM_BEFORE_BOOKING, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changeDaysWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
+import { CONFIRM_BEFORE_BOOKING, changeLimits, type ChangeLimits, matchChiropractor, type PhoneSharer, audienceSection, minorsSection, newPatientDetailsSection, offeredAppointmentTypes, laterPricesSection, offeredTypesSection, referralSection, rescheduleSection, repeatChangeSection, changeDaysWithoutComing, REPEAT_CHANGE_WINDOW_DAYS, type DiaryChange, someoneTheyBringSection, type PromptPackage, type BookedVisit, type PromptChild, type PromptType, type ReceptionistAudience } from '~/utils/receptionistTypes'
 import { WAITLIST_SECTION } from '~/utils/receptionistHistory'
 import { usualPartOfDay, usualPartOfDaySection, USUAL_PART_VISITS } from '~/utils/receptionistHabits'
 import type { PartOfDay } from '~/utils/receptionistFullClaims'
@@ -669,12 +669,18 @@ export async function loadBookedVisits(
  *
  * With the count, whether one of those changes was today: a change made later
  * today, in this reply, is then not a new one (countWithChangeToday).
+ *
+ * A clinic that set its own number (Settings > App de pacientes) is counted
+ * by the database instead, with what the app counts: the patient's changes
+ * only, never the team's (patient_change_state).
  */
-export async function loadRepeatChanges(supabase: SupabaseClient<Database>, accountId: string, patientId: string | null, timeZone: string): Promise<{ count: number; changedToday: boolean }> {
-  if (!patientId) return { count: 0, changedToday: false }
+export async function loadRepeatChanges(supabase: SupabaseClient<Database>, accountId: string, patientId: string | null, timeZone: string): Promise<{ count: number; changedToday: boolean; limits: ChangeLimits }> {
+  const limits = changeLimits(null)
+  if (!patientId) return { count: 0, changedToday: false, limits }
   const now = Date.now()
   const since = new Date(now - REPEAT_CHANGE_WINDOW_DAYS * 86_400_000).toISOString()
-  const [came, changed] = await Promise.all([
+  const [own, came, changed] = await Promise.all([
+    supabase.rpc('patient_change_state', { p_patient_id: patientId }).maybeSingle(),
     supabase
       .from('appointments')
       .select('starts_at')
@@ -698,13 +704,17 @@ export async function loadRepeatChanges(supabase: SupabaseClient<Database>, acco
       .order('created_at', { ascending: false })
       .limit(100),
   ])
-  if (came.error || changed.error) {
-    console.error('[receptionist] could not read their changes:', (came.error ?? changed.error)!.message)
-    return { count: 0, changedToday: false }
+  const failed = own.error ?? came.error ?? changed.error
+  if (failed) {
+    console.error('[receptionist] could not read their changes:', failed.message)
+    return { count: 0, changedToday: false, limits }
   }
+  // Typed as always there; null is a clinic that has not chosen a number.
+  const max = (own.data?.max_changes ?? null) as number | null
+  if (own.data && max !== null) return { count: own.data.used, changedToday: own.data.changed_today, limits: changeLimits(max) }
   const rows = (changed.data ?? []).map((row) => ({ at: row.created_at, changes: row.changes as DiaryChange['changes'] }))
   const days = changeDaysWithoutComing(rows, came.data?.[0]?.starts_at ?? null, timeZone)
-  return { count: days.size, changedToday: days.has(clinicDateOf(new Date(now), timeZone)) }
+  return { count: days.size, changedToday: days.has(clinicDateOf(new Date(now), timeZone)), limits }
 }
 
 /**
@@ -1222,6 +1232,8 @@ export function buildSystemPrompt(
     bookedVisits?: BookedVisit[]
     /** Times their visit was changed without them coming (loadRepeatChanges). */
     changesWithoutComing?: number
+    /** From how many on the next is a person's (changeLimits). */
+    changeLimits?: ChangeLimits
     /** A real draft for staff to send, to this person (not Try Alba). */
     draft?: { personName: string | null }
     /** What the lead already holds, so a new patient is not asked for it again. */
@@ -1350,7 +1362,7 @@ export function buildSystemPrompt(
     opts.bringsSomeone ? someoneTheyBringSection({ types: opts.bringsSomeone.types, referred: opts.bringsSomeone.referred, canGive: opts.bringsSomeone.canGive, canBook: !!opts.canBook, sendsItself: !!opts.sendsItself }) : '',
     rescheduleSection(opts.bookedVisits ?? [], opts.calendar.timeZone, { listVisits: true, canBook: opts.canBook }),
     opts.usualPartOfDay ? usualPartOfDaySection(opts.usualPartOfDay) : '',
-    repeatChangeSection(opts.changesWithoutComing ?? 0, { canBook: opts.canBook, sendsItself: opts.sendsItself }),
+    repeatChangeSection(opts.changesWithoutComing ?? 0, { canBook: opts.canBook, sendsItself: opts.sendsItself, limit: opts.bookedVisits?.length ? opts.changeLimits?.move : opts.changeLimits?.book }),
     // The real free times, computed by loadReceptionistCalendar, as a list to
     // offer from. Without one -- the calendar could not be read -- the model
     // asks when suits and a colleague picks the time (#691): a model told to

@@ -1,0 +1,43 @@
+name: Keep a migrated Supabase
+description: Saves the images and the migrated database the specs run on, if this version is not saved yet (scripts/ci-supabase.sh).
+runs:
+  using: composite
+  steps:
+    - id: keys
+      shell: bash
+      run: scripts/ci-supabase.sh keys >> "$GITHUB_OUTPUT"
+    - id: database
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/supabase-database
+        key: ${{ steps.keys.outputs.database }}
+        lookup-only: true
+    - id: kept
+      uses: actions/cache/restore@v4
+      with:
+        path: ~/supabase-images
+        key: ${{ steps.keys.outputs.images }}
+        lookup-only: true
+    - uses: actions/cache@v4
+      with:
+        path: ~/.supabase-cli
+        key: ${{ steps.keys.outputs.cli }}
+    # Only a missing database is worth unpacking 780 MB for.
+    - uses: actions/cache/restore@v4
+      if: steps.database.outputs.cache-hit != 'true' && steps.kept.outputs.cache-hit == 'true'
+      with:
+        path: ~/supabase-images
+        key: ${{ steps.keys.outputs.images }}
+    - if: steps.database.outputs.cache-hit != 'true' || steps.kept.outputs.cache-hit != 'true'
+      shell: bash
+      run: scripts/ci-supabase.sh save
+    - uses: actions/cache/save@v4
+      if: steps.kept.outputs.cache-hit != 'true'
+      with:
+        path: ~/supabase-images
+        key: ${{ steps.keys.outputs.images }}
+    - uses: actions/cache/save@v4
+      if: steps.database.outputs.cache-hit != 'true'
+      with:
+        path: ~/supabase-database
+        key: ${{ steps.keys.outputs.database }}

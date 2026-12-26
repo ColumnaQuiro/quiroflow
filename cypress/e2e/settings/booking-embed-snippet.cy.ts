@@ -36,7 +36,7 @@ describe('The booking embed snippet', () => {
         // right in development and on any future domain without anyone
         // remembering to change it. A hardcoded production URL would be
         // wrong here and nobody would notice until a clinic pasted it.
-        expect(snippet).to.contain(window.location.origin)
+        expect(snippet).to.contain(Cypress.config('baseUrl'))
       })
   })
 

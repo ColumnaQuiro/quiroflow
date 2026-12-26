@@ -12,8 +12,8 @@ gate behind it. Because of that:
   (from the latest `main`) for any change, however small.
 - **Open a pull request** for every change and let CI run on it. CI
   (`.github/workflows/e2e.yml`) runs a `typecheck` job (preflight), a
-  `build` job (the production build), the `mobile` app's, and every browser
-  spec in four sharded `e2e` jobs. It runs on pull requests and on merge-queue
+  `build` job (the production build), the `mobile` app's, and the browser
+  specs in up to four sharded `e2e` jobs. It runs on pull requests and on merge-queue
   entries, never after a merge.
 - **Merge through the merge queue** once the PR's own CI is green:
   `gh pr merge <n> --merge` (or "Merge when ready" on GitHub) adds it to the
@@ -57,8 +57,21 @@ gate behind it. Because of that:
   Cypress clicking something nobody could click. To run Cypress itself:
   `gh workflow run cypress.yml --ref <branch> -f specs=<file>` (all of them
   without `specs`). Nothing requires it.
+- **A PR runs the specs its changes can reach; the merge queue runs all of
+  them.** CI's `plan` job (`scripts/e2e-affected.mjs`) puts together two things:
+  the pages and server routes each spec used in the last green queue run, and
+  what each page and route is made of, followed through imports, component tags
+  and auto-imported names. Its summary says which specs and because of which
+  file. A migration, a dependency, `nuxt.config.ts`, a stylesheet or a piece
+  every page uses means all of them, and so does anything it cannot tell; docs,
+  `mobile/` and unit tests alone mean none. So a green PR can still be turned
+  down by the queue, for a spec it did not run: read that run, fix, queue again.
+  To see it here: `gh run download <queue run> -p 'touches-*' -D touches`, then
+  `node scripts/e2e-affected.mjs --base origin/main --touches touches --why`.
+  When a spec should have run and did not, fix the rule and add the case to
+  `tests/unit/e2e-affected.test.ts`.
 - **Do not run the browser specs locally before opening a PR.** CI runs
-  every spec on every PR across its shards. Locally it needs a build, a
+  them across its shards. Locally it needs a build, a
   `db reset` on the Supabase stack every worktree shares, and a quiet
   machine, and it still fails for reasons that are not the change. Run one
   spec locally only when you are writing it or reproducing a CI failure

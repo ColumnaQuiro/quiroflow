@@ -74,7 +74,7 @@ async function load() {
 onMounted(load)
 watch(() => props.version, load)
 
-const money = computed(() => ({
+const moneyLedger = computed(() => ({
   invoices: ledger.value?.invoices ?? [],
   payments: ledger.value?.payments ?? [],
   creditPaymentIds: new Set((ledger.value?.account_credits ?? []).map((c) => c.payment_id).filter((id): id is string => !!id)),
@@ -95,9 +95,9 @@ const bonos = computed<Bono[]>(() =>
 )
 const today = bonoLocalToday()
 const bonoDay = (day: string) => formatShortDateYear(`${day}T12:00:00`)
-const invoiceOf = (id: string | null) => money.value.invoices.find((i) => i.id === id) ?? null
+const invoiceOf = (id: string | null) => moneyLedger.value.invoices.find((i) => i.id === id) ?? null
 function owedOn(b: Bono): number {
-  const payments = new Map([...money.value.payments, ...b.payments].map((p) => [p.id, p]))
+  const payments = new Map([...moneyLedger.value.payments, ...b.payments].map((p) => [p.id, p]))
   return bonoOwedCents({
     purchaseId: b.id,
     invoiceId: b.invoice_id,
@@ -111,7 +111,7 @@ function owedOn(b: Bono): number {
 const bonoRows = computed(() =>
   bonos.value.map((bono) => {
     const shared = bono.ownerName !== undefined
-    const paid = bonoMoneyOf(bono.payments, money.value)
+    const paid = bonoMoneyOf(bono.payments, moneyLedger.value)
     const owed = owedOn(bono)
     const expired = bonoIsExpired(bono, today)
     const over = bono.is_closed || expired
@@ -129,7 +129,7 @@ const bonoRows = computed(() =>
 type BonoRow = (typeof bonoRows.value)[number]
 const gifting = ref<BonoRow | null>(null)
 const swapping = ref<BonoRow | null>(null)
-const giftPayment = computed(() => (gifting.value ? giftBonoPayment(gifting.value.paid, money.value, words) : null))
+const giftPayment = computed(() => (gifting.value ? giftBonoPayment(gifting.value.paid, moneyLedger.value, words) : null))
 const bonoMenu = (row: BonoRow): UiMenuItemDef[] => [
   { label: t('Gift bono', 'Regalar bono'), action: () => { gifting.value = row }, cy: 'bono-gift' },
   { label: t('Swap for another bono', 'Cambiar por otro bono'), action: () => { swapping.value = row }, cy: 'bono-swap' },
@@ -144,7 +144,7 @@ async function onBonoDone(message: string) {
 // -- Payments ----------------------------------------------------------------
 type Payment = PatientLedger['payments'][number]
 const paymentRows = computed(() =>
-  [...money.value.payments]
+  [...moneyLedger.value.payments]
     .sort((a, b) => b.paid_at.localeCompare(a.paid_at))
     .map((payment) => {
       const refund = payment.amount_cents < 0
@@ -154,7 +154,7 @@ const paymentRows = computed(() =>
         payment,
         what,
         line: `${formatShortDateYear(payment.paid_at)}, ${paidWithPhrase(payment.method, methodName(payment.method), t)}`,
-        correctable: canCorrectMoney.value && !gocardlessPaymentIds.value.includes(payment.id) && paymentAmountCorrectable(payment, money.value),
+        correctable: canCorrectMoney.value && !gocardlessPaymentIds.value.includes(payment.id) && paymentAmountCorrectable(payment, moneyLedger.value),
       }
     }),
 )
@@ -191,7 +191,7 @@ async function correctAmount({ amountCents, bono }: { amountCents: number; bono:
 }
 
 // -- Facturas ----------------------------------------------------------------
-const annulQuestion = (f: FacturaRow) => facturaAnnulQuestionOf(f, money.value)
+const annulQuestion = (f: FacturaRow) => facturaAnnulQuestionOf(f, moneyLedger.value)
 // «Se ha devuelto el dinero» on a visit's or a loose payment: the refund the
 // web's Dinero tab records (createRefund), all of what is left on the payment.
 // Worked out again from the database, because the cap is what stops the same
@@ -199,7 +199,7 @@ const annulQuestion = (f: FacturaRow) => facturaAnnulQuestionOf(f, money.value)
 async function refundFactura(asked: FacturaAnnulQuestion, method: string, reason: string): Promise<boolean> {
   const accountId = context.value?.accountId
   await load()
-  const payment = money.value.payments.find((p) => p.id === asked.pay.id)
+  const payment = moneyLedger.value.payments.find((p) => p.id === asked.pay.id)
   const factura = facturas.value.find((f) => f.payment_id === asked.pay.id && f.kind !== 'rectificativa')
   const now = factura ? annulQuestion(factura) : null
   if (!accountId || loadError.value || !payment || now?.refundableCents !== asked.refundableCents) return false

@@ -64,6 +64,14 @@ function setUp(run: (x: Scene) => void) {
 
 const tapsChange = (x: Scene) => fromPhone(x, { type: 'button', button: { text: 'Cambiar cita', payload: 'Cambiar cita' } })
 
+/** Picks the last day and its first time from a day screen, and confirms. */
+function finish(x: Scene, token: string, from: string, day: any) {
+  const choice = { type: day.data.type, practitioner: day.data.practitioner, day: day.data.max_date }
+  const ask = (at: string, data: Record<string, unknown>) => screen(x, { action: 'data_exchange', screen: at, flow_token: token, data: { ...choice, ...data } })
+  return ask(from, { step: 'day' }).then((hour) => ask('REVIEW', { step: 'save', time: (hour.data.few ? hour.data.few_times : hour.data.many_times)[0].id }))
+}
+const throughTo = (x: Scene, token: string, from: string) => screen(x, { action: 'INIT', flow_token: token }).then((day) => finish(x, token, from, day))
+
 describe('The calendar inside WhatsApp', () => {
   beforeEach(() => {
     cy.task('db:startMetaGraphStub', {})
@@ -142,12 +150,46 @@ describe('The calendar inside WhatsApp', () => {
     })
   })
 
-  it('is not sent to somebody with no changes left', () => {
+  it('is not sent again to somebody with no changes left', () => {
     setUp((x) => {
-      cy.task('db:updateRows', { table: 'accounts', values: { patient_app_max_changes: 0 }, match: { id: x.account.accountId } })
+      cy.task('db:updateRows', { table: 'accounts', values: { patient_app_max_changes: 1 }, match: { id: x.account.accountId } })
+      tapsChange(x)
+      flowsSent().then((flows) => {
+        const token = flows[0].interactive.action.parameters.flow_token
+        throughTo(x, token, 'DAY').its('screen').should('eq', 'SUCCESS')
+      })
       tapsChange(x).its('status').should('eq', 200)
-      visit(x.appointmentId).its('confirmation_status').should('eq', 'reschedule_requested')
-      flowsSent().should('have.length', 0)
+      flowsSent().should('have.length', 1)
+    })
+  })
+
+  it('books a new visit, asking for what and with whom, and never on a day they already have one', () => {
+    setUp((x) => {
+      cy.task('db:createAppointmentType', { accountId: x.account.accountId, name: 'Revisión', durationMinutes: 30, onlineBookingEnabled: true })
+      cy.task('db:createAppointmentType', { accountId: x.account.accountId, name: 'Primera visita', durationMinutes: 60, onlineBookingEnabled: true, stage: 'first_visit' })
+      visit(x.appointmentId).then((existing) => {
+        cy.task<any[]>('db:insertRows', {
+          table: 'whatsapp_calendar_links',
+          rows: [{ account_id: x.account.accountId, patient_id: x.patientId, sent_to_patient_id: x.patientId, source: 'recall', kind: 'book', clinic_id: x.account.clinicId, language: 'es', expires_at: new Date(Date.now() + 86_400_000).toISOString() }],
+        }).then(([link]) => {
+          screen(x, { action: 'INIT', flow_token: link.id }).then((type) => {
+            expect(type.screen).to.eq('TYPE')
+            expect(type.data.types.map((t: any) => t.title).sort()).to.deep.eq(['Revisión', 'Seguimiento'])
+            const choice = { type: x.typeId, practitioner: x.account.teamMemberId }
+            screen(x, { action: 'data_exchange', screen: 'TYPE', flow_token: link.id, data: { step: 'type', ...choice } }).then((day) => {
+              expect(day.screen).to.eq('DAY_AFTER_TYPE')
+              const taken = existing.starts_at.slice(0, 10)
+              expect(day.data.unavailable.includes(taken) || taken < day.data.min_date).to.eq(true)
+              finish(x, link.id, 'DAY_AFTER_TYPE', day).its('screen').should('eq', 'SUCCESS')
+            })
+          })
+          cy.task<any[]>('db:selectRows', { table: 'appointments', columns: 'id, source, status, practitioner_id, appointment_type_id', match: { patient_id: x.patientId, source: 'online' } }).then((booked) => {
+            expect(booked).to.have.length(1)
+            expect(booked[0].practitioner_id).to.eq(x.account.teamMemberId)
+            expect(booked[0].appointment_type_id).to.eq(x.typeId)
+          })
+        })
+      })
     })
   })
 

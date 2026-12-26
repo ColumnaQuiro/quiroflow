@@ -15,6 +15,9 @@ name: CI
 # Pro or a public repo -- so it stays a convention, the same one CLAUDE.md
 # already describes.
 on:
+  # TEMPORARY
+  push:
+    branches: ['ci/pruebas-de-lo-que-toca']
   pull_request:
   # The merge queue (a ruleset on main) tests each queued PR merged onto the
   # latest main -- together with the PRs queued ahead of it -- and merges
@@ -242,6 +245,16 @@ jobs:
 
       - name: Run the specs (shard ${{ matrix.shard }})
         run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/e2e-shard-run.sh ${{ matrix.shard }} ${{ strategy.job-total }}"
+        env:
+          E2E_TOUCHES: ${{ github.workspace }}/touches
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: touches-${{ matrix.shard }}
+          path: touches
+          if-no-files-found: ignore
+          retention-days: 30
 
       # The reports are what `npm run e2e:timings` reads; test-results holds a
       # screenshot of each failure.

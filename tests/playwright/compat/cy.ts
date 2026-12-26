@@ -29,6 +29,7 @@ import { oauthTasks } from '../../../cypress/support/tasks/oauth'
 import { pdfTasks } from '../../../cypress/support/tasks/pdf'
 import { routeTasks } from '../../../cypress/support/tasks/routes'
 import { Remote, isRemote } from './remote'
+import { touchRoute, watchTouches } from './touches'
 
 type Callback = (...args: any[]) => any
 interface Item { op?: string; id?: number; args?: unknown[]; should?: string }
@@ -94,6 +95,7 @@ export async function startTest(page: Page, context: BrowserContext, debugPort: 
   page.on('pageerror', (error) => {
     if (!/ResizeObserver loop/.test(error.message)) r.errors.push(error.stack || error.message || String(error))
   })
+  watchTouches(context, page)
   const done = (q: Request) => { r.saving.delete(q) }
   context.on('request', (q) => { if (/^(POST|PATCH|PUT|DELETE)$/.test(q.method())) r.saving.add(q) })
   context.on('requestfinished', done)
@@ -877,6 +879,7 @@ async function request(options: any) {
     data = JSON.stringify(options.body)
     headers['content-type'] ??= 'application/json'
   }
+  touchRoute(target.href)
   const method = (options.method ?? 'GET').toUpperCase()
   const started = Date.now()
   const response = await r.context.request.fetch(target.href, {

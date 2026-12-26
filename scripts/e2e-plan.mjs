@@ -29,7 +29,7 @@ const seconds = secondsOf(answer.specs, readTimings()) + (answer.api ? API_TESTS
 const nothing = !answer.specs.length && !answer.api
 const total = answer.all ? MAX_SHARDS : nothing ? 0 : Math.min(MAX_SHARDS, Math.max(1, Math.ceil(seconds / SECONDS_PER_SHARD)))
 const shards = Array.from({ length: total }, (_, i) => i + 1)
-const { reasons, ...plan } = answer
+const { reasons, left = 0, ...plan } = answer
 writeFileSync(join(root, 'e2e-plan.json'), JSON.stringify({ ...plan, shards }))
 
 const why = {}
@@ -38,6 +38,7 @@ const lines = [
   `### ${answer.all ? 'Every browser spec' : `${answer.specs.length} of ${specsOnDisk().length} browser specs`}${answer.api ? ' and the API tests' : ''}`,
   answer.all ? `Because of: \`${reasons['*']}\`` : `On ${total} machine(s). The merge queue runs all of them.`,
   ...(answer.all ? [] : Object.entries(why).sort(([, a], [, b]) => b.length - a.length).map(([reason, specs]) => `- ${specs.length} because of \`${reason}\``)),
+  ...(left ? [`- ${left} more only meet a shared piece of the interface: left to the queue`] : []),
 ]
 console.log(lines.join('\n'))
 if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${lines.join('\n')}\n`)

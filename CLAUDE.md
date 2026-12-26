@@ -62,9 +62,11 @@ gate behind it. Because of that:
   the pages and server routes each spec used in the last green queue run, and
   what each page and route is made of, followed through imports, component tags
   and auto-imported names. Its summary says which specs and because of which
-  file. A migration, a dependency, `nuxt.config.ts`, a stylesheet or a piece
-  every page uses means all of them, and so does anything it cannot tell; docs,
-  `mobile/` and unit tests alone mean none. So a green PR can still be turned
+  file. A migration, a dependency, `nuxt.config.ts`, a stylesheet or code every
+  page runs means all of them, and so does anything it cannot tell. A component
+  that more than a quarter of the specs meet (a button, a dialog, the menu)
+  means two per screen that has it, plus every spec that names a `data-cy` it
+  draws; docs, `mobile/` and unit tests alone mean none. So a green PR can still be turned
   down by the queue, for a spec it did not run: read that run, fix, queue again.
   To see it here: `gh run download <queue run> -p 'touches-*' -D touches`, then
   `node scripts/e2e-affected.mjs --base origin/main --touches touches --why`.

@@ -55,6 +55,42 @@ describe('which browser specs a change can reach', () => {
     expect(run(['layouts/portal.vue']).specs).toEqual(['portal'])
   })
 
+  describe('a shared piece of the interface', () => {
+    const many = Array.from({ length: 8 }, (_, i) => `cypress/e2e/calendar-${i}.cy.ts`)
+    const more = { ...files, 'components/AppMenu.vue': '<template><nav data-cy="app-menu" /></template>', ...Object.fromEntries(many.map((s) => [s, 'cy.visit(\'/\')'])) }
+    const seen = new Map([...touches, ...many.map((s) => [s, ['page /calendar']] as [string, string[]])])
+    const pick = (changed: string[], over: Record<string, string> = {}) => {
+      const all: Record<string, string> = { ...more, ...over }
+      return affected({ changed, files: Object.keys(all), specs: [...specs, ...many], touches: seen, read: (f: string) => all[f] })
+    }
+
+    it('runs two specs per screen that has it, and counts the rest', () => {
+      const { all, specs: picked, left } = pick(['components/AppMenu.vue'])
+      expect(all).toBe(false)
+      expect(picked.filter((s: string) => s.includes('calendar'))).toHaveLength(2)
+      expect(picked).toEqual(expect.arrayContaining([specs[1], specs[2]]))
+      expect(picked).not.toContain(specs[3])
+      expect(left).toBe(7)
+    })
+
+    it('runs every spec that names what it draws', () => {
+      const { specs: picked } = pick(['components/AppMenu.vue'], { [many[7]!]: 'cy.get(\'[data-cy="app-menu"]\')', [many[6]!]: 'cy.get(\'[data-cy="app-menu"]\')', [many[5]!]: 'cy.get(\'[data-cy="app-menu"]\')' })
+      expect(picked).toEqual(expect.arrayContaining(many.slice(5)))
+      expect(picked.filter((s: string) => s.includes('calendar'))).toHaveLength(3)
+    })
+
+    it('still runs all that a page or a helper of its own reaches', () => {
+      expect(pick(['components/AppMenu.vue', 'pages/calendar.vue']).specs).toEqual(expect.arrayContaining([specs[0], ...many]))
+      expect(pick(['utils/hours.ts']).specs).toEqual([specs[0], ...many])
+    })
+
+    it('does the same for one that app.vue itself draws', () => {
+      const { all, left } = pick(['components/AppMenu.vue'], { 'app.vue': '<template><AppMenu /><NuxtPage /></template>' })
+      expect(all).toBe(false)
+      expect(left).toBe(7)
+    })
+  })
+
   it('follows a server helper to the specs that call its route, and to the API tests', () => {
     expect(run(['server/utils/slots.ts'])).toMatchObject({ all: false, api: true, specs: ['api'] })
     expect(run(['pages/calendar.vue']).api).toBe(false)

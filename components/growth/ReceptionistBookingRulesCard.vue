@@ -76,7 +76,7 @@ const mayBook = computed(() => {
         <select
           :value="config.reactivationAppointmentTypeId ?? ''"
           :disabled="saving"
-          :class="[UI_CONTROL_SM_CLASS, 'max-w-[12rem] shrink-0']"
+          :class="[UI_CONTROL_SM_CLASS, 'max-w-[13rem] shrink-0']"
           data-test="reactivation-type"
           @change="commitReactivation"
         >

@@ -562,6 +562,8 @@ async function createAppointmentType(opts: {
   sortOrder?: number
   /** Its calendar colour (Settings -> Appointment Types); the column's default when omitted. */
   color?: string
+  /** 'online' for a videoconsulta. */
+  visitMode?: 'in_clinic' | 'online'
 }) {
   const { accountId, name, durationMinutes, defaultPriceCents, onlineBookingEnabled } = opts
   const row = unwrap(
@@ -579,6 +581,7 @@ async function createAppointmentType(opts: {
         ...(opts.archivedAt !== undefined ? { archived_at: opts.archivedAt } : {}),
         ...(opts.sortOrder !== undefined ? { sort_order: opts.sortOrder } : {}),
         ...(opts.color !== undefined ? { color: opts.color } : {}),
+        ...(opts.visitMode !== undefined ? { visit_mode: opts.visitMode } : {}),
       })
       .select('id, name, duration_minutes')
       .single(),

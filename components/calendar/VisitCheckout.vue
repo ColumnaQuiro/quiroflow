@@ -145,9 +145,10 @@ const extrasCents = computed(() => extras.value.reduce((n, s) => n + s.price_cen
 const moneyCents = computed(() => dueCents.value + extrasCents.value)
 const canAddService = computed(() => can('payments_allocate') && services.value.length > 0)
 const addPick = ref('')
-watch(addPick, (id) => {
+watch(addPick, async (id) => {
   if (!id) return
   extraIds.value = [...extraIds.value, id]
+  await nextTick() // undone in the same tick, the select never goes back to "+ Add…"
   addPick.value = ''
 })
 function takeOffExtra(index: number) {
@@ -646,8 +647,7 @@ async function charge() {
                 <UiInput
                   v-if="i < splitParts.length - 1"
                   v-model="p.amount"
-                  type="text"
-                  inputmode="decimal"
+                  type="text" inputmode="decimal"
                   placeholder="0,00"
                   data-cy="checkout-split-amount"
                   :disabled="saving || processing"

@@ -618,6 +618,8 @@ class Chain {
   }
 
   click(...args: any[]) { return this.act('click', args, click) }
+  // Every click here is already one the browser makes.
+  trustedClick() { return (this as any).click() }
   dblclick(...args: any[]) { return this.act('dblclick', args, async (el, [at], o) => el.dblclick({ timeout: o.timeout ?? TIMEOUT, position: await position(el, at) })) }
   rightclick(...args: any[]) { return this.act('rightclick', args, async (el, _r, o) => el.click({ button: 'right', timeout: o.timeout ?? TIMEOUT })) }
   type(text: string | number, options: Options = {}) { return this.act('type', [options], async (el, _r, o) => type(el, String(text), o)) }

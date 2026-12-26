@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import type { PaymentOutcome } from '~/utils/corrections'
+import { formatMoney } from '../../utils/money'
+import type { PaymentOutcome } from '../../utils/corrections'
 
 // Annul a factura from its own row (canvas «Corregir cobros y facturas», row
 // 2). It used to need the payment removed first, from another tab, and then

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { correctionErrorText, paidWithPhrase, type PaymentOutcome } from '~/utils/corrections'
+import { formatMoney } from '../../utils/money'
+import { correctionErrorText, paidWithPhrase, type PaymentOutcome } from '../../utils/corrections'
 
 // «No vino» on a visit already marked done and charged (canvas «Corregir
 // cobros y facturas», row 4). It took four steps in three screens: remove the

@@ -29,6 +29,7 @@
 // agenda, from Mi día ("Detalles de la cita", "No ha venido"), and by the
 // visit screen's "Terminar visita" once the note is signed.
 import { formatShortDateYear } from '../../utils/billing'
+import { correctionErrorText } from '../../utils/corrections'
 import { formatMoney } from '../../utils/money'
 import { bonoExpiryLine, bonoLocalToday } from '../../utils/bonoExpiry'
 import { appointmentStage, hasArrived, isUnconfirmedStage, salidaLeadsWith } from '../../utils/appointmentStage'
@@ -724,23 +725,32 @@ async function markNoShow() {
       error.value = t('This visit is no longer open.', 'Esta cita ya no está abierta.')
       return
     }
-    fire('appointment.no_show', { patientId: a.value.patient_id, appointmentId: a.value.id })
-    // The fee raises an invoice, which only billing_access may insert.
-    const accountId = context.value?.accountId
-    const feeCents = accountId && can('billing_access') ? await missedAppointmentFeeCents(supabase, accountId) : null
-    let feeNote = ''
-    if (accountId && feeCents) {
-      const question = t(`Add the ${formatMoney(feeCents)} missed-appointment fee to this patient's balance?`, `¿Añadir el cargo por no presentarse de ${formatMoney(feeCents)} a su saldo?`)
-      if (await ask({ title: question, confirmLabel: t('Add the fee', 'Añadir el cargo'), cancelLabel: t('No charge', 'Sin cargo') })) {
-        const ok = await chargeMissedAppointmentFee(supabase, { accountId, patientId: a.value.patient_id, feeCents })
-        feeNote = ok ? '' : ` ${t('The fee could not be added.', 'No se ha podido añadir el cargo.')}`
-      }
-    }
-    emit('changed')
-    emit('done', t('Marked as a no-show.', 'Marcada como no vino.') + feeNote, [t('no-show', 'no vino')])
+    await afterNoShow()
   } finally {
     working.value = false
   }
+}
+// «No vino» on a visit already done and charged (CalendarChargedNoShowDialog).
+const chargedNoShowOpen = ref(false)
+async function onChargedNoShow() {
+  chargedNoShowOpen.value = false
+  await afterNoShow()
+}
+async function afterNoShow() {
+  fire('appointment.no_show', { patientId: a.value.patient_id, appointmentId: a.value.id })
+  // The fee raises an invoice, which only billing_access may insert.
+  const accountId = context.value?.accountId
+  const feeCents = accountId && can('billing_access') ? await missedAppointmentFeeCents(supabase, accountId) : null
+  let feeNote = ''
+  if (accountId && feeCents) {
+    const question = t(`Add the ${formatMoney(feeCents)} missed-appointment fee to this patient's balance?`, `¿Añadir el cargo por no presentarse de ${formatMoney(feeCents)} a su saldo?`)
+    if (await ask({ title: question, confirmLabel: t('Add the fee', 'Añadir el cargo'), cancelLabel: t('No charge', 'Sin cargo') })) {
+      const ok = await chargeMissedAppointmentFee(supabase, { accountId, patientId: a.value.patient_id, feeCents })
+      feeNote = ok ? '' : ` ${t('The fee could not be added.', 'No se ha podido añadir el cargo.')}`
+    }
+  }
+  emit('changed')
+  emit('done', t('Marked as a no-show.', 'Marcada como no vino.') + feeNote, [t('no-show', 'no vino')])
 }
 const cancelOpen = ref(false)
 function onCancelled(message: string) {
@@ -750,7 +760,7 @@ function onCancelled(message: string) {
 }
 // Undo a visit finished by mistake -- the web's undo_visit: reopens it, gives
 // the bono session back and voids that session's charge, all or nothing. A
-// visit paid in money is refused: that is a refund, on the web.
+// visit paid in money is refused: its factura is annulled first (PatientMoneyDetail).
 async function undoVisit() {
   moreOpen.value = false
   const ok = await ask({
@@ -765,26 +775,14 @@ async function undoVisit() {
   const { error: err } = await supabase.rpc('undo_visit' as never, { p_appointment_id: a.value.id } as never)
   working.value = false
   if (err) {
-    error.value = undoVisitError((err as { hint?: string }).hint, err.message)
+    error.value =
+      err.hint === 'has_payment'
+        ? t('This visit has a payment recorded, so it can’t be undone here. Annul its factura first, under Payments on their record.', 'Esta visita tiene un pago registrado y no se puede deshacer aquí. Anula antes su factura en Pagos, en la ficha del paciente.')
+        : correctionErrorText(err, t)
     return
   }
   emit('changed')
   emit('done', t('Visit undone.', 'Visita deshecha.'), [])
-}
-function undoVisitError(hint: string | null | undefined, message: string) {
-  switch (hint) {
-    case 'has_payment':
-      return t('This visit has a payment recorded, so it can’t be undone here. Refund it on the web first.', 'Esta visita tiene un pago registrado y no se puede deshacer aquí. Devuelve antes el pago desde la web.')
-    case 'invoice':
-      return t('Your role only edits receipts on the day they were made.', 'Tu rol solo edita recibos del mismo día.')
-    case 'bono':
-    case 'bono_session':
-      return t('Your role can’t give sessions back to a bono.', 'Tu rol no permite devolver sesiones a un bono.')
-    case 'not_completed':
-      return t('This visit is no longer marked done.', 'Esta visita ya no está marcada como hecha.')
-    default:
-      return message
-  }
 }
 
 // -- The one button -------------------------------------------------------------
@@ -993,6 +991,7 @@ async function run() {
         <button v-if="canConfirm" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-confirm" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
         <button v-if="canCancel" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-cancel" @click="moreOpen = false; cancelOpen = true">{{ t('Cancel the visit', 'Cancelar la cita') }}</button>
         <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-undo" @click="undoVisit">{{ t('Undo visit', 'Deshacer visita') }}</button>
+        <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-charged-no-show" @click="moreOpen = false; chargedNoShowOpen = true">{{ t('No-show', 'No vino') }}</button>
       </div>
     </template>
 
@@ -1498,6 +1497,7 @@ async function run() {
         @done="onCancelled"
         @close="cancelOpen = false"
       />
+      <CalendarChargedNoShowDialog v-if="chargedNoShowOpen" :appointment-id="a.id" :first-name="a.patients?.first_name ?? name" :starts-at="a.starts_at" @done="onChargedNoShow" @close="chargedNoShowOpen = false" />
       <CarePlanSheet v-if="planOpen" :patient-id="a.patient_id" :plan="fullPlan as never" :today="clinicDateOf(new Date(), tz)" @saved="onPlanSaved" @close="planOpen = false" />
     </template>
   </AppSheet>

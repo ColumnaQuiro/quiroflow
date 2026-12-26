@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
 import type { UiMenuItemDef } from '~/components/ui/Menu.vue'
-import { correctionErrorText, paidWithPhrase } from '~/utils/corrections'
+import { correctionErrorText } from '~/utils/corrections'
+import { amountCorrectedText, bonoMoneyOf, bonoPaidLine, facturaAnnulQuestionOf, giftBonoPayment } from '~/utils/moneyCorrections'
 import { PatientsGiftBonoDialog } from '#components'
 import { bonoCardExpiryNote, bonoExpiryButtonLabel, bonoIsExpired, bonoLocalToday, bonoUsable } from '~/utils/bonoExpiry'
 import { bonoOwedCents } from '~/utils/bonoOwed'
@@ -9,11 +10,11 @@ import { bonoDueCents, bonoInstallmentLine, installmentPlanOf, type BonoOwedPosi
 import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { appliedCreditNote, owedByInvoice, owedReceiptsOf, receiptCoveredElsewhereCents } from '~/utils/owing'
 import type { FacturaAnnulQuestion, FacturaPerson, FacturaRow } from '~/types/patientFacturas'
-import { facturaCurrent, facturaRoot } from '~/utils/facturaOutstanding'
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
 import { cardExpiryText, cardLabelText } from '~/utils/cardDetails'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { onAccountShareCents, paymentRefundableCents, refundedAgainstPaymentCents } from '~/utils/paymentRefund'
+import { onAccountShareCents, paymentRefundableCents } from '~/utils/paymentRefund'
+import { facturaBehindRefund, writeRefund } from '~/utils/recordRefund'
 import { bonoAfterRefund, bonoRefundAmountValid, bonoRefundChargeCorrectionCents, bonoRefundPlan, type BonoRefundMode, type BonoRefundPlan, type BonoRefundUpdate } from '~/utils/bonoRefund'
 import { chargeBonoVisit } from '~/utils/bonoVisitInvoice'
 import type { LedgerPackageSession } from '~/utils/ledgerBonoVisits'
@@ -202,26 +203,16 @@ async function loadFacturas() {
   addresseeById.value = new Map((found.addressees ?? []).map((p) => [p.id, p]))
 }
 
-// What «Anular factura» (PatientsFacturasPanel) may ask about the payment
-// behind a factura: the ledger is here, so is the refund it may record.
-function takenByProcessor(p: LedgerPaymentRow | OtherBonoPaymentRow): boolean {
-  if ('processor' in p && p.processor) return true
-  return ('stripe_payment_intent_id' in p && !!p.stripe_payment_intent_id) || gocardlessPaymentIds.value.includes(p.id)
-}
-function refundedOf(paymentId: string): number {
-  return refundedAgainstPaymentCents(paymentId, invoices.value, ledgerPayments.value)
-}
-/** The payment behind a factura and what may be answered about it; null when nothing can be. */
-function facturaAnnulQuestion(f: FacturaRow): FacturaAnnulQuestion | null {
-  const pay = ledgerPayments.value.find((p) => p.id === facturaRoot(f, facturas.value).payment_id)
-  if (!pay) return null
-  const refundableCents = pay.package_purchase_id
-    ? pay.amount_cents - refundedOf(pay.id)
-    : paymentRefundableCents(pay, invoices.value, ledgerPayments.value, new Set(ledgerCredits.value.map((c) => c.payment_id).filter((id): id is string => !!id)))
-  const notMadePossible = !takenByProcessor(pay) && refundedOf(pay.id) === 0
-  if (!notMadePossible && refundableCents <= 0) return null
-  return { pay, refundableCents, notMadePossible }
-}
+// What a correction is worked out from (utils/moneyCorrections, shared with
+// the app): the ledger is here, so is the refund an annulment may record.
+const moneyLedger = computed(() => ({
+  invoices: invoices.value,
+  payments: ledgerPayments.value,
+  creditPaymentIds: new Set(ledgerCredits.value.map((c) => c.payment_id).filter((id): id is string => !!id)),
+  gocardlessPaymentIds: gocardlessPaymentIds.value,
+  facturas: facturas.value,
+}))
+const facturaAnnulQuestion = (f: FacturaRow) => facturaAnnulQuestionOf(f, moneyLedger.value)
 const refundFactura = (q: FacturaAnnulQuestion, method: string, reason: string) => createRefund(q.pay.invoice_id, q.pay.id, q.refundableCents, reason, method)
 const onFacturasChanged = () => Promise.all([loadAll(), loadFacturas()])
 
@@ -768,21 +759,9 @@ async function correctPaymentAmount({ amountCents, bono }: { amountCents: number
   const rectificativa = data as string | null
   await Promise.all([loadAll(), loadFacturas()])
 
-  // A payment corrected down can leave its receipt short -- the visit was
-  // charged at 50 and 40 came in. Said here, because the receipt reopening
-  // is the database's doing and nothing else on screen points at it.
   const invoice = payment?.invoice_id ? invoices.value.find((i) => i.id === payment.invoice_id) : null
-  const reopened = invoice && invoice.status === 'unpaid'
-  showToast(
-    (rectificativa
-      ? t(`Amount corrected to ${formatMoney(amountCents)}; rectifying factura ${rectificativa} issued.`, `Importe corregido a ${formatMoney(amountCents)}; emitida la factura rectificativa ${rectificativa}.`)
-      : t(`Amount corrected to ${formatMoney(amountCents)}.`, `Importe corregido a ${formatMoney(amountCents)}.`)) +
-      (reopened
-        ? ' ' + t(`${invoice.invoice_number} is no longer fully paid: collect the rest or write it off.`, `${invoice.invoice_number} ya no está pagado del todo: cobra el resto o condónalo.`)
-        : ''),
-    'success',
-    reopened ? 10000 : 5000,
-  )
+  const reopened = invoice?.status === 'unpaid' ? invoice.invoice_number : null
+  showToast(amountCorrectedText(amountCents, rectificativa, reopened, t), 'success', reopened ? 10000 : 5000)
 }
 
 // Moves a payment recorded on the wrong day to the right one, keeping its
@@ -1079,83 +1058,27 @@ async function createRefund(
     chargeCorrectionCents = amountCents - onAccountCents
   }
 
-  // Its own series, so a refund no longer consumes an invoice number.
-  // Each step below used to give up, or carry on, without a word: the refund
-  // dialog had already closed, so a refused write looked like a refund.
+  // A step that is refused says so: the refund dialog has already closed, so a
+  // refused write used to look like a refund.
   const notRecorded = (error: { message?: string } | null) =>
     showToast(t('The refund was not recorded. Try again.', 'No se ha registrado el reembolso. Inténtalo de nuevo.') + (error?.message ? ` (${error.message})` : ''), 'error', 10000)
-  const { data: invoiceNumber, error: numberError } = await supabase.rpc('next_invoice_number', { p_account_id: store.accountId!, p_prefix: 'REF-' })
-  if (!invoiceNumber) {
-    notRecorded(numberError)
-    return false
-  }
-
-  const { data: refund, error: refundError } = await supabase
-    .from('invoices')
-    .insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      invoice_number: invoiceNumber,
-      status: 'paid',
-      total_cents: -chargeCorrectionCents,
-      is_refund: true,
-      // Both, when there is a receipt behind the payment: the two caps read
-      // different columns, and a refund missing from either one is a refund
-      // the other cap will happily let you make a second time.
-      refunds_invoice_id: invoiceId,
-      refunds_payment_id: paymentId,
-    })
-    .select('id')
-    .single()
-  if (!refund) {
-    notRecorded(refundError)
-    return false
-  }
-
-  const { error: lineError } = await supabase.from('invoice_line_items').insert({
-    account_id: store.accountId!,
-    invoice_id: refund.id,
-    description: refundDescription(invoice?.invoice_number ?? null, bonoChange ? bonoRefundReason(bonoChange.purchaseId, reason) : reason),
-    quantity: 1,
-    price_cents: -chargeCorrectionCents,
+  const written = await writeRefund(supabase, {
+    accountId: store.accountId!,
+    patientId: props.patientId,
+    invoice,
+    paymentId,
+    amountCents,
+    chargeCorrectionCents,
+    method,
+    reason: bonoChange ? bonoRefundReason(bonoChange.purchaseId, reason) : reason,
   })
-  if (lineError) {
-    // The refund receipt was written a moment ago by this call and has no
-    // payment or factura yet, so it comes back out rather than standing as a
-    // negative charge with nothing on it.
-    await supabase.from('invoices').delete().eq('id', refund.id)
-    notRecorded(lineError)
+  if ('error' in written) {
+    notRecorded(written.error)
     await loadAll()
     return false
   }
-
-  // Without this, the refund never showed up as money leaving in
-  // usePatientFinancialSummary's balanceCents (paidCents - invoicedCents):
-  // invoicedCents drops by amountCents via the refund invoice above, but
-  // nothing dropped paidCents to match, leaving a phantom credit on the
-  // patient's balance for money that had already gone back to them. Same
-  // gap in reports/income.vue's Total paid/By payment method, which read
-  // only from `payments` and never saw a refund at all.
-  const { data: refundPayment, error: refundPaymentError } = await supabase
-    .from('payments')
-    .insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      invoice_id: refund.id,
-      amount_cents: -amountCents,
-      method,
-    })
-    .select('id')
-    .single()
-  if (refundPaymentError || !refundPayment) {
-    // No money went out on the books: without its payment the refund receipt
-    // alone lowers what was charged and leaves a phantom credit. Same undo as
-    // above, and nothing after this point may run.
-    await supabase.from('invoices').delete().eq('id', refund.id)
-    notRecorded(refundPaymentError)
-    await loadAll()
-    return false
-  }
+  const refund = { id: written.invoiceId }
+  const refundPayment = { id: written.paymentId }
 
   // The bono changes with the money, or neither does. Guarded on the counter
   // and price this refund was worked out from: a session drawn in the
@@ -1211,25 +1134,8 @@ async function createRefund(
   //
   // 'credit' is excluded on the way in -- spending account credit moves no
   // money and issues no factura -- so refunding it has nothing to rectify.
-  if (refundPayment && method !== 'credit') {
-    // The factura(s) behind what is being refunded. Naming a payment resolves
-    // this exactly -- facturas carry payment_id -- which is the case the
-    // receipt-wide lookup has to give up on: a visit settled in parts has
-    // several documents behind it and no single "the" one being corrected, so
-    // the rectificativa was issued naming no predecessor. Refunding the card
-    // half of a split payment now corrects the card half's document.
-    let originalIds: string[] = []
-    if (paymentId) {
-      originalIds = [paymentId]
-    } else if (invoiceId) {
-      const { data: originalPayments } = await supabase.from('payments').select('id').eq('invoice_id', invoiceId)
-      originalIds = (originalPayments ?? []).map((p) => p.id)
-    }
-    const { data: originalFacturas } = originalIds.length
-      ? await supabase.from('facturas').select('id, number').in('payment_id', originalIds)
-      : { data: [] as { id: string; number: string }[] }
-    const only = (originalFacturas ?? []).length === 1 ? originalFacturas![0] : null
-
+  if (method !== 'credit') {
+    const only = await facturaBehindRefund(supabase, { paymentId, invoiceId })
     await issueRectificativa({
       accountId: store.accountId!,
       patientId: props.patientId,
@@ -1840,44 +1746,12 @@ async function onBonoVoided() {
 }
 
 // --- Regalar bono and Cambiar por otro bono -------------------------------
-/** What is known of the money on a bono: received and not given back, and credit spent on it. */
-function bonoMoney(p: PackagePurchaseRow) {
-  const paid = linkedPaymentsFor(p).filter((x) => x.amount_cents > 0)
-  const real = paid.filter((x) => isReceipt(x.method)).map((x) => ({ x, left: x.amount_cents - refundedOf(x.id) }))
-  return {
-    real,
-    standing: real.filter((r) => r.left > 0),
-    cents: real.reduce((sum, r) => sum + Math.max(0, r.left), 0),
-    creditCents: paid.filter((x) => x.method === 'credit').reduce((sum, x) => sum + x.amount_cents, 0),
-  }
-}
+const moneyWords = { t, methodName, formatShortDate, formatShortDateYear }
+const bonoMoney = (p: PackagePurchaseRow) => bonoMoneyOf(linkedPaymentsFor(p), moneyLedger.value)
 const giftingBono = ref<InstanceType<typeof PatientsGiftBonoDialog>['$props'] | null>(null)
 function openGiftBono(p: PackagePurchaseRow) {
-  const { real, standing, cents, creditCents } = bonoMoney(p)
-  const numbers = standing.flatMap(({ x }) => {
-    const f = facturas.value.find((y) => y.payment_id === x.id && y.kind !== 'rectificativa' && !y.annulled_at)
-    return f ? [facturaCurrent(f, facturas.value).number] : []
-  })
-  const one = standing.length === 1 ? standing[0]!.x : null
-  giftingBono.value = {
-    bono: p,
-    creditCents,
-    payment: standing.length
-      ? {
-          cents,
-          count: standing.length,
-          method: standing[0]!.x.method,
-          facturaNumbers: numbers,
-          notMadePossible: real.every((r) => r.left === r.x.amount_cents && !takenByProcessor(r.x)),
-          text: one
-            ? t(
-                `It has a payment of ${formatMoney(cents)} ${paidWithPhrase(one.method, methodName(one.method), t)} from ${formatShortDate(one.paid_at)}. What happened to it?`,
-                `Tiene un pago de ${formatMoney(cents)} ${paidWithPhrase(one.method, methodName(one.method), t)} del ${formatShortDate(one.paid_at)}. ¿Qué ha pasado con él?`,
-              )
-            : t(`It has ${standing.length} payments, ${formatMoney(cents)} in all. What happened to them?`, `Tiene ${standing.length} pagos, ${formatMoney(cents)} en total. ¿Qué ha pasado con ellos?`),
-        }
-      : null,
-  }
+  const money = bonoMoney(p)
+  giftingBono.value = { bono: p, creditCents: money.creditCents, payment: giftBonoPayment(money, moneyLedger.value, moneyWords) }
 }
 async function onBonoGifted() {
   giftingBono.value = null
@@ -1889,20 +1763,6 @@ async function onBonoSwapped() {
   swappingBono.value = null
   showToast(t('Bono swapped.', 'Bono cambiado.'))
   await Promise.all([loadAll(), loadFacturas()])
-}
-
-/** Under the bono's name once it is paid: when and how, or who gifted it. */
-function bonoPaidLine(p: PackagePurchaseRow): string {
-  if (p.gifted_at) {
-    const on = formatShortDateYear(p.gifted_at)
-    return p.gifted_by_name ? t(`Gifted on ${on} by ${p.gifted_by_name}`, `Regalado el ${on} por ${p.gifted_by_name}`) : t(`Gifted on ${on}`, `Regalado el ${on}`)
-  }
-  const paid = [...bonoMoney(p).real].sort((a, b) => b.x.paid_at.localeCompare(a.x.paid_at))
-  const last = paid[0]?.x
-  if (!last) return t('Paid', 'Pagado')
-  const on = formatShortDateYear(last.paid_at)
-  const how = paid.every((r) => r.x.method === last.method) ? paidWithPhrase(last.method, methodName(last.method), t) : ''
-  return how ? t(`Paid on ${on}, ${how}`, `Pagado el ${on}, ${how}`) : t(`Paid on ${on}`, `Pagado el ${on}`)
 }
 
 // Everything done to a bono, behind its ⋯. Managing the PURCHASE -- its
@@ -2320,7 +2180,7 @@ const activePurchases = computed(() => purchases.value.filter((p) => !p.is_close
                     <template v-else><span data-cy="bono-up-to-date">{{ t('Up to date', 'Al corriente') }}</span> &middot; </template>
                     {{ formatMoney(p.price_cents - packageOwedCents(p)) }} {{ t('paid of', 'pagado de') }} {{ formatMoney(p.price_cents) }}
                   </template>
-                  <span v-else data-cy="bono-paid">{{ bonoPaidLine(p) }}</span>
+                  <span v-else data-cy="bono-paid">{{ bonoPaidLine(p, bonoMoney(p), moneyWords) }}</span>
                   <template v-if="!p.shared && packageInstallmentLine(p)"> &middot; <span data-cy="bono-installments">{{ packageInstallmentLine(p) }}</span></template>
                   <template v-if="bonoExpiryNote(p)"> &middot; <span data-cy="bono-expiry-note" :class="bonoExpiryNote(p)!.soon ? 'text-warning-text' : ''">{{ bonoExpiryNote(p)!.text }}</span></template>
                 </p>

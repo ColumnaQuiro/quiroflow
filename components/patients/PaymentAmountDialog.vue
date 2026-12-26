@@ -8,7 +8,7 @@
 // the desk knows which: the bono cost less, or the rest is still to be paid
 // (canvas «Corregir cobros y facturas», row 3).
 // Every amount here is above zero (only such payments can be corrected).
-import { formatMoney as money } from '~/utils/money'
+import { formatMoney as money } from '../../utils/money'
 
 const props = defineProps<{
   currentCents: number

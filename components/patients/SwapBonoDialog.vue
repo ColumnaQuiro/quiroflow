@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { correctionErrorText } from '~/utils/corrections'
+import { formatMoney } from '../../utils/money'
+import { correctionErrorText } from '../../utils/corrections'
 
 // «Cambiar por otro bono» (canvas «Corregir cobros y facturas», row 4): the
 // same bono takes the new one's name, price and sessions, so the sessions

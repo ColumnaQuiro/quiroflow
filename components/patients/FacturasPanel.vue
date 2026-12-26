@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import type { FacturaAnnulQuestion, FacturaPerson, FacturaRow } from '~/types/patientFacturas'
-import type { UiMenuItemDef } from '~/components/ui/Menu.vue'
-import { correctionErrorText, paidWithPhrase, type PaymentOutcome } from '~/utils/corrections'
-import { canAnnulFactura, facturaInForce, facturaReplacedBy } from '~/utils/facturaOutstanding'
-import { validSpanishTaxId } from '~/utils/spanishTaxId'
+import { formatMoney } from '../../utils/money'
+import type { FacturaAnnulQuestion, FacturaPerson, FacturaRow } from '../../types/patientFacturas'
+import type { UiMenuItemDef } from '../ui/Menu.vue'
+import { correctionErrorText, paidWithPhrase, type PaymentOutcome } from '../../utils/corrections'
+import { canAnnulFactura, facturaInForce, facturaReplacedBy } from '../../utils/facturaOutstanding'
+import { validSpanishTaxId } from '../../utils/spanishTaxId'
 
 // Dinero › Facturas y recibos: the documents the patient has been given, one
 // line each with everything done to one behind its ⋯ (canvas «Corregir cobros
@@ -19,6 +19,12 @@ const props = defineProps<{
   annulQuestion: (f: FacturaRow) => FacturaAnnulQuestion | null
   /** Records the refund with its rectificativa; false when it was not. */
   refund: (q: FacturaAnnulQuestion, method: string, reason: string) => Promise<boolean>
+  /** The app (mobile/components/PatientMoneyDetail.vue): a line each instead of the table, which a phone has no width for. */
+  list?: boolean
+  /** With `list`: how many show before «Ver todas». */
+  few?: number
+  /** The app hands the PDF to the phone's share sheet: its web view opens no tab. */
+  openPdf?: (f: FacturaRow) => void
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -39,6 +45,8 @@ const facturaRows = computed(() =>
     .map((f) => ({ f, pending: canAnnulFactura(f, props.facturas), replacedBy: facturaReplacedBy(f, props.facturas) }))
     .sort((a, b) => Number(b.pending) - Number(a.pending)),
 )
+const showAll = ref(false)
+const listed = computed(() => (props.list && props.few && !showAll.value ? facturaRows.value.slice(0, props.few) : facturaRows.value))
 const canCorrectFacturas = computed(() => can('financials_edit_all') && can('payments_allocate'))
 
 /** Under the number: when it was issued, or what became of it. */
@@ -59,7 +67,7 @@ function facturaNote(f: FacturaRow, pending: boolean, replacedBy: FacturaRow | n
 function facturaMenu(f: FacturaRow, pending: boolean): UiMenuItemDef[] {
   const inForce = canCorrectFacturas.value && facturaInForce(f, props.facturas)
   return [
-    { label: t('Download PDF', 'Descargar PDF'), href: `/api/facturas/${f.id}/pdf`, newTab: true, cy: 'factura-pdf' },
+    { label: t('Download PDF', 'Descargar PDF'), ...(props.openPdf ? { action: () => props.openPdf!(f) } : { href: `/api/facturas/${f.id}/pdf`, newTab: true }), cy: 'factura-pdf' },
     { label: t('Send by email', 'Enviar por correo'), action: () => void sendFactura(f), disabled: sendingFacturaId.value === f.id, cy: 'factura-send' },
     { label: t('Send by WhatsApp', 'Enviar por WhatsApp'), action: () => void whatsapp.send('factura', f.id), disabled: !whatsapp.canSend.value || whatsapp.sendingId.value === f.id, note: whatsapp.reason.value || undefined, cy: 'factura-send-whatsapp' },
     ...(inForce ? [{ label: t('Correct factura', 'Corregir factura'), action: () => openCorrectFactura(f), divider: true, cy: 'factura-correct' }] : []),
@@ -179,8 +187,9 @@ const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 &&
 
 <template>
   <div>
-    <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Facturas', 'Facturas') }}</p>
-    <p class="mt-0.5 text-[12px] text-ink-muted2">
+    <h2 v-if="list" class="pb-1.5 text-[13px] font-normal text-ink-muted">{{ t('Facturas', 'Facturas') }}</h2>
+    <p v-else class="text-[13.5px] font-semibold text-ink-700">{{ t('Facturas', 'Facturas') }}</p>
+    <p v-if="!list" class="mt-0.5 text-[12px] text-ink-muted2">
       {{ t('One for each payment received. The balance comes from the charges in the account ledger, not from these.', 'Una por cada pago recibido. El saldo sale de los cargos del libro de cuenta, no de estas.') }}
     </p>
 
@@ -201,6 +210,20 @@ const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 &&
     <p v-if="props.facturas.length === 0" class="mt-3 text-[12.5px] text-ink-faint">
       {{ t('None yet — the next payment will issue one.', 'Ninguna todavía: el próximo pago generará una.') }}
     </p>
+    <ul v-else-if="list">
+      <li v-for="{ f, pending, replacedBy } in listed" :key="f.id" class="flex items-start gap-2 border-t border-line-divider py-2.5" data-cy="factura-row" :data-number="f.number">
+        <div class="min-w-0 flex-1">
+          <p class="text-[14px] leading-normal tabular-nums text-ink-900">{{ f.number }}</p>
+          <p class="break-words text-[12.5px] leading-normal text-ink-muted">{{ f.description }}</p>
+          <p class="text-[12.5px] leading-normal text-ink-muted" data-cy="factura-date">{{ facturaDateLine(f, replacedBy) }}</p>
+          <p v-if="facturaNote(f, pending, replacedBy)" class="break-words text-[12.5px] leading-normal text-ink-muted" data-cy="factura-note">{{ facturaNote(f, pending, replacedBy) }}</p>
+          <p v-if="whatsapp.results.value[f.id]" class="text-[12.5px] leading-normal" :class="whatsapp.results.value[f.id]!.ok ? 'text-ink-muted' : 'text-danger-text'" data-cy="factura-whatsapp-result">{{ whatsapp.results.value[f.id]!.message }}</p>
+        </div>
+        <span class="shrink-0 text-[14px] leading-normal tabular-nums" :class="f.annulled_at || replacedBy ? 'text-ink-muted line-through' : 'text-ink-900'" data-cy="factura-amount">{{ formatMoney(f.amount_cents) }}</span>
+        <UiBtn v-if="pending && canCorrectFacturas" size="sm" data-cy="factura-annul" @click="openAnnul(f)">{{ t('Annul', 'Anular') }}</UiBtn>
+        <UiMenu v-else class="-my-1.5 -mr-2" :name="f.number" :items="facturaMenu(f, pending)" cy="factura-menu" />
+      </li>
+    </ul>
     <table v-else class="mt-2 w-full table-fixed border-separate border-spacing-0" data-cy="facturas-table">
       <thead>
         <tr class="text-[12.5px] text-ink-muted">
@@ -229,6 +252,9 @@ const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 &&
         </tr>
       </tbody>
     </table>
+    <button v-if="listed.length < facturaRows.length" type="button" class="flex h-11 w-full items-center border-t border-line-divider text-[13px] font-normal text-ink-700" data-cy="facturas-show-all" @click="showAll = true">
+      {{ t(`Show all (${facturaRows.length})`, `Ver todas (${facturaRows.length})`) }}
+    </button>
 
     <PatientsAnnulFacturaDialog
       v-if="annulling"

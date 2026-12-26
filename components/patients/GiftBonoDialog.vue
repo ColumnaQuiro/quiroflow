@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { correctionErrorText, type PaymentOutcome } from '~/utils/corrections'
+import { formatMoney } from '../../utils/money'
+import { correctionErrorText, type PaymentOutcome } from '../../utils/corrections'
 
 // «Regalar bono» (canvas «Corregir cobros y facturas», 26 Dec 2026): the
 // price goes to 0 and the sessions stay. With a payment on it there is one

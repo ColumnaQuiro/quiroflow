@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { correctionErrorText } from '~/utils/corrections'
+import { correctionErrorText } from '../../utils/corrections'
 
 // «Corregir factura» (canvas «Corregir cobros y facturas», row 3): the name,
 // NIF, address or concept went out wrong. An issued factura is not edited, so

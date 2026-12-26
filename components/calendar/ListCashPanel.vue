@@ -323,3 +323,5 @@ function printSummary() {
     </template>
   </aside>
 </template>
+
+<!-- prueba del plan de la CI -->

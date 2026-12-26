@@ -110,6 +110,36 @@ export async function sendWhatsAppChoices(account: WhatsAppAccount, to: string, 
   })
 }
 
+/**
+ * A message whose button opens a flow -- screens inside WhatsApp, the
+ * clinic's calendar (whatsappCalendarSend.ts). Free-form, so only inside the
+ * 24h window. `data_exchange`: the first screen is asked of our endpoint when
+ * the button is tapped, so it shows the diary as it is then and not as it was
+ * when the message was sent.
+ */
+export async function sendWhatsAppFlow(account: WhatsAppAccount, to: string, body: string, flow: WhatsAppFlow) {
+  return metaSend(account, {
+    recipient_type: 'individual',
+    to,
+    type: 'interactive',
+    interactive: {
+      type: 'flow',
+      body: { text: body.slice(0, 1024) },
+      action: {
+        name: 'flow',
+        parameters: { flow_message_version: '3', flow_id: flow.flowId, flow_cta: flow.button.slice(0, 30), flow_token: flow.token, flow_action: 'data_exchange' },
+      },
+    },
+  })
+}
+
+export interface WhatsAppFlow {
+  flowId: string
+  /** What Meta hands back with every screen: whatsapp_calendar_links.id. */
+  token: string
+  button: string
+}
+
 export interface WhatsAppChoices {
   /** The button that opens the list. */
   button: string

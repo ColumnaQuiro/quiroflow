@@ -3,7 +3,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { toE164, toE164Loose, whatsappDigits } from '~/utils/phone'
 import { sanitizeStorageFilename } from '~/utils/storageFilename'
-import { isWithin24hWindow, sendWhatsAppChoices, sendWhatsAppText, sendWhatsAppMedia, uploadMediaToMeta, type MediaKind, type WhatsAppChoices } from '~/server/utils/whatsappSend'
+import { isWithin24hWindow, sendWhatsAppChoices, sendWhatsAppFlow, sendWhatsAppText, sendWhatsAppMedia, uploadMediaToMeta, type MediaKind, type WhatsAppChoices, type WhatsAppFlow } from '~/server/utils/whatsappSend'
 import { findLeadIdByPhone, findPatientIdsByPhone, pickInboundPatientId } from '~/server/utils/whatsappOwner'
 import type { requirePermission } from '~/server/utils/requirePermission'
 import { storedMessageText } from '~/server/utils/storedMessageText'
@@ -38,6 +38,8 @@ export interface InboxSendParams {
    * receptionist, reading the conversation back -- sees what was offered.
    */
   choices?: WhatsAppChoices
+  /** With `text`: a button under it that opens the calendar (whatsappCalendarSend.ts). */
+  flow?: WhatsAppFlow
   /** Sent by the AI receptionist on its own (receptionistSend.ts), not a person. */
   sentByAi?: boolean
   /** Sent unprompted by the clinic (a booking confirmation), not a reply: refused for "do not contact". */
@@ -239,6 +241,9 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
       insert.media_mime_type = params.mediaMimeType
       insert.media_filename = params.mediaFilename ?? null
       insert.body_preview = storedMessageText(params.caption)
+    } else if (params.text && params.flow) {
+      insert.wamid = await sendWhatsAppFlow(waAccount, to, params.text, params.flow)
+      insert.body_preview = storedMessageText(`${params.text}\n\n• ${params.flow.button}`)
     } else if (params.text && params.choices?.rows.length) {
       insert.wamid = await sendWhatsAppChoices(waAccount, to, params.text, params.choices)
       insert.body_preview = storedMessageText(withChoiceLines(params.text, params.choices))

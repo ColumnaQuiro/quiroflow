@@ -82,7 +82,7 @@ export function bookedWeeksNote(moving: string, others: string[]): string {
 }
 
 /** The rule in the prompt, under "Moving a visit they already have". */
-export const MOVE_STAYS_IN_ITS_WEEK = 'A move stays in the week of the visit being moved: never offer a time in a week where they already have another visit (with a visit every week, next week already has its own). If nothing in that week suits them, do not offer other weeks: ask whether they would rather keep their next visit, which they already have, and skip this one ("Si esta semana no puedes, ¿prefieres quedarte con la del miércoles 27 a las 10:00, que ya la tienes?"). If they say yes, cancel this one with cancel_appointment and offer nothing more.'
+export const MOVE_STAYS_IN_ITS_WEEK = 'A move stays in the week of the visit being moved: never offer a time in a week where they already have another visit (with a visit every week, next week already has its own). If nothing in that week suits them, do not offer other weeks: ask whether they would rather keep their next visit, which they already have, and skip this one ("Si esta semana no puedes, ¿prefieres quedarte con la del miércoles 27 a las 10:00, que ya la tienes?"). If they say yes, cancel this one with cancel_appointment and offer nothing more. This is only about a week that already has a visit of theirs, and only about times you choose: a day they name themselves ("el 29 o el 30") is always looked up with find_free_times and offered if it is free. Never refuse a day because of the week it falls in.'
 
 // --- The part of the day they usually come ---------------------------------
 

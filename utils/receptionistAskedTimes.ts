@@ -100,7 +100,7 @@ export function askedTimes(words: string[], today: string, opts: { sameTimeAs?: 
       const s = sentence.replace(OTHER_ENGAGEMENT, ' ').replace(BOUND, ' ')
       const afternoon = /\bde\s+la\s+tarde\b|\bpor\s+la\s+tarde\b/.test(s)
       const times = new Set<string>()
-      for (const m of s.matchAll(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b|\b([01]?\d|2[0-3])\s*hs?\b|\b(?:a|sobre|para|por|hacia|eso\s+de)\s+las\s+([01]?\d|2[0-3])\b(?![:.]\d)|\bo\s+(?:a\s+)?las\s+([01]?\d|2[0-3])\b(?![:.]\d)/g)) {
+      for (const m of s.matchAll(/\b([01]?\d|2[0-3])[:.h]([0-5]\d)(?=\b|hs?\b)|(?<![\d:.])\b([01]?\d|2[0-3])\s*hs?\b|\b(?:a|sobre|para|por|hacia|eso\s+de)\s+las\s+([01]?\d|2[0-3])\b(?![:.]\d)|\bo\s+(?:a\s+)?las\s+([01]?\d|2[0-3])\b(?![:.]\d)/g)) {
         if (m[1] !== undefined) times.add(pad(Number(m[1]), Number(m[2])))
         else times.add(pad(hourOfDay(Number(m[3] ?? m[4] ?? m[5]), afternoon), 0))
       }
@@ -128,11 +128,19 @@ export function daysNamed(sentence: string, today: string): string[] {
   }
   // "el 26 o 27 de diciembre", "los días 26 y 27", "el viernes 11".
   for (const m of s.matchAll(new RegExp(`\\b(?:el|los|dia|dias|${WEEKDAY})\\s+(?:dia\\s+|dias\\s+)?(\\d{1,2})((?:\\s*(?:,|o|y)\\s*\\d{1,2}\\b(?![:.h]))*)(\\s+de\\s+${MONTH})?`, 'g'))) {
-    if (/^\s*[:.h]\d/.test(s.slice(m.index! + m[0].length))) continue
+    // "Lunes 11h" and "lunes 11:30" name an hour, not the 11th.
+    if (/^\s*(?:[:.h]\d|hs?\b)/.test(s.slice(m.index! + m[0].length))) continue
     const month = m[3] ? monthOf(m[3]) : null
     const numbers = [Number(m[1]), ...[...(m[2] ?? '').matchAll(/\d{1,2}/g)].map((n) => Number(n[0]))]
     for (const n of numbers) {
       const date = upcoming(today, n, month)
+      if (date) days.add(date)
+    }
+  }
+  // "28 de diciembre a las 18h", with nothing in front of the number.
+  if (!days.size) {
+    for (const m of s.matchAll(new RegExp(`(?<![\\d:.])(\\d{1,2})\\s+de\\s+(${MONTH})\\b`, 'g'))) {
+      const date = upcoming(today, Number(m[1]), MONTHS[m[2]!]!)
       if (date) days.add(date)
     }
   }

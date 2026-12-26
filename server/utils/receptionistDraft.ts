@@ -1,4 +1,4 @@
-import { teamAnswersOn, withTeamBackOn } from '~/utils/receptionistHandover'
+import { withTeamBackOn } from '~/utils/receptionistHandover'
 import { bookedPriceCheck } from '~/utils/receptionistBookedPrice'
 import type { H3Event } from 'h3'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
@@ -10,10 +10,12 @@ import { recentImages, withImages } from '~/server/utils/receptionistImages'
 import { transcribeVoiceNotes } from '~/server/utils/voiceNoteTranscripts'
 import { historyLine, standingClockTimes, withDayMarks, withoutStaleCorrection } from '~/utils/receptionistHistory'
 import { clinicDateOf } from '~/utils/clinicClock'
-import { autoReplyHeldBack, sentBySystem, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed, vendorPitch } from '~/utils/receptionistAutoReply'
+import { autoReplyHeldBack, sentBySystem, isSharedPost, personsConversation, isNoReply, isNoReplyMessage, personActiveUntil, PERSON_ACTIVE_MINUTES, replyActed, vendorPitch } from '~/utils/receptionistAutoReply'
 import { recordReply, type ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { questionsFirst } from '~/utils/receptionistQuestionsFirst'
 import { buildSystemPrompt, unmarkedPastVisits, loadBookedVisits, loadRepeatChanges, loadUsualPartOfDay, loadClinicDetails, loadOfferedTypes, loadTeamNames, loadSeparateWork, loadPackagePrices, loadPatientCalendar, loadPatientPractitioners, loadTutorChildren, toConfig, uniqueTypes, type LeadOrigin } from '~/server/utils/receptionist'
+import { AWAY_ORIGIN } from '~/utils/receptionistAwayMessage'
+import { onlineBookingMeanwhile } from '~/server/utils/receptionistOnlineBooking'
 import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
@@ -167,7 +169,8 @@ export async function draftLeadReply(
     .order('created_at', { ascending: false })
     .limit(HISTORY_TURNS)
 
-  const ordered = [...(messages ?? [])].reverse()
+  // Without the phone's own "estamos cerrados", which is nobody's answer.
+  const ordered = [...(messages ?? [])].reverse().filter((m: { origin?: string | null }) => m.origin !== AWAY_ORIGIN)
   // Voice notes as what they said, where they can be transcribed; the rest
   // still read as "[Voice note]". The service role writes the transcript, as
   // it reads the images below.
@@ -213,6 +216,9 @@ export async function draftLeadReply(
   // Somebody selling to the clinic (vendorPitch): the owner's, and no draft
   // or task -- a "colaboración" is not a lead.
   if (vendorPitch(ordered.filter((m: { direction: string }) => m.direction === 'inbound').map(lineOf))) return leaveAlone()
+  // Only reels or posts shared (24 Dec 2026: twelve in a night, and a draft
+  // asking what they needed): nothing to answer.
+  if (sinceOurs.length > 0 && sinceOurs.every(isSharedPost)) return leaveAlone()
 
   const apiKey = useRuntimeConfig().anthropicApiKey
   if (!apiKey) return { status: 'unavailable' }
@@ -311,7 +317,7 @@ export async function draftLeadReply(
   // the conversation itself.
   const lastInbound = [...ordered].reverse().find((m: { direction: string }) => m.direction === 'inbound') as { channel?: string | null } | undefined
   const replyChannel = lastInbound?.channel ?? 'whatsapp'
-  const asTurns = ordered.map((m: { direction: string; sent_by_ai?: boolean | null; created_at: string; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: sentBySystem(m), createdAt: m.created_at }))
+  const asTurns = ordered.map((m: { direction: string; body_preview?: string | null; sent_by_ai?: boolean | null; created_at: string; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: sentBySystem(m), createdAt: m.created_at, body: m.body_preview ?? '' }))
   const mayAutoSend = Boolean(opts.send) && AUTO_SEND_CHANNELS.includes(replyChannel)
   // Why it would not send although it may: somebody from the clinic is in
   // the conversation, or the day's limit is reached.
@@ -324,6 +330,18 @@ export async function draftLeadReply(
   // Its record (receptionist_reply_traces), at whichever exit it leaves by.
   const record = (outcome: ReplyOutcome, run: ReceptionistRun | null, extra: { handedOver?: boolean; heldUntil?: Date | null } = {}) =>
     recordReply(calendarClient, { accountId, conversationKey: `lead:${leadId}`, kind: 'lead', mode: mayAutoSend ? 'send' : 'draft', outcome, answersThrough: newestInboundAt, run, model: receptionistModelName(), startedAt, ...extra })
+
+  // Where it only drafts, a person who has just written in the conversation,
+  // or whose conversation it is, gets no draft beside theirs; unanswered in an
+  // hour, it is their task (resumeHeldReplies). Asked for in Growth, it is
+  // still theirs to have.
+  if (opts.fromTick && !mayAutoSend) {
+    const heldFor = autoReplyHeldBack(asTurns, new Date()) === 'person' ? personActiveUntil(asTurns) : null
+    if (heldFor || personsConversation(asTurns)) {
+      await record('held_person', null, { heldUntil: heldFor ?? new Date(Date.now() + PERSON_ACTIVE_MINUTES * 60_000) })
+      return leaveAlone()
+    }
+  }
 
   // A voice note since the clinic last wrote that could not be transcribed:
   // always a person's, decided here rather than by the model
@@ -353,7 +371,7 @@ export async function draftLeadReply(
     await record('voice_note', null, { handedOver: true })
     await handToPerson(supabase, accountId, leadId)
     try {
-      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(voiceNoteText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
+      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(voiceNoteText, calendar.teamBackOn ?? null, theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to lead ${leadId}:`, (err as Error)?.message ?? err)
       await announceHandover(supabase, accountId, target, name, `${VOICE_NOTE_REASON} ${sendFailedReason(err)}`)
@@ -380,7 +398,7 @@ export async function draftLeadReply(
     await record('sent', null, { handedOver: true })
     await handToPerson(supabase, accountId, leadId)
     try {
-      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(imageText, teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours), theirs === 'en' ? 'en' : 'es'))
+      await sendAsReceptionist(opts.send.event, supabase, accountId, target, withTeamBackOn(imageText, calendar.teamBackOn ?? null, theirs === 'en' ? 'en' : 'es'))
     } catch (err) {
       console.error(`[receptionist] could not send to lead ${leadId}:`, (err as Error)?.message ?? err)
       await announceHandover(supabase, accountId, target, name, `${BODY_IMAGE_REASON} ${sendFailedReason(err)}`)
@@ -526,13 +544,22 @@ export async function draftLeadReply(
     internalNotes: internalNotes(config),
     teamNames: team,
     logLabel: `lead ${leadId}`,
-    teamBackOn: teamAnswersOn(new Date(), calendar.timeZone, calendar.businessHours),
+    teamBackOn: calendar.teamBackOn ?? null,
     style: { typeNames: bookable.map((type) => type.name), knowledge: JSON.stringify(config.knowledge ?? []), personaName: config.personaName },
   })
   const { refused, handedOver, toolUses } = run
   // A "correction" of a reply from another day is not one (withoutStaleCorrection).
-  const draft = run.text ? withoutStaleCorrection(run.text, ordered.filter((m: { direction: string; sent_by_ai?: boolean | null }) => m.direction === 'outbound' && m.sent_by_ai === true).map((m: { created_at: string }) => m.created_at), new Date(), calendar.timeZone) : run.text
+  let draft = run.text ? withoutStaleCorrection(run.text, ordered.filter((m: { direction: string; sent_by_ai?: boolean | null }) => m.direction === 'outbound' && m.sent_by_ai === true).map((m: { created_at: string }) => m.created_at), new Date(), calendar.timeZone) : run.text
   if (draft !== run.text) run.checks.push('stale_correction_dropped')
+  // They booked on the web while this was being written: a lead was offered
+  // two times, later than her own, a minute after booking (15 Dec 2026).
+  const bookedMeanwhile = !refused && draft && run.choices === 'times' && newestInboundAt ? await onlineBookingMeanwhile(calendarClient, accountId, { patientId: lead.patient_id ?? null, phone: lead.phone ?? null }, newestInboundAt, calendar.timeZone, theirs ?? 'es') : null
+  if (bookedMeanwhile) {
+    draft = bookedMeanwhile
+    run.choices = null
+    run.offer = null
+    run.checks.push('booked_online_meanwhile')
+  }
 
   // The model judged that nothing needs saying (a thanks the list missed).
   if (!refused && draft && (isNoReply(draft) || saysNothing(draft))) {
@@ -559,7 +586,7 @@ export async function draftLeadReply(
       // And they are told so, unless a person is already writing to them:
       // handed over in silence, a lead who proposed a time at 19:49 heard
       // nothing until 9:27 the next morning (11 Nov 2026).
-      const told = await tellHandedOver(opts.send.event, supabase, accountId, target, { patientId: lead.patient_id ?? null, leadId }, readAt, calendar.timeZone, calendar.businessHours, theirs)
+      const told = await tellHandedOver(opts.send.event, supabase, accountId, target, { patientId: lead.patient_id ?? null, leadId }, readAt, calendar.timeZone, calendar.teamBackOn ?? null, theirs)
       await announceHandover(supabase, accountId, target, name, told ? REFUSED_REASON : 'La recepcionista no ha podido responder a su último mensaje.')
       return { status: 'refused' }
     }
@@ -572,7 +599,8 @@ export async function draftLeadReply(
     if (recordError) throw new Error(`could not record the reply before sending: ${recordError.message}`)
     // Read again now: written from a diary or a conversation that has moved
     // on, it stays the draft recorded above rather than going out.
-    const heldBack = await heldBackBeforeSending(calendarClient, accountId, { patientId: lead.patient_id ?? null, leadId }, readAt, draft, calendar.timeZone, replyActed(toolUses) ? null : newestInboundAt)
+    const holdsBack = await heldBackBeforeSending(calendarClient, accountId, { patientId: lead.patient_id ?? null, leadId }, readAt, draft, calendar.timeZone, replyActed(toolUses) ? null : newestInboundAt)
+    const heldBack = holdsBack === 'diary' && bookedMeanwhile ? null : holdsBack
     // They wrote again meanwhile: answered whole on the next tick, which sees
     // a message newer than ai_drafted_through_at and no draft in the way.
     if (heldBack === 'newer_message') {

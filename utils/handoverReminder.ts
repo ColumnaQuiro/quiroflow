@@ -4,6 +4,8 @@
 //
 // A plain module (no Nuxt auto-imports), so the unit tests pin it.
 
+import { clinicDateOf, wallClock } from './clinicClock'
+
 export interface HandoverTask {
   created_at: string
   due_at: string | null
@@ -26,7 +28,8 @@ export function handoverReminderDecision(
   lastPersonReplyAt: string | null,
   clinicOpen: boolean | null,
   now: Date,
-  // A warning sign (isRedFlagHandover): reminded whatever the hour.
+  // A warning sign (isRedFlagHandover), or a visit within the day
+  // (isVisitSoonHandover): reminded although the clinic is closed.
   urgent = false,
 ): HandoverReminderDecision {
   if (lastPersonReplyAt && new Date(lastPersonReplyAt).getTime() > new Date(task.created_at).getTime()) return 'answered'
@@ -59,4 +62,49 @@ export const RED_FLAG_REMINDER_TITLE = 'Urgente · señal de alarma sin respuest
 /** The push body: the task's own words, which already say who and why. */
 export function handoverReminderBody(title: string): string {
   return `Sigue sin respuesta. ${title}`.slice(0, 300)
+}
+
+/** A visit this close makes a handover say so, and be reminded with the clinic closed. */
+export const VISIT_SOON_HOURS = 24
+
+const clockAt = (iso: string, timeZone: string) => {
+  const { hour, minute } = wallClock(new Date(iso), timeZone)
+  return `${hour}:${String(minute).padStart(2, '0')}`
+}
+
+/**
+ * The handover task's title: who, why, and their visit when it is within a
+ * day. A patient waiting for an operation asked on the 21st to put off her
+ * visit of the 22nd, and the task read like any other: at midday of the 22nd
+ * nobody had opened it and the visit was still booked (21 Dec 2026).
+ */
+export function handoverTaskTitle(personName: string, reason: string, visitAt: string | null, timeZone: string, now = new Date()): string {
+  const visit = visitAt ? ` (cita ${clinicDateOf(new Date(visitAt), timeZone) === clinicDateOf(now, timeZone) ? 'hoy' : 'mañana'} a las ${clockAt(visitAt, timeZone)})` : ''
+  return `Responder a ${personName}${visit}: ${reason}`.slice(0, 300)
+}
+
+/** Whether a task's title says their visit is within the day (handoverTaskTitle). */
+export function isVisitSoonHandover(title: string): boolean {
+  return /\(cita (?:hoy|mañana) a las \d{1,2}:\d{2}\):/.test(title)
+}
+
+/** Whether a push may go out with the clinic closed for something that is not an alarm: by day only. */
+export function isDaytime(now: Date, timeZone: string): boolean {
+  const { hour } = wallClock(now, timeZone)
+  return hour >= 8 && hour < 22
+}
+
+/** "ya figuraba cancelada", "ya estaba anulada", "mi respuesta anterior fue incorrecta". */
+const ALREADY_CANCELLED = /(?<!\p{L})ya\s+(?:no\s+)?(?:figuraba|estaba|constaba|aparec[ií]a|hab[ií]a\s+sido|la\s+hab[ií]an)\s+(?:como\s+)?(?:cancelad|anulad)|respuesta\s+(?:anterior\s+)?(?:fue|era)\s+incorrecta/iu
+
+/**
+ * A handover's reason with the receptionist's own cancellation told as its
+ * own. It cancelled a first visit and a minute later handed the conversation
+ * over saying the visit "ya figuraba cancelada" and that its reply before had
+ * been wrong: the desk went looking for who had cancelled it (18 Dec 2026).
+ */
+export function withOwnCancellation(reason: string, cancelledAt: string | null, timeZone: string): string {
+  if (!cancelledAt || !ALREADY_CANCELLED.test(reason)) return reason
+  const kept = reason.split(/(?<=[.!?;])\s+/).filter((s) => !ALREADY_CANCELLED.test(s)).join(' ').trim()
+  return [`La cita la he cancelado yo, a las ${clockAt(cancelledAt, timeZone)}, porque lo pidió.`, kept].filter(Boolean).join(' ')
 }

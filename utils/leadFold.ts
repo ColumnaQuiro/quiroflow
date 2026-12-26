@@ -22,6 +22,17 @@ import { phoneMatches } from './phone'
 /** How recent a WhatsApp lead must be for a form to be the same enquiry. */
 export const FOLD_WINDOW_DAYS = 7
 
+/**
+ * How recent one that has already booked must be. Answered at once by the
+ * receptionist, or booking on the web by themselves, people became patients
+ * before their form reached us, 12 to 65 minutes later -- and the form was
+ * then filed as a second lead, which got the welcome messages and, once,
+ * answered them for a whole day with nobody reading (18-25 Dec 2026).
+ */
+export const FOLD_BOOKED_HOURS = 48
+/** Leads a form may be the second half of: a WhatsApp message, or a visit booked online. */
+export const FOLD_SOURCES = ['whatsapp', 'booking']
+
 export interface FoldCandidate {
   id: string
   phone: string | null
@@ -34,19 +45,25 @@ export interface FoldCandidate {
 /**
  * The WhatsApp lead this form submission belongs to, or null to file a new
  * lead. The newest that matches: started by a WhatsApp message, the same
- * number, written in within the window, and still an open enquiry -- one
- * that became a patient or was marked lost is history, and a new form from
- * that person is a new enquiry.
+ * number, written in within the window, and still an open enquiry -- or one
+ * that booked in the last FOLD_BOOKED_HOURS. One that became a patient
+ * before that, or was marked lost, is history, and a new form from that
+ * person is a new enquiry.
  */
 export function whatsAppLeadToFoldInto<T extends FoldCandidate>(candidates: T[], formPhone: string | null | undefined, now = new Date()): T | null {
   const digits = (formPhone ?? '').replace(/\D/g, '')
   if (!digits) return null
   const since = now.getTime() - FOLD_WINDOW_DAYS * 86_400_000
   const open = candidates
-    .filter((c) => c.external_source === 'whatsapp')
-    .filter((c) => !c.patient_id && c.stage !== 'converted' && c.stage !== 'lost')
+    .filter((c) => FOLD_SOURCES.includes(c.external_source ?? '') && c.stage !== 'lost')
+    .filter((c) => !hasBooked(c) || now.getTime() - new Date(c.created_at).getTime() < FOLD_BOOKED_HOURS * 3600_000)
     .filter((c) => new Date(c.created_at).getTime() >= since)
     .filter((c) => c.phone && phoneMatches(c.phone, 'ES', digits))
   open.sort((a, b) => b.created_at.localeCompare(a.created_at))
   return open[0] ?? null
+}
+
+/** Whether that lead already has its visit: nothing is left to welcome or chase. */
+export function hasBooked(lead: Pick<FoldCandidate, 'patient_id' | 'stage' | 'external_source'>): boolean {
+  return Boolean(lead.patient_id) || lead.stage === 'converted' || lead.external_source === 'booking'
 }

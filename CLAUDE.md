@@ -594,8 +594,10 @@ What a reply DOES is now decided by code wherever it can be:
   after an offer or a booking, or names times other than the ones under it,
   goes out as `offerInWords` / `confirmationInWords` instead of being handed
   to a person.
-- **A reply with nothing to send is tried once on the default model** before
-  anyone is handed over, unless the first try already changed the diary.
+- **A reply with nothing to send is tried once more on the same model** before
+  anyone is handed over, unless the first try already changed the diary. Never
+  on a dearer one: the prompt is cached per model, so one retry on Sonnet cost
+  more than the day's replies on Haiku.
 - **The 15-minute job looks for the result, not the cause**
   (`handOverAcceptedUnbooked`): a time somebody accepted, no visit at that
   time, nobody having answered -- a person is told which time.

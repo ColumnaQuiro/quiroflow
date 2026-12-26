@@ -1,12 +1,15 @@
+import { NOT_AWAY } from '~/utils/receptionistAwayMessage'
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { notifyInboxTeamMembers, sendPushToUsers } from '~/server/utils/pushNotifications'
 import { clinicOpenAt } from '~/utils/receptionistAutoReply'
-import { handoverReminderBody, handoverReminderDecision, isRedFlagHandover, RED_FLAG_REMINDER_TITLE } from '~/utils/handoverReminder'
+import { handoverReminderBody, handoverReminderDecision, isDaytime, isRedFlagHandover, isVisitSoonHandover, RED_FLAG_REMINDER_TITLE } from '~/utils/handoverReminder'
+import { handOverAcceptedTeamTimes } from '~/server/utils/receptionistTeamTimes'
+import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import type { BusinessHours } from '~/utils/businessHours'
 import { handOverUnansweredCancelQuestions } from '~/server/utils/receptionistPendingCancel'
 import { resumeHeldReplies } from '~/server/utils/receptionistHeld'
-import { handOverUnansweredPaused } from '~/server/utils/receptionistPausedUnanswered'
+import { handOverLateDelivered, handOverUnansweredPaused } from '~/server/utils/receptionistPausedUnanswered'
 import { runDueFollowUps } from '~/server/utils/receptionistFollowUps'
 import { handOverAcceptedUnbooked } from '~/server/utils/receptionistOffers'
 import { cancelUnchosenMoves } from '~/server/utils/receptionistUnchosenMove'
@@ -78,12 +81,26 @@ export default defineEventHandler(async (event) => {
     return [] as string[]
   })
 
+  // And one WhatsApp delivered long after it was sent, which the
+  // receptionist does not answer by itself.
+  const lateDelivered = await handOverLateDelivered(supabase, now).catch((err) => {
+    console.error('[handover-reminder-cron] could not check the messages delivered late:', (err as Error)?.message ?? err)
+    return [] as string[]
+  })
+
   // A time somebody accepted from the receptionist's offer that the diary
   // does not have, with nobody having answered them: a person is told
   // (receptionistOffers.ts).
   const acceptedUnbooked = await handOverAcceptedUnbooked(supabase, now).catch((err) => {
     console.error('[handover-reminder-cron] could not check the accepted times:', (err as Error)?.message ?? err)
     return [] as { key: string; outcome: string }[]
+  })
+
+  // A time somebody of the team proposed on WhatsApp, accepted, and in no
+  // diary an hour later: a person is told (receptionistTeamTimes.ts).
+  const acceptedTeamTimes = await handOverAcceptedTeamTimes(supabase, now).catch((err) => {
+    console.error('[handover-reminder-cron] could not check the times the team proposed:', (err as Error)?.message ?? err)
+    return [] as string[]
   })
 
   // What the receptionist owes somebody: the nudge the morning after times
@@ -124,7 +141,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 500, statusMessage: 'Could not read handover tasks' })
   }
   const rows = tasks ?? []
-  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, unchosenMoves, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
+  if (rows.length === 0) return { reminded: [] as string[], answered: [] as string[], tickedOff, unchosenMoves, cancelQuestions, heldReplies, pausedUnanswered, lateDelivered, followUps, acceptedUnbooked, acceptedTeamTimes, deposits }
 
   const accountIds = [...new Set(rows.map((t) => t.account_id))]
   const since = rows.reduce((min, t) => (t.created_at < min ? t.created_at : min), rows[0]!.created_at)
@@ -146,7 +163,7 @@ export default defineEventHandler(async (event) => {
     // A warning sign (tingling, the bladder, chest pain...) is not left until
     // the clinic opens (isRedFlagHandover).
     const urgent = isRedFlagHandover(task.title)
-    const decision = answeredByReceptionist ? 'answered' : handoverReminderDecision(task, lastReply.get(key) ?? null, open.get(task.account_id) ?? null, now, urgent)
+    const decision = answeredByReceptionist ? 'answered' : handoverReminderDecision(task, lastReply.get(key) ?? null, open.get(task.account_id)?.open ?? null, now, urgent || (isVisitSoonHandover(task.title) && isDaytime(now, open.get(task.account_id)?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)))
     if (decision === 'wait') continue
 
     // Claimed before the push, and only if still unclaimed: a second call in
@@ -180,7 +197,7 @@ export default defineEventHandler(async (event) => {
   }
 
   // The ids, not just counts: a background job nobody watches.
-  return { reminded, answered, tickedOff, unchosenMoves, cancelQuestions, heldReplies, pausedUnanswered, followUps, acceptedUnbooked, deposits }
+  return { reminded, answered, tickedOff, unchosenMoves, cancelQuestions, heldReplies, pausedUnanswered, lateDelivered, followUps, acceptedUnbooked, acceptedTeamTimes, deposits }
 })
 
 /** A push to the account's owners directly (sendPushToUsers), past their Avisos. */
@@ -247,7 +264,7 @@ async function lastPersonReplies(
     .gt('created_at', since)
     .order('created_at', { ascending: false })
     .limit(1000)
-  const waHand = (query: any) => byHand(query).is('template_name', null).is('rule_id', null).is('automation_action_id', null)
+  const waHand = (query: any) => byHand(query).is('template_name', null).is('rule_id', null).is('automation_action_id', null).or(NOT_AWAY)
 
   const [leadWa, patientWa, patientApp] = await Promise.all([
     leadIds.length ? waHand(supabase.from('whatsapp_messages').select('lead_id, created_at').in('lead_id', leadIds)) : { data: [] },
@@ -292,17 +309,17 @@ async function receptionistTookBack(
   return out
 }
 
-/** Whether each account's first clinic is open at `now` (null: no hours set). */
-async function clinicsOpenNow(supabase: any, accountIds: string[], now: Date): Promise<Map<string, boolean | null>> {
+/** Whether each account's first clinic is open at `now` (null: no hours set), and its zone. */
+async function clinicsOpenNow(supabase: any, accountIds: string[], now: Date): Promise<Map<string, { open: boolean | null; timeZone: string }>> {
   const { data: clinics } = await supabase
     .from('clinics')
     .select('account_id, timezone, business_hours, created_at')
     .in('account_id', accountIds)
     .is('archived_at', null)
     .order('created_at')
-  const open = new Map<string, boolean | null>()
+  const open = new Map<string, { open: boolean | null; timeZone: string }>()
   for (const clinic of (clinics ?? []) as { account_id: string; timezone: string | null; business_hours: BusinessHours | null }[]) {
-    if (!open.has(clinic.account_id)) open.set(clinic.account_id, clinicOpenAt(now, clinic.timezone, clinic.business_hours))
+    if (!open.has(clinic.account_id)) open.set(clinic.account_id, { open: clinicOpenAt(now, clinic.timezone, clinic.business_hours), timeZone: clinic.timezone || DEFAULT_CLINIC_TIMEZONE })
   }
   return open
 }

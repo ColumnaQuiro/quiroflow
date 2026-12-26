@@ -5,6 +5,7 @@ import { TRIAL_ALLOWANCE_COLUMNS, overMonthlyLimit, trialAllowanceUsedUp } from 
 import { TYPING_PAUSE_SECONDS, deliveredLate, stillTyping } from '~/utils/receptionistAutoReply'
 import { leadMessageVerdict } from '~/utils/receptionistFollowThrough'
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
+import { alertUnansweredOnTheWay } from '~/server/utils/receptionistOnTheWay'
 import { aiPausedConversations } from '~/server/utils/receptionistPause'
 
 // Drafts a reply for every lead waiting on one, so the draft is there before
@@ -86,6 +87,12 @@ export default defineEventHandler(async (event) => {
     if (entitled.has(s.account_id) && (await trialAllowanceUsedUp(supabase, s.account_id, s))) entitled.delete(s.account_id)
   }
   if (entitled.size === 0) return { considered: 0, consideredLeadIds: [] as string[], consideredPatientIds: [] as string[], dispatchedLeadIds: [] as string[], dispatchedPatientIds: [] as string[] }
+
+  // Somebody with a visit about to start who has waited five minutes for an
+  // answer: a person is told now, not in an hour.
+  await alertUnansweredOnTheWay(supabase, Array.from(entitled)).catch((err) => {
+    console.error('[receptionist-draft-cron] could not check who is on their way:', (err as Error)?.message ?? err)
+  })
 
   // Which of them the receptionist answers for on its own right now, rather
   // than drafting: their "answer outside / during clinic hours" switches,

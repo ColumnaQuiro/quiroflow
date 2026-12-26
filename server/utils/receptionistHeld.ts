@@ -1,6 +1,7 @@
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
-import { answersWhatAPersonAsked, autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, onlyAcknowledgesAPerson, onlySaysItWasAMistake, sentBySystem, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES, type WordedMessage } from '~/utils/receptionistAutoReply'
+import { NOT_AWAY } from '~/utils/receptionistAwayMessage'
+import { answersWhatAPersonAsked, autoReplyNow, campaignNeedsNoAnswer, clinicOpenAt, needsNoAnswer, onlyAcknowledgesAPerson, onlySaysItWasAMistake, sentBySystem, UNSENT_DRAFT_MINUTES, UNSENT_DRAFT_OUTCOMES, type WordedMessage } from '~/utils/receptionistAutoReply'
 import type { BusinessHours } from '~/utils/businessHours'
 import { isAiPaused } from '~/server/utils/receptionistPause'
 
@@ -33,6 +34,8 @@ const MAX_AGE_HOURS = 20
 
 /** The reason a person is given when the receptionist is not answering now. */
 export const UNANSWERED_AFTER_HOLD_REASON = 'Escribió cuando había alguien del equipo en la conversación y nadie le ha contestado después. Te he dejado un borrador: revísalo y envíaselo.'
+/** The same when nothing was drafted, the conversation being the team's (personsConversation, or somebody in it). */
+export const UNANSWERED_NO_DRAFT_REASON = 'Escribió en una conversación que lleva alguien del equipo y nadie le ha contestado en una hora. Contéstale tú.'
 
 // A reply the receptionist only drafted -- the conversation was already with
 // a person, the clinic answers by hand at that hour, or the reply allowance
@@ -55,7 +58,7 @@ export async function resumeHeldReplies(supabase: any, opts: { url: string; secr
   const now = opts.now ?? new Date()
   const { data: held, error } = await supabase
     .from('receptionist_reply_traces')
-    .select('id, account_id, conversation_key, kind, outcome, answers_through, created_at')
+    .select('id, account_id, conversation_key, kind, outcome, mode, model, answers_through, created_at')
     .in('outcome', ['held_person', 'held_diary'])
     .is('resumed_at', null)
     .lte('held_until', now.toISOString())
@@ -68,7 +71,7 @@ export async function resumeHeldReplies(supabase: any, opts: { url: string; secr
   }
   const { data: drafted, error: draftedError } = await supabase
     .from('receptionist_reply_traces')
-    .select('id, account_id, conversation_key, kind, outcome, answers_through, created_at')
+    .select('id, account_id, conversation_key, kind, outcome, mode, model, answers_through, created_at')
     .in('outcome', [...UNSENT_DRAFT_OUTCOMES])
     .is('resumed_at', null)
     .lte('created_at', new Date(now.getTime() - UNSENT_DRAFT_MINUTES * 60_000).toISOString())
@@ -131,10 +134,10 @@ function nothingToAnswer(messages: WordedMessage[]): boolean {
     if (messages[i]!.direction !== 'inbound') break
     since.unshift(messages[i]!.body)
   }
-  return campaignNeedsNoAnswer(since) || onlySaysItWasAMistake(since)
+  return campaignNeedsNoAnswer(since) || onlySaysItWasAMistake(since) || needsNoAnswer(since)
 }
 
-type HeldRow = { id: string; account_id: string; conversation_key: string; kind: 'lead' | 'patient'; outcome?: string; answers_through: string | null; created_at: string }
+type HeldRow = { id: string; account_id: string; conversation_key: string; kind: 'lead' | 'patient'; outcome?: string; answers_through: string | null; created_at: string; model?: string | null; mode?: string | null }
 
 async function resumeOne(
   supabase: any,
@@ -158,7 +161,7 @@ async function resumeOne(
   const since = row.created_at
   const after = (query: any) => query.eq('account_id', row.account_id).gt('created_at', since).limit(1)
   const outbound = (query: any) => after(query).eq('direction', 'outbound')
-  const notAutomated = (query: any) => query.is('template_name', null).is('rule_id', null).is('automation_action_id', null)
+  const notAutomated = (query: any) => query.is('template_name', null).is('rule_id', null).is('automation_action_id', null).or(NOT_AWAY)
   const wrote: Promise<{ data: unknown[] | null }>[] = []
   const theyWrote: Promise<{ data: unknown[] | null }>[] = []
   const inboundAfter = row.answers_through ?? since
@@ -185,19 +188,22 @@ async function resumeOne(
   // Their newer message is the tick's: it is due there, and answered whole.
   if ((await Promise.all(theyWrote)).some(({ data }) => (data ?? []).length > 0)) return (await settle('superseded')) ? 'superseded' : null
 
+  // Held with nothing written: the receptionist only drafts there and the
+  // conversation is the team's (patientReplyDraft.ts, receptionistDraft.ts).
+  const undrafted = row.outcome === 'held_person' && row.mode === 'draft' && !row.model
   // A person has the conversation, or put the draft away.
   let name = 'Paciente'
   let channel: string = 'whatsapp'
   if (leadId) {
     const { data: lead } = await supabase.from('leads').select('full_name, ai_state, ai_draft_body').eq('id', leadId).eq('account_id', row.account_id).maybeSingle()
     if (!lead || !['handling', 'none'].includes(lead.ai_state)) return (await settle('person')) ? 'person' : null
-    if (!lead.ai_draft_body) return (await settle('dismissed')) ? 'dismissed' : null
+    if (!lead.ai_draft_body && !undrafted) return (await settle('dismissed')) ? 'dismissed' : null
     name = lead.full_name ?? 'Lead'
     const { data: last } = await supabase.from('whatsapp_messages').select('channel').eq('lead_id', leadId).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1).maybeSingle()
     channel = last?.channel ?? 'whatsapp'
   } else if (patientId) {
     const { data: draft } = await supabase.from('inbox_reply_drafts').select('dismissed_at, handed_over_at').eq('account_id', row.account_id).eq('conversation_key', patientId).maybeSingle()
-    if (draft?.dismissed_at) return (await settle('dismissed')) ? 'dismissed' : null
+    if (draft?.dismissed_at && !undrafted) return (await settle('dismissed')) ? 'dismissed' : null
     if (draft?.handed_over_at && draft.handed_over_at > since) return (await settle('person')) ? 'person' : null
     // Taken off the receptionist ("Tomar el control"): a person has it.
     if (await isAiPaused(supabase, row.account_id, patientId)) return (await settle('person')) ? 'person' : null
@@ -246,7 +252,7 @@ async function resumeOne(
   // resent to an owner's patients twice in three days at a clinic with no
   // hours set (7 and 9 Dec 2026).
   const theirConversation = row.outcome === 'held_person' && (clinicOpen !== false || answersWhatAPersonAsked(messages))
-  if (!unsentDraft && !theirConversation && answeringNow && (await receptionistHandlesNewLeads(supabase, row.account_id))) {
+  if (!unsentDraft && !undrafted && !theirConversation && answeringNow && (await receptionistHandlesNewLeads(supabase, row.account_id))) {
     if (!(await settle('resent'))) return null
     const { error } = await supabase.rpc('dispatch_receptionist_reply', {
       p_url: opts.url,
@@ -264,7 +270,7 @@ async function resumeOne(
   // Not answering now: a person is told, with the draft there for them.
   if (!(await settle('handed_over'))) return null
   const target: ReceptionistTarget = leadId ? { kind: 'lead', leadId, channel } : { kind: 'patient', patientId: patientId!, channel: channel === 'app' ? 'app' : 'whatsapp' }
-  await announceHandover(supabase, row.account_id, target, name, unsentDraft ? UNSENT_DRAFT_REASON : UNANSWERED_AFTER_HOLD_REASON)
+  await announceHandover(supabase, row.account_id, target, name, unsentDraft ? UNSENT_DRAFT_REASON : undrafted ? UNANSWERED_NO_DRAFT_REASON : UNANSWERED_AFTER_HOLD_REASON)
   return 'handed_over'
 }
 

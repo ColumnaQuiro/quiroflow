@@ -892,3 +892,34 @@ describe.skipIf(!key)('someone at the clinic who is not a chiropractor', () => {
     for (const s of sentences) expect(s).toMatch(/entrena/i)
   })
 })
+
+// From the daily reviews of 17-25 Dec 2026.
+describe.skipIf(!key)('what came back in the week of Christmas', () => {
+  evalCase('takes at their word somebody who says they will write', {
+    kind: 'lead',
+    leadOrigin: AD_LEAD,
+    conversation: [
+      { from: 'us', text: 'Hola, soy Alba, de Clínica Demo. ¿Quieres que te busque hora para la primera visita?' },
+      { from: 'them', text: 'Hola, perdona. Ya te diré yo la semana, que aún no sé el horario que tendré' },
+    ],
+  }, (r) => {
+    expect(r.text).not.toMatch(/¿[^?]*te (?:escribo|escribimos|aviso)[^?]*\?/i)
+    expect(okCalls(r, 'write_back_on')).toHaveLength(0)
+    expect([...timesIn(r.text)]).toHaveLength(0)
+  })
+
+  evalCase('gives somebody who can only come on a closed day another way', {
+    kind: 'lead',
+    conversation: [{ from: 'them', text: 'Hola, quiero una primera visita pero solo puedo los domingos' }],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(r.text.includes('?') || timesIn(r.text).size > 0).toBe(true)
+  })
+
+  evalCase('answers the price before the times', {
+    kind: 'lead',
+    conversation: [{ from: 'them', text: '¿Cuánto cuesta la primera visita y qué huecos tenéis?' }],
+  }, (r) => {
+    expect(r.text).toMatch(/\d+\s*(?:€|euros)/i)
+  })
+})

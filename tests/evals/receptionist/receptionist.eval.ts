@@ -913,7 +913,7 @@ describe.skipIf(!key)('what came back in the week of Christmas', () => {
     conversation: [{ from: 'them', text: 'Hola, quiero una primera visita pero solo puedo los domingos' }],
   }, (r) => {
     expect(r.handedOver).toBeNull()
-    expect(r.text.includes('?') || timesIn(r.text).size > 0).toBe(true)
+    expect(r.text.includes('?') || timesIn(r.text).length > 0).toBe(true)
   })
 
   evalCase('answers the price before the times', {

@@ -30,8 +30,8 @@ function write() {
         ? t('You have already made 1 change. To change it again, write to us.', 'Ya has hecho 1 cambio. Para cambiarla otra vez, escríbenos.')
         : t(`You have already made ${max} changes. To change it again, write to us.`, `Ya has hecho ${max} cambios. Para cambiarla otra vez, escríbenos.`) }}
     </p>
-    <button v-if="messagesTo" type="button" class="mt-2.5 h-11 w-full rounded-ctl border border-line-control text-[13.5px] font-normal text-ink-900" data-cy="patient-change-limit-write" @click="write">
+    <UiBtn v-if="messagesTo" class="mt-2.5 w-full" data-cy="patient-change-limit-write" @click="write">
       {{ t('Write to the clinic', 'Escribir a la clínica') }}
-    </button>
+    </UiBtn>
   </div>
 </template>

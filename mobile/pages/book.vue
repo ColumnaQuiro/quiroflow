@@ -242,10 +242,7 @@ onMounted(async () => {
     return
   }
   info.value = parsed
-  if (await changesUsedUp()) {
-    phase.value = 'change_limit'
-    return
-  }
+  if (await patientChangesUsedUp(supabase, forPatient(), !!rescheduleId.value)) return void (phase.value = 'change_limit')
   await Promise.all([loadLocationHours(parsed), loadDayHours(parsed), loadTypeWindows(parsed), loadTypeClinics(parsed), loadMinNotice(parsed), loadOpenRoom(parsed)])
 
   if (rescheduleId.value) {
@@ -258,16 +255,6 @@ onMounted(async () => {
   teamMemberId.value = practitionerWithoutAsking()
   phase.value = 'select'
 })
-
-// Said before they choose a time rather than after: moving a visit needs a
-// change left, and a new one is the clinic's only past the limit
-// (appointment_change_limit). If this fails, the database refuses as well.
-async function changesUsedUp(): Promise<boolean> {
-  const { data } = await supabase.rpc('get_my_change_allowance', forPatient())
-  const { max, used } = (data ?? {}) as { max?: number | null; used?: number }
-  if (max == null || used == null) return false
-  return rescheduleId.value ? used >= max : used > max
-}
 
 // Asked only when somebody works at more than one location -- nobody else can
 // have a week per location, and this is one more round trip. If it fails (or
@@ -546,15 +533,7 @@ async function submitBooking() {
     <div class="mx-auto flex w-full min-h-0 max-w-[44rem] flex-1 flex-col p-4">
 
     <AppSkeletonList v-if="phase === 'loading'" :rows="4" class="flex-1" />
-    <div v-else-if="phase === 'not_available'" class="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">
-      <template v-if="rescheduleId">{{ t("This appointment can't be moved from the app — please contact the clinic.", 'Esta cita no se puede cambiar desde la app: contacta con la clínica.') }}</template>
-      <template v-else>{{ t("Online booking isn't available for your clinic right now — please contact them directly.", 'Ahora mismo tu clínica no tiene disponible la reserva online: contacta directamente con ella.') }}</template>
-    </div>
-
-    <div v-else-if="phase === 'change_limit'" class="flex flex-1 flex-col items-center justify-center gap-4 px-6 text-center" data-cy="book-change-limit">
-      <p class="text-sm text-ink-muted">{{ t('You have used the changes you can make on your own. Write to the clinic and they will sort it out with you.', 'Ya has hecho los cambios que puedes hacer por tu cuenta. Escribe a la clínica y lo ven contigo.') }}</p>
-      <AppButton v-if="features.messages" to="/messages" variant="primary" data-cy="book-change-limit-write">{{ t('Write to the clinic', 'Escribir a la clínica') }}</AppButton>
-    </div>
+    <BookingUnavailable v-else-if="phase === 'not_available' || phase === 'change_limit'" :rescheduling="!!rescheduleId" :change-limit="phase === 'change_limit'" :can-write="features.messages" />
 
     <div v-else-if="phase === 'select'" class="space-y-4">
       <fieldset v-if="family.hasFamily.value && features.family" data-cy="book-for-whom">

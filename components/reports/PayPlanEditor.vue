@@ -83,7 +83,6 @@ async function save() {
   emit('saved')
 }
 
-const field = 'h-9 w-[120px] rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11'
 const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] text-ink-700'
 </script>
 
@@ -93,27 +92,27 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
       <p class="text-[12.5px] text-ink-muted">{{ t('Fill in the parts you use; anything left empty does not count.', 'Rellena las partes que uses; lo que dejes vacío no cuenta.') }}</p>
 
       <div class="mt-4 flex flex-col gap-3">
-        <label :class="label">{{ withCurrencySymbol(t('Fixed per month (€)', 'Fijo al mes (€)')) }}<input v-model="base" inputmode="decimal" :class="field" data-cy="pay-base" /></label>
+        <label :class="label">{{ withCurrencySymbol(t('Fixed per month (€)', 'Fijo al mes (€)')) }}<UiInput v-model="base" inputmode="decimal" class="w-[120px]" data-cy="pay-base" /></label>
         <label :class="label">
           <span>{{ t('% of the payments for their visits and patients', '% de los cobros de sus visitas y pacientes') }}</span>
-          <input v-model="paymentsPct" inputmode="decimal" :class="field" data-cy="pay-payments-pct" />
+          <UiInput v-model="paymentsPct" inputmode="decimal" class="w-[120px]" data-cy="pay-payments-pct" />
         </label>
         <div>
           <label :class="label">
             <span>{{ t('% of the value of the sessions they perform', '% del valor de las sesiones realizadas') }}</span>
-            <input v-model="sessionsPct" inputmode="decimal" :class="field" data-cy="pay-sessions-pct" />
+            <UiInput v-model="sessionsPct" inputmode="decimal" class="w-[120px]" data-cy="pay-sessions-pct" />
           </label>
           <p class="mt-1 text-[12px] text-ink-faint">{{ t('Each attended visit, for whoever did it, at its price, or its share of the bono it used, in the month it happens.', 'Cada visita realizada, para quien la hace, a su precio o a la parte de su bono, en el mes en que se hace.') }}</p>
         </div>
 
         <div class="rounded-ctl border border-line-row p-3">
-          <label :class="label">{{ withCurrencySymbol(t('Per attended visit (€)', 'Por visita realizada (€)')) }}<input v-model="visit" inputmode="decimal" :class="field" data-cy="pay-visit" /></label>
+          <label :class="label">{{ withCurrencySymbol(t('Per attended visit (€)', 'Por visita realizada (€)')) }}<UiInput v-model="visit" inputmode="decimal" class="w-[120px]" data-cy="pay-visit" /></label>
           <p class="mt-3 text-[12.5px] font-normal text-ink-700">{{ t('Tiers by visits in the month', 'Tramos por visitas del mes') }}</p>
           <div v-for="(tier, i) in tiers" :key="i" class="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-ink-700" data-cy="pay-tier">
             <span>{{ t('From', 'Desde') }}</span>
-            <input v-model="tier.from" inputmode="numeric" class="h-9 w-16 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[14px] touch:h-11" :aria-label="t('From visits', 'Desde visitas')" data-cy="pay-tier-from" />
+            <UiInput v-model="tier.from" inputmode="numeric" class="w-16 !px-2 tabular-nums" :aria-label="t('From visits', 'Desde visitas')" data-cy="pay-tier-from" />
             <span>{{ t('visits:', 'visitas:') }}</span>
-            <input v-model="tier.amount" inputmode="decimal" class="h-9 w-24 rounded-ctl border border-line-control bg-surface px-2 tabular-nums text-[14px] touch:h-11" :aria-label="withCurrencySymbol(t('Amount (€)', 'Importe (€)'))" data-cy="pay-tier-amount" />
+            <UiInput v-model="tier.amount" inputmode="decimal" class="w-24 tabular-nums" :aria-label="withCurrencySymbol(t('Amount (€)', 'Importe (€)'))" data-cy="pay-tier-amount" />
             <span>{{ currencySymbol() }}</span>
             <UiBtn variant="ghost" size="sm" class="ml-auto hover:text-danger-text" @click="tiers.splice(i, 1)">{{ t('Remove', 'Quitar') }}</UiBtn>
           </div>
@@ -126,8 +125,8 @@ const label = 'flex flex-wrap items-center justify-between gap-2 text-[13.5px] t
           </div>
         </div>
 
-        <label :class="label">{{ withCurrencySymbol(t('Bonus per new patient (€)', 'Plus por paciente nuevo (€)')) }}<input v-model="newPatient" inputmode="decimal" :class="field" data-cy="pay-new-patient" /></label>
-        <label :class="label">{{ t('% of bonos and memberships they sell', '% de bonos y membresías que vende') }}<input v-model="salesPct" inputmode="decimal" :class="field" data-cy="pay-sales-pct" /></label>
+        <label :class="label">{{ withCurrencySymbol(t('Bonus per new patient (€)', 'Plus por paciente nuevo (€)')) }}<UiInput v-model="newPatient" inputmode="decimal" class="w-[120px]" data-cy="pay-new-patient" /></label>
+        <label :class="label">{{ t('% of bonos and memberships they sell', '% de bonos y membresías que vende') }}<UiInput v-model="salesPct" inputmode="decimal" class="w-[120px]" data-cy="pay-sales-pct" /></label>
       </div>
 
       <p v-if="error" role="alert" class="mt-3 text-[12.5px] text-danger-text">{{ error }}</p>

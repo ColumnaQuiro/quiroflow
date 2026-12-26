@@ -109,10 +109,10 @@ const td = 'px-3 py-2.5 text-[13.5px] text-ink-700'
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="stock-report" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
         <UiDateRangeSelect v-model="range" />
-        <select v-model="product" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px] text-ink-900 focus:border-ink-500 focus:outline-none touch:h-11" :aria-label="t('Product', 'Producto')" data-pdf-skip data-cy="stock-product">
+        <UiSelect v-model="product" :aria-label="t('Product', 'Producto')" data-pdf-skip data-cy="stock-product">
           <option value="">{{ t('All products', 'Todos los productos') }}</option>
           <option v-for="p in products" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        </UiSelect>
       </div>
 
       <p v-if="failed" role="alert" class="mt-4 text-[13.5px] text-danger-text">

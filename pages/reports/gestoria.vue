@@ -105,12 +105,12 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
     <div v-else data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="gestoria" :data-ready="loading ? undefined : 'true'">
       <div class="mx-auto flex max-w-[860px] flex-col gap-4">
         <div class="flex flex-wrap items-center gap-2">
-          <select v-model.number="year" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Year', 'Año')" data-cy="gestoria-year">
+          <UiSelect v-model.number="year" :aria-label="t('Year', 'Año')" data-cy="gestoria-year">
             <option v-for="y in [now.getFullYear() - 1, now.getFullYear()]" :key="y" :value="y">{{ y }}</option>
-          </select>
+          </UiSelect>
           <UiBtn v-for="q in [1, 2, 3, 4]" :key="q" size="sm" :variant="!pickedMonth && quarter === q ? 'primary' : 'secondary'" :data-cy="`gestoria-q${q}`" @click="pickQuarter(q)">{{ t('Q', 'T') }}{{ q }}</UiBtn>
           <span class="text-[13px] text-ink-muted">{{ t('or a month', 'o un mes') }}</span>
-          <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="gestoria-month" />
+          <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="gestoria-month" />
         </div>
 
         <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>

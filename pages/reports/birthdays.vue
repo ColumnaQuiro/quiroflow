@@ -300,7 +300,6 @@ const pdfRoot = ref<HTMLElement | null>(null)
 const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
 const td = 'px-3 py-2 text-[13px] text-ink-700 whitespace-nowrap'
 const chip = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500')
-const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-500 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11'
 </script>
 
 <template>
@@ -339,19 +338,19 @@ const selectCls = 'h-8 rounded-ctl border border-line-control bg-surface px-2 te
 
       <div v-if="period === 'custom'" class="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] text-ink-500" data-pdf-skip data-cy="birthdays-custom">
         <span>{{ t('From', 'Del') }}</span>
-        <select v-model.number="customFrom.day" :class="selectCls" :aria-label="t('From day', 'Día de inicio')" data-cy="birthdays-from-day">
+        <UiSelect v-model.number="customFrom.day" size="sm" :aria-label="t('From day', 'Día de inicio')" data-cy="birthdays-from-day">
           <option v-for="d in daysIn(customFrom.month)" :key="d" :value="d">{{ d }}</option>
-        </select>
-        <select v-model.number="customFrom.month" :class="selectCls" :aria-label="t('From month', 'Mes de inicio')" data-cy="birthdays-from-month">
+        </UiSelect>
+        <UiSelect v-model.number="customFrom.month" size="sm" :aria-label="t('From month', 'Mes de inicio')" data-cy="birthdays-from-month">
           <option v-for="m in MONTHS" :key="m.value" :value="m.value">{{ m.label }}</option>
-        </select>
+        </UiSelect>
         <span>{{ t('to', 'al') }}</span>
-        <select v-model.number="customTo.day" :class="selectCls" :aria-label="t('To day', 'Día final')" data-cy="birthdays-to-day">
+        <UiSelect v-model.number="customTo.day" size="sm" :aria-label="t('To day', 'Día final')" data-cy="birthdays-to-day">
           <option v-for="d in daysIn(customTo.month)" :key="d" :value="d">{{ d }}</option>
-        </select>
-        <select v-model.number="customTo.month" :class="selectCls" :aria-label="t('To month', 'Mes final')" data-cy="birthdays-to-month">
+        </UiSelect>
+        <UiSelect v-model.number="customTo.month" size="sm" :aria-label="t('To month', 'Mes final')" data-cy="birthdays-to-month">
           <option v-for="m in MONTHS" :key="m.value" :value="m.value">{{ m.label }}</option>
-        </select>
+        </UiSelect>
         <span class="text-[12px] text-ink-faint2">{{ t('Any year. A range that ends before it starts runs into the next year.', 'Cualquier año. Si termina antes de empezar, sigue en el año siguiente.') }}</span>
       </div>
 

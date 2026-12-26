@@ -74,6 +74,8 @@ const visitMeta = computed(() => [visit.value?.appointment_types?.name, t('Video
 const patientLink = computed(() => (video.value && import.meta.client ? `${window.location.origin}/v/${video.value.join_code}` : ''))
 const cancelled = computed(() => !!visit.value && (!!visit.value.deleted_at || visit.value.status === 'cancelled' || visit.value.status === 'no_show'))
 
+// Under way, whether or not they are in it: "Terminar" is then the main button.
+const underway = computed(() => callWindow.isOpen.value || !!video.value?.started_at)
 const callLabel = computed(() =>
   callWindow.isOpen.value
     ? t('Show the call', 'Ver la llamada')
@@ -150,13 +152,13 @@ const finishLabel = computed(() => (viewRef.value?.signing || ending.value ? t('
             <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 013.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 014.5 9l1-1" stroke-linecap="round" /></svg>
             {{ t('Patient link', 'Enlace del paciente') }}
           </UiBtn>
-          <UiBtn v-if="!cancelled" :variant="video.started_at ? 'secondary' : 'primary'" data-cy="video-staff-start" @click="callWindow.open">
+          <UiBtn v-if="!cancelled" :variant="underway ? 'secondary' : 'primary'" data-cy="video-staff-start" @click="callWindow.open">
             <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
             {{ callLabel }}
           </UiBtn>
           <UiBtn
             v-if="!cancelled"
-            :variant="video.started_at ? 'primary' : 'secondary'"
+            :variant="underway ? 'primary' : 'secondary'"
             :loading="ending || viewRef?.signing"
             data-cy="video-staff-finish"
             @click="finish"
@@ -169,7 +171,7 @@ const finishLabel = computed(() => (viewRef.value?.signing || ending.value ? t('
         <p data-cy="video-staff-patient-state">
           <span class="mr-1.5 inline-block size-2 rounded-full align-middle" :class="!cancelled && (callWindow.isOpen.value || (video.patient_joined_at && !video.ended_at)) ? 'bg-emerald-500' : 'bg-line-control'" aria-hidden="true" />
           {{ callState }}
-          <span v-if="!cancelled && !video.started_at" class="text-ink-muted2">{{ t('The patient goes in when you start. Nothing is recorded.', 'El paciente entra cuando empiezas. No se graba nada.') }}</span>
+          <span v-if="!cancelled && !underway" class="text-ink-muted2">{{ t('The patient goes in when you start. Nothing is recorded.', 'El paciente entra cuando empiezas. No se graba nada.') }}</span>
         </p>
         <p v-if="callWindow.blocked.value" role="alert" class="mt-1 text-danger-text" data-cy="video-staff-blocked">{{ t('The browser has blocked the call window. Allow pop-ups for QuiroFlow and try again.', 'El navegador ha bloqueado la ventana de la llamada. Permite las ventanas emergentes de QuiroFlow y vuelve a intentarlo.') }}</p>
       </div>

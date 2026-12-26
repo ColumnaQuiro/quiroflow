@@ -37,7 +37,7 @@ interface LedgerPackageRow {
   charged_at_purchase?: boolean
   /** The catalogue bono it was sold as; null for an imported or deleted one. */
   package_id?: string | null
-  /** «Regalar bono»: when, by whom and why (20261226190000). */
+  /** «Regalar bono»: when, by whom and why (20261226212838). */
   gifted_at?: string | null
   gifted_by_name?: string | null
   gift_reason?: string | null

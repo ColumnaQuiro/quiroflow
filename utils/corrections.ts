@@ -1,4 +1,4 @@
-// What the database's refusals to a correction (20261226190000) mean on
+// What the database's refusals to a correction (20261226212838) mean on
 // screen. Each one raises with a hint; anything without one is shown as it
 // came, because hiding it would leave a button that does nothing.
 type T = (en: string, es: string) => string

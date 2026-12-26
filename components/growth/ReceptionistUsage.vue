@@ -119,16 +119,16 @@ function saveLimit() {
     <div class="flex flex-col gap-1.5 border-t border-line-row pt-3">
       <span class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Monthly limit', 'Límite mensual') }}</span>
       <div class="flex flex-wrap items-center gap-2">
-        <input
+        <UiInput
           v-model="draft"
           type="text"
           inputmode="numeric"
           :placeholder="t('No limit', 'Sin límite')"
           :aria-label="t('Monthly limit', 'Límite mensual')"
-          class="h-8 touch:h-11 w-28 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none"
+          size="sm" class="w-28"
           data-test="usage-limit"
           @keydown.enter="saveLimit"
-        >
+        />
         <UiBtn variant="secondary" size="sm" :disabled="saving || !draftValid" data-test="usage-limit-save" @click="saveLimit">
           {{ t('Save', 'Guardar') }}
         </UiBtn>

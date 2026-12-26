@@ -374,7 +374,7 @@ async function translateDraft() {
 const savedPaths = ref<string[]>([])
 const saving = ref(false)
 const formError = ref('')
-const nameInput = ref<HTMLInputElement | null>(null)
+const nameInput = ref<{ focus: () => void } | null>(null)
 const editingRow = computed(() => exercises.value.find((e) => e.id === editingId.value) ?? null)
 const editingCatalog = computed(() => !!editingRow.value?.starter_key)
 
@@ -516,7 +516,6 @@ async function remove(e: LibraryExercise) {
   await load()
 }
 
-const inputClass = `${UI_CONTROL_CLASS} w-full`
 </script>
 
 <template>
@@ -767,11 +766,11 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
 
         <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
-          <input :key="`name-${formLang}`" ref="nameInput" v-model="draft.name" type="text" data-autofocus :class="[inputClass, 'mt-1']" data-cy="library-name" />
+          <UiInput :key="`name-${formLang}`" ref="nameInput" v-model="draft.name" type="text" data-autofocus class="w-full mt-1" data-cy="library-name" />
         </label>
         <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('How to do it', 'Cómo hacerlo') }}
-          <textarea v-model="draft.instructions" rows="6" class="mt-1 w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="library-instructions" />
+          <UiTextarea v-model="draft.instructions" rows="6" class="mt-1 w-full" data-cy="library-instructions" />
         </label>
 
         <fieldset v-if="!isPrincipal" class="flex flex-col gap-1.5" data-cy="library-video-choice">
@@ -789,7 +788,7 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
         <template v-if="isPrincipal || draft.ownMedia">
           <label class="block text-[12.5px] font-normal text-ink-700">
             {{ t('Video link, e.g. YouTube (optional)', 'Enlace a un vídeo, p. ej. de YouTube (opcional)') }}
-            <input v-model="draft.media_url" type="text" inputmode="url" autocapitalize="off" placeholder="https://youtu.be/…" :class="[inputClass, 'mt-1']" data-cy="library-link" />
+            <UiInput v-model="draft.media_url" type="text" inputmode="url" autocapitalize="off" placeholder="https://youtu.be/…" class="w-full mt-1" data-cy="library-link" />
             <span v-if="draft.media_url.trim()" class="mt-1 block font-normal text-ink-muted" data-cy="library-link-note">{{
               videoEmbedUrl(draft.media_url) ? t('Patients watch it inside the app and the portal.', 'Los pacientes lo verán dentro de la app y el portal.') : t('Only YouTube and Vimeo play inside the app; other links open separately.', 'Solo YouTube y Vimeo se ven dentro de la app; otros enlaces se abren aparte.')
             }}</span>
@@ -807,24 +806,24 @@ const inputClass = `${UI_CONTROL_CLASS} w-full`
           <div class="grid grid-cols-3 gap-2">
             <label class="block text-[12.5px] font-normal text-ink-700">
               {{ t('Zone', 'Zona') }}
-              <select v-model="form.region" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-region">
+              <UiSelect v-model="form.region" class="w-full mt-1" data-cy="library-region">
                 <option value="">—</option>
                 <option v-for="o in EXERCISE_REGION_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
-              </select>
+              </UiSelect>
             </label>
             <label class="block text-[12.5px] font-normal text-ink-700">
               {{ t('Equipment', 'Material') }}
-              <select v-model="form.equipment" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-equipment">
+              <UiSelect v-model="form.equipment" class="w-full mt-1" data-cy="library-equipment">
                 <option value="">—</option>
                 <option v-for="o in EXERCISE_EQUIPMENT_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
-              </select>
+              </UiSelect>
             </label>
             <label class="block text-[12.5px] font-normal text-ink-700">
               {{ t('Level', 'Nivel') }}
-              <select v-model="form.level" :class="[inputClass, 'mt-1 pr-7']" data-cy="library-level">
+              <UiSelect v-model="form.level" class="w-full mt-1" data-cy="library-level">
                 <option value="">—</option>
                 <option v-for="o in EXERCISE_LEVEL_OPTIONS" :key="o.key" :value="o.key">{{ pairLabel(o.label) }}</option>
-              </select>
+              </UiSelect>
             </label>
           </div>
         </div>

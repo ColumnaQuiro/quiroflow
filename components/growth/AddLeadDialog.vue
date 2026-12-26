@@ -48,7 +48,6 @@ async function save() {
   }
 }
 
-const field = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none max-sm:text-[16px]'
 </script>
 
 <template>
@@ -56,28 +55,28 @@ const field = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
     <form :id="formId" class="flex flex-col gap-3" @submit.prevent="save">
       <label class="flex flex-col gap-1">
         <span class="text-[12px] font-normal text-ink-700">{{ t('Name', 'Nombre') }}</span>
-        <input v-model="name" required data-autofocus autocomplete="off" :class="field" data-test="add-lead-name">
+        <UiInput v-model="name" required data-autofocus autocomplete="off" class="w-full" data-test="add-lead-name" />
       </label>
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="flex flex-col gap-1">
           <span class="text-[12px] font-normal text-ink-700">{{ t('Phone', 'Teléfono') }}</span>
-          <input v-model="phone" type="tel" inputmode="tel" autocomplete="off" :class="field" data-test="add-lead-phone">
+          <UiInput v-model="phone" type="tel" inputmode="tel" autocomplete="off" class="w-full" data-test="add-lead-phone" />
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-[12px] font-normal text-ink-700">Email</span>
-          <input v-model="email" type="email" inputmode="email" autocomplete="off" :class="field">
+          <UiInput v-model="email" type="email" inputmode="email" autocomplete="off" class="w-full" />
         </label>
       </div>
       <div class="grid gap-3 sm:grid-cols-2">
         <label class="flex flex-col gap-1">
           <span class="text-[12px] font-normal text-ink-700">{{ t('How they got in touch', 'Cómo contactó') }}</span>
-          <select v-model="channel" :class="field" data-test="add-lead-channel">
+          <UiSelect v-model="channel" class="w-full" data-test="add-lead-channel">
             <option v-for="c in CHANNELS" :key="c.value" :value="c.value">{{ c.label }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-[12px] font-normal text-ink-700">{{ t('Source (optional)', 'Origen (opcional)') }}</span>
-          <input v-model="source" autocomplete="off" :placeholder="t('A friend, a flyer…', 'Un amigo, un folleto…')" :class="field">
+          <UiInput v-model="source" autocomplete="off" :placeholder="t('A friend, a flyer…', 'Un amigo, un folleto…')" class="w-full" />
         </label>
       </div>
     </form>

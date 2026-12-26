@@ -48,7 +48,6 @@ async function commitEdit() {
   if (ok) editingIndex.value = null
 }
 
-const inputClass = 'h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none'
 </script>
 
 <template>
@@ -68,7 +67,7 @@ const inputClass = 'h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg
       >
         <span class="mt-px flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[11px] font-normal text-ink-muted">{{ i + 1 }}</span>
         <template v-if="editingIndex === i">
-          <input v-model="editText" type="text" :class="inputClass" :aria-label="t('Question', 'Pregunta')" data-test="edit-question" @keyup.enter="commitEdit">
+          <UiInput v-model="editText" type="text" size="sm" class="min-w-0 flex-1" :aria-label="t('Question', 'Pregunta')" data-test="edit-question" @keyup.enter="commitEdit" />
           <UiBtn variant="primary" size="sm" :disabled="saving || !editText.trim()" data-test="edit-question-save" @click="commitEdit">{{ t('Save', 'Guardar') }}</UiBtn>
           <UiBtn variant="ghost" size="sm" :disabled="saving" @click="editingIndex = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
         </template>
@@ -100,11 +99,11 @@ const inputClass = 'h-8 min-w-0 flex-1 rounded-ctl border border-line-control bg
     </label>
 
     <div class="flex flex-col gap-1.5 border-t border-line-divider pt-2.5">
-      <input
+      <UiInput
         v-model="draft"
         type="text"
         :placeholder="t('e.g. How long have you had it?', 'p. ej. ¿Desde cuándo lo tienes?')"
-        class="h-8 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none"
+        size="sm"
         data-test="question-text"
         @keyup.enter="add"
       />

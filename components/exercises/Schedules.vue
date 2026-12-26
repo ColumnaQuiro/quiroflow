@@ -71,7 +71,6 @@ async function confirmDelete() {
 // The count is for the page's tab label.
 defineExpose({ reload: load, count: computed(() => templates.value.length) })
 
-const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'
 </script>
 
 <template>
@@ -87,11 +86,11 @@ const input = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-s
     <form v-if="editing" class="flex flex-col gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-4" data-cy="schedule-form" @submit.prevent="submit">
       <label class="block text-[12.5px] font-normal text-ink-700">
         {{ t('Name', 'Nombre') }}
-        <input v-model="editing.name" type="text" :class="[input, 'mt-1']" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="schedule-name" />
+        <UiInput v-model="editing.name" type="text" class="w-full mt-1" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="schedule-name" />
       </label>
       <label class="block text-[12.5px] font-normal text-ink-700">
         {{ t('For (optional, only staff see it)', 'Para qué (opcional, solo lo ve el equipo)') }}
-        <input v-model="editing.description" type="text" :class="[input, 'mt-1']" data-cy="schedule-description" />
+        <UiInput v-model="editing.description" type="text" class="w-full mt-1" data-cy="schedule-description" />
       </label>
       <ExercisesScheduleSteps v-model="editing.steps" :exercises="exercises" :names="names" :programs="exercisePrograms.programs.value" />
       <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>

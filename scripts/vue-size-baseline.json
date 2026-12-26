@@ -4,7 +4,7 @@
   "components/calendar/NewAppointmentPanel.vue": 1386,
   "components/calendar/VisitCheckout.vue": 796,
   "components/DocBlocks.vue": 732,
-  "components/exercises/Library.vue": 840,
+  "components/exercises/Library.vue": 839,
   "components/import/GenericCsvPatientsImporter.vue": 911,
   "components/import/PracticeHubAppointmentsImporter.vue": 891,
   "components/import/PracticeHubPatientPackagesImporter.vue": 801,

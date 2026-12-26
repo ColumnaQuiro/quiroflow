@@ -23,11 +23,11 @@ function startEditing() {
       </span>
     </div>
 
-    <textarea
+    <UiTextarea
       v-if="editing"
       v-model="edited"
       rows="4"
-      class="w-full resize-none rounded-ctl border border-brand-tintBorder bg-surface px-3 py-2.5 text-[12px] leading-[1.5] text-ink-700 focus:border-brand focus:outline-none"
+      class="w-full resize-none"
       data-test="edit-reply"
     />
     <p v-else class="rounded-ctl border border-brand-tintBorder bg-surface px-3 py-2.5 text-[12px] leading-[1.5] text-ink-700">

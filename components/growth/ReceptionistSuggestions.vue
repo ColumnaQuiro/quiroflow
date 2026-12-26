@@ -114,8 +114,6 @@ const ranLabel = computed(() => {
 
 const conversationHref = (key: string) => ({ path: '/inbox', query: { open: key } })
 const sectionLabel = 'text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-faint'
-const inputClass = 'h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12px] text-ink-700 focus:border-brand focus:outline-none'
-const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[12px] leading-[1.5] text-ink-700 focus:border-brand focus:outline-none'
 </script>
 
 <template>
@@ -176,18 +174,18 @@ const areaClass = 'resize-none rounded-ctl border border-line-control bg-surface
       <div v-if="editingId === item.id" class="flex flex-col gap-2 rounded-ctl border border-brand-tintBorder bg-surface p-3" data-test="suggestion-edit">
         <label v-if="item.kind !== 'correct_line'" class="flex flex-col gap-1">
           <span class="text-[11.5px] font-normal text-ink-700">{{ t('Where it goes', 'Dónde va') }}</span>
-          <select v-model="editTarget" :class="inputClass" data-test="suggestion-edit-target">
+          <UiSelect v-model="editTarget" size="sm" data-test="suggestion-edit-target">
             <option value="">{{ t('A new card', 'Tarjeta nueva') }}</option>
             <option v-for="card in cards" :key="card.id" :value="card.id">{{ t(`Add to “${card.title}”`, `Añadir a «${card.title}»`) }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label v-if="item.kind !== 'correct_line' && !editTarget" class="flex flex-col gap-1">
           <span class="text-[11.5px] font-normal text-ink-700">{{ t('Title', 'Título') }}</span>
-          <input v-model="editTitle" type="text" :class="inputClass" data-test="suggestion-edit-title">
+          <UiInput v-model="editTitle" type="text" size="sm" data-test="suggestion-edit-title" />
         </label>
         <label class="flex flex-col gap-1">
           <span class="text-[11.5px] font-normal text-ink-700">{{ t(`What ${personaName} will know, one fact per line`, `Lo que ${personaName} sabrá, un dato por línea`) }}</span>
-          <textarea v-model="editLines" rows="4" :class="areaClass" data-test="suggestion-edit-lines" />
+          <UiTextarea v-model="editLines" rows="4" class="resize-none" data-test="suggestion-edit-lines" />
         </label>
         <p v-if="editHasBlank" class="text-[11px] text-warning-text">{{ t('Fill in every ___ before saving.', 'Rellena cada ___ antes de guardar.') }}</p>
         <p class="text-[11px] text-ink-muted">{{ t(`${personaName} repeats it to patients as it is written.`, `${personaName} lo repetirá tal cual a los pacientes.`) }}</p>

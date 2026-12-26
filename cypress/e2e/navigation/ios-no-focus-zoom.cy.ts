@@ -13,7 +13,16 @@ function visitAs(path: string, userAgent: string, platform: string, maxTouchPoin
     },
   })
 }
-const viewport = () => cy.get('meta[name="viewport"]').invoke('attr', 'content')
+// Read once the app has taken over the head, which is when the setting used to
+// be lost: before that, the server's page always has it.
+const viewport = () => {
+  cy.get('#__nuxt').should(($root) => {
+    expect(($root[0] as any).__vue_app__?.$nuxt?.isHydrating, 'the app has hydrated').to.equal(false)
+  })
+  // Nuxt writes the head a moment after that.
+  cy.wait(300)
+  return cy.get('meta[name="viewport"]').invoke('attr', 'content')
+}
 
 describe('No zoom on focus on iOS', () => {
   it('stops an iPhone zooming into a field', () => {

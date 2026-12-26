@@ -64,6 +64,44 @@ describe('Inbox, actions from the chat', () => {
     })
   })
 
+  // With `.click()` this passes even when the menu closes under a real mouse
+  // (cy.trustedClick says why), so every step here is a real click.
+  it('keeps ··· and + open on their second step, and on Back, with a real click', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Tomás', lastName: 'Tena' }).then((tomas) => {
+        cy.task('db:createWhatsappMessage', { accountId: account.accountId, patientId: tomas.id, phoneNumber: '+34600987987', direction: 'inbound', bodyPreview: 'Hola', createdAt: minutesAgo(10) })
+        cy.task('db:createInvoice', { accountId: account.accountId, patientId: tomas.id, totalCents: 4500, status: 'unpaid' })
+
+        cy.login(account.email, account.password)
+        openInbox()
+        row(tomas.id).click()
+        cy.get('[data-cy=thread-message]').should('have.length', 1)
+
+        cy.get('[data-cy=thread-more]').trustedClick()
+        const steps = [
+          { item: 'thread-labels', opens: 'thread-labels-list' },
+          { item: 'thread-assign', opens: 'thread-assign-menu' },
+          { item: 'thread-snooze', opens: 'thread-snooze-menu' },
+        ]
+        for (const { item, opens } of steps) {
+          cy.get(`[data-cy=${item}]`).trustedClick()
+          cy.get(`[data-cy=${opens}]`).should('be.visible')
+          cy.contains('[data-cy=thread-more-menu] button', 'Back').trustedClick()
+          cy.get(`[data-cy=${item}]`).should('be.visible')
+        }
+        // Outside it still closes.
+        cy.get('[data-cy=thread-name]').trustedClick()
+        cy.get('[data-cy=thread-more-menu]').should('not.exist')
+
+        cy.get('[data-cy=composer-attach]').trustedClick()
+        cy.get('[data-cy=thread-action-pay-link]').trustedClick()
+        cy.get('[data-cy=thread-action-invoice]').should('be.visible')
+        cy.contains('button', 'Which invoice?').trustedClick()
+        cy.get('[data-cy=thread-action-pay-link]').should('be.visible')
+      })
+    })
+  })
+
   it('refuses a payment link for a settled invoice or one from another clinic', () => {
     cy.seedStaffAccount().then((account) => {
       cy.seedStaffAccount().then((other) => {

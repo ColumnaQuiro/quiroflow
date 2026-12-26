@@ -103,6 +103,7 @@ export default defineNuxtConfig({
       // anyone who needs it, and Android does not zoom on focus anyway.
       // Inline and in <head> so it is in place before the first tap, on the
       // server-rendered pages (booking, docs) as much as inside the app.
+      // plugins/ios-viewport.client.ts keeps it once Nuxt takes over the head.
       script: [
         {
           key: 'ios-no-focus-zoom',

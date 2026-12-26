@@ -326,7 +326,9 @@ describe('Automation canvas', () => {
           cy.get('[data-test="removed-steps-summary"]', { timeout: 15000 }).should('contain', '1 person')
           cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'held')
           cy.get('[data-test="removed-move-on"]').should('be.checked')
-          cy.get('[data-cy="confirm-dialog-confirm"]').click()
+          // A real press: it takes the focus off Cancel, and the auto-save that
+          // used to start disabled this very button before the release.
+          cy.get('[data-cy="confirm-dialog-confirm"]').trustedClick()
           autoSaved()
           cy.task<Run[]>('auto:runsForRule', { ruleId: rule.id }).then((runs) => {
             const moved = runs.find((r) => r.status === 'running')!

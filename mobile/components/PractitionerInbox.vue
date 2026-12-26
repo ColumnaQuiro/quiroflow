@@ -3,7 +3,7 @@ import { inboxSnoozedNotice, readInboxSnoozes, setInboxSnooze, snoozeStateOf, ty
 import { INBOX_MARKED_UNREAD_AT, readInboxReads, writeInboxReads } from '../../utils/inboxReads'
 import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
-import { aiStateSettling, clearPatientHandover, latestHandoverReason, leadAiState, patientReplyDraftStore, type InboxAiState } from '../../utils/inboxAiState'
+import { aiStateSettling, clearPatientHandover, latestHandoverReason, leadAiState, type InboxAiState } from '../../utils/inboxAiState'
 import { usePatientAiStates } from '../../utils/inboxPatientAi'
 import type { InboxNote } from '../../utils/inboxNotes'
 import { copyText } from '~/utils/copyText'
@@ -1461,32 +1461,24 @@ const boxText = computed({
 const draftBox = useInboxDraftBox({ key: () => selectedKey.value, draft: () => openDraft.value, text: composerText })
 const sendError = ref('')
 
-// A reply the receptionist wrote for a patient without being asked
-// (receptionist-draft-cron, inbox_reply_drafts), keyed by the conversation --
-// the patient's id -- or one just asked for from the + panel.
-const patientDraft = ref<{ patientId: string; body: string | null } | null>(null)
-watch(
-  () => [selected.value?.patientId ?? null, canDraftReply.value, selected.value ? hasDraftOf(selected.value) : false, thread.value.at(-1)?.id] as const,
-  async ([patientId, wanted]) => {
-    if (!patientId || !wanted || selected.value?.leadId) return
-    const body = await patientReplyDraftStore(supabase, patientId).load().catch(() => null)
-    if (selected.value?.patientId === patientId) patientDraft.value = { patientId, body: body && body !== '-' ? body : null }
-  },
-)
+// A reply the receptionist wrote for a patient without being asked, or one
+// just asked for from the + panel.
+const patientDraft = useInboxSavedDraft({
+  patientId: () => (canDraftReply.value && !selected.value?.leadId ? selected.value?.patientId ?? null : null),
+  changed: () => `${selected.value ? hasDraftOf(selected.value) : false}|${thread.value.at(-1)?.id}`,
+})
 const openDraft = computed<string | null | undefined>(() => {
   const c = selected.value
   if (!c || !threadReady.value) return undefined
   if (!canWrite.value) return null
   if (c.leadId) return leadDraftRead.value === c.leadId ? leadDraft.value?.body ?? null : undefined
-  if (!c.patientId || !canDraftReply.value) return null
-  return patientDraft.value?.patientId === c.patientId ? patientDraft.value.body : undefined
+  return patientDraft.body.value
 })
 /** Dealt with -- sent, answered some other way, or thrown away: never shown again. */
 async function dismissDraft(target: Conversation) {
   if (target.leadId) return discardLeadDraft(target.leadId)
   if (!target.patientId) return
-  patientDraft.value = { patientId: target.patientId, body: null }
-  await patientReplyDraftStore(supabase, target.patientId).dismiss().catch(() => {})
+  await patientDraft.dismiss(target.patientId)
   await loadPatientAi()
 }
 function discardDraft() {
@@ -1510,7 +1502,7 @@ async function askDraft() {
     else {
       draftBox.askedAgain()
       if (target.leadId) leadDraft.value = { leadId: target.leadId, body: r.draft, at: new Date().toISOString() }
-      else patientDraft.value = { patientId: target.patientId!, body: r.draft }
+      else patientDraft.set(target.patientId!, r.draft)
     }
   } catch (e) {
     const msg = (e as { data?: { statusMessage?: string } })?.data?.statusMessage ?? ''
@@ -1672,7 +1664,7 @@ async function performTextSend(tempId: string, text: string, channel: string, ta
     markPendingFailed(tempId)
   }
 }
-const draftWaitingOn = (c: Conversation) => (c.leadId ? leadDraft.value?.leadId === c.leadId : !!c.patientId && patientDraft.value?.patientId === c.patientId && !!patientDraft.value.body)
+const draftWaitingOn = (c: Conversation) => (c.leadId ? leadDraft.value?.leadId === c.leadId : !!c.patientId && patientDraft.waitingFor(c.patientId))
 
 async function sendText() {
   const text = composerText.value.trim()

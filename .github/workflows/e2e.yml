@@ -39,10 +39,10 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# One place for the version: the cache key and the download URL below both
-# read it, and so does warm-caches.yml, which fills that cache on main.
 env:
-  SUPABASE_CLI_VERSION: 2.116.0
+  # Nothing here runs Cypress (cypress.yml does), and its 215 MB binary would
+  # otherwise come with every `npm ci`.
+  CYPRESS_INSTALL_BINARY: '0'
 
 jobs:
   typecheck:
@@ -88,7 +88,7 @@ jobs:
       # The production build used to run here, after preflight. It moved to
       # the `build` job (see "Production build" there): in series the two made
       # this job ~6 minutes -- preflight ~150s, then the build ~170-200s --
-      # and on slower runs that put it level with the slowest Cypress shard,
+      # and on slower runs that put it level with the slowest e2e shard,
       # i.e. on the critical path. Running it beside preflight in this job
       # is not an option: `nuxi prepare` and `nuxt build` both rewrite .nuxt/,
       # which vue-tsc is reading at the time.
@@ -157,28 +157,27 @@ jobs:
       - name: Typecheck the mobile app
         run: node scripts/typecheck-mobile.mjs --require
 
-  # The app every Cypress shard runs against, built once. Each shard used to
-  # build it for itself -- the same ~60-90s on eight runners, every one of
-  # them competing with its own `supabase start` for the runner's two cores.
-  #
-  # The shards deliberately do NOT `needs:` this job. That would hold back
-  # their `supabase start` until the build finished, turning two things that
-  # overlap today into two things in series. They start Supabase straight
-  # away and pick the artifact up when it lands -- see "Wait for the app
-  # build" below.
-  #
-  # node-server, not the netlify preset production ships: that one emits a
-  # function bundle with no server to start. It is still far closer to
-  # production than the dev server the specs used to run against -- same
-  # bundling, same SSR path, no on-demand compilation. This job then builds
-  # again with the real preset ("Production build"), after the upload, so the
-  # production output keeps its own gate without the shards waiting on it.
-  # Env reaches the server at runtime (NUXT_PUBLIC_*), which is why building
-  # with no Supabase anywhere is fine.
+  # The app every e2e shard runs against, built once.
+  app:
+    uses: ./.github/workflows/e2e-app.yml
+
+  # The database with every migration applied, and the images it runs on. Built
+  # here when a migration changes it, so four shards do not each do it; main
+  # keeps its own copy for everybody else (warm-caches.yml).
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/supabase-cache
+
+  # The build production ships, with Sentry. `app` above compiles the same code,
+  # but as node-server and E2E_BUILD; what is tested here is the output a release
+  # would deploy. `nuxi typecheck` does NOT compile templates, so it passes on a
+  # tree that cannot build -- a stray `v-else` whose `v-if` had been edited away
+  # reached main that way and every route 500'd.
   build:
     runs-on: ubuntu-latest
-    # Two builds now: ~125s for the shards' copy, then ~170-200s for the
-    # production one.
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -198,44 +197,6 @@ jobs:
       - run: npm ci
         if: steps.modules.outputs.cache-hit != 'true'
 
-      - name: Build the app the specs will run against
-        run: npm run build
-        env:
-          NITRO_PRESET: node-server
-          # No server sourcemaps (see nuxt.config.ts). Every shard waits for
-          # this build before its first spec, so its length is added to the
-          # whole run; the maps cost ~40% of the server and Nitro bundling and
-          # nobody reads an e2e stack trace against them.
-          E2E_BUILD: '1'
-
-      # Named because "Wait for the app build" in the shards looks for this
-      # step by name: its success is the moment the artifact exists, a few
-      # seconds before the job itself reports done. Rename both together.
-      - name: Upload the app for the shards
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-app
-          path: .output
-          # `.output` is itself a dot-directory, and upload-artifact skips
-          # hidden paths unless told otherwise.
-          include-hidden-files: true
-          if-no-files-found: error
-          retention-days: 1
-
-      # The build production ships (the netlify preset, with Sentry), run
-      # AFTER the upload above so no shard waits for it: they only wait for
-      # that step. It lived in the typecheck job, after preflight, which made
-      # that job ~6 minutes; here it runs while the shards run their specs.
-      #
-      # It is still needed although the build above already compiled the
-      # same app: that one is node-server and E2E_BUILD, and what is tested
-      # here is the output a release would deploy. `nuxi typecheck` does NOT
-      # compile templates, so it passes on a tree that cannot build -- a stray
-      # `v-else` whose `v-if` had been edited away reached main that way and
-      # every route 500'd.
-      #
-      # Overwrites .output, .nuxt and dist/ from the build above; the shards'
-      # copy is already uploaded.
       - name: Production build
         run: npm run build
 
@@ -247,455 +208,57 @@ jobs:
       # costs well under a second.
       - run: npm run check:page-manifest
 
-  cypress:
-    # Reading this run's jobs while it is still in progress -- see "Wait
-    # for the app build".
-    permissions:
-      actions: read
-      contents: read
+  # Every browser spec under cypress/e2e, run by Playwright, four files at once
+  # on each machine. The files are written as Cypress specs and
+  # tests/playwright/compat understands their commands. It took over from
+  # fourteen Cypress shards on 26 Dec 2026: ~35 machine-minutes a pass, not ~110.
+  # cypress.yml still runs Cypress itself, by hand.
+  #
+  # Which specs a shard runs is computed (scripts/e2e-shard.mjs), so a new file
+  # is assigned by construction; `npm run e2e:timings` rebalances them. To change
+  # the number of shards edit this list, which must stay 1..N:
+  # check-e2e-shards.mjs enforces it.
+  e2e:
+    needs: [app, database]
     strategy:
       fail-fast: false
-      # Manual sharding, no Cypress Cloud recording configured (that's what
-      # unlocks --parallel/--record). Each shard pays its own fixed setup --
-      # Supabase, the app build -- but in parallel with the others, and the
-      # run lasts as long as its slowest shard.
-      #
-      # Which specs a shard runs is computed, not written here: see "Pick
-      # this shard's specs" below and scripts/e2e-shard.mjs, which spreads
-      # every spec on disk across the shards by its measured time. This
-      # matrix used to list folder globs by hand, rebalanced at least five
-      # times as one folder or another grew into the critical path -- and by
-      # 2026-10-13 settings ran 383s while three shards finished in under
-      # 110s. Computed shards are even (~220s each at that date), and a new
-      # spec or folder is assigned by construction rather than running
-      # nowhere until someone notices.
-      #
-      # To rebalance after the suite has grown or shifted:
-      # `npm run e2e:timings` rewrites cypress/e2e-timings.json from the last
-      # few green runs. To change the shard count, edit this list; it must
-      # stay 1..N, which check-e2e-shards.mjs enforces.
-      #
-      # Fourteen, up from ten on 2026-10-18. A shard's wall time is a fixed
-      # ~80s (checkout, caches, waiting for the build job) plus its share of
-      # the specs plus ~1.5s per spec file, and the run lasts as long as the
-      # slowest shard: 2,400s of specs over ten shards was ~240s each and
-      # 300-420s of job time; over fourteen it is ~170s each. The price is
-      # four more jobs of fixed setup per run, about +20 runner-minutes
-      # (~+25%), for a run that finishes ~1.5-2 minutes sooner. Twenty
-      # concurrent jobs is the plan's ceiling; this uses sixteen.
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Up to 20 minutes in "Wait for the app build" while this run's build
-    # job is queued for a runner, then the specs. A shard that does not
-    # wait for a queue finishes in ~6-8 minutes.
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/e2e-machine
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      # Every shard computes the same plan from the same checkout and takes
-      # its own slice of it, so between them they run each spec once. The
-      # step log lists the slice, which is where to look for "which shard ran
-      # my spec".
-      - name: Pick this shard's specs
-        id: specs
-        run: |
-          specs="$(node scripts/e2e-shard.mjs ${{ matrix.shard }} ${{ strategy.job-total }})"
-          echo "$specs" | tr ',' '\n'
-          echo "list=$specs" >> "$GITHUB_OUTPUT"
-
-      # The CLI is cached and fetched by hand rather than through
-      # supabase/setup-cli, which downloads it on every job of every run --
-      # seven times per push here, and it only takes one bad response to fail
-      # a shard before a single test runs. That has now happened twice for
-      # two different reasons: resolving "latest" hit GitHub's API rate limit
-      # (PR #17), and the release download itself returned 500 three times in
-      # a row (#280). The action retries twice and gives up; a 500 outlasts
-      # that.
-      #
-      # So: restore from cache, and on a miss fetch it with retries that
-      # actually cover an outage. Keyed by version, so bumping
-      # SUPABASE_CLI_VERSION at the top of this file is all it takes to pick
-      # up a new one -- and the tarball is 54MB fetched once per version
-      # rather than once per shard.
-      - name: Restore the Supabase CLI
-        id: supabase-cli
+      - name: Read the Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")" >> "$GITHUB_OUTPUT"
+      - name: Restore Playwright's Chromium
         uses: actions/cache@v4
         with:
-          path: ~/.supabase-cli
-          key: supabase-cli-${{ runner.os }}-${{ runner.arch }}-${{ env.SUPABASE_CLI_VERSION }}
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - run: npx playwright install --only-shell chromium
 
-      - name: Download the Supabase CLI
-        if: steps.supabase-cli.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/.supabase-cli
-          # --retry-all-errors is what makes this survive the 5xx that beat
-          # the action: plain --retry ignores HTTP errors entirely.
-          curl -fsSL --retry 6 --retry-all-errors --retry-delay 5 \
-            https://github.com/supabase/cli/releases/download/v${SUPABASE_CLI_VERSION}/supabase_linux_amd64.tar.gz \
-            | tar -xz -C ~/.supabase-cli supabase
-          chmod +x ~/.supabase-cli/supabase
+      - name: Run the specs (shard ${{ matrix.shard }})
+        run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/e2e-shard-run.sh ${{ matrix.shard }} ${{ strategy.job-total }}"
 
-      - name: Put the Supabase CLI on PATH
-        run: |
-          echo "$HOME/.supabase-cli" >> "$GITHUB_PATH"
-          "$HOME/.supabase-cli/supabase" --version
-
-      - name: Start local Supabase (in the background)
-        # Backgrounded so it overlaps `npm ci` instead of queueing behind it:
-        # the two share no state and together were ~90s of dead serial time
-        # before any test ran. The wait step below is what actually gates on
-        # it, so a slow start still blocks Cypress -- it just no longer
-        # blocks dependency install too.
-        #
-        # Excludes containers this suite never touches, cutting both image
-        # pulls and startup/health-check time: no supabase/functions/ exists
-        # (edge-runtime unused), no spec reads Mailpit's inbox and
-        # auth.email.enable_confirmations is off anyway (mailpit unused),
-        # and studio/postgres-meta/logflare/vector only serve the local
-        # Studio UI, never the app itself. Local dev (plain `supabase
-        # start`, no -x) still gets the full stack -- this only trims CI.
-        #
-        # Retried, because every shard pulls the same images from the same
-        # registries at the same moment and they rate-limit it: three runs on
-        # 2026-09-23 lost a shard to "toomanyrequests: Rate exceeded" before a
-        # single spec ran. The CLI's own pull retry gives up within seconds,
-        # and running it again straight away then failed on "port 54322
-        # already in use" -- the half-started stack was still holding it. So
-        # between attempts, `stop --no-backup` removes those containers and
-        # their volumes (a half-initialised database is not one to reuse),
-        # then backs off. Images that did pull stay in Docker, so a retry only
-        # fetches what was missing.
-        run: |
-          cat > /tmp/supabase-start.sh <<'EOF'
-          for attempt in 1 2 3; do
-            echo "== supabase start, attempt $attempt of 3"
-            supabase start -x studio,edge-runtime,logflare,vector,mailpit,postgres-meta && exit 0
-            [ "$attempt" = 3 ] && exit 1
-            supabase stop --no-backup || true
-            sleep $((attempt * 20))
-          done
-          EOF
-          nohup bash /tmp/supabase-start.sh > /tmp/supabase-start.log 2>&1 &
-          echo $! > /tmp/supabase-start.pid
-
-      - name: Restore node_modules
-        id: modules
-        uses: actions/cache@v4
+      # The reports are what `npm run e2e:timings` reads; test-results holds a
+      # screenshot of each failure.
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
-          path: node_modules
-          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
-
-      # The Cypress binary lives in ~/.cache/Cypress, not node_modules, and is
-      # fetched by Cypress's postinstall -- which never runs when the
-      # node_modules cache hits, nor when setup-node's npm cache makes `npm ci`
-      # treat cypress as already installed. The second is what took out a
-      # shard on PR #163 with "the Cypress binary is missing" while the others
-      # passed: a cache-state coincidence, not a test failure. So the binary
-      # has a cache of its own, keyed on the Cypress version the lockfile
-      # resolves -- a bump misses and re-downloads rather than restoring a
-      # stale binary -- and is installed explicitly whatever the caches did.
-      #
-      # Read from the lockfile, not node_modules, so the binary is restored
-      # BEFORE `npm ci`: on a node_modules miss the postinstall then finds it
-      # in place instead of downloading it again. It used to be cached twice,
-      # by lockfile hash and by version, restoring the same 215MB twice on
-      # every shard.
-      - name: Read the Cypress version
-        id: cypress-version
-        run: echo "version=$(node -p "require('./package-lock.json').packages['node_modules/cypress'].version")" >> "$GITHUB_OUTPUT"
-
-      - name: Restore the Cypress binary
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/Cypress
-          key: cypress-${{ runner.os }}-${{ steps.cypress-version.outputs.version }}
-
-      - run: npm ci
-        if: steps.modules.outputs.cache-hit != 'true'
-
-      # Idempotent: a no-op costing under a second when the cache restored the
-      # binary, and the thing that makes a cache miss recoverable instead of
-      # fatal.
-      - run: npx cypress install
-
-      # Cypress compiles the specs against the root tsconfig.json, which
-      # extends .nuxt/tsconfig.json -- so without .nuxt/ every shard dies
-      # with "File './.nuxt/tsconfig.json' not found" before running a spec.
-      # It used to appear as a side effect: first of each shard's own
-      # `nuxt build`, then (once the build moved to its own job) of `npm ci`,
-      # whose postinstall runs `nuxt prepare`. A node_modules cache hit skips
-      # `npm ci`, so the first run with a warm cache failed every shard on
-      # every PR. Generated explicitly now, whatever the cache did. A few
-      # seconds, spent while the shard would be waiting for the build anyway.
-      - name: Generate .nuxt/ for the specs' tsconfig
-        run: npx nuxt prepare
-
-      # The specs run against a build, not `nuxt dev`, which compiled each
-      # route the first time a spec visited it -- so every shard paid Vite's
-      # compile cost again, spec after spec. Measured on this suite, serving
-      # a build instead:
-      #
-      #   navigation  1m06 -> 0m17     (walks every page; the best case)
-      #   settings    1m27 -> 0m50
-      #
-      # The build comes from the `build` job, which runs alongside this one
-      # rather than before it. download-artifact alone cannot wait: it fails
-      # at once if the artifact is not there yet. So ask the API how the
-      # build job is doing until its upload step has succeeded, and stop
-      # early if the job has already failed rather than sitting out the cap.
-      #
-      # Why not `needs: build` and no polling at all: measured over 35 runs
-      # on 20-21 Nov 2026, a shard's Supabase is ready ~75-90s after the job
-      # starts, and the build lands ~80-125s after the shards do. In about
-      # two runs in three every shard starts before the build ends, so
-      # `needs:` would put those ~85s back in series on most runs. When
-      # runners are short the shards start after the build anyway and the
-      # overlap is worth nothing either way.
-      #
-      # ONE call per poll, every 15s, and only to the jobs endpoint, which
-      # says both "uploaded" and "failed". It used to be two calls every 5s
-      # from each of the fourteen shards -- ~500 calls a run -- and the Actions
-      # token's budget is per repository, shared by every run in flight. On
-      # 21 Nov 2026 a dozen runs at once exhausted it: every call came back
-      # "API rate limit exceeded for installation", the loop read that as
-      # "not there yet", and every PR's shards failed with "did not appear
-      # within 10 minutes" while their artifacts sat ready. Now ~100 a run,
-      # and a refusal is logged and backed off from, not mistaken for an
-      # answer.
-      #
-      # The 10-minute limit is gone too, because it was counting the wrong
-      # thing. In that same run the shards got runners 11 minutes BEFORE
-      # their own build job did -- it sat queued for a runner while they
-      # waited -- so the limit expired on a build that had not started. A
-      # running build is already bounded by its own 10-minute job timeout,
-      # which ends as "cancelled", i.e. "build failed" here; what is left to
-      # wait out is the queue, so the cap is 20 minutes and this job's
-      # timeout leaves room for the specs after it.
-      #
-      # A failed API call is a poll that learned nothing, not a failure: the
-      # step runs under `bash -e`, so one HTTP 502 failed eleven shards within
-      # a minute of each other on 30 Oct 2026, with the build green. Hence
-      # the `if out=...` rather than a bare assignment.
-      #
-      # The three ways this ends badly each say which one it was: "Build
-      # failed" (the job finished without uploading -- its log says why),
-      # "Build not done" (the cap passed with the API answering; says where
-      # the build was) and "API refused" (the cap passed with the API
-      # refusing; the build may well be fine).
-      - name: Wait for the app build
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          run="repos/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          # GET /rate_limit does not count against the limit it reports.
-          budget() {
-            gh api rate_limit -q '.resources.core | "\(.remaining) of \(.limit) API calls left until \(.reset | todate)"' 2>/dev/null || echo "API budget unknown"
-          }
-          echo "$(budget)"
-          # "-" for an empty field: read splits on tabs and would collapse two
-          # in a row, shifting every field after an empty one.
-          filter='.jobs[] | select(.name == "build")
-            | [.status, (.conclusion // "-"),
-               ((.steps // []) | map(select(.name == "Upload the app for the shards"))[0].conclusion // "-"),
-               ((.steps // []) | map(select(.status == "in_progress"))[0].name // "-")]
-            | @tsv'
-          cap=1200
-          backoff=30
-          refused_since=""
-          error=""
-          last=""
-          while [ "$SECONDS" -lt "$cap" ]; do
-            if out="$(gh api "$run/jobs?per_page=100" -q "$filter" 2>/tmp/gh-error)"; then
-              refused_since=""
-              backoff=30
-              status="" conclusion="" upload="" step=""
-              IFS=$'\t' read -r status conclusion upload step <<<"$out" || true
-              if [ "$upload" = success ] || { [ "$status" = completed ] && [ "$conclusion" = success ]; }; then
-                echo "+${SECONDS}s the app build is ready"
-                exit 0
-              fi
-              if [ "$status" = completed ]; then
-                echo "::error::Build failed: the build job finished as '$conclusion' without uploading the app. Its own log says why."
-                exit 1
-              fi
-              case "$status" in
-                in_progress) now="the build job is running (step: $step)" ;;
-                "") now="the build job is not listed yet" ;;
-                *) now="the build job is $status, waiting for a runner" ;;
-              esac
-              if [ "$now" != "$last" ]; then echo "+${SECONDS}s $now"; fi
-              last="$now"
-              # The upload takes ~2s once the build step is done.
-              if [ "$step" = "Upload the app for the shards" ]; then sleep 3; else sleep 15; fi
-            else
-              error="$(head -c 300 /tmp/gh-error | tr '\n' ' ')"
-              refused_since="${refused_since:-$SECONDS}"
-              if grep -qi 'rate limit' /tmp/gh-error; then
-                echo "+${SECONDS}s API refused (rate limit): $error-- $(budget); backing off ${backoff}s"
-                sleep "$backoff"
-                backoff=$(( backoff < 120 ? backoff * 2 : 120 ))
-              else
-                echo "+${SECONDS}s API call failed: $error-- retrying in 15s"
-                sleep 15
-              fi
-            fi
-          done
-          if [ -n "$refused_since" ]; then
-            echo "::error::API refused: no answer from the GitHub API for the last $(( SECONDS - refused_since ))s (${error}). $(budget). Last answer: ${last:-none}. The build itself may be fine -- see the build job."
-          else
-            echo "::error::Build not done after $(( cap / 60 )) minutes: ${last:-no answer yet}."
-          fi
-          exit 1
-
-      # "Ready" above means the build's upload step reported success, and the
-      # artifact can still be missing from the listing for a few seconds
-      # after that. On 24 Nov 2026 five runs in two hours lost one shard each
-      # to "Artifact not found for name: e2e-app" with the build green, ~95s
-      # into the wait. So the download itself is retried: no extra API polls
-      # (see the budget note above), and a real failure still fails the
-      # third attempt with download-artifact's own error.
-      - name: Download the app
-        id: download-app-1
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: e2e-app
-          path: .output
-
-      - name: Give the artifact time to be listed
-        if: steps.download-app-1.outcome == 'failure'
-        run: sleep 15
-
-      - name: Download the app (second try)
-        id: download-app-2
-        if: steps.download-app-1.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: e2e-app
-          path: .output
-
-      - name: Give the artifact longer to be listed
-        if: steps.download-app-2.outcome == 'failure'
-        run: sleep 45
-
-      - name: Download the app (last try)
-        if: steps.download-app-2.outcome == 'failure'
-        uses: actions/download-artifact@v4
-        with:
-          name: e2e-app
-          path: .output
-
-      - name: Wait for Supabase and export its env vars
-        run: |
-          pid="$(cat /tmp/supabase-start.pid)"
-          # Not `wait`: that only works on children of the current shell, and
-          # each workflow step runs in its own. Poll the pid, then let
-          # `supabase status` be the actual health check -- the backgrounded
-          # start's exit code isn't reachable from here either.
-          # 480s rather than 300s: room for the start step's retries and
-          # their backoff on top of a normal ~90s start.
-          for _ in $(seq 1 480); do
-            kill -0 "$pid" 2>/dev/null || break
-            sleep 1
-          done
-          cat /tmp/supabase-start.log
-          if kill -0 "$pid" 2>/dev/null; then
-            echo "::error::supabase start still running after 480s"
-            exit 1
-          fi
-          if ! supabase status -o env > /tmp/supabase-status.env 2>&1; then
-            echo "::error::supabase start did not bring up a healthy stack"
-            cat /tmp/supabase-status.env
-            exit 1
-          fi
-          sed -n 's/^API_URL="\(.*\)"/NUXT_PUBLIC_SUPABASE_URL=\1/p;s/^ANON_KEY="\(.*\)"/NUXT_PUBLIC_SUPABASE_KEY=\1/p;s/^SERVICE_ROLE_KEY="\(.*\)"/NUXT_SUPABASE_SECRET_KEY=\1/p' \
-            /tmp/supabase-status.env >> "$GITHUB_ENV"
-
-      - name: Run Cypress (shard ${{ matrix.shard }})
-        # One shard runs the API tests (tests/api) first: scripts/e2e-shard-run.sh.
-        # The built server from the `build` job, not `nuxt dev`. Env reaches
-        # it at runtime (NUXT_PUBLIC_*), which is why building with no Supabase
-        # anywhere is fine.
-        run: npx start-server-and-test "node .output/server/index.mjs" http://localhost:3000 "scripts/e2e-shard-run.sh ${{ matrix.shard }} '${{ steps.specs.outputs.list }}'"
-        env:
-          CYPRESS_baseUrl: http://localhost:3000
-          PORT: 3000
-          # The automation crons refuse an unsigned call, so a spec that drives
-          # one needs the same secret the server checks. A fixed value: it
-          # guards a local, ephemeral stack, and a real secret in the workflow
-          # file would be worse in every way.
-          NUXT_CRON_SECRET: e2e-cron-secret
-          # The webhook receiver and the PracticeHub stub listen on 127.0.0.1,
-          # which the server otherwise refuses to call.
-          QUIROFLOW_E2E_LOOPBACK: 1
-          CYPRESS_CRON_SECRET: e2e-cron-secret
-          # Same reasoning for the Resend delivery webhook: the endpoint
-          # verifies a Svix signature, so a spec proving it accepts a genuine
-          # event has to be able to produce one. Fixed, and base64 because the
-          # verifier decodes it. A spec that could not sign correctly would
-          # only ever prove the endpoint rejects things.
-          NUXT_RESEND_WEBHOOK_SECRET: whsec_dGVzdC1zZWNyZXQtZm9yLWN5cHJlc3M=
-          CYPRESS_RESEND_WEBHOOK_SECRET: whsec_dGVzdC1zZWNyZXQtZm9yLWN5cHJlc3M=
-          # The platform Meta app's secret, which signs the webhooks of every
-          # clinic onboarded through Embedded Signup. Set here so a spec can
-          # prove such a clinic is accepted WITHOUT a row in
-          # whatsapp_app_secrets -- unset, that path cannot be reached at all
-          # and the fallback would be the only thing ever tested.
-          NUXT_META_PLATFORM_APP_SECRET: e2e-meta-platform-app-secret
-          CYPRESS_META_PLATFORM_APP_SECRET: e2e-meta-platform-app-secret
-          # Points the connect callback at a local stub instead of Meta. The
-          # port is fixed because Nuxt reads this once at startup, so it must
-          # be known before the server boots -- unlike the PracticeHub stub,
-          # whose URL is per-account and can take a random port.
-          #
-          # Without this the callback made LIVE calls to graph.facebook.com
-          # from CI, which started the moment metaPlatformAppId stopped being
-          # blank and the "not configured" branch stopped catching it.
-          NUXT_META_GRAPH_BASE_URL: http://127.0.0.1:9147
-          # The VeriFactu platform key, which encrypts each clinic's
-          # certificate password. Fixed and test-only, like the secrets above:
-          # without it no certificate can be stored, and the settings page's
-          # "Valid" check could only ever be tested in its unconfigured state.
-          NUXT_VERIFACTU_SECRET_KEY: ZTJlLXZlcmlmYWN0dS1wbGF0Zm9ybS1rZXktMzJieXQ=
-          # GoCardless (server/utils/gocardless.ts) pointed at the stub in
-          # cypress/support/tasks/gocardless.ts, for the same reason as the
-          # Meta one: the connect callback spends a code and stores a token,
-          # and the webhook books money, so both are driven for real against
-          # a local stand-in rather than GoCardless's sandbox. The webhook
-          # secret is fixed so a spec can sign a genuine delivery.
-          NUXT_GOCARDLESS_CLIENT_ID: e2e-gocardless-client
-          NUXT_GOCARDLESS_CLIENT_SECRET: e2e-gocardless-client-secret
-          NUXT_GOCARDLESS_WEBHOOK_SECRET: e2e-gocardless-webhook-secret
-          CYPRESS_GOCARDLESS_WEBHOOK_SECRET: e2e-gocardless-webhook-secret
-          NUXT_GOCARDLESS_ENVIRONMENT: sandbox
-          NUXT_GOCARDLESS_API_BASE_URL: http://127.0.0.1:9148
-          NUXT_GOCARDLESS_CONNECT_BASE_URL: http://127.0.0.1:9148
-
-      - name: Upload screenshots on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: cypress-screenshots-${{ matrix.shard }}
-          path: cypress/screenshots
+          name: playwright-results-${{ matrix.shard }}
+          path: |
+            playwright-results
+            test-results
           if-no-files-found: ignore
-
-      # No "supabase stop" step: the runner is ephemeral and is torn down with
-      # its containers seconds later, so stopping them by hand bought nothing
-      # and cost a measured 11s at the end of every shard.
+          retention-days: 14
 
   # One stable check for branch protection to require.
   #
-  # The matrix jobs above are named after their shard parameters --
-  # "cypress (settings-and-patients, cypress/e2e/settings/**,...)" -- so
-  # requiring them by name breaks the moment a shard is renamed or
-  # rebalanced: the old name stays required, never reports again, and every
+  # The matrix jobs above are named after their shard, "e2e (3)", so requiring
+  # them by name breaks the moment a shard is renamed or the number changes: the old name stays required, never reports again, and every
   # pull request is blocked until someone edits the protection rule. This
   # job's name never changes, and `needs` keeps it honest -- adding a job to
   # this workflow means adding it here, not editing repository settings.
@@ -704,16 +267,15 @@ jobs:
     # always(), or a failed dependency would skip this job rather than fail
     # it, and a skipped required check reads as "not failed" to some tooling.
     if: always()
-    needs: [typecheck, build, mobile, cypress]
+    needs: [typecheck, build, mobile, app, database, e2e]
     runs-on: ubuntu-latest
     steps:
       - name: Report whether every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
         run: |
-          echo "typecheck: ${{ needs.typecheck.result }}"
-          echo "build:     ${{ needs.build.result }}"
-          echo "mobile:    ${{ needs.mobile.result }}"
-          echo "cypress:   ${{ needs.cypress.result }}"
-          if [ "${{ needs.typecheck.result }}" != "success" ] || [ "${{ needs.build.result }}" != "success" ] || [ "${{ needs.mobile.result }}" != "success" ] || [ "${{ needs.cypress.result }}" != "success" ]; then
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
+          if ! jq -e 'all(.[]; .result == "success")' <<< "$RESULTS" > /dev/null; then
             echo "::error::CI did not pass"
             exit 1
           fi

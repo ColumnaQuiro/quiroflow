@@ -1,0 +1,46 @@
+name: The app the specs run against
+
+# Built once and handed to every shard as the artifact `e2e-app`. Called by
+# e2e.yml and cypress.yml.
+#
+# node-server, not the preset production ships, which emits a function bundle
+# with no server to start. The same bundling and SSR path otherwise; e2e.yml's
+# `build` job builds the production one. The app reads its environment when it
+# starts (NUXT_PUBLIC_*), so building with no Supabase anywhere is fine.
+on:
+  workflow_call:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CYPRESS_INSTALL_BINARY: '0'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Restore node_modules
+        id: modules
+        uses: actions/cache@v4
+        with:
+          path: node_modules
+          key: modules-${{ runner.os }}-node22-${{ hashFiles('package-lock.json') }}
+      - run: npm ci
+        if: steps.modules.outputs.cache-hit != 'true'
+      - run: npm run build
+        env:
+          NITRO_PRESET: node-server
+          # No server sourcemaps (nuxt.config.ts): ~40% of the server bundling,
+          # and nobody reads an e2e stack trace against them.
+          E2E_BUILD: '1'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: e2e-app
+          path: .output
+          # `.output` is itself hidden, and hidden paths are skipped by default.
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1

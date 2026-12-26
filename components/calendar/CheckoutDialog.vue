@@ -1584,15 +1584,15 @@ watch(billingOpen, (isOpen) => {
             <p v-if="!planChoice" class="text-[12px] text-ink-muted" data-cy="checkout-plan-none">{{ t('Nothing chosen: the plan is left as it is.', 'Sin elegir: el plan se queda como está.') }}</p>
             <label v-if="templatePicker" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
               {{ t('Plan', 'Plan') }}
-              <select
-                :value="renewal.templateId.value"
+              <UiSelect
+                :model-value="renewal.templateId.value"
                 :disabled="readOnly || planApplied || busy"
-                class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11"
+                size="sm" class="w-full"
                 data-cy="checkout-plan-template"
-                @change="renewal.chooseTemplate(($event.target as HTMLSelectElement).value)"
+                @update:model-value="renewal.chooseTemplate(String($event))"
               >
                 <option v-for="tpl in renewal.templates.value" :key="tpl.id" :value="tpl.id">{{ tpl.name }} · {{ carePlanTemplateSummary(tpl, t) }}</option>
-              </select>
+              </UiSelect>
             </label>
             <p v-if="discharging" class="text-[12.5px] text-ink-muted" data-cy="checkout-plan-discharge">{{ renewal.describeDischarge.value }}</p>
             <label v-if="planChoice && renewal.offerMembership.value && renewal.membership.value" class="flex items-start gap-2 text-[12.5px] text-ink-700">
@@ -1614,17 +1614,17 @@ watch(billingOpen, (isOpen) => {
           <div v-if="planFollows && planEditing && !booked.length" class="flex flex-col gap-2.5 rounded-ctl border border-line p-2.5" data-cy="checkout-plan-editor">
             <label class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
               {{ t('Name', 'Nombre') }}
-              <input v-model="renewal.name.value" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-plan-name" />
+              <UiInput v-model="renewal.name.value" size="sm" class="w-full" data-cy="checkout-plan-name" />
             </label>
             <AppointmentsPlanShapeFields v-model="renewal.shape.value" cy-prefix="checkout-plan" />
           </div>
 
           <label v-if="!readOnly && !booked.length && nextTypes.length && !discharging && (!planFollows || planEditing)" class="grid grid-cols-[44px_minmax(0,1fr)] items-center gap-2 text-[12px] text-ink-muted">
             {{ t('Type', 'Tipo') }}
-            <select :value="nextTypeId" class="h-8 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] text-ink-900 touch:h-11" data-cy="checkout-next-type" @change="chooseNextType(($event.target as HTMLSelectElement).value)">
+            <UiSelect :model-value="nextTypeId" size="sm" class="w-full" data-cy="checkout-next-type" @update:model-value="chooseNextType(String($event))">
               <option value="">{{ t('No type', 'Sin tipo') }}</option>
               <option v-for="ty in nextTypes" :key="ty.id" :value="ty.id">{{ ty.name }}</option>
-            </select>
+            </UiSelect>
           </label>
 
           <template v-if="!discharging">
@@ -1747,18 +1747,18 @@ watch(billingOpen, (isOpen) => {
                 <p v-if="roomChoosable(p) && roomWhy(p)" class="truncate text-[12px] text-ink-muted" data-cy="checkout-dialog-new-room-why">{{ roomWhy(p) }}</p>
               </div>
               <!-- Its room, changeable: the free ones then, and «Sin asignar». -->
-              <select
-                v-if="roomChoosable(p)"
-                class="h-8 w-[5.75rem] shrink-0 rounded-ctl border border-line-control bg-surface px-1.5 text-[12.5px] text-ink-700 touch:h-11"
+              <UiSelect
+                v-if="roomChoosable(p)" size="sm" class="w-[5.75rem] shrink-0 !pl-1.5"
+                :model-value="roomOf(p) ?? ''"
                 :disabled="readOnly || busy"
                 :aria-label="t(`Room for ${whenLabel(p)}`, `Sala de ${whenLabel(p)}`)"
                 :data-room="roomOf(p) ?? ''"
                 data-cy="checkout-dialog-new-room"
-                @change="chooseRoom(p, ($event.target as HTMLSelectElement).value)"
+                @update:model-value="chooseRoom(p, String($event))"
               >
-                <option v-for="r in roomOptions(p)" :key="r.id" :value="r.id" :selected="r.id === roomOf(p)">{{ r.name }}</option>
-                <option value="" :selected="!roomOf(p)">{{ t('Unassigned', 'Sin asignar') }}</option>
-              </select>
+                <option v-for="r in roomOptions(p)" :key="r.id" :value="r.id">{{ r.name }}</option>
+                <option value="">{{ t('Unassigned', 'Sin asignar') }}</option>
+              </UiSelect>
               <UiPill tone="brand">{{ t('new', 'nueva') }}</UiPill>
               <!-- A time picked on the calendar may be in a week not on screen: untick it here. -->
               <UiIconBtn

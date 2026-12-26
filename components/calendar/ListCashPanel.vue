@@ -266,13 +266,13 @@ function printSummary() {
         </template>
         <div class="flex items-center gap-2">
           <label :for="`${fieldId}-counted`" class="grow font-normal text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
-          <input
+          <UiInput
             :id="`${fieldId}-counted`"
             v-model="countedInput"
             type="text"
             inputmode="decimal"
             placeholder="0,00"
-            class="h-[30px] w-24 rounded-ctlSm border border-line-control bg-surface px-2 text-right tabular-nums text-[12.5px] text-ink-900 touch:h-11"
+            size="sm" class="w-24 text-right tabular-nums"
             data-cy="list-cash-counted"
           />
         </div>
@@ -288,12 +288,12 @@ function printSummary() {
 
       <div v-if="!pastClosed" class="flex flex-col gap-1.5 px-[22px] pt-3.5">
         <label :for="`${fieldId}-note`" class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
-        <textarea
+        <UiTextarea
           :id="`${fieldId}-note`"
           v-model="closeNote"
           rows="2"
           :placeholder="t('Optional', 'Opcional')"
-          class="resize-none rounded-ctl border border-line-control bg-surface px-2.5 py-2 text-[12.5px] text-ink-900"
+          class="resize-none"
           data-cy="list-cash-note"
         />
         <UiBtn v-if="!pastDay" variant="link" size="sm" class="self-start touch:min-h-11" data-cy="list-cash-more" @click="emit('more')">

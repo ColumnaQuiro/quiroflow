@@ -30,22 +30,50 @@ export interface FigureSnapshot {
   charts: string[]
 }
 
-function lineOf(el: HTMLElement): string {
-  return el.innerText.replace(/\s*\n\s*/g, ' | ').replace(/[ \t]+/g, ' ').trim()
-}
-
-function rendered(el: Element): boolean {
-  return (el as HTMLElement).getClientRects().length > 0
-}
-
 // The page's figures: the Panel marks its own (data-figures-region); the
 // report pages are the grey scrolling area.
 function figuresRegion(doc: Document): HTMLElement | null {
   return doc.querySelector<HTMLElement>('[data-figures-region]') ?? doc.querySelector<HTMLElement>('.overflow-y-auto.bg-surface-page')
 }
 
-export function snapshotRegion(doc: Document): FigureSnapshot {
-  const region = figuresRegion(doc)
+/**
+ * Runs inside the page (readFigures sends its source there), so it uses
+ * nothing from outside itself: it visits every element and every vnode, which
+ * is far quicker beside them than across from the test.
+ */
+function snapshotRegion(region: HTMLElement | null, serverClock: string[]): FigureSnapshot {
+  function lineOf(el: HTMLElement): string {
+    return el.innerText.replace(/\s*\n\s*/g, ' | ').replace(/[ \t]+/g, ' ').trim()
+  }
+
+  function rendered(el: Element): boolean {
+    return (el as HTMLElement).getClientRects().length > 0
+  }
+
+  // The data each vue-chartjs chart was handed, found on the rendered vnode
+  // tree (the canvas itself holds only pixels). Each dataset becomes its sorted
+  // "label=value" pairs, and the datasets are sorted too -- see above on ties.
+  function chartData(doc: Document): string[] {
+    const charts: string[] = []
+    const seen = new Set<unknown>()
+    const walk = (vnode: any) => {
+      if (!vnode || typeof vnode !== 'object' || seen.has(vnode)) return
+      seen.add(vnode)
+      const data = vnode.props?.data
+      if (data && Array.isArray(data.datasets) && Array.isArray(data.labels)) {
+        const sets = data.datasets
+          .map((s: { label?: string; data: unknown[] }) => `${s.label ?? ''}: ${data.labels.map((l: unknown, i: number) => `${l}=${JSON.stringify(s.data[i] ?? null)}`).sort().join(', ')}`)
+          .sort()
+        charts.push(sets.join(' || '))
+      }
+      if (vnode.component) walk(vnode.component.subTree)
+      if (vnode.suspense) walk(vnode.suspense.activeBranch)
+      if (Array.isArray(vnode.children)) vnode.children.forEach(walk)
+    }
+    walk((doc.querySelector('#__nuxt') as any)?._vnode)
+    return [...new Set(charts)].sort()
+  }
+
   const lines: string[] = []
   const visit = (el: HTMLElement) => {
     if (!rendered(el)) return
@@ -57,7 +85,7 @@ export function snapshotRegion(doc: Document): FigureSnapshot {
     }
     // h3 on the report pages; a dashboard widget's title is an h2 (WidgetFrame).
     const title = el.matches('.rounded-card, [data-widget-frame]') ? (el.querySelector('h3') ?? el.querySelector('h2'))?.textContent?.trim() : undefined
-    if (title && SERVER_CLOCK_WIDGETS.includes(title)) {
+    if (title && serverClock.includes(title)) {
       lines.push(`${title}: (server clock)`)
       return
     }
@@ -95,31 +123,12 @@ export function snapshotRegion(doc: Document): FigureSnapshot {
     }
   }
   if (region) visit(region)
-  return { lines, charts: chartData(doc) }
+  return { lines, charts: chartData(document) }
 }
 
-// The data each vue-chartjs chart was handed, found on the rendered vnode
-// tree (the canvas itself holds only pixels). Each dataset becomes its sorted
-// "label=value" pairs, and the datasets are sorted too -- see above on ties.
-export function chartData(doc: Document): string[] {
-  const charts: string[] = []
-  const seen = new Set<unknown>()
-  const walk = (vnode: any) => {
-    if (!vnode || typeof vnode !== 'object' || seen.has(vnode)) return
-    seen.add(vnode)
-    const data = vnode.props?.data
-    if (data && Array.isArray(data.datasets) && Array.isArray(data.labels)) {
-      const sets = data.datasets
-        .map((s: { label?: string; data: unknown[] }) => `${s.label ?? ''}: ${data.labels.map((l: unknown, i: number) => `${l}=${JSON.stringify(s.data[i] ?? null)}`).sort().join(', ')}`)
-        .sort()
-      charts.push(sets.join(' || '))
-    }
-    if (vnode.component) walk(vnode.component.subTree)
-    if (vnode.suspense) walk(vnode.suspense.activeBranch)
-    if (Array.isArray(vnode.children)) vnode.children.forEach(walk)
-  }
-  walk((doc.querySelector('#__nuxt') as any)?._vnode)
-  return [...new Set(charts)].sort()
+function readFigures(region: HTMLElement): string {
+  const win = region.ownerDocument.defaultView as unknown as { eval: (code: string) => (region: HTMLElement, serverClock: string[]) => string }
+  return win.eval(`(region, serverClock) => JSON.stringify((${snapshotRegion.toString()})(region, serverClock))`)(region, SERVER_CLOCK_WIDGETS)
 }
 
 /**
@@ -137,7 +146,7 @@ export function settledSnapshot(): Cypress.Chainable<FigureSnapshot> {
       const region = figuresRegion(doc)
       expect(region, 'report region').to.exist
       expect(region!.querySelector('.skeleton-shimmer, [aria-busy="true"]'), 'still loading').to.equal(null)
-      const snapshot = JSON.stringify(snapshotRegion(doc))
+      const snapshot = readFigures(region!)
       const now = performance.now()
       if (snapshot !== last) {
         last = snapshot

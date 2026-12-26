@@ -281,7 +281,7 @@ export default defineNuxtConfig({
     },
   },
   // The CI e2e build (E2E_BUILD) has no server maps: they were 19s of its 75s
-  // locally, on the path every Cypress shard waits on, and the node-server
+  // locally, on the path every e2e shard waits on, and the node-server
   // bundle they map is unminified anyway. Everywhere else `server` stays
   // UNSET rather than true -- @sentry/nuxt turns an unset one into 'hidden'
   // and deletes the maps after upload, and an explicit true opts out of both.

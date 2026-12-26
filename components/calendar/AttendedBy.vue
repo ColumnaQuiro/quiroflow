@@ -53,20 +53,19 @@ watch(() => props.asking, (asking) => asking && box.value?.scrollIntoView({ bloc
     <div class="flex items-end gap-2">
       <label class="flex min-w-0 flex-1 flex-col gap-1.5 text-[12.5px] text-ink-600">
         {{ t('Seen by', 'Atendido por') }}
-        <select
-          :value="who"
+        <UiSelect
+          :model-value="who"
           :disabled="readOnly || busy"
-          class="h-10 w-full rounded-ctl border bg-surface px-2.5 text-[13.5px] text-ink-900 disabled:text-ink-600 touch:h-11"
-          :class="asking && !who ? 'border-danger-border' : 'border-line-control'"
-          :aria-invalid="(asking && !who) || undefined"
+          :invalid="asking && !who"
+          class="w-full"
           data-cy="attended-by-select"
-          @change="choose(($event.target as HTMLSelectElement).value)"
+          @update:model-value="choose(String($event))"
         >
           <option value="" disabled>{{ t('Nobody yet', 'Nadie todavía') }}</option>
           <option v-for="m in names" :key="m.id" :value="m.id">{{ m.name }}</option>
-        </select>
+        </UiSelect>
       </label>
-      <UiBtn v-if="canAttend && !readOnly" variant="secondary" class="!h-10 touch:!h-11" :disabled="busy" data-cy="attended-by-attend" @click="attend">{{ t('See patient', 'Atender') }}</UiBtn>
+      <UiBtn v-if="canAttend && !readOnly" variant="secondary" :disabled="busy" data-cy="attended-by-attend" @click="attend">{{ t('See patient', 'Atender') }}</UiBtn>
     </div>
     <p v-if="error" role="alert" class="text-[12px] text-danger-text">{{ error }}</p>
     <p v-else-if="asking && !who" role="alert" class="text-[12px] text-danger-text" data-cy="attended-by-asking">{{ t('Say who saw them before charging.', 'Di quién le ha atendido antes de cobrar.') }}</p>

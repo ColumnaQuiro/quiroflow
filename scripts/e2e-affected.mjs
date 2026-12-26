@@ -183,7 +183,7 @@ const asDeveloperPage = (path) => `/developers${path.replace(/^\/developers/, ''
  * `read(file)` gives a file's text. `left`: specs a shared piece reaches that only the queue runs.
  */
 export function affected({ changed, files, specs, touches, read }) {
-  const everything = (reason) => ({ all: true, specs, api: true, reasons: { '*': reason } })
+  const everything = (reason) => ({ all: true, specs, api: true, reasons: { '*': reason }, left: 0 })
   if (!touches?.size) return everything('no record of a full pass')
 
   const catalog = changed.find((f) => CATALOG.test(f))

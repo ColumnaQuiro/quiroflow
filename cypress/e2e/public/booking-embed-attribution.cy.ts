@@ -65,7 +65,7 @@ describe('Booking embed attribution', () => {
         cy.get('#existing-embed')
           .invoke('attr', 'src')
           .then((src) => {
-            const url = new URL(String(src), window.location.origin)
+            const url = new URL(String(src), Cypress.config('baseUrl')!)
             expect(url.searchParams.get('gclid')).to.eq('ALREADY-EMBEDDED')
             expect(url.searchParams.get('type')).to.eq('70a38844-ebb9-4a42-b59e-dd6720160e0d')
           })
@@ -198,7 +198,7 @@ describe('Booking embed attribution', () => {
       cy.get('#existing-embed')
         .invoke('attr', 'src')
         .then((src) => {
-          const url = new URL(String(src), window.location.origin)
+          const url = new URL(String(src), Cypress.config('baseUrl')!)
           expect(url.searchParams.get('site_lang')).to.eq(pageLang)
           expect(url.searchParams.get('type')).to.eq('70a38844-ebb9-4a42-b59e-dd6720160e0d')
         })
@@ -221,7 +221,7 @@ describe('Booking embed attribution', () => {
     cy.get('#own-lang-embed')
       .invoke('attr', 'src')
       .then((src) => {
-        const url = new URL(String(src), window.location.origin)
+        const url = new URL(String(src), Cypress.config('baseUrl')!)
         // ?lang= outranks ?site_lang= in the widget, so the clinic's French
         // still wins over the page's Spanish.
         expect(url.searchParams.get('lang')).to.eq('fr')

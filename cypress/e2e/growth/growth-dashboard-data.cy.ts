@@ -161,12 +161,13 @@ describe('Growth dashboard', () => {
 
     cy.visit('/growth?growth=1')
 
-    // Absent, not zero: "0,00 € per lead" reads as a claim that leads are
-    // free rather than as a gap in what we know.
-    cy.contains('Cost per lead').should('not.exist')
-    cy.contains('ROAS').should('not.exist')
     cy.contains('Revenue attributed').should('be.visible')
     cy.contains('No ad spend recorded this month').scrollIntoView().should('be.visible')
+    // Absent, not zero: "0,00 € per lead" reads as a claim that leads are
+    // free rather than as a gap in what we know. Looked for once the figures
+    // are in, and by the figure: the note above names both in a sentence.
+    cy.get('[data-test=kpi-cpl]').should('not.exist')
+    cy.get('[data-test=kpi-roas]').should('not.exist')
   })
 
   it('computes cost per lead and ROAS once spend exists', () => {
@@ -177,10 +178,10 @@ describe('Growth dashboard', () => {
     cy.visit('/growth?growth=1')
 
     // €200 across 2 leads.
-    cy.contains('Cost per lead').should('be.visible')
+    cy.get('[data-test=kpi-cpl]').should('be.visible').and('contain', 'Cost per lead')
     cy.contains('100 €').should('be.visible')
     // €1,000 of converted value against €200 spent.
-    cy.contains('ROAS').scrollIntoView().should('be.visible')
+    cy.get('[data-test=kpi-roas]').scrollIntoView().should('be.visible').and('contain', 'ROAS')
     cy.contains('5.0×').should('be.visible')
   })
 

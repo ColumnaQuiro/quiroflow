@@ -1,9 +1,8 @@
 #!/usr/bin/env node
-// Splits the e2e specs across CI's Cypress shards by measured time.
+// Splits the e2e specs across CI's shards by measured time.
 //
 //   node scripts/e2e-shard.mjs <shard> <total>   the specs for one shard, as
-//                                                 the comma list `cypress run
-//                                                 --spec` takes
+//                                                 a comma list
 //   node scripts/e2e-shard.mjs --plan <total>     every shard, with its specs
 //                                                 and estimated seconds
 //   node scripts/e2e-shard.mjs --api-shard        the shard that also runs the
@@ -17,8 +16,8 @@
 //
 // Here every spec on disk is assigned, longest first, to whichever shard has
 // the least estimated time so far (LPT scheduling). Estimates come from
-// cypress/e2e-timings.json, which `npm run e2e:timings -- <run-id>` rebuilds
-// from a CI run's logs. A spec with no timing yet -- a new one -- is costed at
+// tests/playwright/timings.json, which `npm run e2e:timings -- <run-id>`
+// rebuilds from a CI run's reports. A spec with no timing yet -- a new one -- is costed at
 // the median, so it lands somewhere and still runs. Stale timings only make
 // the shards less even; they can never leave a spec out.
 //
@@ -32,14 +31,17 @@ import { fileURLToPath } from 'node:url'
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const e2eDir = join(root, 'cypress/e2e')
-const timingsFile = join(root, 'cypress/e2e-timings.json')
+// cypress.yml, by hand: Cypress takes longer over each file, and leaves the API
+// tests to CI. Its times are the last ones measured before Playwright took over.
+const byCypress = process.env.E2E_RUNNER === 'cypress'
+export const timingsFile = join(root, byCypress ? 'cypress/e2e-timings.json' : 'tests/playwright/timings.json')
 
 /**
  * The API tests (tests/api, Vitest) run inside one shard, before its specs:
  * scripts/e2e-shard-run.sh. The seconds are what they took in CI, and they
  * are counted here so that shard is given fewer specs.
  */
-export const API_TESTS = { shard: 1, seconds: 130 }
+export const API_TESTS = { shard: 1, seconds: byCypress ? 0 : 130 }
 
 /** Every spec file, as a repo-relative path with forward slashes, sorted. */
 export function specsOnDisk(dir = e2eDir) {

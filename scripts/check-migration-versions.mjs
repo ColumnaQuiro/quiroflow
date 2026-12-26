@@ -12,7 +12,7 @@
 //   ERROR: duplicate key value violates unique constraint "schema_migrations_pkey"
 //   Key (version)=(0174) already exists.
 //
-// The reset never finishes, so every Cypress shard fails and no fresh
+// The reset never finishes, so every e2e shard fails and no fresh
 // environment can be built at all. That happened between #201 and #202, and
 // the gaps at 0126 and 0169 are older numbers claimed and abandoned.
 //

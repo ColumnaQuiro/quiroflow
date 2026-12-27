@@ -18,7 +18,7 @@ import { AWAY_ORIGIN } from '~/utils/receptionistAwayMessage'
 import { onlineBookingMeanwhile } from '~/server/utils/receptionistOnlineBooking'
 import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
-import { acceptOfferedTime, alreadyBookedNote, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
+import { acceptOfferedTime, alreadyBookedNote, choseAutoOfferedTime, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { takenBackTap } from '~/utils/receptionistOffers'
 import { answersLeadOnItsOwn, cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, movesWithAnyone, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
@@ -323,6 +323,22 @@ export async function draftLeadReply(
   // the conversation, or the day's limit is reached.
   const hold = mayAutoSend ? autoReplyHeldBack(asTurns, new Date()) : null
   const sends = mayAutoSend && hold === null
+  // A person has it: the tick answers only a time tapped from the offer the
+  // receptionist sent last, booked in code through the handover, as for a
+  // patient (leadsWhoChoseThroughHandover). Anything else is the colleague's,
+  // and stays unread for when they hand it back.
+  const handedOverAlready = Boolean(opts.fromTick) && lead.ai_state === 'needs_human'
+  if (handedOverAlready) {
+    const tapped = sends && await choseAutoOfferedTime({
+      service: calendarClient,
+      accountId,
+      conversationKey: `lead:${leadId}`,
+      ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ourLast?.automated) } : null,
+      inbound: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
+      teamNames: team,
+    })
+    if (!tapped) return { status: 'nothing_to_answer' }
+  }
   // A worsening symptom written only in the clinic's form goes to the
   // chiropractor with the first reply, decided here rather than by the model
   // (formSymptomToHandOver). Not behind a draft: a person reads that anyway.
@@ -503,6 +519,11 @@ export async function draftLeadReply(
         teamNames: team,
       })
     : null
+  // Theirs to a person already, and not booked in code -- a detail missing,
+  // the time gone: nothing is asked of them here, since their answer would
+  // reach nobody. The colleague is told which time they accepted
+  // (handOverAcceptedUnbooked).
+  if (handedOverAlready && accepted?.kind !== 'reply' && accepted?.kind !== 'booked') return leaveAlone()
   // Booked in code, with a confirmation that is the model's to word: told so
   // instead of which time they chose.
   // A time they chose earlier and is still held, on every later turn (heldChoiceNote).

@@ -10,7 +10,7 @@ const book = vi.fn()
 vi.mock('~/server/utils/receptionistBooking', () => ({ bookingTool: () => book }))
 const announce = vi.fn(async (..._args: unknown[]) => {})
 vi.mock('~/server/utils/receptionistSend', () => ({ announceHandover: (...args: unknown[]) => announce(...args) }))
-const { acceptOfferedTime, choseAutoOfferedTime, handOverAcceptedUnbooked, keepOffer } = await import('../../server/utils/receptionistOffers')
+const { acceptOfferedTime, choseAutoOfferedTime, handOverAcceptedUnbooked, keepOffer, leadsWhoChoseThroughHandover } = await import('../../server/utils/receptionistOffers')
 
 type Row = Record<string, any>
 
@@ -265,5 +265,68 @@ describe('a time accepted that the diary does not have', () => {
     expect(await handOverAcceptedUnbooked(fakeDb(tables({ whatsapp_messages: [{ ...tap, created_at: '2026-11-23T09:55:00.000Z' }] })))).toEqual([])
     expect(await handOverAcceptedUnbooked(fakeDb(tables({ whatsapp_messages: [{ ...tap, body_preview: 'Otro día' }] })))).toEqual([])
     expect(announce).not.toHaveBeenCalled()
+  })
+})
+
+describe('a lead a person already has', () => {
+  // 26 Dec 2026: one time offered in the reply that also handed the lead
+  // over, tapped 50 minutes later; nothing booked it and nobody was told.
+  const LEAD = '22222222-2222-4222-8222-222222222222'
+  const KEY = `lead:${LEAD}`
+  const offerSent = { account_id: ACCOUNT, lead_id: LEAD, direction: 'outbound', sent_by_ai: true, body_preview: '¿Cuál te viene mejor?', created_at: '2026-11-23T09:30:17.000Z' }
+  const tap = { account_id: ACCOUNT, lead_id: LEAD, direction: 'inbound', body_preview: 'miércoles 2 · 16:30', created_at: '2026-11-23T09:35:00.000Z' }
+  const lead = (over: Row = {}) => ({ id: LEAD, account_id: ACCOUNT, full_name: 'Lucía', patient_id: null, ai_state: 'needs_human', ai_draft_body: null, ai_drafted_through_at: '2026-11-23T09:29:00.000Z', deleted_at: null, ...over })
+  const tables = (over: Record<string, Row[]> = {}) => ({
+    receptionist_offers: [offerRow({ conversation_key: KEY, move_visit_on: null, type_name: 'Primera visita' })],
+    whatsapp_messages: [offerSent, tap],
+    leads: [lead()],
+    // The handover that went with the offer: before the tap, so it does not name the time.
+    staff_tasks: [{ id: 't-1', account_id: ACCOUNT, lead_id: LEAD, receptionist_handover: true, created_at: '2026-11-23T09:30:21.000Z' }],
+    appointments: [],
+    clinics: [],
+    ...over,
+  })
+
+  it('is read again when they tap a time from the last offer', async () => {
+    expect(await leadsWhoChoseThroughHandover(fakeDb(tables()), [ACCOUNT])).toEqual([{ id: LEAD, accountId: ACCOUNT, newestInboundAt: tap.created_at }])
+  })
+
+  it.each([
+    ['they wrote anything else', { whatsapp_messages: [offerSent, { ...tap, body_preview: '¿Y cuánto cuesta?' }] }],
+    ['a colleague wrote after the offer', { whatsapp_messages: [offerSent, { ...offerSent, sent_by_ai: false, created_at: '2026-11-23T09:33:00.000Z' }, tap] }],
+    ['somebody took the conversation over', { leads: [lead({ ai_state: 'paused' })] }],
+    ['the tap was already read', { leads: [lead({ ai_drafted_through_at: tap.created_at })] }],
+    ['the code may not book the offer alone', { receptionist_offers: [offerRow({ conversation_key: KEY, auto: false })] }],
+  ])('stays the colleague\'s when %s', async (_name, over) => {
+    expect(await leadsWhoChoseThroughHandover(fakeDb(tables(over as Record<string, Row[]>)), [ACCOUNT])).toEqual([])
+  })
+
+  it('has the accepted time told to a person when nothing booked it', async () => {
+    const db = fakeDb(tables())
+    expect(await handOverAcceptedUnbooked(db)).toEqual([{ key: KEY, outcome: 'handed_over' }])
+    expect(announce.mock.calls[0]![4]).toContain('miércoles 2 de diciembre a las 16:30')
+    expect(db.tables.receptionist_offers![0]!.status).toBe('alerted')
+    expect(await handOverAcceptedUnbooked(db)).toEqual([])
+    expect(announce).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    ['handed over since they accepted', { staff_tasks: [{ id: 't-2', account_id: ACCOUNT, lead_id: LEAD, receptionist_handover: true, created_at: '2026-11-23T09:36:00.000Z' }] }, 'person'],
+    ['answered by a colleague since', { whatsapp_messages: [offerSent, tap, { ...offerSent, sent_by_ai: false, created_at: '2026-11-23T09:40:00.000Z' }] }, 'answered'],
+    ['taken over by somebody', { leads: [lead({ ai_state: 'paused' })] }, 'person'],
+  ])('is not told twice when %s', async (_name, over, outcome) => {
+    expect(await handOverAcceptedUnbooked(fakeDb(tables(over as Record<string, Row[]>)))).toEqual([{ key: KEY, outcome }])
+    expect(announce).not.toHaveBeenCalled()
+  })
+})
+
+describe('a patient handed over in the reply that offered the time', () => {
+  const tap = { account_id: ACCOUNT, patient_id: PATIENT, direction: 'inbound', body_preview: 'miércoles 2 · 16:30', created_at: '2026-11-23T09:35:00.000Z' }
+  const run = (handedOverAt: string) =>
+    handOverAcceptedUnbooked(fakeDb({ receptionist_offers: [offerRow()], whatsapp_messages: [tap], patient_app_messages: [], appointments: [], clinics: [], patients: [], inbox_reply_drafts: [{ account_id: ACCOUNT, conversation_key: PATIENT, handed_over_at: handedOverAt }] }))
+
+  it('is told to a person only if the handover came before the tap', async () => {
+    expect(await run('2026-11-23T09:30:21.000Z')).toEqual([{ key: PATIENT, outcome: 'handed_over' }])
+    expect(await run('2026-11-23T09:36:00.000Z')).toEqual([{ key: PATIENT, outcome: 'person' }])
   })
 })

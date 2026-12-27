@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { sheetCsv, sheetXlsx } from '../../utils/spreadsheetFile'
+import { sheetCsv } from '../../utils/sheetCsv'
+import { sheetXlsx } from '../../utils/spreadsheetFile'
 
 // The automation audience export writes its own .xlsx (utils/spreadsheetFile.ts).
 // Read back with the same library the patient importer reads spreadsheets

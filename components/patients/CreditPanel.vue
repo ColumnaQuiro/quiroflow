@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
-import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
-import { paymentRefusedMessage } from '~/utils/paymentReceipts'
+import { formatMoney } from '../../utils/money'
+import { settleInvoiceIfCovered } from '../../utils/settleInvoice'
+import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '../../utils/paymentDate'
+import { paymentRefusedMessage } from '../../utils/paymentReceipts'
 
 // The Billing tab's credit panel: money handed over to keep on account, and
 // credit already there put towards an unpaid receipt. `added` after money was

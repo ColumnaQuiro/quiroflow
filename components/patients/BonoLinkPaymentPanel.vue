@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { fullNameOf } from '~/utils/people'
-import { recordBonoPayment } from '~/utils/bonoSale'
+import { formatMoney } from '../../utils/money'
+import { fullNameOf } from '../../utils/people'
+import { recordBonoPayment } from '../../utils/bonoSale'
 
 // Linking an EXISTING payment to a bono, from its card on the Billing tab --
 // for the cases utils/bonoOwed can't infer automatically (an imported payment,

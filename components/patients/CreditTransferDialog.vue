@@ -3,7 +3,7 @@
 // cancelled package's refund redirected to a family member), from the
 // patient's ledger (AccountLedger): a linked pair of account_credits rows,
 // mirroring the package-sharing search pattern in BillingTab.vue.
-import { formatMoney } from '~/utils/money'
+import { formatMoney } from '../../utils/money'
 
 const props = defineProps<{ patientId: string; spendableCreditCents: number }>()
 const emit = defineEmits<{ transferred: []; close: [] }>()

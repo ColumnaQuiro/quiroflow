@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { settleInvoiceIfCovered } from '~/utils/settleInvoice'
-import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
-import { paymentRefusedMessage } from '~/utils/paymentReceipts'
-import { receiptCoveredElsewhereCents } from '~/utils/owing'
+import { formatMoney } from '../../utils/money'
+import { settleInvoiceIfCovered } from '../../utils/settleInvoice'
+import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '../../utils/paymentDate'
+import { paymentRefusedMessage } from '../../utils/paymentReceipts'
+import { receiptCoveredElsewhereCents } from '../../utils/owing'
 
 // Take a payment against an unpaid receipt (cash/card/credit, optionally split
 // across several methods in one go -- e.g. part cash, part card), on the

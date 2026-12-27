@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { bonoTemplateMatches } from '~/utils/bonoTemplateOrder'
+import { bonoTemplateMatches } from '../../utils/bonoTemplateOrder'
 
 // The bono to sell, in Dinero › Bonos (canvas «Ordenar bonos», 15 Dec 2026).
 // It was a native select: 17 bonos by name, the one a clinic sells most 13th.

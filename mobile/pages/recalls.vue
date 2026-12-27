@@ -9,8 +9,9 @@
 //              account's recall template; the route logs 'sent_whatsapp'
 //   Call       the phone's dialler, then the outcome into contact_log
 //   Posponer   patients.recall_snoozed_until
-//   Descartar  patients.recall_status 'dismissed' (Restaurar is on the web)
-// The snoozed and dismissed tabs, bulk sends and the filters stay on the web.
+//   Descartar  patients.recall_status 'dismissed'; Restaurar puts them back,
+//              from this screen's own Pospuestos and Descartados lists
+// Bulk sends and the filters stay on the web.
 //
 // "Mine" is default_practitioner_id, which is what My Day counts. Like the
 // web page, the list opens at three weeks or more without a visit (My Day,
@@ -290,7 +291,7 @@ async function dismiss(r: Recall) {
   menuFor.value = null
   const ok = await ask({
     title: t(`Dismiss ${fullNameOf(r)}?`, `¿Descartar a ${fullNameOf(r)}?`),
-    body: t('They leave the list until they come again and lapse. You can restore them on the web.', 'Sale de la lista hasta que vuelva y deje de venir otra vez. Se puede restaurar desde la web.'),
+    body: t('They leave the list until they come again and lapse. You can restore them from Dismissed.', 'Sale de la lista hasta que vuelva y deje de venir otra vez. Puedes restaurarlo en Descartados.'),
     confirmLabel: t('Dismiss', 'Descartar'),
     danger: true,
   })

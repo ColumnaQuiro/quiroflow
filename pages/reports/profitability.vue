@@ -2,10 +2,10 @@
 import { formatMoney } from '~/utils/money'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
-import { currentContract, employmentTypeLabel, type StaffContract } from '~/utils/staffContracts'
+import { employmentTypeLabel } from '~/utils/staffContracts'
 import { profitability, type ProfitRow } from '~/utils/staffProfitability'
-import { formatWorked, workdaysOf, workdayMonthBounds, type WorkEntry } from '~/utils/workday'
-import { loadPayMonth, type PayMonth } from '~/composables/usePayMonth'
+import { formatWorked } from '~/utils/workday'
+import { loadProfitabilityMonth, saveStaffMonthlyCost, type ProfitabilityMonth } from '~/composables/profitabilityData'
 
 // Rentabilidad por profesional: what each practitioner brings in beside what
 // they cost, a month at a time (utils/staffProfitability.ts says how each
@@ -27,10 +27,8 @@ const lastMonth = () => {
 }
 const month = ref(lastMonth())
 
-const pay = ref<PayMonth | null>(null)
-const costs = ref<Map<string, number>>(new Map())
-const types = ref<Map<string, string>>(new Map())
-const minutes = ref<Map<string, number>>(new Map())
+const data = shallowRef<ProfitabilityMonth | null>(null)
+const costs = computed(() => data.value?.costs ?? new Map<string, number>())
 const loading = ref(true)
 const error = ref('')
 let run = 0
@@ -39,50 +37,24 @@ async function load() {
   loading.value = true
   if (!store.accountId) await store.load()
   const accountId = store.accountId!
-  const { first, last } = workdayMonthBounds(month.value)
-  // loadPayMonth throws when the team, the pay plans or the visits cannot be
-  // read (an empty month would read as "nobody brought anything in"). Caught
-  // here, the page says so and shows no table, instead of a skeleton that
-  // never stops.
-  let loaded
+  // Throws when any of it cannot be read (an empty month would read as "nobody
+  // brought anything in"). Caught here, the page says so and shows no table,
+  // instead of a skeleton that never stops.
+  let loaded: ProfitabilityMonth | null = null
   try {
-    loaded = await Promise.all([
-      loadPayMonth(supabase, month.value, tz.value),
-      supabase.from('staff_monthly_costs').select('team_member_id, cost_cents').eq('account_id', accountId).eq('month', first),
-      supabase.from('staff_contracts').select('id, team_member_id, employment_type, modality, starts_on, ends_on, weekly_hours, job_title, convenio, created_at').eq('account_id', accountId),
-      supabase.from('time_entries').select('id, team_member_id, kind, at, work_date').eq('account_id', accountId).is('superseded_by', null).gte('work_date', first).lte('work_date', last).order('at'),
-    ])
+    loaded = await loadProfitabilityMonth(supabase, accountId, month.value, tz.value)
   } catch {
-    if (mine !== run) return
-    error.value = t("Couldn't load the month.", 'No se ha podido cargar el mes.')
-    pay.value = null
-    loading.value = false
-    return
+    // Said below.
   }
   if (mine !== run) return
-  const [p, c, con, es] = loaded
-  // Contracts too: without them everyone reads as an employee, and the cost
-  // column offers to type a coste empresa for an autónomo.
-  error.value = c.error || con.error || es.error ? t("Couldn't load the month.", 'No se ha podido cargar el mes.') : ''
-  pay.value = p
-  costs.value = new Map(((c.data as { team_member_id: string; cost_cents: number }[] | null) ?? []).map((r) => [r.team_member_id, Number(r.cost_cents)]))
-  const byMember = new Map<string, StaffContract[]>()
-  for (const k of (con.data as StaffContract[] | null) ?? []) byMember.set(k.team_member_id, [...(byMember.get(k.team_member_id) ?? []), k])
-  types.value = new Map([...byMember].map(([id, list]) => [id, currentContract(list, last)?.employment_type ?? 'employee']))
-  const entries = (es.data as (WorkEntry & { team_member_id: string })[] | null) ?? []
-  const byPerson = new Map<string, number>()
-  for (const id of new Set(entries.map((e) => e.team_member_id))) byPerson.set(id, workdaysOf(entries.filter((e) => e.team_member_id === id)).reduce((s, d) => s + d.workedMinutes, 0))
-  minutes.value = byPerson
+  error.value = loaded ? '' : t("Couldn't load the month.", 'No se ha podido cargar el mes.')
+  data.value = loaded
   loading.value = false
 }
 onMounted(load)
 watch(month, load)
 
-const result = computed(() =>
-  pay.value
-    ? profitability({ members: pay.value.members, employmentType: types.value, plans: pay.value.plans, facts: pay.value.facts, costs: costs.value, minutesClocked: minutes.value })
-    : null,
-)
+const result = computed(() => (data.value ? profitability(data.value.input) : null))
 const totals = computed(() => {
   const r = result.value
   if (!r) return null
@@ -102,17 +74,11 @@ function startEdit(id: string) {
   saveError.value = ''
 }
 async function saveCost(id: string) {
-  const first = `${month.value}-01`
   saveError.value = ''
-  if (!draft.value.trim()) {
-    const { error: e } = await supabase.from('staff_monthly_costs').delete().eq('team_member_id', id).eq('month', first)
-    if (e) return (saveError.value = e.message)
-  } else {
-    const cents = parseEurosToCents(draft.value)
-    if (cents === null || Number.isNaN(cents) || cents < 0) return (saveError.value = t('An amount in euros, like 2150,40.', 'Un importe en euros, como 2150,40.'))
-    const { error: e } = await supabase.from('staff_monthly_costs').upsert({ account_id: store.accountId!, team_member_id: id, month: first, cost_cents: cents, updated_at: new Date().toISOString() })
-    if (e) return (saveError.value = e.message)
-  }
+  const cents = draft.value.trim() ? parseEurosToCents(draft.value) : null
+  if (draft.value.trim() && (cents === null || Number.isNaN(cents) || cents < 0)) return (saveError.value = t('An amount in euros, like 2150,40.', 'Un importe en euros, como 2150,40.'))
+  const { error: e } = await saveStaffMonthlyCost(supabase, { accountId: store.accountId!, teamMemberId: id, month: month.value, cents })
+  if (e) return (saveError.value = e.message)
   editing.value = null
   await load()
 }

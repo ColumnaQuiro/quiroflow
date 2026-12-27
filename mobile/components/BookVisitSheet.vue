@@ -929,11 +929,11 @@ function chooseSeveral() {
     <!-- Opaque and kept at the bottom, so the times scroll under it rather
          than show through it (8 Dec 2026). Placed: Cancel only. -->
     <div class="sticky -bottom-5 -mx-4 flex items-center justify-center gap-5 bg-surface px-4 pb-1 pt-1">
-      <label v-if="!loading && !loadError && !placed" class="relative text-[13.5px] font-normal text-brand-text">
+      <label v-if="!loading && !loadError && !placed" class="relative whitespace-nowrap text-[13.5px] font-normal text-brand-text">
         {{ t('Other date…', 'Otra fecha…') }}
         <input type="date" :min="todayKey" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="book-other-date" @change="onOtherDate" />
       </label>
-      <button v-if="!loading && !loadError && !placed && !moving" type="button" class="min-h-11 text-[13.5px] text-brand-text" data-cy="book-choose-several" @click="chooseSeveral">{{ t('Choose several on the calendar', 'Elegir varias en el calendario') }}</button>
+      <button v-if="!loading && !loadError && !placed && !moving" type="button" class="min-h-11 whitespace-nowrap text-[13.5px] text-brand-text" data-cy="book-choose-several" @click="chooseSeveral">{{ t('Choose several', 'Elegir varias') }}</button>
       <AppButton variant="quiet" @click="close">{{ bar ? t('Back to the calendar', 'Volver al calendario') : placed ? t('Cancel', 'Cancelar') : t('Not now', 'Ahora no') }}</AppButton>
     </div>
   </AppSheet>

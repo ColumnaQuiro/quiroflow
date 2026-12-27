@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Database } from '~/types/database.types'
 import type { PatientSearchHit } from '~/composables/usePatientSearch'
-import { sheetCsv, saveSheetFile, type SheetCell } from '~/utils/spreadsheetFile'
+import type { SheetCell } from '~/utils/sheetCsv'
 
 // The clinic's audit trail, for its owners: what changed and who changed it,
 // who opened which patient's record or files, and who signed in.

@@ -703,7 +703,7 @@ onMounted(() => {
             <AppButton variant="primary" v-if="canTakePayments" data-cy="patient-take-payment" @click="moneyMode = 'pay'">{{ t('Take payment', 'Cobrar') }}</AppButton>
             <AppButton v-if="canSellBonos" data-cy="patient-sell-bono" @click="moneyMode = 'sell'">{{ t('Sell a bono', 'Vender bono') }}</AppButton>
           </div>
-          <PatientMoneyDetail v-if="showMoney && !contextLoading" :patient-id="patientId" :version="moneyVersion" />
+          <PatientMoneyDetail v-if="showMoney && !contextLoading" :patient-id="patientId" :version="moneyVersion" :contact-blocked="!canContact" />
         </template>
 
         <!-- ===== Archivos: forms, then files ===== -->

@@ -1,30 +1,12 @@
-// A table of plain values as a file to download: CSV, or a one-sheet Excel
-// workbook (.xlsx) a clinic can open with no import step.
+// A table of plain values as a file to download: a one-sheet Excel workbook
+// (.xlsx) a clinic can open with no import step. CSV is utils/sheetCsv.ts.
 //
 // The .xlsx is the smallest SpreadsheetML Excel, Numbers and LibreOffice all
 // open: one sheet, strings inline (no shared-strings table), a bold header
 // row. Zipped with fflate, which read-excel-file already brings in; it is
 // loaded only when someone exports, not with the page.
 
-export type SheetCell = string | number | null | undefined
-
-/**
- * A CSV cell. A value that starts like a formula is prefixed with an
- * apostrophe, so a name such as "=HYPERLINK(…)" typed into a record stays
- * text when the file is opened in a spreadsheet.
- */
-function csvCell(value: SheetCell): string {
-  if (value === null || value === undefined) return ''
-  let s = String(value)
-  if (typeof value === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`
-  return /[",;\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
-}
-
-/** UTF-8 with a byte-order mark: without it Excel reads "Íñigo" as "ÃÂ­Ã±igo". */
-export function sheetCsv(rows: SheetCell[][]): Blob {
-  const text = rows.map((r) => r.map(csvCell).join(',')).join('\r\n')
-  return new Blob(['\uFEFF', text], { type: 'text/csv;charset=utf-8' })
-}
+import type { SheetCell } from './sheetCsv'
 
 function xmlText(s: string): string {
   // Characters XML 1.0 cannot hold at all are dropped, not escaped.

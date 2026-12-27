@@ -57,6 +57,8 @@ export function useBillingTemplates() {
     packageTemplates: computed(() => orderBonoTemplates(packages.value ?? [])),
     membershipTemplates: computed(() => memberships.value ?? []),
     ensureLoaded,
+    /** False when the last read failed: no templates then is not "none set up". */
+    loaded: computed(() => packages.value !== null),
     invalidate: () => {
       invalidateBonoTemplateOrder()
       packages.value = null

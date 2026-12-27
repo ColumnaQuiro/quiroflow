@@ -1,18 +1,19 @@
 <script setup lang="ts">
 import { formatMoney } from '../../utils/money'
 import { specialBonoPriceCents } from '../../utils/bonoSale'
+import { installmentOptionLabel, optionFirstCents, optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 import type { OwedReceipt } from '../composables/useRecordMoney'
 // "Cobrar" and "Vender bono" from a patient's record (useRecordMoney: the web
 // Billing tab's own steps). Cobrar lists their unpaid charges, oldest first,
-// with what is still due on each; Vender bono offers the clinic's bonos at
-// their price -- or a lower one for this patient, a discount -- paid in full
-// or in part (the rest stays owed on the bono).
+// with what is still due on each; Vender bono offers the clinic's bonos, in
+// the clinic's order and with a search, at their price -- or a lower one for
+// this patient, a discount, or in the plazos the bono allows -- paid in full or
+// in part (the rest stays owed on the bono).
 // canWriteOff: "Condonar" what is still owed on a charge, as the web's Billing
 // tab offers to the same role (financials_edit_all).
 const props = defineProps<{ patientId: string; mode: 'pay' | 'sell'; canPay?: boolean; canSell?: boolean; canWriteOff?: boolean }>()
 const emit = defineEmits<{ done: [message: string]; close: [] }>()
 
-const supabase = useSupabaseClient()
 const t = useT()
 const { context } = usePractitionerContext()
 const { methods, ensureLoaded, defaultMethod } = usePaymentMethods()
@@ -23,7 +24,6 @@ const { loadOwedReceipts, payInvoice, writeOffInvoice, sellBono } = useRecordMon
 })
 
 type UnpaidInvoice = OwedReceipt
-interface BonoTemplate { id: string; name: string; session_count: number; price_cents: number }
 
 const tab = ref<'pay' | 'sell'>(props.mode)
 // Only what the role may do (the record's own rules): a role without
@@ -32,7 +32,8 @@ const tabs = computed(() => (['pay', 'sell'] as const).filter((k) => (k === 'pay
 const loading = ref(true)
 const loadError = ref('')
 const invoices = ref<UnpaidInvoice[]>([])
-const bonos = ref<BonoTemplate[]>([])
+// In the clinic's order (Ajustes › Bonos › Orden), as on the web.
+const { packageTemplates: bonos, ensureLoaded: ensureBonosLoaded, loaded: bonosLoaded, invalidate: forgetBonos } = useBillingTemplates()
 const invoiceId = ref('')
 const packageId = ref('')
 const amount = ref('')
@@ -54,18 +55,13 @@ async function load() {
   loading.value = true
   loadError.value = ''
   writingOff.value = false
-  const [owed, pk] = await Promise.all([
-    loadOwedReceipts(),
-    supabase.from('packages').select('id, name, session_count, price_cents').order('name'),
-    ensureLoaded(),
-  ])
-  if (!owed || pk.error) {
+  const [owed] = await Promise.all([loadOwedReceipts(), ensureBonosLoaded(), ensureLoaded()])
+  if (!owed || !bonosLoaded.value) {
     loadError.value = t('Could not load the charges.', 'No se han podido cargar los cargos.')
     loading.value = false
     return
   }
   invoices.value = owed
-  bonos.value = (pk.data as BonoTemplate[]) ?? []
   method.value = defaultMethod.value
   pickInvoice(invoices.value[0]?.id ?? '')
   loading.value = false
@@ -78,14 +74,24 @@ function pickInvoice(id: string) {
   const i = invoices.value.find((x) => x.id === id)
   if (tab.value === 'pay') amount.value = i ? (i.dueCents / 100).toFixed(2) : ''
 }
+// How the bono is paid: 1 is at once, N one of its split options, each with
+// its own price and its first plazo taken now (utils/bonoInstallments).
+const installments = ref(1)
+const options = computed(() => readInstallmentOptions(bonos.value.find((b) => b.id === packageId.value)?.installment_options))
+const option = computed(() => options.value.find((o) => o.installments === installments.value) ?? null)
 function prefillBono(id: string) {
   const b = bonos.value.find((x) => x.id === id)
   price.value = b ? (b.price_cents / 100).toFixed(2) : ''
-  amount.value = price.value
+  amount.value = option.value ? (optionFirstCents(option.value) / 100).toFixed(2) : price.value
 }
 watch(packageId, (id) => {
   discounting.value = false
+  installments.value = 1
   prefillBono(id)
+})
+watch(installments, (n) => {
+  if (n > 1) discounting.value = false
+  if (tab.value === 'sell') prefillBono(packageId.value)
 })
 watch(discounting, (on) => {
   if (!on) prefillBono(packageId.value)
@@ -104,10 +110,10 @@ watch(price, (value) => {
 const cents = computed(() => Math.round((parseFloat(String(amount.value).replace(',', '.')) || 0) * 100))
 const selectedInvoice = computed(() => invoices.value.find((i) => i.id === invoiceId.value) ?? null)
 const selectedBono = computed(() => bonos.value.find((b) => b.id === packageId.value) ?? null)
-const specialCents = computed(() => (selectedBono.value && discounting.value ? specialBonoPriceCents(selectedBono.value.price_cents, price.value) : null))
+const specialCents = computed(() => (selectedBono.value && discounting.value && !option.value ? specialBonoPriceCents(selectedBono.value.price_cents, price.value) : null))
 const specialInvalid = computed(() => specialCents.value !== null && (specialCents.value < 0 || specialCents.value > (selectedBono.value?.price_cents ?? 0)))
-/** What this sale costs: the special price, or the bono's own. */
-const salePriceCents = computed(() => specialCents.value ?? selectedBono.value?.price_cents ?? 0)
+/** What this sale costs: the split option's total, the special price, or the bono's own. */
+const salePriceCents = computed(() => (option.value ? optionTotalCents(option.value) : specialCents.value) ?? selectedBono.value?.price_cents ?? 0)
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric', timeZone: context.value?.timeZone })
 
 async function save() {
@@ -135,8 +141,14 @@ async function save() {
     return
   }
   saving.value = true
-  const { error: problem, sold } = await sellBono(selectedBono.value.id, cents.value, method.value, specialCents.value)
+  const { error: problem, sold, optionGone } = await sellBono(selectedBono.value.id, cents.value, method.value, specialCents.value, installments.value)
   saving.value = false
+  // The clinic changed how this bono is paid since the list was read.
+  if (optionGone) {
+    installments.value = 1
+    forgetBonos()
+    await ensureBonosLoaded()
+  }
   if (!sold) {
     error.value = problem ?? ''
     return
@@ -210,11 +222,12 @@ async function writeOff() {
 
     <template v-else>
       <p v-if="!bonos.length" class="rounded-card border border-line bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-muted">{{ t('No bonos set up. They are created on the web, in Settings.', 'No hay bonos creados. Se crean en la web, en Ajustes.') }}</p>
-      <label v-else class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
-        {{ t('Bono', 'Bono') }}
-        <select v-model="packageId" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="money-bono">
-          <option value="" disabled>{{ t('Choose a bono', 'Elige un bono') }}</option>
-          <option v-for="b in bonos" :key="b.id" :value="b.id">{{ b.name }} · {{ b.session_count }} · {{ formatMoney(b.price_cents) }}</option>
+      <BonoChoice v-else v-model="packageId" :templates="bonos" :disabled="saving" cy="money-bono" />
+      <label v-if="selectedBono && options.length" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('How it is paid', 'Forma de pago') }}
+        <select v-model.number="installments" class="h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[15px] text-ink-900" data-cy="money-installments">
+          <option :value="1">{{ t(`At once · ${formatMoney(selectedBono.price_cents)}`, `En un pago · ${formatMoney(selectedBono.price_cents)}`) }}</option>
+          <option v-for="o in options" :key="o.installments" :value="o.installments">{{ installmentOptionLabel(o, formatMoney, t) }} · {{ formatMoney(optionTotalCents(o)) }}</option>
         </select>
       </label>
     </template>
@@ -225,7 +238,7 @@ async function writeOff() {
           {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}
           <input v-model="price" type="text" inputmode="decimal" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none" data-cy="money-price" />
         </label>
-        <button type="button" class="self-start text-[13px] font-normal text-brand" data-cy="money-discount-toggle" @click="discounting = !discounting">
+        <button v-if="!option" type="button" class="tap-target self-start text-[13px] font-normal text-ink-700 underline underline-offset-[3px]" data-cy="money-discount-toggle" @click="discounting = !discounting">
           {{ discounting ? t('Remove discount', 'Quitar descuento') : t('Apply a discount', 'Aplicar descuento') }}
         </button>
         <p v-if="specialCents !== null" class="-mt-1 text-[12px] font-normal" :class="specialInvalid ? 'text-danger-text' : 'text-warning-text'" data-cy="money-discount-note">
@@ -250,6 +263,7 @@ async function writeOff() {
       </div>
       <p v-if="tab === 'sell' && selectedBono && !specialInvalid && cents < salePriceCents" class="-mt-1 text-[12px] text-ink-muted">
         {{ t(`${formatMoney(salePriceCents - cents)} stays owed on the bono.`, `Quedan ${formatMoney(salePriceCents - cents)} pendientes en el bono.`) }}
+        <template v-if="option">{{ t('Each further plazo falls due once the sessions already paid for are used.', 'Cada plazo siguiente vence al gastar las sesiones ya pagadas.') }}</template>
       </p>
     </template>
 

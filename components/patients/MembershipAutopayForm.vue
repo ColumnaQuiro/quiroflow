@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { localIsoDay, membershipAutopayStartDate, type MembershipBillingInterval } from '~/utils/membershipAutopayStart'
+import { localIsoDay, membershipAutopayStartDate, type MembershipBillingInterval } from '../../utils/membershipAutopayStart'
 
 // Putting a membership on autopay, from its card on the Billing tab: the saved
 // card (Stripe) or the patient's direct debit mandate (GoCardless). `started`

@@ -99,7 +99,7 @@ async function exportLogs() {
       r.request_id,
       r.error_message,
     ])
-    const { sheetCsv, saveSheetFile } = await import('~/utils/spreadsheetFile')
+    const [{ sheetCsv }, { saveSheetFile }] = await Promise.all([import('~/utils/sheetCsv'), import('~/utils/spreadsheetFile')])
     saveSheetFile(sheetCsv([header, ...body]), `api-requests-${today.value}.csv`)
   } catch {
     showToast(t('Could not export the requests. Try again.', 'No se han podido exportar las solicitudes. Inténtalo de nuevo.'), 'error')

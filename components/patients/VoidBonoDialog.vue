@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
+import { formatMoney } from '../../utils/money'
 import {
   bonoVoidArgs,
   bonoVoidRefusal,
@@ -8,7 +8,7 @@ import {
   type BonoVoidCandidate,
   type BonoVoidChoice,
   type BonoVoidPlan,
-} from '~/utils/bonoVoid'
+} from '../../utils/bonoVoid'
 
 // Deleting a bono, the way PracticeHub voids one: when money was paid towards
 // it or sessions were drawn from it, say so and ask where they go, instead of

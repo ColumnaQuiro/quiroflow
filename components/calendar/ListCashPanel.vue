@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatTime } from '~/utils/billing'
 import { formatMoney } from '~/utils/money'
+import { cashSummaryLines } from '~/utils/cashSummary'
 
 // "Cierre de caja" beside the day list (design B3): today's shift, what is
 // still to process before it can close, what came in by method, the cash
@@ -110,18 +111,18 @@ async function close() {
 function printSummary() {
   if (!shift.value && !pastDay.value) return
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  const line = (label: string, value: string, strong = false) => `<tr${strong ? ' class="b"' : ''}><td>${esc(label)}</td><td class="r">${esc(value)}</td></tr>`
-  const rows: string[] = []
-  for (const m of paidByMethod.value) rows.push(line(methodLabel(m.method), formatMoney(m.cents)))
-  rows.push(line(t('Total collected', 'Total cobrado'), formatMoney(totalPaidCents.value), true))
-  for (const m of settledWithoutMoney.value) rows.push(line(`${methodLabel(m.method)} (${t('no money', 'sin dinero')})`, formatMoney(m.cents)))
-  if (bonoSessions.value) rows.push(line(t('Bono sessions', 'Sesiones de bono'), String(bonoSessions.value)))
-  rows.push(line(t('Cash that should have come in', 'Efectivo que debería haber entrado'), formatMoney(expectedTodayCents.value), true))
-  if (countCash.value && differenceCents.value !== null) {
-    rows.push(line(t('Cash counted', 'Efectivo contado'), formatMoney(expectedTodayCents.value + differenceCents.value)))
-    rows.push(line(differenceCents.value === 0 ? t('It adds up', 'Cuadra') : differenceCents.value < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran'), formatMoney(Math.abs(differenceCents.value)), true))
-  }
-  if (unprocessed.value.length) rows.push(line(t('Visits still to process', 'Visitas sin procesar'), String(unprocessed.value.length)))
+  const rows = cashSummaryLines(
+    {
+      paidByMethod: paidByMethod.value,
+      settledWithoutMoney: settledWithoutMoney.value,
+      bonoSessions: bonoSessions.value,
+      expectedCents: expectedTodayCents.value,
+      differenceCents: countCash.value ? differenceCents.value : null,
+      unprocessed: unprocessed.value.length,
+    },
+    t,
+    methodLabel,
+  ).map((l) => `<tr${l.strong ? ' class="b"' : ''}><td>${esc(l.label)}</td><td class="r">${esc(l.value)}</td></tr>`)
   const title = `${t('Cash close', 'Cierre de caja')} · ${(pastDay.value ?? new Date()).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`
   const sub = [props.clinicName, shift.value ? `${t('Open since', 'Abierto desde')} ${formatTime(shift.value.opened_at)}${openedByName.value ? ` · ${openedByName.value}` : ''}` : null].filter(Boolean).join(' · ')
   const note = closeNote.value.trim()

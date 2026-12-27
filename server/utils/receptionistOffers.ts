@@ -5,6 +5,8 @@ import { SLOT_HOLD_MINUTES, type SlotLanguage } from '~/utils/receptionistConver
 import { clinicStamp, wallClockToUtc } from '~/utils/clinicClock'
 import { ACCEPTED_DETAILS_WAIT_MINUTES, ACCEPTED_HOLD_HOURS, ACCEPTED_UNBOOKED_MINUTES, OFFER_OPEN_DAYS, acceptedBookingInput, acceptedHeldReason, acceptedUnbookedReason, confirmationInWords, confirmationIsPlain, heldTimeNote, matchAcceptedSlot, tappedOnlySlot, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
 import { findTypeByName } from '~/utils/receptionistTypes'
+import { sentBySystem } from '~/utils/receptionistAutoReply'
+import { AWAY_ORIGIN } from '~/utils/receptionistAwayMessage'
 
 // The receptionist's offers as rows (receptionist_offers), and what code does
 // with them without asking the model: keep one when it is sent, book the
@@ -117,6 +119,72 @@ async function chosenFromOpenOffer(opts: ChosenFromOffer): Promise<{ offer: Stor
 export async function choseAutoOfferedTime(opts: ChosenFromOffer): Promise<boolean> {
   const chosen = await chosenFromOpenOffer(opts)
   return chosen?.offer.auto === true
+}
+
+/** Leads looked at per tick for a time tapped through a handover. */
+const MAX_HANDED_OVER_LEADS = 50
+
+/**
+ * Leads a person has ('needs_human') who tapped one of the times the
+ * receptionist had just offered, and nothing has read it yet.
+ *
+ * For a patient, the tick reads every message and choseAutoOfferedTime lets
+ * the tap through the handover. A lead on 'needs_human' is not read at all,
+ * so the same tap reached nobody: a lead was offered one time in the reply
+ * that also handed her over, tapped it fifty minutes later and had neither
+ * the visit nor an answer a day on (26 Dec 2026). Only that tap brings such a
+ * lead back to the tick; anything else they write stays the colleague's.
+ */
+export async function leadsWhoChoseThroughHandover(service: any, accountIds: string[], now = new Date()): Promise<{ id: string; accountId: string; newestInboundAt: string }[]> {
+  if (!accountIds.length) return []
+  const { data, error } = await service
+    .from('receptionist_offers')
+    .select('account_id, conversation_key')
+    .in('account_id', accountIds)
+    .eq('status', 'open')
+    .eq('auto', true)
+    // WhatsApp's window: past it, the confirmation could not be sent.
+    .gt('created_at', new Date(now.getTime() - DAY_MS).toISOString())
+    .order('created_at', { ascending: false })
+  if (error) {
+    console.error('[receptionist] could not read the offers of leads handed over:', error.message)
+    return []
+  }
+  const offers = ((data ?? []) as { account_id: string; conversation_key: string }[]).filter((o) => o.conversation_key.startsWith('lead:'))
+  if (!offers.length) return []
+  const { data: leads } = await service
+    .from('leads')
+    .select('id, account_id, ai_drafted_through_at')
+    .in('id', offers.map((o) => o.conversation_key.slice(5)))
+    .eq('ai_state', 'needs_human')
+    .is('deleted_at', null)
+    .is('ai_draft_body', null)
+    .limit(MAX_HANDED_OVER_LEADS)
+  const chose: { id: string; accountId: string; newestInboundAt: string }[] = []
+  for (const lead of (leads ?? []) as { id: string; account_id: string; ai_drafted_through_at: string | null }[]) {
+    const { data: messages } = await service
+      .from('whatsapp_messages')
+      .select('direction, body_preview, created_at, sent_by_ai, template_name, rule_id, automation_action_id, origin')
+      .eq('lead_id', lead.id)
+      .order('created_at', { ascending: false })
+      .limit(20)
+    const turns = ((messages ?? []) as { direction: string; body_preview: string | null; created_at: string; sent_by_ai: boolean | null; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null }[]).filter((m) => m.origin !== AWAY_ORIGIN)
+    const newest = turns[0]
+    if (!newest || newest.direction !== 'inbound') continue
+    if (lead.ai_drafted_through_at && new Date(newest.created_at).getTime() <= new Date(lead.ai_drafted_through_at).getTime()) continue
+    const lastOurs = turns.findIndex((m) => m.direction === 'outbound')
+    if (lastOurs < 0) continue
+    const ours = turns[lastOurs]!
+    const chosen = await choseAutoOfferedTime({
+      service,
+      accountId: lead.account_id,
+      conversationKey: `lead:${lead.id}`,
+      ours: { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: sentBySystem(ours) },
+      inbound: turns.slice(0, lastOurs).reverse().map((m) => m.body_preview ?? ''),
+    })
+    if (chosen) chose.push({ id: lead.id, accountId: lead.account_id, newestInboundAt: newest.created_at })
+  }
+  return chose
 }
 
 /** What a time accepted from an offer came to. */
@@ -343,13 +411,15 @@ async function checkOne(supabase: any, row: OfferRow, now: Date): Promise<string
   if (new Date(acceptedAt).getTime() > now.getTime() - ACCEPTED_UNBOOKED_MINUTES * 60_000) return null
 
   let name = 'Paciente'
+  let handedOver = false
   if (leadId) {
     const { data: lead } = await supabase.from('leads').select('full_name, patient_id, ai_state').eq('id', leadId).eq('account_id', row.account_id).maybeSingle()
     if (!lead) return (await settle('superseded')) ? 'gone' : null
     patientId = lead.patient_id ?? null
     name = lead.full_name ?? 'Lead'
-    // A person has it already.
-    if (!['handling', 'none'].includes(lead.ai_state)) return (await settle('superseded')) ? 'person' : null
+    // A person took it over, or it is not to be answered.
+    if (!['handling', 'none', 'needs_human'].includes(lead.ai_state)) return (await settle('superseded')) ? 'person' : null
+    handedOver = lead.ai_state === 'needs_human'
   }
 
   // The visit is there: at that minute, theirs, still booked.
@@ -363,8 +433,17 @@ async function checkOne(supabase: any, row: OfferRow, now: Date): Promise<string
       const { data: patient } = await supabase.from('patients').select('first_name').eq('id', patientId).eq('account_id', row.account_id).maybeSingle()
       name = patient?.first_name ?? name
       const { data: draft } = await supabase.from('inbox_reply_drafts').select('handed_over_at').eq('account_id', row.account_id).eq('conversation_key', patientId).maybeSingle()
-      if (draft?.handed_over_at && draft.handed_over_at > row.created_at) return (await settle('superseded')) ? 'person' : null
+      if (draft?.handed_over_at && draft.handed_over_at > acceptedAt) return (await settle('superseded')) ? 'person' : null
     }
+  }
+
+  // Handed to a person BEFORE they accepted, that person was told why, never
+  // which time: the offer and the handover can go out in one reply, and the
+  // task then says nothing of the time tapped after it (26 Dec 2026). Only a
+  // handover made since they accepted has told somebody.
+  if (leadId && handedOver) {
+    const { data: tasks } = await supabase.from('staff_tasks').select('id').eq('account_id', row.account_id).eq('lead_id', leadId).eq('receptionist_handover', true).gt('created_at', acceptedAt).limit(1)
+    if ((tasks ?? []).length) return (await settle('superseded')) ? 'person' : null
   }
 
   // Somebody has written to them since they accepted. A person: the

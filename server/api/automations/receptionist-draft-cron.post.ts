@@ -5,6 +5,7 @@ import { TRIAL_ALLOWANCE_COLUMNS, overMonthlyLimit, trialAllowanceUsedUp } from 
 import { TYPING_PAUSE_SECONDS, deliveredLate, stillTyping } from '~/utils/receptionistAutoReply'
 import { leadMessageVerdict } from '~/utils/receptionistFollowThrough'
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
+import { leadsWhoChoseThroughHandover } from '~/server/utils/receptionistOffers'
 import { alertUnansweredOnTheWay } from '~/server/utils/receptionistOnTheWay'
 import { aiPausedConversations } from '~/server/utils/receptionistPause'
 
@@ -189,6 +190,13 @@ export default defineEventHandler(async (event) => {
       if (due.length >= MAX_PER_TICK) break
     }
     if (rows.length < PAGE) break
+  }
+
+  // And a lead a person already has, who tapped one of the times the
+  // receptionist offered: booked through the handover, as a patient's is.
+  for (const lead of await leadsWhoChoseThroughHandover(supabase, leadAccounts.filter((id) => answersNow.has(id)))) {
+    if (due.length >= MAX_PER_TICK) break
+    if (!seen.has(lead.id) && !stillTyping(lead.newestInboundAt, new Date(), pause)) due.push({ id: lead.id, accountId: lead.accountId })
   }
 
   // Patients too, not only leads: a patient asking to move their visit at

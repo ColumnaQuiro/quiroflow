@@ -24,11 +24,10 @@ describe('Correcting a payment amount', () => {
           cy.contains('[data-cy=ledger-payment]', 'Cash').find('[data-cy=ledger-payment-actions]').click()
           cy.get('[data-cy=payment-correct-amount]').click()
           cy.get('[data-cy=payment-amount-modal]').within(() => {
-            // The same amount is not a correction, and neither is one with no reason.
+            // The same amount is not a correction.
             cy.get('[data-cy=payment-amount-save]').should('be.disabled')
             cy.get('[data-cy=payment-amount-input]').clear().type('40')
-            cy.get('[data-cy=payment-amount-save]').should('be.disabled')
-            cy.get('[data-cy=payment-amount-reason]').type('typed 44 instead of 40')
+            cy.get('[data-cy=payment-amount-rectificativa]').should('contain', '−4,00')
             cy.get('[data-cy=payment-amount-save]').click()
           })
           cy.contains('rectifying factura R-').should('be.visible')
@@ -50,7 +49,6 @@ describe('Correcting a payment amount', () => {
             expect(rectificativa.amount_cents, 'the difference, negative').to.eq(-400)
             expect(rectificativa.rectifies_factura_id).to.eq(original.id)
             expect(rectificativa.description).to.contain(`Rectificación de ${original.number}`)
-            expect(rectificativa.description).to.contain('typed 44 instead of 40')
 
             // Straight through the REST API, without the rectificativa: refused.
             cy.task('db:writeAsStaff', { email: account.email, password: account.password, op: 'setPaymentAmount', paymentId: original.payment_id, amountCents: 100 }).then(

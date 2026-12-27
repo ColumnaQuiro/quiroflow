@@ -94,7 +94,7 @@ const uses = computed(() => {
 // --- saving ---------------------------------------------------------------------
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 /** Written at once and shown so; put back if the database refuses it. */
-async function write(update: TablesUpdate<'accounts'>) {
+async function write(update: TablesUpdate<'accounts'>): Promise<boolean> {
   const before = { ...account.value }
   account.value = { ...account.value, ...(update as AutoMessageAccount) }
   saveState.value = 'saving'
@@ -104,9 +104,10 @@ async function write(update: TablesUpdate<'accounts'>) {
     account.value = before
     saveState.value = 'error'
     showToast(error?.message ?? t('This change was not saved.', 'No se ha guardado el cambio.'), 'error')
-    return
+    return false
   }
   saveState.value = 'saved'
+  return true
 }
 
 // --- the rows -------------------------------------------------------------------------
@@ -387,6 +388,8 @@ const hint = 'text-[13px] leading-snug text-ink-500'
             </section>
 
             <p v-if="notice" class="text-[13.5px] text-ink-700" :data-cy="notice.cy" aria-live="polite">{{ notice.text }}</p>
+
+            <SettingsWhatsAppCalendar :connected="connected" :save="write" />
 
             <SettingsWhatsAppOwnTemplates
               :templates="templates"

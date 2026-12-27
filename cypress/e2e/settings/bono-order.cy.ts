@@ -34,7 +34,7 @@ describe('The order bonos are sold in', () => {
 
         // The sale lists them in that order, and finds one by typing.
         cy.visit(`/patients/${patient.id}?tab=billing`)
-        cy.get('[data-cy="sell-package-select"]').click()
+        cy.get('[data-cy="bonos-sell"]').click()
         cy.get('[data-cy="sell-package-option"]').should('have.length', 3)
         cy.get('[data-cy="sell-package-option"]').eq(0).should('contain', 'Bono 10')
         cy.get('[data-cy="sell-package-option"]').eq(1).should('contain', 'Bono 5')

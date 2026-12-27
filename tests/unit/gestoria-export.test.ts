@@ -38,6 +38,15 @@ describe('gestoría export', () => {
     expect(rows[0]!['Exención']).toContain('E1')
   })
 
+  it('adds only the change when a rectificativa replaces its factura', () => {
+    const facturas = [
+      f({ number: 'F-1' }),
+      f({ number: 'R-1', kind: 'rectificativa', rectifies_number: 'F-1', rectification_type: 'S', rectified_base_cents: 4500, rectified_tax_cents: 0, recipient_name: 'Taller Demo SL' }),
+    ]
+    expect(ivaSummary(facturas).total).toMatchObject({ count: 2, baseCents: 4500, totalCents: 4500 })
+    expect(facturaBookRows(facturas, 'Europe/Madrid')[1]).toMatchObject({ Estado: 'Sustituye a la rectificada', Total: '0,00', Destinatario: 'Taller Demo SL' })
+  })
+
   it('counts money in by method, leaving spent credit out', () => {
     expect(paymentsByMethod([
       { paid_at: '', amount_cents: 4500, method: 'card', factura_number: null },

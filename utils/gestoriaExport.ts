@@ -11,7 +11,10 @@ import { exemptionClause } from './facturaTax'
 // totals are net of refunds. An ANNULLED factura (a registro de anulación,
 // annul_factura) stays in the book -- its number is part of the series and a
 // gap would need explaining -- marked "Anulada" with zero amounts, and counts
-// in no total. Amounts are written the Spanish way ("1234,56")
+// in no total. A rectificativa that REPLACES a factura (its name or NIF was
+// wrong) restates the whole amount, so the book counts only what changed:
+// its amounts less the ones it replaces, which is zero when only the
+// recipient or the concept was corrected. Amounts are written the Spanish way ("1234,56")
 // for Excel set to Spanish, and the CSVs use ';' (toCsv).
 
 export interface GestoriaFactura {
@@ -30,6 +33,23 @@ export interface GestoriaFactura {
   payment_method: string | null
   /** Set when a registro de anulación was issued for it: it documents nothing. */
   annulled_at?: string | null
+  /** 'S': replaces the one it rectifies, whose amounts are rectified_*. */
+  rectification_type?: string | null
+  rectified_base_cents?: number | null
+  rectified_tax_cents?: number | null
+}
+
+/** What a factura adds to the period: nothing once annulled, only the change when it replaces another. */
+export function facturaBookAmounts(f: GestoriaFactura): { baseCents: number; cuotaCents: number; totalCents: number } {
+  if (f.annulled_at) return { baseCents: 0, cuotaCents: 0, totalCents: 0 }
+  const replaces = f.rectification_type === 'S'
+  const base = replaces ? (f.rectified_base_cents ?? 0) : 0
+  const cuota = replaces ? (f.rectified_tax_cents ?? 0) : 0
+  return {
+    baseCents: (f.tax_base_cents ?? f.amount_cents) - base,
+    cuotaCents: (f.tax_amount_cents ?? 0) - cuota,
+    totalCents: f.amount_cents - base - cuota,
+  }
 }
 
 export const KIND_ES: Record<string, string> = { simplified: 'Simplificada', full: 'Completa', rectificativa: 'Rectificativa' }
@@ -46,18 +66,19 @@ const rateLabel = (bp: number | null) => `${((bp ?? 0) / 100).toLocaleString('es
 export function facturaBookRows(facturas: GestoriaFactura[], timeZone: string): Record<string, string>[] {
   return [...facturas]
     .sort((a, b) => a.issued_at.localeCompare(b.issued_at) || a.number.localeCompare(b.number))
-    .map((f) => ({
+    .map((f) => ({ f, book: facturaBookAmounts(f) }))
+    .map(({ f, book }) => ({
       'Fecha expedición': new Date(f.issued_at).toLocaleDateString('es-ES', { timeZone, day: '2-digit', month: '2-digit', year: 'numeric' }),
       Número: f.number,
       Tipo: KIND_ES[f.kind] ?? f.kind,
-      Estado: f.annulled_at ? 'Anulada' : '',
+      Estado: f.annulled_at ? 'Anulada' : f.rectification_type === 'S' ? 'Sustituye a la rectificada' : '',
       'Rectifica a': f.rectifies_number ?? '',
       Destinatario: f.recipient_name ?? '',
       'NIF destinatario': f.recipient_nif ?? '',
-      'Base imponible': eurPlain(f.annulled_at ? 0 : (f.tax_base_cents ?? f.amount_cents)),
+      'Base imponible': eurPlain(book.baseCents),
       'Tipo IVA': rateLabel(f.tax_rate_bp),
-      'Cuota IVA': eurPlain(f.annulled_at ? 0 : (f.tax_amount_cents ?? 0)),
-      Total: eurPlain(f.annulled_at ? 0 : f.amount_cents),
+      'Cuota IVA': eurPlain(book.cuotaCents),
+      Total: eurPlain(book.totalCents),
       Exención: f.tax_exemption_code ? `${f.tax_exemption_code} · ${exemptionClause(f.tax_exemption_code)}` : '',
       'Forma de pago': f.payment_method ?? '',
       Concepto: f.description ?? '',
@@ -76,9 +97,10 @@ export function ivaSummary(facturas: GestoriaFactura[]): { lines: IvaLine[]; tot
     const label = exempt ? `Exenta (${f.tax_exemption_code})` : `IVA ${rateLabel(f.tax_rate_bp)}`
     const line = by.get(key) ?? { key, label, count: 0, baseCents: 0, cuotaCents: 0, totalCents: 0 }
     line.count++
-    line.baseCents += f.tax_base_cents ?? f.amount_cents
-    line.cuotaCents += f.tax_amount_cents ?? 0
-    line.totalCents += f.amount_cents
+    const book = facturaBookAmounts(f)
+    line.baseCents += book.baseCents
+    line.cuotaCents += book.cuotaCents
+    line.totalCents += book.totalCents
     by.set(key, line)
   }
   const lines = [...by.values()].sort((a, b) => a.key.localeCompare(b.key))

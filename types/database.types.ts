@@ -2156,6 +2156,16 @@ export type Database = {
           whatsapp_access_token: string | null
           whatsapp_business_account_id: string | null
           whatsapp_business_app_since: string | null
+          whatsapp_calendar_enabled: boolean
+          whatsapp_calendar_flow_id: string | null
+          whatsapp_calendar_flow_version: number | null
+          whatsapp_calendar_in_offers: boolean
+          whatsapp_calendar_in_recall: boolean
+          whatsapp_calendar_in_reminder: boolean
+          whatsapp_calendar_notice_minutes: number
+          whatsapp_calendar_phone_number_id: string | null
+          whatsapp_calendar_type_ids: string[] | null
+          whatsapp_calendar_window_days: number
           whatsapp_confirmation_template_language: string
           whatsapp_confirmation_template_name: string | null
           whatsapp_phone_number_id: string | null
@@ -2310,6 +2320,16 @@ export type Database = {
           whatsapp_access_token?: string | null
           whatsapp_business_account_id?: string | null
           whatsapp_business_app_since?: string | null
+          whatsapp_calendar_enabled?: boolean
+          whatsapp_calendar_flow_id?: string | null
+          whatsapp_calendar_flow_version?: number | null
+          whatsapp_calendar_in_offers?: boolean
+          whatsapp_calendar_in_recall?: boolean
+          whatsapp_calendar_in_reminder?: boolean
+          whatsapp_calendar_notice_minutes?: number
+          whatsapp_calendar_phone_number_id?: string | null
+          whatsapp_calendar_type_ids?: string[] | null
+          whatsapp_calendar_window_days?: number
           whatsapp_confirmation_template_language?: string
           whatsapp_confirmation_template_name?: string | null
           whatsapp_phone_number_id?: string | null
@@ -2465,6 +2485,16 @@ export type Database = {
           whatsapp_access_token?: string | null
           whatsapp_business_account_id?: string | null
           whatsapp_business_app_since?: string | null
+          whatsapp_calendar_enabled?: boolean
+          whatsapp_calendar_flow_id?: string | null
+          whatsapp_calendar_flow_version?: number | null
+          whatsapp_calendar_in_offers?: boolean
+          whatsapp_calendar_in_recall?: boolean
+          whatsapp_calendar_in_reminder?: boolean
+          whatsapp_calendar_notice_minutes?: number
+          whatsapp_calendar_phone_number_id?: string | null
+          whatsapp_calendar_type_ids?: string[] | null
+          whatsapp_calendar_window_days?: number
           whatsapp_confirmation_template_language?: string
           whatsapp_confirmation_template_name?: string | null
           whatsapp_phone_number_id?: string | null
@@ -5634,6 +5664,9 @@ export type Database = {
       }
       facturas: {
         Row: {
+          rectification_type: string | null
+          rectified_base_cents: number | null
+          rectified_tax_cents: number | null
           account_id: string
           amount_cents: number
           created_at: string
@@ -5666,6 +5699,9 @@ export type Database = {
           annulment_reason: string | null
         }
         Insert: {
+          rectification_type?: string | null
+          rectified_base_cents?: number | null
+          rectified_tax_cents?: number | null
           account_id: string
           amount_cents: number
           created_at?: string
@@ -5698,6 +5734,9 @@ export type Database = {
           annulment_reason?: string | null
         }
         Update: {
+          rectification_type?: string | null
+          rectified_base_cents?: number | null
+          rectified_tax_cents?: number | null
           account_id?: string
           amount_cents?: number
           created_at?: string
@@ -6801,6 +6840,9 @@ export type Database = {
       }
       package_purchases: {
         Row: {
+          gifted_at: string | null
+          gifted_by: string | null
+          gift_reason: string | null
           account_id: string
           charged_at_purchase: boolean
           created_by: string | null
@@ -6825,6 +6867,9 @@ export type Database = {
           sessions_used: number
         }
         Insert: {
+          gifted_at?: string | null
+          gifted_by?: string | null
+          gift_reason?: string | null
           account_id: string
           charged_at_purchase?: boolean
           created_by?: string | null
@@ -6849,6 +6894,9 @@ export type Database = {
           sessions_used?: number
         }
         Update: {
+          gifted_at?: string | null
+          gifted_by?: string | null
+          gift_reason?: string | null
           account_id?: string
           charged_at_purchase?: boolean
           created_by?: string | null
@@ -11887,6 +11935,110 @@ export type Database = {
           },
         ]
       }
+      whatsapp_calendar_links: {
+        Row: {
+          account_id: string
+          appointment_id: string | null
+          appointment_type_id: string | null
+          clinic_id: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          kind: string
+          language: string
+          patient_id: string
+          practitioner_id: string | null
+          sent_to_patient_id: string
+          source: string
+          status: string
+          told_at: string | null
+        }
+        Insert: {
+          account_id: string
+          appointment_id?: string | null
+          appointment_type_id?: string | null
+          clinic_id?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          kind: string
+          language?: string
+          patient_id: string
+          practitioner_id?: string | null
+          sent_to_patient_id: string
+          source: string
+          status?: string
+          told_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          appointment_id?: string | null
+          appointment_type_id?: string | null
+          clinic_id?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          language?: string
+          patient_id?: string
+          practitioner_id?: string | null
+          sent_to_patient_id?: string
+          source?: string
+          status?: string
+          told_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_calendar_links_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_appointment_type_id_fkey"
+            columns: ["appointment_type_id"]
+            isOneToOne: false
+            referencedRelation: "appointment_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_practitioner_id_fkey"
+            columns: ["practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_sent_to_patient_id_fkey"
+            columns: ["sent_to_patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_conversation_archives: {
         Row: {
           account_id: string
@@ -13193,6 +13345,14 @@ export type Database = {
         Returns: { account_id: string; outstanding: number; parked: number; oldest_sequence: number }[]
       }
       factura_records_release_parked: { Args: { p_account_id: string }; Returns: number }
+      factura_in_force: { Args: { p_factura_id: string }; Returns: { id: string; number: string }[] }
+      remove_payment_and_annul: { Args: { p_payment_id: string; p_reason?: string }; Returns: undefined }
+      refund_bono_payment: { Args: { p_payment_id: string; p_method: string; p_reason?: string }; Returns: string | null }
+      correct_factura_data: { Args: { p_factura_id: string; p_name: string; p_nif: string; p_address: string; p_concept: string }; Returns: string }
+      gift_bono: { Args: { p_bono_id: string; p_payment?: string; p_method?: string; p_reason?: string }; Returns: undefined }
+      swap_bono: { Args: { p_bono_id: string; p_package_id: string; p_leftover?: string; p_method?: string; p_preview?: boolean }; Returns: Json }
+      correct_payment_amount: { Args: { p_payment_id: string; p_amount_cents: number; p_reason?: string; p_bono?: string }; Returns: string | null }
+      mark_visit_no_show: { Args: { p_appointment_id: string; p_payment?: string; p_method?: string }; Returns: Json }
       annul_factura: { Args: { p_factura_id: string; p_reason?: string }; Returns: string }
       verifactu_certificates_expiring: {
         Args: { p_within_days?: number }

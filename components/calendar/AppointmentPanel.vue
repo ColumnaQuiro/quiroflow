@@ -458,6 +458,17 @@ async function markDone() {
 // is refused: that is a refund, from the patient's Money tab.
 const canUndoVisit = computed(() => props.appointment.status === 'completed' && !readOnly.value)
 const undoVisitOpen = ref(false)
+// «No vino» on a visit already done, charged or not: undoing it, what happens
+// to its money and the no-show are one step (CalendarChargedNoShowDialog).
+const chargedNoShowOpen = ref(false)
+async function onChargedNoShow() {
+  chargedNoShowOpen.value = false
+  fire('appointment.no_show', { patientId: props.appointment.patient_id, appointmentId: props.appointment.id })
+  refreshFacts()
+  refreshMoney()
+  emit('changed')
+  await maybeApplyMissedFee()
+}
 async function undoVisit() {
   busy.value = true
   error.value = ''
@@ -864,6 +875,9 @@ defineExpose({
   askUndoVisit: () => {
     undoVisitOpen.value = true
   },
+  askChargedNoShow: () => {
+    chargedNoShowOpen.value = true
+  },
   error,
 })
 </script>
@@ -1038,6 +1052,7 @@ defineExpose({
             <UiBtn v-if="inBuilding && !paidAtCheckout" data-cy="mark-done" :disabled="busy" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</UiBtn>
             <UiBtn v-if="undoable" variant="ghost" data-cy="undo-stage" :disabled="busy" @click="undo">{{ undoable.label }}</UiBtn>
             <UiBtn v-if="canUndoVisit" data-cy="undo-visit" :disabled="busy" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</UiBtn>
+            <UiBtn v-if="canUndoVisit" data-cy="charged-no-show" :disabled="busy" @click="chargedNoShowOpen = true">{{ t('No-show', 'No vino') }}</UiBtn>
           </div>
           </template>
 
@@ -1253,6 +1268,15 @@ defineExpose({
   >
     <p class="text-[14px] leading-relaxed text-ink-500">{{ t('It disappears from the calendar. To keep a record of it, cancel it or mark it as a no-show instead.', 'Desaparece del calendario. Para que quede constancia, cancélala o márcala como «No vino».') }}</p>
   </UiConfirmDialog>
+
+  <CalendarChargedNoShowDialog
+    v-if="chargedNoShowOpen"
+    :appointment-id="appointment.id"
+    :first-name="appointment.patients?.first_name ?? ''"
+    :starts-at="appointment.starts_at"
+    @done="onChargedNoShow"
+    @close="chargedNoShowOpen = false"
+  />
 
   <UiConfirmDialog
     v-if="undoVisitOpen"

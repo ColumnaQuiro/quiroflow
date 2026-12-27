@@ -25,7 +25,7 @@ describe('A bono visit in the account ledger', () => {
 
           // The real path: the Money tab's Log session, which charges the
           // visit through chargeBonoVisit exactly as the calendar does.
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
           cy.contains('9 of 10 sessions left', { timeout: 15000 }).should('exist')
 

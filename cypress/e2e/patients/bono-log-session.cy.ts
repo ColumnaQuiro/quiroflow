@@ -19,7 +19,7 @@ describe('Logging a bono session', () => {
           cy.contains('12 of 12 sessions left').should('be.visible')
 
           // Logging a session now writes real records, so it asks first.
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
 
           // The counter is the visible half of the change...
@@ -89,7 +89,7 @@ describe('Logging a bono session', () => {
           cy.visit(`/patients/${patient.id}?tab=billing`)
 
           cy.contains('16 of 20 sessions left').should('be.visible')
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           // The dialog says what will happen before anything is written.
           cy.get('[data-cy="log-session-summary"]').should('contain.text', 'Nothing is charged')
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
@@ -140,7 +140,7 @@ describe('Logging a bono session', () => {
           chosen.setDate(chosen.getDate() - 6)
           const chosenStr = `${chosen.getFullYear()}-${String(chosen.getMonth() + 1).padStart(2, '0')}-${String(chosen.getDate()).padStart(2, '0')}`
 
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           // Nothing on the calendar, so "not on the calendar" is the only
           // choice and is already picked. No .clear() first: typing
           // YYYY-MM-DD into a native date input replaces the value outright.
@@ -196,7 +196,7 @@ describe('Logging a bono session', () => {
             // Said on the card without anyone going looking for it.
             cy.get('[data-cy="bono-unlogged-visits"]').should('contain.text', '1 visit has no session or payment')
 
-            cy.get('[data-cy="log-session-open"]').click()
+            cy.openLogSession()
             cy.get('[data-cy="log-session-visit"]').should('have.length', 1)
             // Not today's, so not picked for them: guessing a day is how a
             // session lands on the wrong visit.
@@ -236,7 +236,8 @@ describe('Logging a bono session', () => {
           cy.visit(`/patients/${patient.id}?tab=billing`)
 
           cy.contains('0 of 5 sessions left').should('be.visible')
-          cy.contains('button', 'Log session').should('be.disabled')
+          cy.openBonoMenu()
+          cy.get('[data-cy="log-session-open"]').should('be.disabled')
         })
       })
     })

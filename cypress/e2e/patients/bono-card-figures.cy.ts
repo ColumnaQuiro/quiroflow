@@ -25,11 +25,13 @@ describe('The bono card’s figures', () => {
           cy.visit(`/patients/${patient.id}?tab=billing`)
 
           cy.contains('Bono 12 sesiones').scrollIntoView().should('be.visible')
-          // What is left, and what it is worth — 11 × €44.
+          // What is left, and what it cost: one figure of each. What the
+          // sessions left are worth is only asked for when refunding it, and
+          // the refund dialog says it.
           cy.contains('11 of 12 sessions left').scrollIntoView().should('be.visible')
-          cy.contains('worth 484,00 €').scrollIntoView().should('be.visible')
-          // What it cost, said as a price rather than a bare number.
-          cy.contains('528,00 € paid in full').scrollIntoView().should('be.visible')
+          cy.get('[data-cy=bono-price]').should('have.text', '528,00\u00a0€')
+          cy.get('[data-cy=bono-paid]').should('contain', 'Paid')
+          cy.get('[data-cy=bono-card]').should('not.contain', '484,00')
           // And the count is not printed a second time with a different
           // amount beside it.
           cy.contains('11/12 left').should('not.exist')
@@ -61,7 +63,7 @@ describe('The bono card’s figures', () => {
 
           cy.contains('12 of 12 sessions left').scrollIntoView().should('be.visible')
           cy.contains('264,00 € paid of 528,00 €').should('be.visible')
-          cy.contains('paid in full').should('not.exist')
+          cy.get('[data-cy=bono-paid]').should('not.exist')
         })
       })
     })

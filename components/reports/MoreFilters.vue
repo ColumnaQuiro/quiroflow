@@ -14,6 +14,16 @@ const t = useT()
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
 useDismissOnOutside(root, open)
+// The panel hangs from the funnel's left edge; on a phone, where the funnel
+// sits to the right, it moves back by whatever would run off the screen.
+const panel = ref<HTMLElement | null>(null)
+const left = ref(0)
+watch(open, async (on) => {
+  left.value = 0
+  if (!on) return
+  await nextTick()
+  if (panel.value) left.value = Math.min(0, window.innerWidth - 16 - panel.value.getBoundingClientRect().right)
+})
 const tip = computed(() => (props.hint ? `${t('More filters', 'Más filtros')}: ${props.hint}` : t('More filters', 'Más filtros')))
 </script>
 
@@ -29,7 +39,7 @@ const tip = computed(() => (props.hint ? `${t('More filters', 'Más filtros')}: 
       :data-tip="open ? '' : tip"
       @click="open = !open"
     />
-    <div v-if="open" class="absolute left-0 top-[calc(100%+6px)] z-30 flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-card border border-line bg-surface p-2 shadow-popover" data-cy="report-more-filters-panel">
+    <div v-if="open" ref="panel" :style="{ left: `${left}px` }" class="absolute top-[calc(100%+6px)] z-30 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-card border border-line bg-surface p-2 shadow-popover" data-cy="report-more-filters-panel">
       <slot />
     </div>
   </div>

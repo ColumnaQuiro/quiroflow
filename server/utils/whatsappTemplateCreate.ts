@@ -87,7 +87,7 @@ async function checkForm(supabase: any, accountId: string, draft: TemplateDraft)
   }
 }
 
-function metaMessage(err: any): string | null {
+export function metaMessage(err: any): string | null {
   const e = err?.data?.error
   if (!e) return null
   // error_user_msg is the sentence Meta writes for a person ("The template
@@ -97,7 +97,7 @@ function metaMessage(err: any): string | null {
 }
 
 /** The app the token was issued by: the platform's, or the clinic's own. */
-async function appIdForToken(graph: string, token: string): Promise<string> {
+export async function appIdForToken(graph: string, token: string): Promise<string> {
   try {
     const debug = await $fetch<{ data?: { app_id?: string } }>(`${graph}/debug_token`, {
       query: { input_token: token, access_token: token },
@@ -149,7 +149,7 @@ interface Connection {
   wabaId: string
 }
 
-async function connection(supabase: any, accountId: string): Promise<Connection> {
+export async function whatsAppConnection(supabase: any, accountId: string): Promise<Connection> {
   const { data: account } = await supabase.from('accounts').select('whatsapp_business_account_id, whatsapp_access_token').eq('id', accountId).maybeSingle()
   await withMessagingTokens(accountId, account)
   if (!account?.whatsapp_business_account_id || !account?.whatsapp_access_token) {
@@ -184,7 +184,7 @@ async function keepFile(supabase: any, accountId: string, draft: TemplateDraft, 
  * keeps the file.
  */
 export async function createWhatsAppTemplate(supabase: any, accountId: string, draft: TemplateDraft, file: HeaderFile | null, origin: string): Promise<CreatedTemplate> {
-  const { graph, token, wabaId } = await connection(supabase, accountId)
+  const { graph, token, wabaId } = await whatsAppConnection(supabase, accountId)
   await checkForm(supabase, accountId, draft)
   const kept = isMediaHeader(draft.header) && file ? await keepFile(supabase, accountId, draft, file) : null
 
@@ -257,7 +257,7 @@ export async function editWhatsAppTemplate(
   const formUrl = existing.buttons.find(isFormButton)?.url
   const buttonOrigin = formUrl ? formUrl.slice(0, formUrl.lastIndexOf(FORM_BUTTON_PATH)) : origin
 
-  const { graph, token } = await connection(supabase, accountId)
+  const { graph, token } = await whatsAppConnection(supabase, accountId)
   const previous = existing.mediaHeaderFormat ? await templateMediaFile(supabase, accountId, existing.name, existing.language) : null
 
   // The sample Meta reviews the edit with: the new file, or the one already kept.
@@ -404,7 +404,7 @@ export async function whatsAppTemplateUses(supabase: any, accountId: string, tem
  */
 export async function deleteWhatsAppTemplate(supabase: any, accountId: string, existing: WhatsAppTemplateSummary): Promise<void> {
   if (!existing.id) throw new TemplateCreateError('Meta did not give this template an id, so it cannot be deleted from here. Delete it in WhatsApp Manager.', 409)
-  const { graph, token, wabaId } = await connection(supabase, accountId)
+  const { graph, token, wabaId } = await whatsAppConnection(supabase, accountId)
   try {
     await $fetch(`${graph}/${wabaId}/message_templates`, {
       method: 'DELETE',

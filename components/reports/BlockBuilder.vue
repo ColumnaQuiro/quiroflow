@@ -198,7 +198,7 @@ const optionClass = (on: boolean) =>
       <div class="space-y-5 border-line px-6 py-5 lg:overflow-y-auto lg:w-[460px] lg:shrink-0 lg:border-r">
         <div class="space-y-2">
           <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">1 · {{ t('What to measure', 'Qué medir') }}</p>
-          <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11" />
+          <UiInput v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="w-full" />
           <div v-if="!search" class="flex flex-wrap gap-1.5">
             <button v-for="a in AREAS" :key="a.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(area === a.key)" @click="area = a.key">{{ t(...a.label) }}</button>
           </div>
@@ -220,26 +220,26 @@ const optionClass = (on: boolean) =>
           <div v-if="def.params" class="flex flex-wrap items-center gap-x-4 gap-y-2 pt-1 text-[13px] text-ink-700">
             <label v-if="paramSpec('visitNumber')" class="flex items-center gap-2">
               {{ t('Visit number', 'Visita número') }}
-              <input
+              <UiInput
                 v-model.number="visitNumber"
                 type="number"
                 inputmode="numeric"
                 :min="paramSpec('visitNumber')!.min"
                 :max="paramSpec('visitNumber')!.max"
-                class="h-8 w-16 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11"
+                size="sm" class="w-16 !px-2"
                 data-cy="report-builder-visit-number"
               />
             </label>
             <label v-if="withinSpec" class="flex items-center gap-2">
               {{ t('Within', 'En') }}
-              <input
+              <UiInput
                 v-model.number="withinDays"
                 type="number"
                 inputmode="numeric"
                 :min="withinSpec.min"
                 :max="withinSpec.max"
                 :placeholder="withinSpec.default === null ? t('any', 'sin límite') : String(withinSpec.default)"
-                class="h-8 w-20 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11"
+                size="sm" class="w-24 !px-2"
                 data-cy="report-builder-within-days"
               />
               {{ t('days of the first visit', 'días desde la primera visita') }}
@@ -263,28 +263,28 @@ const optionClass = (on: boolean) =>
           </div>
           <label v-if="columnChoices.length" class="flex flex-wrap items-center gap-2 pt-1 text-[13px] text-ink-700">
             {{ t('Columns', 'Columnas') }}
-            <select v-model="columns" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" data-cy="report-builder-columns">
+            <UiSelect v-model="columns" size="sm" data-cy="report-builder-columns">
               <option value="">{{ t('None: one figure per row', 'Ninguna: una cifra por fila') }}</option>
               <option v-for="c in columnChoices" :key="c" :value="c">{{ t(...SPLIT_LABELS[c]) }}</option>
-            </select>
+            </UiSelect>
           </label>
         </div>
 
         <div v-if="!def.clinicWide" class="space-y-2">
           <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">4 · {{ t('Only include', 'Incluir solo') }}</p>
           <div class="flex flex-wrap gap-2">
-            <select v-if="!ownOnly" v-model="practitionerFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Practitioner', 'Profesional')">
+            <UiSelect v-if="!ownOnly" v-model="practitionerFilter" size="sm" :aria-label="t('Practitioner', 'Profesional')">
               <option value="">{{ t('Every practitioner on the page', 'Todos los profesionales de la página') }}</option>
               <option v-for="p in practitioners" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
-            <select v-if="clinics.length > 1" v-model="clinicFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Clinic', 'Clínica')">
+            </UiSelect>
+            <UiSelect v-if="clinics.length > 1" v-model="clinicFilter" size="sm" :aria-label="t('Clinic', 'Clínica')">
               <option value="">{{ t('Every clinic on the page', 'Todas las clínicas de la página') }}</option>
               <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-            <select v-if="def.area === 'money'" v-model="methodFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Payment method', 'Método de pago')">
+            </UiSelect>
+            <UiSelect v-if="def.area === 'money'" v-model="methodFilter" size="sm" :aria-label="t('Payment method', 'Método de pago')">
               <option value="">{{ t('Every payment method', 'Todos los métodos de pago') }}</option>
               <option v-for="m in methods" :key="m.key" :value="m.key">{{ m.name }}</option>
-            </select>
+            </UiSelect>
           </div>
           <div v-if="honours.size" class="space-y-2.5 pt-1">
             <p v-if="followsNewPatients" class="text-[12px] text-ink-muted2">{{ t('These choose the first visit each new patient starts from; every later visit counts.', 'Eligen la primera visita de la que parte cada paciente nuevo; todas las visitas siguientes cuentan.') }}</p>
@@ -323,15 +323,15 @@ const optionClass = (on: boolean) =>
               </div>
             </div>
             <div class="flex flex-wrap gap-2">
-              <select v-if="honours.has('referral_source') && referralSources.length" v-model="referralFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Referral source', 'Origen')" data-cy="report-filter-referral">
+              <UiSelect v-if="honours.has('referral_source') && referralSources.length" v-model="referralFilter" size="sm" :aria-label="t('Referral source', 'Origen')" data-cy="report-filter-referral">
                 <option value="">{{ t('Every referral source', 'Todos los orígenes') }}</option>
                 <option v-for="r in referralSources" :key="r" :value="r">{{ r }}</option>
-              </select>
-              <select v-if="honours.has('booked_via')" v-model="bookedViaFilter" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :aria-label="t('Booked by', 'Reservada por')" data-cy="report-filter-booked-via">
+              </UiSelect>
+              <UiSelect v-if="honours.has('booked_via')" v-model="bookedViaFilter" size="sm" :aria-label="t('Booked by', 'Reservada por')" data-cy="report-filter-booked-via">
                 <option value="">{{ t('Booked by anyone', 'Reservada por cualquiera') }}</option>
                 <option value="staff">{{ t('Booked by reception', 'Reservada por recepción') }}</option>
                 <option value="patient">{{ t('Booked online by the patient', 'Reservada online por el paciente') }}</option>
-              </select>
+              </UiSelect>
             </div>
           </div>
           <p class="text-[12px] text-ink-faint2">{{ t("The page's own filters still apply on top.", 'Los filtros de la página se siguen aplicando encima.') }}</p>
@@ -342,9 +342,9 @@ const optionClass = (on: boolean) =>
           <label class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="periodMode" type="radio" value="page" class="accent-brand" /> {{ t("Follow the page", 'Seguir la página') }}</label>
           <label class="flex items-center gap-2 text-[13px] text-ink-700">
             <input v-model="periodMode" type="radio" value="own" class="accent-brand" data-cy="report-period-own" /> {{ t('Its own:', 'El suyo:') }}
-            <select v-model="ownPreset" class="h-8 rounded-ctl border border-line-control bg-surface px-2.5 text-[12.5px] touch:h-11" :disabled="periodMode !== 'own'" data-cy="report-period-preset">
+            <UiSelect v-model="ownPreset" size="sm" :disabled="periodMode !== 'own'" data-cy="report-period-preset">
               <option v-for="p in OWN_PERIODS" :key="p.key" :value="p.key">{{ p.label }}</option>
-            </select>
+            </UiSelect>
           </label>
         </div>
       </div>
@@ -357,12 +357,12 @@ const optionClass = (on: boolean) =>
     </div>
 
     <template #footer>
-      <input
+      <UiInput
         v-model="title"
         type="text"
         maxlength="120"
         data-cy="report-builder-title"
-        class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] focus:border-brand focus:outline-none touch:h-11 sm:w-72"
+        class="w-full sm:w-72"
         :aria-label="t('Title', 'Título')"
         @input="titleTouched = true"
       />

@@ -106,11 +106,21 @@ export async function issueRectificativaServer(
     reason?: string
   },
 ): Promise<string | null> {
-  const corrects = input.rectifiesNumber ? `Rectificación de ${input.rectifiesNumber}` : 'Rectificación'
+  // The document in force, as the desk's issueRectificativa: a corrected
+  // factura has been replaced, and the replacement is what a refund corrects.
+  let { rectifiesFacturaId, rectifiesNumber } = input
+  if (rectifiesFacturaId) {
+    const { data: inForce } = await supabase.rpc('factura_in_force', { p_factura_id: rectifiesFacturaId })
+    if (inForce?.[0]) {
+      rectifiesFacturaId = inForce[0].id
+      rectifiesNumber = inForce[0].number
+    }
+  }
+  const corrects = rectifiesNumber ? `Rectificación de ${rectifiesNumber}` : 'Rectificación'
   const [{ data: taxDefaults }, { data: original }] = await Promise.all([
     supabase.from('accounts').select('factura_tax_rate_bp, factura_tax_exemption_code, region').eq('id', input.accountId).maybeSingle(),
-    input.rectifiesFacturaId
-      ? supabase.from('facturas').select('tax_rate_bp, tax_exemption_code').eq('id', input.rectifiesFacturaId).maybeSingle()
+    rectifiesFacturaId
+      ? supabase.from('facturas').select('tax_rate_bp, tax_exemption_code').eq('id', rectifiesFacturaId).maybeSingle()
       : Promise.resolve({ data: null }),
   ])
   if (!issuesFacturas(taxDefaults?.region)) return null
@@ -128,7 +138,7 @@ export async function issueRectificativaServer(
     p_tax_rate_bp: tax.taxRateBp,
     p_tax_amount_cents: -tax.taxAmountCents,
     p_tax_exemption_code: tax.taxExemptionCode,
-    p_rectifies_factura_id: input.rectifiesFacturaId ?? undefined,
+    p_rectifies_factura_id: rectifiesFacturaId ?? undefined,
   })
   const issued = Array.isArray(data) ? data[0] : data
   if (error || !issued?.number) {

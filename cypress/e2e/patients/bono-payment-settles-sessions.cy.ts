@@ -28,7 +28,7 @@ describe('Paying a bono after sessions were drawn on credit', () => {
           cy.contains('[data-cy="bono-card"]', 'Bono 3').should('be.visible')
 
           // First session: the 40 already paid covers it.
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
           cy.contains('2 of 3 sessions left', { timeout: 15000 }).should('be.visible')
 
@@ -38,7 +38,7 @@ describe('Paying a bono after sessions were drawn on credit', () => {
           const yesterday = new Date()
           yesterday.setDate(yesterday.getDate() - 1)
           const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           cy.get('[data-cy="log-session-new"]').click()
           cy.get('[data-cy="log-session-date"]').type(yesterdayStr)
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
@@ -49,7 +49,7 @@ describe('Paying a bono after sessions were drawn on credit', () => {
           })
 
           // 20 EUR towards the bono is not the 40 the session costs: it stays owed.
-          cy.contains('button', 'Take payment…').click()
+          cy.get('[data-cy=bono-collect]').click()
           cy.get(`input[id$="-collectAmount-${pkg.id}"]`).clear().type('20')
           cy.contains('button', 'Record payment').click()
           cy.contains('Recording…').should('not.exist')
@@ -60,10 +60,10 @@ describe('Paying a bono after sessions were drawn on credit', () => {
           })
 
           // The rest of the bono: the drawn session is paid for now.
-          cy.contains('button', 'Take payment…').click()
+          cy.get('[data-cy=bono-collect]').click()
           cy.contains('button', 'Record payment').click()
           cy.contains('Recording…').should('not.exist')
-          cy.contains('120,00 € paid in full').scrollIntoView().should('be.visible')
+          cy.get('[data-cy=bono-paid]').scrollIntoView().should('contain', 'Paid on')
 
           cy.task('db:invoicesFor', { patientId: patient.id }).then((invoices: any) => {
             expect(invoices.map((i: any) => i.status), 'the bono paid in full pays its drawn sessions').to.deep.eq(['paid', 'paid'])

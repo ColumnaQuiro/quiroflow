@@ -216,8 +216,7 @@ const shownToday = computed(() => (isMonth.value ? day.value.slice(0, 7) === tod
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString(locale.value, { ...o, timeZone: 'UTC' })
 const title = computed(() => {
-  // The short month: beside the arrows the long one is cut ("Diciembre de …").
-  if (isMonth.value) return capital(fmt(day.value, { month: 'short', year: 'numeric' }))
+  if (isMonth.value) return capital(fmt(day.value, { month: 'short', year: 'numeric' })) // the long month is cut beside the arrows
   if (!multiDay.value) return capital(shortDayLabel(new Date(`${day.value}T12:00:00Z`), locale.value, 'UTC'))
   const dates = spanDates.value
   const first = dates[0]

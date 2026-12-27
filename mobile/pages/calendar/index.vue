@@ -391,7 +391,7 @@ async function load(quiet = false) {
       .gt('ends_at', from)
       .order('starts_at'),
     supabase.from('availability_blocks').select('id, clinic_id, starts_at, ends_at, practitioner_id, room_id, note, kind, color, series_id').in('clinic_id', ids).lt('starts_at', to).gt('ends_at', from),
-    supabase.from('calendar_bands').select('id, clinic_id, starts_at, ends_at, practitioner_id, room_id, note, color, series_id').in('clinic_id', ids).lt('starts_at', to).gt('ends_at', from),
+    readCalendarBands(supabase, ids, from, to),
     // The team, every location's links (the week somebody works at their
     // OTHER location takes that time out of this one), their one-off days
     // (an extra Friday is a working day), each practitioner's own price for a
@@ -403,7 +403,7 @@ async function load(quiet = false) {
     supabase.from('class_sessions').select('id, clinic_id, starts_at, ends_at, practitioner_id, room_id, appointment_type_id, capacity, appointment_types(name, color)').in('clinic_id', ids).is('cancelled_at', null).lt('starts_at', to).gt('ends_at', from),
   ])
   if (run !== loadRun) return
-  const failed = [ap, bl, bands, reads, cl, cs].find((r) => r.error)
+  const failed = [ap, bl, reads, cl, cs].find((r) => r.error)
   if (failed) {
     // A failed read keeps what is on screen; a quiet refresh says nothing.
     if (!quiet) loadError.value = failed.error!.message
@@ -414,7 +414,7 @@ async function load(quiet = false) {
   void loadDetails(run, clinicId, from, to)
   void loadWeekCounts(run, ids)
   classSessions.value = (cs.data as unknown as ClassSession[] | null) ?? []
-  // Bands first: they are drawn behind the blocks, and both behind the visits.
+  // Bands first, drawn behind the blocks. One that cannot be read is a background missing, not a broken day.
   blocks.value = [...((bands.data as EditedBlock[] | null) ?? []).map((b) => ({ ...b, band: true })), ...((bl.data as EditedBlock[] | null) ?? [])]
   if (needStatic) {
     const reference = reads.data as CalendarReference

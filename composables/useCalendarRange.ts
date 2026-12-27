@@ -79,6 +79,12 @@ export interface CalendarRangeOptions<A> {
   onLoaded?: (range: LoadedRange) => void
 }
 
+/** The bands of those clinics that touch the range; the web's calendar and the app's agenda read them here. */
+export function readCalendarBands(supabase: SupabaseClient<Database>, clinicIds: string[], from: string, to: string) {
+  const query = supabase.from('calendar_bands').select('id, clinic_id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
+  return (clinicIds.length === 1 ? query.eq('clinic_id', clinicIds[0]) : query.in('clinic_id', clinicIds)).lt('starts_at', to).gt('ends_at', from).order('starts_at')
+}
+
 export function useCalendarRange<A extends { id: string; patient_id: string }, C>(options: CalendarRangeOptions<A>) {
   const { supabase } = options
   const appointments = ref<A[]>([])
@@ -204,16 +210,12 @@ export function useCalendarRange<A extends { id: string; patient_id: string }, C
     const { start, end } = options.bounds()
     const clinicIds = options.clinicIds()
     const blocksQuery = supabase.from('availability_blocks').select('id, clinic_id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id, kind')
-    const bandsQuery = supabase.from('calendar_bands').select('id, clinic_id, room_id, practitioner_id, starts_at, ends_at, note, color, series_id')
     const [{ data, error }, bands] = await Promise.all([
       (clinicIds.length === 1 ? blocksQuery.eq('clinic_id', clinicIds[0]) : blocksQuery.in('clinic_id', clinicIds))
         .lt('starts_at', end.toISOString())
         .gt('ends_at', start.toISOString())
         .order('starts_at'),
-      (clinicIds.length === 1 ? bandsQuery.eq('clinic_id', clinicIds[0]) : bandsQuery.in('clinic_id', clinicIds))
-        .lt('starts_at', end.toISOString())
-        .gt('ends_at', start.toISOString())
-        .order('starts_at'),
+      readCalendarBands(supabase, clinicIds, start.toISOString(), end.toISOString()),
     ])
     if (error) throw error
     if (token !== blocksToken) return

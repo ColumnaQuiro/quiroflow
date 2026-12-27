@@ -117,7 +117,6 @@ async function ask() {
     busy.value = false
   }
 }
-const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900'
 </script>
 
 <template>
@@ -168,13 +167,13 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
       <div class="grid grid-cols-2 gap-1.5">
         <button v-for="k in ABSENCE_KINDS" :key="k" type="button" class="h-10 rounded-ctl border text-[13.5px] font-normal" :class="form.kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="form.kind === k" :data-cy="`my-leave-kind-${k}`" @click="form.kind = k">{{ absenceKindLabel(k, t) }}</button>
       </div>
-      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('From', 'Desde') }}<input v-model="form.from" type="date" :class="field" data-cy="my-leave-from" /></label>
-      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('To', 'Hasta') }}<input v-model="form.to" type="date" :min="form.from" :class="field" data-cy="my-leave-to" /></label>
+      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('From', 'Desde') }}<UiInput v-model="form.from" type="date" class="w-full" data-cy="my-leave-from" /></label>
+      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('To', 'Hasta') }}<UiInput v-model="form.to" type="date" :min="form.from" class="w-full" data-cy="my-leave-to" /></label>
       <label v-if="form.from && form.from === form.to" class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="form.halfDay" type="checkbox" data-cy="my-leave-half" />{{ t('Half a day only', 'Solo medio día') }}</label>
       <p v-if="askDays" class="text-[12.5px] text-ink-muted" data-cy="my-leave-count">
         {{ askDays }} {{ t('working days', 'días laborables') }}<template v-if="form.kind === 'vacation'"> · {{ t(`you would have ${left - askDays} left`, `te quedarían ${left - askDays}`) }}</template>
       </p>
-      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Note (optional)', 'Nota (opcional)') }}<input v-model="form.note" :class="field" data-cy="my-leave-note" /></label>
+      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Note (optional)', 'Nota (opcional)') }}<UiInput v-model="form.note" class="w-full" data-cy="my-leave-note" /></label>
       <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
       <div class="flex gap-2">
         <UiBtn size="lg" class="flex-1" @click="asking = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>

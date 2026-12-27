@@ -57,7 +57,7 @@ const monthLabel = computed(() => {
 <template>
   <div class="flex flex-col gap-4" data-cy="file-pay" :data-ready="loading ? undefined : 'true'">
     <div class="flex flex-wrap items-center gap-3">
-      <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="file-pay-month" />
+      <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="file-pay-month" />
       <span class="text-[13px] text-ink-muted">{{ monthLabel }}</span>
       <span class="flex-1" />
       <UiBtn size="sm" :disabled="loading || failed" data-cy="file-pay-edit" @click="editing = true">{{ plan ? t('Edit pay plan', 'Editar retribución') : t('Set up pay plan', 'Configurar retribución') }}</UiBtn>

@@ -111,7 +111,6 @@ async function remove() {
   await load()
 }
 
-const inputClass = UI_CONTROL_CLASS
 const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
 </script>
 
@@ -145,11 +144,11 @@ const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
       <div class="flex flex-wrap gap-3">
         <label v-if="form.category === 'payslip'" :class="label">
           {{ t('Month', 'Mes') }}
-          <input v-model="form.month" type="month" :class="inputClass" data-cy="documents-month" />
+          <UiInput v-model="form.month" type="month" data-cy="documents-month" />
         </label>
         <label v-if="files.length <= 1" :class="label" class="min-w-[14rem] flex-1">
           {{ t('Name (optional)', 'Nombre (opcional)') }}
-          <input v-model="form.title" type="text" maxlength="200" :class="inputClass" data-cy="documents-title" />
+          <UiInput v-model="form.title" type="text" maxlength="200" data-cy="documents-title" />
         </label>
       </div>
       <label :class="label">

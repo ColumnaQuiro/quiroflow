@@ -23,7 +23,7 @@
   "mobile/pages/cash.vue": 612,
   "mobile/pages/my-day.vue": 791,
   "mobile/pages/patients/[id].vue": 722,
-  "pages/account.vue": 739,
+  "pages/account.vue": 737,
   "pages/automations/[id].vue": 763,
   "pages/automations/index.vue": 761,
   "pages/book/[slug].vue": 2052,

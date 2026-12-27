@@ -156,7 +156,6 @@ async function send() {
 const statusLabel = (s: string) => (s === 'pending' ? t('Pending', 'Pendiente') : s === 'approved' ? t('Approved', 'Aprobada') : t('Rejected', 'Rechazada'))
 const statusTone = (s: string) => (s === 'approved' ? 'success' : s === 'rejected' ? 'danger' : 'warning')
 const label = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
-const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900'
 </script>
 
 <template>
@@ -198,20 +197,20 @@ const field = 'h-11 rounded-ctl border border-line-control bg-surface px-3 text-
         <div v-if="editing === d.date" class="flex flex-col gap-2 pb-3" data-cy="correction-form">
           <p :class="label">{{ t('Ask for a correction', 'Pedir una corrección') }}</p>
           <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('What to fix', 'Qué corregir') }}
-            <select v-model="target" :class="field" data-cy="correction-target">
+            <UiSelect v-model="target" data-cy="correction-target">
               <option v-for="e in d.entries" :key="e.id" :value="`fix:${e.id}`">{{ workEntryLabel(e.kind, t) }} {{ clock(e.at) }}</option>
               <option v-for="k in ['in', 'break_start', 'break_end', 'out']" :key="k" :value="`add:${k}`">{{ t('Add a missing', 'Añadir que falta:') }} {{ workEntryLabel(k, t).toLowerCase() }}</option>
-            </select>
+            </UiSelect>
           </label>
-          <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Real time', 'Hora real') }}<input v-model="time" type="time" :class="field" data-cy="correction-time" /></label>
-          <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Reason', 'Motivo') }}<input v-model="reason" :class="field" :placeholder="t('I forgot to clock out', 'Olvidé fichar la salida')" data-cy="correction-reason" /></label>
+          <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Real time', 'Hora real') }}<UiInput v-model="time" type="time" data-cy="correction-time" /></label>
+          <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('Reason', 'Motivo') }}<UiInput v-model="reason" :placeholder="t('I forgot to clock out', 'Olvidé fichar la salida')" data-cy="correction-reason" /></label>
           <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
           <UiBtn variant="primary" size="lg" :disabled="busy" data-cy="correction-send" @click="send">{{ t('Send to the owner', 'Enviar al propietario') }}</UiBtn>
         </div>
       </div>
     </div>
     <label class="flex items-center justify-between gap-2 text-[12.5px] text-ink-muted">{{ t('A day with nothing clocked?', '¿Un día sin ningún fichaje?') }}
-      <input type="date" :max="today" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-cy="my-month-add-day" @change="addMissingDay(($event.target as HTMLInputElement).value)" />
+      <UiInput type="date" :max="today" data-cy="my-month-add-day" @change="addMissingDay(($event.target as HTMLInputElement).value)" />
     </label>
 
     <div v-if="corrections.length" class="rounded-card border border-line bg-surface px-4 py-2">

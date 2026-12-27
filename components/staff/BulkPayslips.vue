@@ -49,7 +49,6 @@ async function save() {
   await announce(ids)
   if (rows.value.every((r) => r.state === 'done')) emit('done', ids.length)
 }
-const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
@@ -61,7 +60,7 @@ const inputClass = UI_CONTROL_CLASS
     <div class="flex flex-wrap items-end gap-3">
       <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Month', 'Mes') }}
-        <input v-model="month" type="month" :class="inputClass" data-cy="bulk-payslips-month" />
+        <UiInput v-model="month" type="month" data-cy="bulk-payslips-month" />
       </label>
       <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Payslips (PDF)', 'Nóminas (PDF)') }}
@@ -71,10 +70,10 @@ const inputClass = UI_CONTROL_CLASS
     <ul v-if="rows.length" class="flex flex-col divide-y divide-line-row rounded-ctl border border-line">
       <li v-for="(r, i) in rows" :key="i" class="flex flex-wrap items-center gap-3 px-3 py-2" data-cy="bulk-payslips-row">
         <span class="min-w-[10rem] flex-1 truncate text-[13px] text-ink-900" :title="r.file.name">{{ r.file.name }}</span>
-        <select v-model="r.member" :class="inputClass" :disabled="r.state === 'done'" :aria-label="t(`Who ${r.file.name} is for`, `De quién es ${r.file.name}`)" data-cy="bulk-payslips-member">
+        <UiSelect v-model="r.member" :disabled="r.state === 'done'" :aria-label="t(`Who ${r.file.name} is for`, `De quién es ${r.file.name}`)" data-cy="bulk-payslips-member">
           <option value="" disabled>{{ t('Who is it for?', '¿De quién es?') }}</option>
           <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-        </select>
+        </UiSelect>
         <span v-if="r.state === 'done'" class="text-[12.5px] font-normal text-success-text">{{ t('Uploaded', 'Subida') }}</span>
         <span v-else-if="r.error || r.failed" class="w-full text-[12.5px] text-danger-text">{{ r.error || r.failed }}</span>
       </li>

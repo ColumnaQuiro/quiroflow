@@ -135,7 +135,6 @@ async function remove() {
   await load()
 }
 
-const inputClass = UI_CONTROL_CLASS
 const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
 </script>
 
@@ -173,34 +172,34 @@ const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
       <div class="flex flex-wrap gap-3">
         <label v-if="form.employment_type === 'employee'" :class="label">
           {{ t('Contract type', 'Modalidad') }}
-          <select v-model="form.modality" :class="inputClass" data-cy="contract-modality">
+          <UiSelect v-model="form.modality" data-cy="contract-modality">
             <option value="">{{ t('Not set', 'Sin indicar') }}</option>
             <option v-for="m in CONTRACT_MODALITIES" :key="m" :value="m">{{ modalityLabel(m, t) }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label :class="label">
           {{ t('From', 'Desde') }}
-          <input v-model="form.starts_on" type="date" :class="inputClass" data-cy="contract-from" />
+          <UiInput v-model="form.starts_on" type="date" data-cy="contract-from" />
         </label>
         <label :class="label">
           {{ t('Until', 'Hasta') }}
-          <input v-model="form.ends_on" type="date" :min="form.starts_on || undefined" :class="inputClass" data-cy="contract-to" />
+          <UiInput v-model="form.ends_on" type="date" :min="form.starts_on || undefined" data-cy="contract-to" />
           <span class="text-[12px] font-normal text-ink-muted">{{ t('Empty if it has no end.', 'Vacío si no tiene fin.') }}</span>
         </label>
         <label :class="label">
           {{ t('Hours a week', 'Horas semanales') }}
-          <input v-model="form.weekly_hours" type="text" inputmode="decimal" class="w-28" :class="inputClass" data-cy="contract-hours" />
+          <UiInput v-model="form.weekly_hours" type="text" inputmode="decimal" class="w-28" data-cy="contract-hours" />
           <span class="text-[12px] font-normal text-ink-muted">{{ t('Turnos warns above this.', 'Turnos avisa si se pasa.') }}</span>
         </label>
       </div>
       <div class="flex flex-wrap gap-3">
         <label :class="label" class="min-w-[14rem] flex-1">
           {{ t('Job title', 'Puesto') }}
-          <input v-model="form.job_title" type="text" maxlength="120" :class="inputClass" data-cy="contract-title" />
+          <UiInput v-model="form.job_title" type="text" maxlength="120" data-cy="contract-title" />
         </label>
         <label :class="label" class="min-w-[14rem] flex-1">
           {{ t('Collective agreement', 'Convenio') }}
-          <input v-model="form.convenio" type="text" maxlength="200" :class="inputClass" data-cy="contract-convenio" />
+          <UiInput v-model="form.convenio" type="text" maxlength="200" data-cy="contract-convenio" />
         </label>
       </div>
       <p v-if="formError || problem" role="alert" class="text-[13px] text-danger-text">{{ formError || problem }}</p>

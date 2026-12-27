@@ -380,7 +380,7 @@ const SHOW_OPTIONS = computed(() => [
             <UiBtn v-if="!editing" variant="ghost" size="sm" @click="changePatient">{{ t('Change', 'Cambiar') }}</UiBtn>
           </div>
           <template v-else>
-            <input :id="`${fieldId}-patientQuery`"
+            <UiInput :id="`${fieldId}-patientQuery`"
               v-model="patientQuery"
               type="search"
               name="search"
@@ -389,7 +389,7 @@ const SHOW_OPTIONS = computed(() => [
               data-lpignore="true"
               autocomplete="off"
               :placeholder="t('Search by name…', 'Buscar por nombre…')"
-              class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none touch:h-11"
+              class="mt-1 w-full"
             />
             <!-- Buttons, so a result can be reached and picked from the keyboard. -->
             <ul v-if="patientQuery" class="mt-1 max-h-48 overflow-y-auto rounded-ctl border border-line py-1">
@@ -405,18 +405,18 @@ const SHOW_OPTIONS = computed(() => [
 
         <div>
           <label :for="`${fieldId}-appointmentTypeId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Appointment type', 'Tipo de cita') }}</label>
-          <select :id="`${fieldId}-appointmentTypeId`" v-model="appointmentTypeId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+          <UiSelect :id="`${fieldId}-appointmentTypeId`" v-model="appointmentTypeId" class="mt-1 w-full">
             <option value="">{{ t('Any type', 'Cualquier tipo') }}</option>
             <option v-for="a in appointmentTypes" :key="a.id" :value="a.id">{{ a.name }}</option>
-          </select>
+          </UiSelect>
         </div>
 
         <div>
           <label :for="`${fieldId}-practitionerId`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Practitioner', 'Profesional') }}</label>
-          <select :id="`${fieldId}-practitionerId`" v-model="practitionerId" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+          <UiSelect :id="`${fieldId}-practitionerId`" v-model="practitionerId" class="mt-1 w-full">
             <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
             <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-          </select>
+          </UiSelect>
         </div>
 
         <WaitlistTimeWindowField v-model:mode="timeMode" v-model:from="timeFrom" v-model:to="timeTo" />

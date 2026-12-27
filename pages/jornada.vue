@@ -26,7 +26,7 @@ const exportUrl = (format: 'csv' | 'pdf') => `/api/time-records/export?month=${m
   <div class="flex h-full flex-col" data-cy="jornada-page">
     <UiPageHeader :title="t('Working time', 'Registro de jornada')" :meta="store.isOwner ? t('The team, month by month', 'El equipo, mes a mes') : t('Your days and hours', 'Tus días y tus horas')">
       <template v-if="store.isOwner && tab === 'team'">
-        <input v-model="month" type="month" :aria-label="t('Month', 'Mes')" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-700 focus:border-brand focus:outline-none touch:h-11" data-cy="jornada-month" />
+        <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="jornada-month" />
         <UiBtn :to="exportUrl('csv')" external :disabled="exportsBlocked" data-cy="jornada-export-csv">{{ t('Export CSV', 'Exportar CSV') }}</UiBtn>
         <UiBtn variant="primary" :to="exportUrl('pdf')" external :disabled="exportsBlocked" data-cy="jornada-export-pdf">{{ t('PDF to sign', 'PDF para firmar') }}</UiBtn>
         <ExportTrialTip />

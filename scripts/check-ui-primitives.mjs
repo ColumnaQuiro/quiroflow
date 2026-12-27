@@ -195,11 +195,14 @@ const FIELD_DIRS = [
   'pages/automations/', 'components/automations/', 'pages/calendar.vue', 'components/calendar/',
   'components/exercises/', 'pages/growth/', 'components/growth/',
   'pages/reports/', 'components/reports/', 'components/import/',
+  'components/staff/', 'pages/personal/', 'components/timeclock/', 'pages/jornada.vue',
+  'components/waitlist/', 'pages/waitlist/', 'pages/recalls.vue', 'pages/account.vue',
   'components/*.vue', // the files directly in it, not its other folders
 ]
 const NOT_TEXT = /\stype="(checkbox|radio|file|hidden|range|color)"/
-// UI_CONTROL_CLASS is the kit's look on a native control.
-const OTHER_LOOK = /\b(UI_CONTROL_CLASS|UI_CONTROL_SM_CLASS|UI_TEXTAREA_CLASS|BODY_TEXTAREA)\b|\s(border-0|border-none|bg-transparent)\b|"(border-0|border-none|bg-transparent)\b/
+// UI_CONTROL_CLASS is the kit's look on a native control; dropClass is the
+// borderless filter of Recalls.
+const OTHER_LOOK = /\b(UI_CONTROL_CLASS|UI_CONTROL_SM_CLASS|UI_TEXTAREA_CLASS|BODY_TEXTAREA|dropClass)\b|\s(border-0|border-none|bg-transparent)\b|"(border-0|border-none|bg-transparent)\b/
 const fields = []
 const fieldFiles = (d) => (d.endsWith('/*.vue') ? readdirSync(join(root, dirname(d))).filter((f) => f.endsWith('.vue')).map((f) => join(root, dirname(d), f)) : walk(join(root, d)))
 for (const file of FIELD_DIRS.flatMap(fieldFiles)) {

@@ -6,7 +6,7 @@ const words = { t: (_en: string, es: string) => es, method: (k: string) => ({ ca
 const row = (r: Partial<LedgerRow> & { key: string }): LedgerRow =>
   ({ kind: 'receipt', ref: '', date: '2026-12-01T10:00:00Z', description: '', sub: '', debitCents: 0, creditCents: 0, statusText: '', statusTone: 'neutral', detail: [], ...r }) as unknown as LedgerRow
 const payment = (key: string, cents: number, method: string, over: Partial<LedgerRow> = {}) =>
-  row({ key, kind: 'payment', paymentId: key, paymentAmountCents: cents, paymentMethod: method, creditCents: cents, ...over })
+  row({ key, kind: 'paymentIn', paymentId: key, paymentAmountCents: cents, paymentMethod: method, creditCents: cents, ...over })
 
 describe('foldLedgerRows', () => {
   it('puts the payments of a receipt inside it, oldest first', () => {

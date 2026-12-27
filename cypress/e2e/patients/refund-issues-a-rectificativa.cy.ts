@@ -46,7 +46,7 @@ describe('Refunding a paid visit', () => {
         // account ledger gets the full width. Bonos stayed on screen because
         // selling one is an everyday action; filing a fiscal document is not.
         cy.contains('button', 'Facturas & receipts').click()
-        cy.contains('li', 'R-').should('be.visible')
+        cy.contains('[data-cy=factura-row]', 'R-').should('be.visible')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'the sale and its correction').to.have.length(2)

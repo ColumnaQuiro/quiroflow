@@ -17,7 +17,7 @@ describe('Selling a bono at a special price', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
 
-        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.get('[data-cy="bonos-sell"]').click()
         cy.contains('[data-cy="sell-package-option"]', 'Bono 10').click()
         cy.get('[data-cy="sell-package-price"]').should('not.exist')
         cy.get('[data-cy="sell-package-discount-toggle"]').should('contain', 'Apply a discount').click()
@@ -44,11 +44,11 @@ describe('Selling a bono at a special price', () => {
           expect(rows).to.deep.eq([{ amount_cents: 45000, purpose: 'bono' }])
         })
 
-        // Paid in full at its own price: nothing owed, and the bono is worth
+        // Paid in full at its own price: nothing owed, and the card shows
         // what was paid for it, not its list price.
         cy.contains('[data-cy="bono-card"]', 'Bono 10').within(() => {
           cy.get('[data-cy="bono-owed"]').should('not.exist')
-          cy.contains('worth 450,00 €').should('exist')
+          cy.get('[data-cy=bono-price]').should('contain', '450,00')
         })
       })
     })
@@ -61,7 +61,7 @@ describe('Selling a bono at a special price', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
 
-        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.get('[data-cy="bonos-sell"]').click()
         cy.contains('[data-cy="sell-package-option"]', 'Bono 10').click()
         cy.contains('label', 'Paid now (€)').parent().find('input').clear().type('250')
         cy.get('[data-cy="sell-package-discount-note"]').should('not.exist')
@@ -91,7 +91,7 @@ describe('Selling a bono at a special price', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
 
-        cy.get('[data-cy="sell-package-select"]').should('exist').click()
+        cy.get('[data-cy="bonos-sell"]').click()
         cy.contains('[data-cy="sell-package-option"]', 'Bono 10').click()
         cy.get('[data-cy="sell-package-discount-toggle"]').click()
         cy.get('[data-cy="sell-package-price"]').should('be.visible')

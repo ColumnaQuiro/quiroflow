@@ -85,8 +85,9 @@ const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoice
           <li v-for="f in facturas" :key="f.id" class="flex items-center gap-3 px-4 py-3">
             <div class="min-w-0 flex-1">
               <p class="text-[13.5px] font-normal">
-                <span :class="f.annulled_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ formatMoney(f.amount_cents) }}</span>
+                <span :class="f.annulled_at || f.replacedBy ? 'text-ink-faint line-through' : 'text-ink-900'">{{ formatMoney(f.amount_cents) }}</span>
                 <span v-if="f.annulled_at" class="ml-1 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-normal text-chip-text">{{ t('annulled', 'anulada') }}</span>
+                <span v-else-if="f.replacedBy" class="ml-1 text-[12px] text-ink-muted">{{ t(`replaced by ${f.replacedBy}`, `sustituida por la ${f.replacedBy}`) }}</span>
               </p>
               <p class="truncate text-[12px] text-ink-muted">{{ f.description }}</p>
               <p class="text-[12px] text-ink-faint">{{ new Date(f.issued_at).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES'))) }} &middot; {{ f.number }}</p>

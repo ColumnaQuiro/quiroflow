@@ -52,14 +52,17 @@ describe('A bono closed in PracticeHub', () => {
         cy.contains('Bono agosto').should('be.visible')
         cy.contains('[data-cy="bono-card"]', 'Bono agosto').within(() => {
           cy.contains('Closed').should('be.visible')
-          cy.contains('button', 'Log session').should('be.disabled')
         })
+        cy.openBonoMenu('Bono agosto')
+        cy.get('[data-cy="log-session-open"]').should('be.disabled')
+        cy.get('body').type('{esc}')
 
         // The live one is untouched by any of this.
         cy.contains('[data-cy="bono-card"]', 'Bono septiembre').within(() => {
           cy.contains('10 of 12 sessions left').should('be.visible')
-          cy.contains('button', 'Log session').should('not.be.disabled')
         })
+        cy.openBonoMenu('Bono septiembre')
+        cy.get('[data-cy="log-session-open"]').should('not.be.disabled')
       })
     })
   })
@@ -88,7 +91,8 @@ describe('A bono closed in PracticeHub', () => {
         cy.contains('Bono cerrado').should('be.visible')
         cy.contains('dt', 'In bonos').parent().should('contain', '0,00\u00a0€')
         cy.contains('440,00\u00a0€').should('not.exist')
-        cy.contains('button', 'Log session').should('be.disabled')
+        cy.openBonoMenu()
+        cy.get('[data-cy="log-session-open"]').should('be.disabled')
       })
     })
   })

@@ -17,15 +17,16 @@ describe('Selling a bono from the Money tab', () => {
         // No product has been set up, so the catalogue's button is not offered.
         cy.get('[data-cy=sell-product-open]').should('not.exist')
 
-        // The sale comes before the bonos already held, not after them.
+        // The sale opens before the bonos already held, not after them.
         cy.get('[data-cy=bono-card]').should('have.length', 1)
+        cy.get('[data-cy=sell-package-form]').should('not.exist')
+        cy.get('[data-cy=sell-bono-open]').click()
         cy.get('[data-cy=sell-package-form]').then(($form) => {
           cy.get('[data-cy=bono-card]').first().then(($card) => {
             expect($form[0].compareDocumentPosition($card[0]) & Node.DOCUMENT_POSITION_FOLLOWING, 'form before the cards').to.be.greaterThan(0)
           })
         })
 
-        cy.get('[data-cy=sell-bono-open]').click()
         // The choice opens with the cursor in its search: typing finds the bono.
         cy.focused().should('have.attr', 'data-cy', 'sell-package-search')
         cy.get('[data-cy=sell-package-option]').contains('Bono 12').should('exist')

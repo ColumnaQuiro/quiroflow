@@ -35,6 +35,12 @@ interface LedgerPackageRow {
   // The bono's whole price was invoiced when it was sold, so a session from
   // it is charged nothing (utils/visitCharging.bonoVisitChargeCents).
   charged_at_purchase?: boolean
+  /** The catalogue bono it was sold as; null for an imported or deleted one. */
+  package_id?: string | null
+  /** «Regalar bono»: when, by whom and why (20261226212838). */
+  gifted_at?: string | null
+  gifted_by_name?: string | null
+  gift_reason?: string | null
 }
 export interface LedgerBonoPaymentRow {
   id: string
@@ -46,6 +52,8 @@ export interface LedgerBonoPaymentRow {
   external_reference: string | null
   purpose: string | null
   patient_id: string
+  /** Charged through Stripe or GoCardless: it did happen. */
+  processor?: boolean
   patients: { first_name: string; last_name: string | null } | null
 }
 export interface PatientLedger {

@@ -207,9 +207,20 @@ Cypress.Commands.add('setExtraProfessionals', (accountId: string, extraProfessio
 // the bono's name, matched as text within its option. The card renders
 // skeletons until its own fetch lands, hence the timeout a spec can raise.
 Cypress.Commands.add('pickBonoToSell', (name: string, options: Partial<Cypress.Timeoutable> = {}) => {
-  cy.get('[data-cy="sell-package-select"]', options).should('exist').click()
+  cy.get('[data-cy="bonos-sell"]', options).click()
   cy.contains('[data-cy="sell-package-option"]', name).click()
   cy.get('[data-cy="sell-package-chosen"]').should('contain', name)
+})
+
+// A bono's actions sit behind its ⋯ (Dinero › Bonos). `name` picks the card
+// when the patient has more than one.
+Cypress.Commands.add('openBonoMenu', (name?: string) => {
+  const card = name ? cy.contains('[data-cy="bono-card"]', name, { timeout: 20000 }) : cy.get('[data-cy="bono-card"]', { timeout: 20000 })
+  card.find('[data-cy="bono-menu"]').should('have.length', 1).click()
+})
+Cypress.Commands.add('openLogSession', (name?: string) => {
+  cy.openBonoMenu(name)
+  cy.get('[data-cy="log-session-open"]').click()
 })
 
 Cypress.Commands.add('useTouchScreen', (enabled = true) => {
@@ -298,6 +309,8 @@ declare global {
       setExtraProfessionals(accountId: string, extraProfessionals: number): Chainable<void>
       useTouchScreen(enabled?: boolean): Chainable<void>
       pickBonoToSell(name: string, options?: Partial<Cypress.Timeoutable>): Chainable<void>
+      openBonoMenu(name?: string): Chainable<void>
+      openLogSession(name?: string): Chainable<void>
     }
   }
 }

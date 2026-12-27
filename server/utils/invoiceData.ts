@@ -63,6 +63,8 @@ export interface InvoiceDocumentData {
   // title: the document is still the one that was issued, and whoever holds a
   // copy must be able to see that it no longer stands.
   annulledAt?: string | null
+  /** On a rectificativa that replaces a factura: which one, its date and its total. */
+  replaces?: { number: string; issuedAt: string; totalCents: number } | null
   showTotalsBreakdown?: boolean
   // The tax a factura was issued under. Absent on the visit document, which is
   // a receipt rather than an invoice, so the block simply does not print.
@@ -379,6 +381,12 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
     if (data.annulledAt) {
       doc.fontSize(11).font('Helvetica-Bold').fillColor('#b42318').text(`ANULADA el ${pdfDate(data.annulledAt, data.timeZone, '2-digit', data.region)}`, 50)
       doc.font('Helvetica')
+    }
+    if (data.replaces) {
+      doc.text(
+        `Rectifica y sustituye a la factura ${data.replaces.number} de fecha ${pdfDate(data.replaces.issuedAt, data.timeZone, '2-digit', data.region)}. Importe rectificado: ${money(data.replaces.totalCents)}.`,
+        50,
+      )
     }
     // Said outright, so nobody -- patient, gestor or inspector -- mistakes a
     // recibo for the fiscal document. The factura is the one for the payment.

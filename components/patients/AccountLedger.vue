@@ -79,7 +79,8 @@ const emit = defineEmits<{
   deleteInvoice: [invoiceId: string]
   deletePayment: [payload: { paymentId: string; invoiceId: string | null; amountCents: number }]
   changePaymentMethod: [payload: { paymentId: string; method: string }]
-  correctPaymentAmount: [payload: { paymentId: string; amountCents: number; reason: string }]
+  /** The tab's dialog: it knows the bono and the factura behind the payment. */
+  correctPaymentAmount: [paymentId: string]
   /** paidOn is the new day, 'YYYY-MM-DD'; change_payment_date() keeps the time of day. */
   changePaymentDate: [payload: { paymentId: string; paidOn: string }]
   writeOffInvoice: [invoiceId: string]
@@ -298,7 +299,7 @@ function actionGroups(row: LedgerRow): ActionGroup[] {
           ? [{ key: 'method', label: t('Change method…', 'Cambiar método…'), icon: 'swap' as const, dataCy: 'payment-change-method', run: () => openMethodModal(paymentId, row.paymentMethod ?? '') }]
           : []),
         ...(props.canChangePaymentMethod && row.paymentAmountCorrectable
-          ? [{ key: 'amount', label: t('Correct amount…', 'Corregir importe…'), icon: 'pencil' as const, dataCy: 'payment-correct-amount', run: () => openAmountModal(paymentId, row.paymentAmountCents ?? 0) }]
+          ? [{ key: 'amount', label: t('Correct amount…', 'Corregir importe…'), icon: 'pencil' as const, dataCy: 'payment-correct-amount', run: () => { menuOpen.value = false; emit('correctPaymentAmount', paymentId) } }]
           : []),
         // Same gate as changing the method: both correct a payment already
         // received, and change_payment_date() checks the same two permissions.
@@ -557,17 +558,6 @@ function openMethodModal(paymentId: string, current: string) {
 function saveMethod(method: string) {
   if (methodDialog.value) emit('changePaymentMethod', { paymentId: methodDialog.value.paymentId, method })
   methodDialog.value = null
-}
-
-// Correcting the amount of a payment typed in wrongly (PaymentAmountDialog,
-// which says why a factura is corrected rather than edited).
-const amountDialog = ref<{ paymentId: string; currentCents: number } | null>(null)
-function openAmountModal(paymentId: string, currentCents: number) {
-  amountDialog.value = { paymentId, currentCents }
-}
-function saveAmount(payload: { amountCents: number; reason: string }) {
-  if (amountDialog.value) emit('correctPaymentAmount', { paymentId: amountDialog.value.paymentId, ...payload })
-  amountDialog.value = null
 }
 
 // Moving a payment recorded on the wrong day to the day it was really made
@@ -899,7 +889,6 @@ async function sendStatement() {
   <PatientsSuperbillDialog v-if="superbillOpen" :patient-id="patientId" @close="superbillOpen = false" />
   <PatientsCreditTransferDialog v-if="transferModalOpen" :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" @transferred="onCreditTransferred" @close="transferModalOpen = false" />
   <PatientsPaymentMethodDialog v-if="methodDialog" :current="methodDialog.current" @save="saveMethod" @close="methodDialog = null" />
-  <PatientsPaymentAmountDialog v-if="amountDialog" :current-cents="amountDialog.currentCents" @save="saveAmount" @close="amountDialog = null" />
   <PatientsPaymentDateDialog
     v-if="dateDialog"
     :payment-id="dateDialog.paymentId"

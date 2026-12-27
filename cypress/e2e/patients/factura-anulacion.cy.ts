@@ -4,7 +4,7 @@
 // series, marked annulled; nothing negative is issued; and the anulación
 // joins the huella chain, which still verifies.
 //
-// The rectificativa route beside it is factura-survives-payment-deletion.cy.ts.
+// Annulling one whose payment is still there is correct-charges.cy.ts.
 describe('Annulling a factura issued in error', () => {
   it('appends a registro de anulación, marks the factura, and keeps the chain whole', () => {
     cy.seedStaffAccount().then((account) => {
@@ -27,15 +27,15 @@ describe('Annulling a factura issued in error', () => {
         cy.get('[data-cy=ledger-payment]').should('not.exist')
 
         cy.contains('button', 'Facturas & receipts').click()
-        cy.contains('payment removed').should('be.visible')
+        cy.contains('Its payment was removed; the factura still stands').should('be.visible')
 
-        // The dialog offers the anulación first, already chosen.
+        // With the payment gone there is nothing to ask but, if they want, why.
         cy.get('[data-cy="factura-annul"]').click()
-        cy.get('[data-cy="factura-annul-mode-anulacion"]').should('be.checked')
+        cy.get('[data-cy="annul-factura-dialog"] input[type=radio]').should('not.exist')
         cy.get('[data-cy="factura-annul-reason"]').type('taken twice by mistake')
-        cy.contains('button', 'Annul factura').click()
-        cy.contains('payment removed').should('not.exist')
-        cy.contains('annulled').should('be.visible')
+        cy.get('[data-cy=factura-annul-confirm]').click()
+        cy.contains('Its payment was removed').should('not.exist')
+        cy.get('[data-cy=factura-date]').should('contain', 'Annulled on')
         cy.get('[data-cy="factura-annul"]').should('not.exist')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {

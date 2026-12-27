@@ -41,6 +41,9 @@ interface FacturaRow {
   recipient_name: string | null
   recipient_nif: string | null
   rectifies_factura_id: string | null
+  rectification_type: string | null
+  rectified_base_cents: number | null
+  rectified_tax_cents: number | null
   annulled_at: string | null
   patient_id: string
   patients: { first_name: string; last_name: string | null; national_id: string | null } | null
@@ -65,7 +68,7 @@ async function load() {
     const data = await fetchAllRows<FacturaRow>((f, tt) =>
       supabase
         .from('facturas')
-        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method)')
+        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method)')
         .gte('issued_at', from.toISOString())
         .lt('issued_at', to.toISOString())
         .order('issued_at', { ascending: false })
@@ -114,6 +117,9 @@ function asGestoria(r: FacturaRow): GestoriaFactura {
     rectifies_number: r.rectifies_factura_id ? (numberById.value.get(r.rectifies_factura_id) ?? null) : null,
     payment_method: r.payments?.method ? labelFor(r.payments.method) : null,
     annulled_at: r.annulled_at,
+    rectification_type: r.rectification_type,
+    rectified_base_cents: r.rectified_base_cents,
+    rectified_tax_cents: r.rectified_tax_cents,
   }
 }
 
@@ -145,7 +151,7 @@ function subtitleOf(r: FacturaRow) {
   // Base and IVA on the detail line, not under the total: beside the PDF
   // button there is no room for them on the right of a phone.
   const tax = `${t('Base', 'Base')} ${formatMoney(r.tax_base_cents ?? r.amount_cents)} · ${t('IVA', 'IVA')} ${formatMoney(r.tax_amount_cents ?? 0)} ${rateOf(r)}`.trim()
-  return [r.number, dateOf(r.issued_at), rectifies ? `${type} · ${rectifies}` : type, nifOf(r) || null, tax].filter(Boolean).join(' · ')
+  return [r.number, dateOf(r.issued_at), rectifies ? `${type} · ${r.rectification_type === 'S' ? t(`replaces ${rectifies}`, `sustituye a ${rectifies}`) : rectifies}` : type, nifOf(r) || null, tax].filter(Boolean).join(' · ')
 }
 function valueNoteOf(r: FacturaRow) {
   // Annulled with a registro de anulación: on the series, in no total.

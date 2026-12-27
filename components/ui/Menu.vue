@@ -9,7 +9,14 @@ export interface UiMenuItemDef {
   to?: string
   /** A plain link: another site, or an endpoint that redirects. */
   href?: string
+  /** `href` in a new tab: a PDF. */
+  newTab?: boolean
   danger?: boolean
+  disabled?: boolean
+  /** Under the label, in grey: why it is off. */
+  note?: string
+  /** A hairline above it: the start of another group. */
+  divider?: boolean
   cy?: string
 }
 export const UI_MENU_CLOSE: InjectionKey<() => void> = Symbol('ui-menu-close')
@@ -95,9 +102,13 @@ const itemClass = 'block w-full rounded-ctl px-3 py-2 text-left text-[13.5px] te
       :class="props.items ? 'w-[230px]' : 'w-[300px]'"
     >
       <template v-for="item in props.items ?? []" :key="item.label">
+        <div v-if="item.divider" class="m-1 h-px bg-line-divider" role="separator" />
         <NuxtLink v-if="item.to" role="menuitem" :to="item.to" :class="[itemClass, item.danger ? '!text-danger-text' : '']" :data-cy="item.cy" @click="close(false)">{{ item.label }}</NuxtLink>
-        <a v-else-if="item.href" role="menuitem" :href="item.href" :class="[itemClass, item.danger ? '!text-danger-text' : '']" :data-cy="item.cy" @click="close(false)">{{ item.label }}</a>
-        <button v-else type="button" role="menuitem" :class="[itemClass, item.danger ? '!text-danger-text' : '']" :data-cy="item.cy" @click="run(item)">{{ item.label }}</button>
+        <a v-else-if="item.href" role="menuitem" :href="item.href" :target="item.newTab ? '_blank' : undefined" :rel="item.newTab ? 'noopener' : undefined" :class="[itemClass, item.danger ? '!text-danger-text' : '']" :data-cy="item.cy" @click="close(false)">{{ item.label }}</a>
+        <button v-else type="button" role="menuitem" :disabled="item.disabled" :class="[itemClass, item.danger ? '!text-danger-text' : '', item.disabled ? 'cursor-not-allowed !text-ink-faint' : '']" :data-cy="item.cy" @click="run(item)">
+          {{ item.label }}
+          <span v-if="item.note" class="block text-[12.5px] leading-snug text-ink-500">{{ item.note }}</span>
+        </button>
       </template>
       <slot />
     </div>

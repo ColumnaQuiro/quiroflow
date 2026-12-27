@@ -348,6 +348,35 @@ describe('The RegistroAlta the AEAT will read', () => {
     expect(ordinary).to.not.contain('FacturasRectificadas')
   })
 
+  it('says which amounts a rectificativa takes the place of when it replaces its factura', () => {
+    // «Corregir factura»: a wrong name or NIF. The new document carries the
+    // whole amount, so it is "S", and ImporteRectificacion gives the AEAT the
+    // totals it substitutes -- without them it would count the sale twice.
+    const rect = buildRegistroAlta({
+      ...base,
+      record: { ...base.record, invoiceType: 'R4', serieNumber: 'R-2026-0002', importeTotalCents: 12100, cuotaTotalCents: 2100 },
+      factura: { ...base.factura, taxBaseCents: 10000, taxRateBp: 2100, taxAmountCents: 2100, taxExemptionCode: null, recipientName: 'Taller Demo SL', recipientNif: 'B12345674' },
+      rectifies: { issuerNif: 'B16365504', serieNumber: 'F-2026-0006', issuedOn: '2026-09-15' },
+      replaces: { baseCents: 10000, taxCents: 2100 },
+    })
+    expect(rect).to.contain('<sum1:TipoRectificativa>S</sum1:TipoRectificativa>')
+    expect(rect).to.contain('<sum1:ImporteRectificacion><sum1:BaseRectificada>100.00</sum1:BaseRectificada><sum1:CuotaRectificada>21.00</sum1:CuotaRectificada></sum1:ImporteRectificacion>')
+    // The schema's order again: after the factura it corrects, before the concept.
+    const at = (tag: string) => rect.indexOf(`<sum1:${tag}>`)
+    expect(at('FacturasRectificadas')).to.be.lessThan(at('ImporteRectificacion'))
+    expect(at('ImporteRectificacion')).to.be.lessThan(at('DescripcionOperacion'))
+    expect(rect).to.contain('B12345674')
+
+    // One replacing a simplified factura (R5) names nobody, as that one did not.
+    const simplified = buildRegistroAlta({
+      ...base,
+      record: { ...base.record, invoiceType: 'R5' },
+      factura: { ...base.factura, recipientName: 'Lucía Demo', recipientNif: '12345678Z' },
+      replaces: { baseCents: 5500, taxCents: 0 },
+    })
+    expect(simplified).to.not.contain('Destinatarios')
+  })
+
   it('leaves the huella input untouched when it substitutes the destinatario', () => {
     // The recipient is the one field that can be replaced without weakening
     // the test, and this is why: factura_huella_input() is IDEmisorFactura,

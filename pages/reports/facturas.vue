@@ -41,6 +41,9 @@ interface FacturaRow {
   recipient_name: string | null
   recipient_nif: string | null
   rectifies_factura_id: string | null
+  rectification_type: string | null
+  rectified_base_cents: number | null
+  rectified_tax_cents: number | null
   annulled_at: string | null
   patient_id: string
   patients: { first_name: string; last_name: string | null; national_id: string | null } | null
@@ -95,7 +98,7 @@ async function load() {
     const data = await fetchAllRows<FacturaRow>((f, tt) =>
       supabase
         .from('facturas')
-        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method), factura_records(environment, sequence, factura_record_submissions(status, attempt, error_code, error_message))')
+        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method), factura_records(environment, sequence, factura_record_submissions(status, attempt, error_code, error_message))')
         .gte('issued_at', from.toISOString())
         .lt('issued_at', to.toISOString())
         .order('issued_at', { ascending: false })
@@ -141,6 +144,9 @@ function asGestoria(r: FacturaRow): GestoriaFactura {
     rectifies_number: r.rectifies_factura_id ? (numberById.value.get(r.rectifies_factura_id) ?? null) : null,
     payment_method: r.payments?.method ? labelFor(r.payments.method) : null,
     annulled_at: r.annulled_at,
+    rectification_type: r.rectification_type,
+    rectified_base_cents: r.rectified_base_cents,
+    rectified_tax_cents: r.rectified_tax_cents,
   }
 }
 
@@ -344,7 +350,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                 <td :class="td" class="tabular-nums text-[12.5px]">{{ dateOf(r.issued_at) }}</td>
                 <td :class="td">
                   {{ KIND_LABEL[r.kind] ?? KIND_ES[r.kind] ?? r.kind }}
-                  <span v-if="r.rectifies_factura_id && numberById.get(r.rectifies_factura_id)" class="tabular-nums text-[12.5px] text-ink-muted"> · {{ numberById.get(r.rectifies_factura_id) }}</span>
+                  <span v-if="r.rectifies_factura_id && numberById.get(r.rectifies_factura_id)" class="tabular-nums text-[12.5px] text-ink-muted"> · {{ r.rectification_type === 'S' ? t(`replaces ${numberById.get(r.rectifies_factura_id)}`, `sustituye a ${numberById.get(r.rectifies_factura_id)}`) : numberById.get(r.rectifies_factura_id) }}</span>
                   <!-- Annulled with a registro de anulación: on the series, in no total. -->
                   <UiPill v-if="r.annulled_at" data-cy="facturas-row-annulled" class="ml-1">{{ t('annulled', 'anulada') }}</UiPill>
                 </td>

@@ -150,6 +150,35 @@ describe('The calendar inside WhatsApp', () => {
     })
   })
 
+  it('answers «Otro día» under the times the receptionist offered, unless the clinic turned that off', () => {
+    setUp((x) => {
+      const tapsOtherDay = () => fromPhone(x, { type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'slot:other', title: 'Otro día' } } })
+      // Nothing offered: nothing to open a calendar for.
+      tapsOtherDay().its('status').should('eq', 200)
+      flowsSent().should('have.length', 0)
+      visit(x.appointmentId).then((booked) => {
+        const on = new Date(booked.starts_at).toLocaleString('sv-SE', { timeZone: 'Europe/Madrid' }).slice(0, 16)
+        cy.task('db:insertRows', {
+          table: 'receptionist_offers',
+          rows: [{ account_id: x.account.accountId, conversation_key: x.patientId, slots: [{ date: '2030-01-07', time: '10:00', practitionerId: x.account.teamMemberId, practitionerName: null }], move_visit_on: on, auto: true }],
+        })
+      })
+      tapsOtherDay().its('status').should('eq', 200)
+      flowsSent().then((flows) => {
+        expect(flows).to.have.length(1)
+        expect(flows[0].interactive.body.text).to.eq('Aquí tienes todos los días con horas libres.')
+        expect(flows[0].interactive.action.parameters.flow_cta).to.eq('Elegir otro día')
+        throughTo(x, flows[0].interactive.action.parameters.flow_token, 'DAY').its('screen').should('eq', 'SUCCESS')
+      })
+      cy.task('db:selectRows', { table: 'appointments', columns: 'id', match: { patient_id: x.patientId } }).should('have.length', 1)
+
+      cy.task('db:updateRows', { table: 'receptionist_offers', values: { status: 'open' }, match: { conversation_key: x.patientId } })
+      cy.task('db:updateRows', { table: 'accounts', values: { whatsapp_calendar_in_offers: false }, match: { id: x.account.accountId } })
+      tapsOtherDay().its('status').should('eq', 200)
+      flowsSent().should('have.length', 1)
+    })
+  })
+
   it('is not sent again to somebody with no changes left', () => {
     setUp((x) => {
       cy.task('db:updateRows', { table: 'accounts', values: { patient_app_max_changes: 1 }, match: { id: x.account.accountId } })

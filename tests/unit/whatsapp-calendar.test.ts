@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { asMeta } from '../support/metaFlow'
 import { FLOW_ROUTES, calendarFlowJson, readCalendarReply } from '../../server/utils/whatsappCalendarFlow'
 import { createFlowKeyPair, decryptFlowRequest, encryptFlowResponse } from '../../server/utils/whatsappFlowCrypto'
-import { calendarBonoLine, calendarDoneMessage, calendarFreeTimesLabel, calendarMessage, calendarNoTimesOnDay, calendarWhenWords, calendarWords, isOfferCalendarLine } from '../../utils/whatsappCalendarWords'
+import { calendarBonoLine, calendarDoneMessage, calendarFreeTimesLabel, calendarMessage, calendarNoTimesOnDay, calendarWhenWords, calendarWords, withoutAnsweredOtherDay } from '../../utils/whatsappCalendarWords'
 
 const LANGUAGES = ['es', 'en', 'fr'] as const
 
@@ -109,10 +109,23 @@ describe('the words of the calendar', () => {
     expect(calendarBonoLine('es', 2)).toBe('Una sesión de tu bono. Te quedará 1.')
   })
 
-  it('lets the receptionist read past the line under her times', () => {
-    for (const language of LANGUAGES) expect(isOfferCalendarLine(`${calendarMessage(language, 'offer').body}\n\n• x`)).toBe(true)
-    expect(isOfferCalendarLine(calendarMessage('es', 'reminder').body)).toBe(false)
-    expect(isOfferCalendarLine('Tengo el jueves a las 10')).toBe(false)
+  it('lets the receptionist read past «Otro día» once the calendar has answered it', () => {
+    const offer = { direction: 'outbound', sent_by_ai: true, body: 'Tengo el jueves a las 10' }
+    const said = (body: string) => ({ direction: 'inbound', body })
+    const taps = { es: 'Otro día', en: 'Another day', fr: 'Un autre jour' }
+    for (const language of LANGUAGES) {
+      const calendar = { direction: 'outbound', sent_by_ai: true, body: `${calendarMessage(language, 'offer').body}\n\n• x` }
+      const tap = said(taps[language])
+      // Nothing left to answer, and a time tapped afterwards still answers her offer.
+      expect(withoutAnsweredOtherDay([offer, tap, calendar])).toEqual([offer])
+      expect(withoutAnsweredOtherDay([offer, tap, calendar, tap, calendar, said('jueves 7 · 10:00')])).toEqual([offer, said('jueves 7 · 10:00')])
+      // A question before it is still hers.
+      expect(withoutAnsweredOtherDay([offer, said('¿Cuánto cuesta?'), tap, calendar])).toEqual([offer, said('¿Cuánto cuesta?'), tap])
+    }
+    // The calendar did not go: she answers.
+    expect(withoutAnsweredOtherDay([offer, said('Otro día')])).toEqual([offer, said('Otro día')])
+    // The line that went under her times before.
+    expect(withoutAnsweredOtherDay([offer, { direction: 'outbound', sent_by_ai: true, body: 'Si no te va bien ninguno, aquí tienes todos los días.\n\n• Ver más horas' }])).toEqual([offer])
   })
 })
 

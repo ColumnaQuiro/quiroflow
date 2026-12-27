@@ -12,7 +12,7 @@ import { findLeadIdByPhone, findPatientIdsByPhone, pickInboundPatientId } from '
 import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellation'
 import { applyRecallReply } from '~/server/utils/recallReplies'
 import { declinesOnlyARecall, recallReplyIntent } from '~/utils/recallReply'
-import { calendarForRecall, calendarForReminder, receiveCalendarReply } from '~/server/utils/whatsappCalendarSend'
+import { calendarForOtherDay, calendarForRecall, calendarForReminder, receiveCalendarReply } from '~/server/utils/whatsappCalendarSend'
 import { answerEarlierVisitTap } from '~/server/utils/earlierVisitOffers'
 import { appointmentReplyIntent } from '~/utils/appointmentReply'
 import { cancellationReasonFromRowId } from '~/utils/cancellationReason'
@@ -634,6 +634,9 @@ export default defineEventHandler(async (event) => {
         // nothing else -- the receptionist books it on its next tick. "Otro
         // día" is not a reminder's "Cambiar cita", nor a recall's decline.
         const tappedSlot = slotFromRowId(msg.interactive?.button_reply?.id ?? msg.interactive?.list_reply?.id)
+        // "Otro día": the calendar, at once. Where it cannot be sent, the
+        // receptionist answers on her next tick, as she does the times.
+        if (tappedSlot === 'other' && patientId) await calendarForOtherDay(event, supabase, account.id, patientId, reply)
         const earlierAnswered = patientId && !tappedReason && !tappedSlot ? await answerEarlierVisitTap(event, supabase, account.id, patientId, reply, msg.context?.id ?? null) : false
         const answeredElsewhere = earlierAnswered || Boolean(tappedReason) || Boolean(tappedSlot)
         const recallIntent = patientId && !answeredElsewhere

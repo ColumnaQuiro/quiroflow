@@ -1,5 +1,6 @@
 import type { ChoiceLanguage } from './cancellationReason'
 import type { AccountRegion } from './money'
+import { isOtherDayTap } from './receptionistOffers'
 import { clockHourOptions } from './regionalClock'
 import { regionalLocale } from './uiLanguage'
 
@@ -39,8 +40,8 @@ export function calendarWhenWords(language: ChoiceLanguage, date: string, time: 
 
 const WORDS = {
   es: {
-    offerBody: 'Si no te va bien ninguno, aquí tienes todos los días.',
-    offerButton: 'Ver más horas',
+    offerBody: 'Aquí tienes todos los días con horas libres.',
+    offerButton: 'Elegir otro día',
     moveBody: 'Elige aquí el día y la hora que mejor te vengan.',
     moveButton: 'Cambiar la cita',
     bookBody: 'Elige el día que mejor te venga.',
@@ -83,8 +84,8 @@ const WORDS = {
     doneChange: 'Si necesitas cambiarla, escríbenos por aquí.',
   },
   en: {
-    offerBody: 'If none of those suit you, here are all the days.',
-    offerButton: 'See more times',
+    offerBody: 'Here are all the days with free times.',
+    offerButton: 'Choose another day',
     moveBody: 'Choose the day and time that suit you best here.',
     moveButton: 'Change the visit',
     bookBody: 'Choose the day that suits you best.',
@@ -127,8 +128,8 @@ const WORDS = {
     doneChange: 'If you need to change it, write to us here.',
   },
   fr: {
-    offerBody: 'Si aucun ne vous convient, voici tous les jours.',
-    offerButton: 'Voir plus d’horaires',
+    offerBody: 'Voici tous les jours avec des horaires libres.',
+    offerButton: 'Choisir un autre jour',
     moveBody: 'Choisissez ici le jour et l’heure qui vous conviennent.',
     moveButton: 'Changer le RDV',
     bookBody: 'Choisissez le jour qui vous convient.',
@@ -236,11 +237,29 @@ export function calendarMessage(language: ChoiceLanguage, source: 'offer' | 'rem
   return { body: w.bookBody, button: w.bookButton }
 }
 
+/** What went under the receptionist's times, unasked, until 27 Dec 2026: still in the conversations of those days. */
+const LINES_UNDER_TIMES = ['Si no te va bien ninguno, aquí tienes todos los días.', 'If none of those suit you, here are all the days.', 'Si aucun ne vous convient, voici tous les jours.']
+
 /**
- * Whether a stored message is the «Ver más horas» line sent under the
- * receptionist's times. She reads past it: her offer is still the last thing
- * she said, and "a las 10" still answers it.
+ * The conversation as the receptionist reads it: without a tap on «Otro día»
+ * that the calendar has answered, nor the calendar. Her offer is still the
+ * last thing she said, so there is nothing to answer, and one of its times
+ * tapped afterwards is still a time accepted from it.
+ *
+ * A tap with something else of theirs still unanswered before it stays: that
+ * is hers to answer, and the tap is the newest thing they said.
  */
-export function isOfferCalendarLine(body: string | null | undefined): boolean {
-  return Boolean(body) && Object.values(WORDS).some((w) => body!.startsWith(w.offerBody))
+export function withoutAnsweredOtherDay<T extends { direction: string; body: string; sent_by_ai?: boolean | null }>(turns: T[]): T[] {
+  const kept: T[] = []
+  for (const turn of turns) {
+    const ours = turn.direction === 'outbound' && turn.sent_by_ai === true
+    if (ours && LINES_UNDER_TIMES.some((line) => turn.body.startsWith(line))) continue
+    if (ours && Object.values(WORDS).some((w) => turn.body.startsWith(w.offerBody))) {
+      const [before, tap] = kept.slice(-2)
+      if (tap?.direction === 'inbound' && isOtherDayTap(tap.body) && before?.direction === 'outbound') kept.pop()
+      continue
+    }
+    kept.push(turn)
+  }
+  return kept
 }

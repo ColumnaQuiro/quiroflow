@@ -20,6 +20,7 @@ import type { PatientHoldings } from '../../composables/usePatientMerge'
 const props = defineProps<{ patient: MergePerson }>()
 const emit = defineEmits<{ merged: [survivorId: string]; close: [] }>()
 const t = useT()
+const { formatShortDateYear } = useDates()
 const { showToast } = useToast()
 const confirm = useAppConfirm()
 const { holdingsFor, merge } = usePatientMerge()
@@ -58,7 +59,7 @@ function pick(p: MergePerson | null) {
 }
 
 function detail(p: MergePerson) {
-  return [p.external_reference || t('no reference', 'sin referencia'), p.email, p.date_of_birth].filter(Boolean).join(' · ')
+  return [p.external_reference || t('no reference', 'sin referencia'), p.email, p.date_of_birth ? formatShortDateYear(p.date_of_birth) : null].filter(Boolean).join(' · ')
 }
 const sides = computed(() => (other.value ? [{ value: 'current', p: props.patient }, { value: 'other', p: other.value }].map(({ value, p }) => ({ value, label: fullNameOf(p), note: detail(p), cy: `merge-keep-${value}` })) : []))
 const rows = computed(() => {

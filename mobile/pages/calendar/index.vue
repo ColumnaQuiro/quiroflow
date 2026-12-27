@@ -216,7 +216,8 @@ const shownToday = computed(() => (isMonth.value ? day.value.slice(0, 7) === tod
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString(locale.value, { ...o, timeZone: 'UTC' })
 const title = computed(() => {
-  if (isMonth.value) return capital(fmt(day.value, { month: 'long', year: 'numeric' }))
+  // The short month: beside the arrows the long one is cut ("Diciembre de …").
+  if (isMonth.value) return capital(fmt(day.value, { month: 'short', year: 'numeric' }))
   if (!multiDay.value) return capital(shortDayLabel(new Date(`${day.value}T12:00:00Z`), locale.value, 'UTC'))
   const dates = spanDates.value
   const first = dates[0]
@@ -1640,7 +1641,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
               </div>
               <!-- Said once: what a tap on the time column does -->
               <button
-                v-if="!gutterTipSeen && !readOnly && !multiDay && appointments.length"
+                v-if="!gutterTipSeen && !readOnly && !multiDay && !placing && appointments.length"
                 type="button"
                 class="absolute left-12 z-[5] max-w-[270px] rounded-card bg-ink-900 px-3 py-2 text-left text-[12.5px] leading-snug text-surface shadow-popover"
                 :style="{ top: `${(nowTop ?? yOf(range.start + 60)) + 12}px` }"
@@ -1650,7 +1651,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                 {{ t('Tap a time on the left to add another visit at that time, even if patients are already booked.', 'Toca una hora de la izquierda para añadir otra cita a esa hora, aunque ya haya pacientes.') }}
               </button>
             </div>
-            <p v-if="!appointments.length" class="pointer-events-none sticky bottom-4 mx-auto w-fit rounded-ctl bg-surface px-3 py-1.5 text-[12.5px] text-ink-muted shadow-card">
+            <p v-if="!appointments.length && !placing" class="pointer-events-none sticky bottom-4 mx-auto w-fit rounded-ctl bg-surface px-3 py-1.5 text-[12.5px] text-ink-muted shadow-card">
               <template v-if="isWeek">{{ readOnly ? t('Nothing booked this week.', 'No hay citas esta semana.') : t('Nothing booked this week. Hold a free slot to book.', 'No hay citas esta semana. Mantén pulsado un hueco para reservar.') }}</template>
               <template v-else>{{ readOnly ? t('Nothing booked this day.', 'No hay citas este día.') : t('Nothing booked. Hold a free slot to book.', 'No hay citas. Mantén pulsado un hueco para reservar.') }}</template>
             </p>

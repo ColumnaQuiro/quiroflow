@@ -916,6 +916,7 @@ function chooseSeveral() {
       <p v-if="bookError" class="text-[13px] text-danger-text" data-cy="book-visit-error">{{ bookError }}</p>
 
       <AppButton
+        v-if="!pending"
         variant="primary"
         :disabled="!(several || selectedStart) || booking"
         data-cy="book-visit-confirm"

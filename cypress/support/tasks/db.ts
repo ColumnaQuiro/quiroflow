@@ -3555,6 +3555,7 @@ async function leadMessages(opts: { leadId: string }) {
 const META_GRAPH_STUB_PORT = 9147
 // What the stub was asked to send, for a spec to read back.
 let metaGraphStubSends: unknown[] = []
+let metaGraphStubFlowCalls: { step: string; body: Record<string, any> }[] = []
 async function metaGraphStubSendsOf() {
   return metaGraphStubSends
 }
@@ -3614,6 +3615,8 @@ async function startMetaGraphStub(opts: {
   /** Refuse a template submission or edit, with the sentence Meta writes for a person. */
   refuseTemplate?: string
   listCreated?: boolean
+  /** What Meta finds wrong in a flow's screens (validation_errors). */
+  flowErrors?: { message: string }[]
   /** Refuse template sends, as Meta does for a paused template. */
   failSends?: boolean
   /**
@@ -3791,6 +3794,24 @@ async function startMetaGraphStub(opts: {
       })
       return
     }
+    // The calendar inside WhatsApp: the clinic's public key, then the flow
+    // created, connected to the app and published (whatsappCalendarSetup.ts).
+    if (req.method === 'POST' && (path.endsWith('/whatsapp_business_encryption') || path.endsWith('/flows') || /\/flow-stub-\d+(\/publish)?$/.test(path))) {
+      let raw = ''
+      req.on('data', (chunk) => (raw += chunk))
+      req.on('end', () => {
+        const step = path.split('/').at(-1)!
+        const body = step === 'whatsapp_business_encryption' ? Object.fromEntries(new URLSearchParams(raw)) : JSON.parse(raw || '{}')
+        metaGraphStubFlowCalls.push({ step: step.startsWith('flow-stub') ? 'connect' : step, body })
+        if (step === 'flows') return send(200, { id: `flow-stub-${metaGraphStubFlowCalls.length}`, validation_errors: opts.flowErrors ?? [] })
+        send(200, { success: true })
+      })
+      return
+    }
+    if (req.method === 'DELETE' && /\/flow-stub-\d+$/.test(path)) {
+      metaGraphStubFlowCalls.push({ step: 'delete', body: {} })
+      return send(200, { success: true })
+    }
     // A media upload, before a media send can name it. The body is multipart
     // and nothing here needs to read it.
     if (path.endsWith('/media') && req.method === 'POST') {
@@ -3863,6 +3884,7 @@ async function startMetaGraphStub(opts: {
 
 async function stopMetaGraphStub() {
   metaGraphStubSends = []
+  metaGraphStubFlowCalls = []
   metaGraphStubSubscriptions = []
   metaGraphStubTemplateCreates = []
   metaGraphStubUploads = []
@@ -5242,6 +5264,7 @@ export const dbTasks = {
   'db:startMetaGraphStub': startMetaGraphStub,
   'db:stopMetaGraphStub': stopMetaGraphStub,
   'db:metaGraphStubSends': metaGraphStubSendsOf,
+  'db:metaGraphStubFlowCalls': async () => metaGraphStubFlowCalls,
   'db:metaGraphStubSubscriptions': metaGraphStubSubscriptionsOf,
   'db:metaGraphStubTemplateCreates': metaGraphStubTemplateCreatesOf,
   'db:setAutomaticMessages': setAutomaticMessages,

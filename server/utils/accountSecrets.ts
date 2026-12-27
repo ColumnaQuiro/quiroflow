@@ -81,6 +81,8 @@ export type AccountSecretName =
   | 'meta_capi_dataset_id'
   | 'meta_capi_access_token'
   | 'meta_capi_state'
+  /** The private half of the key Meta encrypts the WhatsApp calendar's screens with (server/utils/whatsappCalendarSetup.ts). */
+  | 'whatsapp_flow_private_key'
 
 // The secrets that once had a column on `accounts`. practicehub_v3_api_key
 // arrived after the move and never did: selecting or clearing it there is a

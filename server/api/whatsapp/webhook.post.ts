@@ -12,6 +12,7 @@ import { findLeadIdByPhone, findPatientIdsByPhone, pickInboundPatientId } from '
 import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellation'
 import { applyRecallReply } from '~/server/utils/recallReplies'
 import { declinesOnlyARecall, recallReplyIntent } from '~/utils/recallReply'
+import { calendarForRecall, calendarForReminder, receiveCalendarReply } from '~/server/utils/whatsappCalendarSend'
 import { answerEarlierVisitTap } from '~/server/utils/earlierVisitOffers'
 import { appointmentReplyIntent } from '~/utils/appointmentReply'
 import { cancellationReasonFromRowId } from '~/utils/cancellationReason'
@@ -50,7 +51,7 @@ interface MetaMessage {
   timestamp?: string
   text?: { body: string }
   button?: { text: string }
-  interactive?: { button_reply?: { id?: string; title: string }; list_reply?: { id?: string; title: string } }
+  interactive?: { button_reply?: { id?: string; title: string }; list_reply?: { id?: string; title: string }; type?: string; nfm_reply?: { response_json?: string } }
   image?: MetaMedia
   video?: MetaMedia
   audio?: MetaMedia
@@ -466,6 +467,9 @@ export default defineEventHandler(async (event) => {
           continue
         }
 
+        // The calendar closing on their phone (whatsappCalendarSend.ts).
+        if (await receiveCalendarReply(event, account.id, msg, from, whatsappSentAt(msg.timestamp))) continue
+
         const patientIds = await findPatientIdsByPhone(supabase, account.id, from)
         // One of them, chosen by a fixed rule rather than by whichever row
         // the query returned first -- which for a family phone was usually a
@@ -678,8 +682,16 @@ export default defineEventHandler(async (event) => {
               await afterUnattendedCancellation(supabase, getRequestURL(event).origin, account.id, appt.id, appt.patient_id)
             } else {
               await supabase.from('appointments').update({ confirmation_status: intent }).eq('id', appt.id)
+              // "Cambiar" tapped: the calendar, to move it themselves. The
+              // visit stays marked until they do, so one who does not is
+              // still on somebody's list.
+              if (intent === 'reschedule_requested' && isButtonReply(msg) && patientId) await calendarForReminder(event, supabase, account.id, patientId, appt)
             }
           }
+        }
+        // The recall's other button, the one that says yes.
+        if (patientId && intent !== 'cancelled' && !recallIntent && !answeredElsewhere && isButtonReply(msg) && (await answersRecall(supabase, patientIds, msg))) {
+          await calendarForRecall(event, supabase, account.id, patientId)
         }
       }
 

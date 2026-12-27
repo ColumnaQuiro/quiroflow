@@ -25,7 +25,9 @@ import { matchChild, movesWithAnyone, patientAudience, typesAfterFirstVisit, typ
 import { internalNotes } from '~/utils/receptionistGuard'
 import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
 import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, introducedAsSomeoneElse, answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, newestInboundOf, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
-import { theirLanguage } from '~/utils/receptionistLanguageCheck'
+import { textLanguage, theirLanguage } from '~/utils/receptionistLanguageCheck'
+import { calendarAfterOffer } from '~/server/utils/whatsappCalendarSend'
+import { isOfferCalendarLine } from '~/utils/whatsappCalendarWords'
 import { oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { isAiPaused } from '~/server/utils/receptionistPause'
@@ -145,7 +147,8 @@ export async function draftPatientReply(
     })),
     ...((app ?? []) as Turn[]).map((m) => ({ ...m, body: historyLine({ direction: m.direction, body: m.body, sentByAi: m.sent_by_ai === true }), channel: 'app' })),
   ]
-    .filter((m) => m.body.trim().length > 0)
+    // «Ver más horas» under her times is not something she said after them.
+    .filter((m) => m.body.trim().length > 0 && !(m.direction === 'outbound' && m.sent_by_ai && isOfferCalendarLine(m.body)))
     .sort((a, b) => a.created_at.localeCompare(b.created_at))
     .slice(-HISTORY_TURNS)
   // The model's messages must alternate; consecutive messages from one side
@@ -818,6 +821,7 @@ export async function draftPatientReply(
     await record('sent', run)
     // The times it offered, kept as data: one accepted is booked from here.
     if (run.choices === 'times') await keepOffer(service, accountId, patientId, run.offer)
+    if (run.choices === 'times' && channel === 'whatsapp') await calendarAfterOffer(opts.send.event, service, accountId, patientId, run.offer, textLanguage(draft) ?? patient.preferred_language)
     // Times offered and nothing booked: asked about once, the next morning,
     // if they have not answered by then.
     await scheduleNudgeAfterOffer(service, accountId, patientId, channel, { text: draft, offeredTimes: run.choices === 'times', changedDiary: replyActed(toolUses) }, calendar.timeZone)

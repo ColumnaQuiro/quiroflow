@@ -381,7 +381,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
             <div class="flex flex-col gap-1.5">
               <label for="bs-distance" class="text-[13px] font-normal text-ink-900">{{ t('Distance from the screen', 'Distancia a la pantalla') }}</label>
               <div class="flex items-center gap-2">
-                <input id="bs-distance" v-model.number="distanceCm" type="number" :min="MIN_DISTANCE_CM" max="100" step="1" class="h-9 w-24 rounded-ctl border border-line-control bg-surface px-3 tabular-nums text-[13px] touch:h-11" data-cy="blind-spot-distance" />
+                <UiInput id="bs-distance" v-model.number="distanceCm" type="number" :min="MIN_DISTANCE_CM" max="100" step="1" class="w-24 tabular-nums" data-cy="blind-spot-distance" />
                 <span class="text-[13px] text-ink-muted">cm</span>
               </div>
               <p class="text-[12.5px] text-ink-muted">{{ t('A chin rest, or a tape measure from the eye to the screen.', 'Con reposabarbillas, o con una cinta del ojo a la pantalla.') }}</p>
@@ -408,7 +408,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
                 </label>
                 <label class="flex h-11 items-center gap-1.5 rounded-ctl border border-line-control pl-3 pr-1.5 text-[13px] text-ink-500">
                   {{ t('Other', 'Otro') }}
-                  <input v-model.number="points" type="number" :min="BLIND_SPOT_MIN_POINTS" :max="BLIND_SPOT_MAX_POINTS" class="h-8 w-16 rounded-ctlSm border border-line-control px-2 tabular-nums" :aria-label="t('Number of points', 'Número de puntos')" data-cy="blind-spot-points" />
+                  <UiInput v-model.number="points" type="number" :min="BLIND_SPOT_MIN_POINTS" :max="BLIND_SPOT_MAX_POINTS" size="sm" class="w-16 tabular-nums" :aria-label="t('Number of points', 'Número de puntos')" data-cy="blind-spot-points" />
                 </label>
               </div>
               <p class="text-[12.5px] text-ink-muted">{{ t('At least 4. Fewer points, a quicker test; more, a finer outline.', 'Mínimo 4. Menos puntos, prueba más rápida; más puntos, contorno más fino.') }}</p>
@@ -473,7 +473,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
           </p>
           <div v-if="!awaitingAfter" class="flex flex-col gap-1.5">
             <label for="bs-note" class="text-[13px] font-normal text-ink-900">{{ t('Note', 'Nota') }}</label>
-            <textarea id="bs-note" v-model="note" rows="3" maxlength="2000" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px]" />
+            <UiTextarea id="bs-note" v-model="note" rows="3" maxlength="2000" />
           </div>
           <div v-if="awaitingAfter" class="flex flex-wrap items-center gap-2 rounded-card border border-brand-tintBorder bg-brand-tint p-3.5">
             <p class="flex-1 text-[13px] text-brand-text">{{ t('Saved. Adjust the patient, then measure again.', 'Guardada. Ajusta al paciente y vuelve a medir.') }}</p>

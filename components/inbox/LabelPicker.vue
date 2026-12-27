@@ -87,11 +87,12 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
 
       <div class="mt-1.5 flex items-center gap-1.5 border-t border-line-divider pt-1.5">
         <input v-model="newColor" type="color" class="h-7 w-8 shrink-0 rounded-ctlSm border border-line-control" :title="t('Label color', 'Color de la etiqueta')" />
-        <input
+        <UiInput
           v-model="newName"
           type="text"
           :placeholder="t('New label…', 'Nueva etiqueta…')"
-          class="h-7 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] text-ink-700 placeholder:text-ink-faint focus:border-brand focus:outline-none"
+          size="sm"
+          class="min-w-0 flex-1"
           @keydown.enter.prevent="submitNewLabel"
         />
         <UiBtn variant="link" size="sm" class="shrink-0" :disabled="!newName.trim()" @click="submitNewLabel">

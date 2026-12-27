@@ -117,12 +117,12 @@ async function confirmEdit() {
       @cancel="adding = false"
     >
       <label :for="searchId" class="sr-only">{{ t('Search the library', 'Buscar en la biblioteca') }}</label>
-      <input
+      <UiInput
         :id="searchId"
         v-model="query"
         type="search"
         :placeholder="t('Search the library', 'Buscar en la biblioteca')"
-        class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand touch:h-11"
+        class="w-full"
         data-cy="visit-exercise-search"
       />
       <ul class="flex max-h-[240px] flex-col overflow-y-auto">
@@ -139,13 +139,13 @@ async function confirmEdit() {
         <li v-if="!matches.length" class="px-2.5 py-2 text-[13px] text-ink-muted2">{{ t('Nothing in the library matches.', 'Nada de la biblioteca coincide.') }}</li>
       </ul>
       <div class="flex gap-3">
-        <label class="flex flex-1 flex-col gap-1 text-[12.5px] text-ink-700">
+        <label class="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-ink-700">
           {{ t('Sets', 'Series') }}
-          <input v-model="sets" inputmode="numeric" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-cy="visit-exercise-sets" />
+          <UiInput v-model="sets" inputmode="numeric" data-cy="visit-exercise-sets" />
         </label>
-        <label class="flex flex-1 flex-col gap-1 text-[12.5px] text-ink-700">
+        <label class="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-ink-700">
           {{ t('Reps', 'Repeticiones') }}
-          <input v-model="reps" class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-cy="visit-exercise-reps" />
+          <UiInput v-model="reps" data-cy="visit-exercise-reps" />
         </label>
       </div>
       <p v-if="error" role="alert" class="text-[12.5px] text-ink-900">{{ error }}</p>

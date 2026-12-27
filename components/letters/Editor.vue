@@ -160,11 +160,13 @@ const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center just
       <button type="button" :class="toolbarBtn" :title="t('Numbered list', 'Lista numerada')" :aria-label="t('Numbered list', 'Lista numerada')" @mousedown.prevent @click="exec('insertOrderedList')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 4.5h1.5V9M4 9h3M4 14.5c.5-.7 2.8-.9 2.8.6 0 1-2.8 2-2.8 3.4h3" /></svg>
       </button>
+      <!-- Native: it empties itself after each pick, and UiSelect would keep showing the pick. -->
       <select
         v-if="fields"
         v-model="fieldChoice"
         data-cy="letter-field-picker"
-        class="ml-auto h-7 touch:h-10 rounded-ctlSm border border-line-control bg-surface px-2 text-[12.5px] text-ink-700 focus:border-brand focus:outline-none"
+        class="ml-auto"
+        :class="UI_CONTROL_SM_CLASS"
         :aria-label="t('Insert a detail', 'Insertar un dato')"
         @change="insertField(fieldChoice)"
       >

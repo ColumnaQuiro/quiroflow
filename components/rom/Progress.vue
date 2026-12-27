@@ -116,13 +116,13 @@ const selectClass = 'h-9 rounded-ctl border border-line-control bg-surface px-2.
         </div>
         <div v-if="inZone.length > 1" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-muted">
           <span>{{ t('Comparing', 'Comparando') }}</span>
-          <select v-model="fromId" :class="selectClass" :aria-label="t('From', 'Desde')" data-cy="rom-progress-from">
+          <UiSelect v-model="fromId" :aria-label="t('From', 'Desde')" data-cy="rom-progress-from">
             <option v-for="v in inZone" :key="v.id" :value="v.id">{{ dayYear(v.startsAt) }}</option>
-          </select>
+          </UiSelect>
           <span>{{ t('with', 'con') }}</span>
-          <select v-model="toId" :class="selectClass" :aria-label="t('To', 'Hasta')" data-cy="rom-progress-to">
+          <UiSelect v-model="toId" :aria-label="t('To', 'Hasta')" data-cy="rom-progress-to">
             <option v-for="v in inZone" :key="v.id" :value="v.id">{{ dayYear(v.startsAt) }}</option>
-          </select>
+          </UiSelect>
         </div>
       </div>
 

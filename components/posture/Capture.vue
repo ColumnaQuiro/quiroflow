@@ -392,13 +392,13 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
         <span class="flex-1" />
         <label v-if="isSquat" class="flex items-center gap-2 text-[13px] font-normal text-ink-700">
           {{ t('Photos', 'Fotos') }}
-          <select v-model="angles" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] touch:h-11" data-cy="squat-angles">
+          <UiSelect v-model="angles" data-cy="squat-angles">
             <option v-for="(l, k) in SQUAT_ANGLE_LABELS" :key="k" :value="k">{{ t(l.en, l.es) }}</option>
-          </select>
+          </UiSelect>
         </label>
         <label class="flex items-center gap-2 text-[13px] font-normal text-ink-700">
           {{ t('Height', 'Altura') }}
-          <input v-model.number="height" type="number" min="50" max="250" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" :class="heightOk ? '' : 'border-warning-border'" data-cy="posture-height" />
+          <UiInput v-model.number="height" type="number" min="50" max="250" class="w-[84px] tabular-nums" :class="heightOk ? '' : '!border-warning-border'" data-cy="posture-height" />
           cm
         </label>
       </div>
@@ -408,12 +408,12 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
         <span class="font-normal">{{ t('Scales (optional)', 'Básculas (opcional)') }}</span>
         <label class="flex items-center gap-1.5">
           {{ t('Left foot', 'Pie izq.') }}
-          <input v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" :class="scaleOk ? '' : 'border-warning-border'" data-cy="posture-scale-left" />
+          <UiInput v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="w-[84px] tabular-nums" :class="scaleOk ? '' : '!border-warning-border'" data-cy="posture-scale-left" />
           kg
         </label>
         <label class="flex items-center gap-1.5">
           {{ t('Right foot', 'Pie der.') }}
-          <input v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" :class="scaleOk ? '' : 'border-warning-border'" data-cy="posture-scale-right" />
+          <UiInput v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="w-[84px] tabular-nums" :class="scaleOk ? '' : '!border-warning-border'" data-cy="posture-scale-right" />
           kg
         </label>
       </div>
@@ -565,7 +565,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
         </ul>
         <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
           {{ t('Notes (optional)', 'Notas (opcional)') }}
-          <textarea v-model="notes" rows="2" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal" data-cy="posture-notes" />
+          <UiTextarea v-model="notes" rows="2" data-cy="posture-notes" />
         </label>
         <div class="flex gap-2">
           <UiBtn variant="primary" :disabled="saving || !canFinish" data-cy="posture-save" @click="save">{{ saving ? t('Saving…', 'Guardando…') : t('Save assessment', 'Guardar valoración') }}</UiBtn>

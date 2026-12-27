@@ -131,7 +131,7 @@ async function createAndLink() {
     </div>
     <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
       {{ t('Link to a patient', 'Vincular a un paciente') }}
-      <input
+      <UiInput
         v-model="query"
         type="search"
         autocomplete="off"
@@ -140,7 +140,6 @@ async function createAndLink() {
         data-lpignore="true"
         data-cy="unknown-search"
         :placeholder="t('Name or surname', 'Nombre o apellidos')"
-        class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none"
       />
     </label>
     <div v-if="results.length" class="flex flex-col border-y border-line-row py-1">
@@ -155,11 +154,11 @@ async function createAndLink() {
     <form v-else class="flex flex-col gap-2.5 border-t border-line-row pt-3" @submit.prevent="createAndLink">
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('First name', 'Nombre') }}
-        <input v-model="firstName" data-cy="unknown-first-name" type="text" required class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none" />
+        <UiInput v-model="firstName" data-cy="unknown-first-name" type="text" required />
       </label>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Surname', 'Apellidos') }}
-        <input v-model="lastName" data-cy="unknown-last-name" type="text" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-ink-500 focus:outline-none" />
+        <UiInput v-model="lastName" data-cy="unknown-last-name" type="text" />
       </label>
       <div class="flex gap-2">
         <UiBtn class="flex-1" @click="creating = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>

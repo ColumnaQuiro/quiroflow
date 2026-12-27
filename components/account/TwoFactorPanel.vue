@@ -112,7 +112,7 @@ const hint = 'text-[13.5px] leading-snug text-ink-500'
           <span :class="stepNumber" aria-hidden="true">3</span>
           <div class="flex min-w-0 flex-col gap-2.5">
             <label for="two-factor-enroll-code" :class="stepTitle">{{ t('Type the code it shows', 'Escribe el código que te muestra') }}</label>
-            <input
+            <UiInput
               id="two-factor-enroll-code"
               v-model="code"
               type="text"
@@ -121,7 +121,7 @@ const hint = 'text-[13.5px] leading-snug text-ink-500'
               maxlength="7"
               placeholder="000 000"
               required
-              class="h-9 w-[160px] rounded-ctl border border-line-control bg-surface px-3 text-[15px] tabular-nums tracking-[.2em] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900 touch:h-11"
+              class="w-[160px] tabular-nums tracking-[.2em]"
             />
             <p v-if="error" role="alert" class="text-[13.5px] text-danger-text" data-cy="account-two-factor-error">{{ error }}</p>
           </div>

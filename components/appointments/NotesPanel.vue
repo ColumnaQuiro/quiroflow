@@ -164,12 +164,12 @@ async function removeNote(id: string) {
     <ul v-else-if="listed.length > 0" class="space-y-2">
       <li v-for="note in listed" :key="note.id" class="group rounded-ctl border border-warning-border bg-warning-bg2 p-3">
         <template v-if="editingId === note.id">
-          <textarea
+          <UiTextarea
             v-model="editDraft"
             rows="6"
-            class="w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] leading-relaxed text-ink-800 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="w-full !leading-relaxed"
             @input="onEditInput"
-          ></textarea>
+          />
           <div class="mt-2 flex flex-wrap items-center gap-1.5">
             <UiBtn size="sm" variant="primary" :disabled="editState === 'saving' || !editDraft.trim()" @click="finishEdit">
               {{ t('Save', 'Guardar') }}
@@ -207,14 +207,14 @@ async function removeNote(id: string) {
       <!-- Quick text: the clinic's phrases for every visit type as buttons,
       and "/" in either box finds any of them. -->
       <AppointmentsNotePhrases v-if="store.accountId" class="mb-2" :root="rootEl" :account-id="store.accountId" :editable="can('visit_notes_edit')" />
-      <textarea
+      <UiTextarea
         v-model="newNote"
         rows="3"
         :placeholder="t('Add a note…', 'Añade una nota…')"
-        class="w-full rounded-ctl border border-line-control bg-surface px-3 py-2 text-[13px] leading-relaxed text-ink-800 placeholder:text-ink-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+        class="w-full !leading-relaxed"
         data-cy="new-visit-note"
         @input="onNewNoteInput"
-      ></textarea>
+      />
       <div class="mt-2 flex items-center justify-between gap-2">
         <AppointmentsNoteSaveStatus :state="draftState" :error-kind="draftErrorKind" />
         <UiBtn size="sm" variant="secondary" class="ml-auto" :disabled="finishing || !newNote.trim()" @click="addNote">

@@ -136,9 +136,9 @@ const newTestTo = computed(() => `/patients/blind-spot/${props.patientId}`)
     <div class="flex flex-wrap items-end gap-3">
       <div v-if="sessions.length" class="flex flex-col gap-1">
         <label for="bs-session" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Test', 'Prueba') }}</label>
-        <select id="bs-session" :value="selected?.id" class="h-9 min-w-[260px] rounded-ctl border border-line-control bg-surface px-3 text-[13px] touch:h-11" data-cy="blind-spot-session" @change="selectedId = ($event.target as HTMLSelectElement).value">
+        <UiSelect id="bs-session" :model-value="selected?.id" class="min-w-[260px]" data-cy="blind-spot-session" @update:model-value="selectedId = String($event)">
           <option v-for="s in sessions" :key="s.id" :value="s.id">{{ sessionLabel(s) }}</option>
-        </select>
+        </UiSelect>
       </div>
       <span class="flex-1" />
       <UiBtn v-if="selected" :disabled="reporting" data-cy="blind-spot-report" @click="openReport">{{ reporting ? t('Preparing…', 'Preparando…') : t('Report PDF', 'Informe PDF') }}</UiBtn>

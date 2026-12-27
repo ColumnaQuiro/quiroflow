@@ -40,7 +40,7 @@ describe('Facturas in the tutor’s name', () => {
               })
             })
             cy.visit(`/patients/${child.id}?tab=billing`)
-            cy.get('[data-cy=factura-addressee]', { timeout: 20000 }).should('have.length', 1).and('contain', 'Lucia Tutoria')
+            cy.get('[data-cy=factura-note]', { timeout: 20000 }).should('have.length', 1).and('contain', 'In the name of Lucia Tutoria')
           })
         }),
       )

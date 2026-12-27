@@ -9,6 +9,7 @@ import { paymentRefundableCents } from './paymentRefund'
 import { owedByInvoice, type OwingBono } from './owing'
 import { bonoSessionOrdinal, pairBonoVisits, type LedgerPackageSession } from './ledgerBonoVisits'
 import { formatMoney } from './money'
+import { paymentAmountCorrectable } from './moneyCorrections'
 import { fullNameOf } from './people'
 
 export interface LedgerSourceInvoice {
@@ -376,19 +377,7 @@ export function buildLedgerRows(input: LedgerRowsInput, format: LedgerFormat): L
     // refuses the same three; this only keeps the button off rows it would
     // refuse.
     paymentMethodChangeable: !p.stripe_payment_intent_id && p.method !== 'credit' && p.method !== 'write_off',
-    // The same refusals correct_payment_amount() makes, so the button is only
-    // on rows it would accept. A bono payment or a top-up keeps books of its
-    // own that a changed amount would leave behind; a refunded payment is
-    // already corrected by its refund's rectificativa.
-    paymentAmountCorrectable:
-      !!p.invoice_id &&
-      !p.package_purchase_id &&
-      !p.stripe_payment_intent_id &&
-      p.method !== 'credit' &&
-      p.method !== 'write_off' &&
-      p.amount_cents > 0 &&
-      !creditPaymentIds.has(p.id) &&
-      !input.invoices.some((i) => i.refunds_payment_id === p.id),
+    paymentAmountCorrectable: paymentAmountCorrectable(p, { creditPaymentIds, invoices: input.invoices }),
     // A processor dated a Stripe or GoCardless charge itself, and a top-up's
     // account_credits row keeps its own date: change_payment_date() refuses
     // those, so the action is not offered on them.

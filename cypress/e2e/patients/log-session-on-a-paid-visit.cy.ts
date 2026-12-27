@@ -52,10 +52,10 @@ describe('Logging a bono session', () => {
               cy.visit(`/patients/${patient.id}?tab=billing`)
 
               // Paid is not missing anything, so the bono card does not nag.
-              cy.get('[data-cy="log-session-open"]').should('exist')
+              cy.get('[data-cy="bono-menu"]').should('exist')
               cy.get('[data-cy="bono-unlogged-visits"]').should('not.exist')
 
-              cy.get('[data-cy="log-session-open"]').click()
+              cy.openLogSession()
               cy.get('[data-cy="log-session-paid-visit"]').should('contain', '60,00').and('contain', 'INV-WALK')
               // Never picked for anyone: moving money is a decision.
               cy.get('[data-cy="confirm-dialog-confirm"]').should('be.disabled')
@@ -118,7 +118,7 @@ describe('Logging a bono session', () => {
             cy.login(account.email, account.password)
             cy.visit(`/patients/${patient.id}?tab=billing`)
 
-            cy.get('[data-cy="log-session-open"]').click()
+            cy.openLogSession()
             cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
             sessionLogged(patient.id, purchase.id, (e) => e.appointments.every((a: any) => a.status === 'completed')).then((effects: any) => {
               expect(effects.sessions[0].appointment_id).to.eq(appt.id)

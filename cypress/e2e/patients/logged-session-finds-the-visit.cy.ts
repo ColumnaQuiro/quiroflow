@@ -55,7 +55,7 @@ describe('Logging a bono session', () => {
             cy.login(account.email, account.password)
             cy.visit(`/patients/${patient.id}?tab=billing`)
 
-            cy.get('[data-cy="log-session-open"]').click()
+            cy.openLogSession()
             cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
             sessionLogged(patient.id, purchase.id).then((effects: any) => {
               expect(effects.sessions.length, 'one session').to.eq(1)
@@ -103,7 +103,7 @@ describe('Logging a bono session', () => {
             cy.login(account.email, account.password)
             cy.visit(`/patients/${patient.id}?tab=billing`)
 
-            cy.get('[data-cy="log-session-open"]').click()
+            cy.openLogSession()
             cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
             sessionLogged(patient.id, purchase.id).then((effects: any) => {
               expect(effects.sessions.length, 'one session').to.eq(1)
@@ -162,8 +162,11 @@ describe('Logging a bono session', () => {
               cy.login(account.email, account.password)
               cy.visit(`/patients/${patient.id}?tab=billing`)
 
-              // The old bono is used up, so the only live button is the new one's.
-              cy.get('[data-cy="log-session-open"]:not([disabled])').should('have.length', 1).click()
+              // The old bono is used up, so only the new one's takes a session.
+              cy.openBonoMenu('Bono viejo')
+              cy.get('[data-cy="log-session-open"]').should('be.disabled')
+              cy.get('body').type('{esc}')
+              cy.openLogSession('Bono nuevo')
               cy.get('[data-cy="log-session-day-already-paid"]').should('be.visible').and('contain', 'Bono viejo')
               cy.get('[data-cy="log-session-new"] input[type="radio"]').should('not.be.checked')
               cy.get('[data-cy="confirm-dialog-confirm"]').should('be.disabled')
@@ -212,7 +215,7 @@ describe('Logging a bono session', () => {
           cy.login(account.email, account.password)
           cy.visit(`/patients/${patient.id}?tab=billing`)
 
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           cy.get('[data-cy="log-session-booked-today"]').should('be.visible').and('contain', 'checking the visit out on the calendar uses the session')
           cy.get('[data-cy="log-session-visit"]').should('not.exist')
           cy.get('[data-cy="log-session-new"] input[type="radio"]').should('not.be.checked')
@@ -248,7 +251,7 @@ describe('Logging a bono session', () => {
           }).as('visitInsert')
           cy.visit(`/patients/${patient.id}?tab=billing`)
 
-          cy.get('[data-cy="log-session-open"]').click()
+          cy.openLogSession()
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
           cy.wait('@visitInsert')
 

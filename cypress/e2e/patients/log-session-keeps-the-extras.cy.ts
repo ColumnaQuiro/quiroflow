@@ -51,7 +51,7 @@ describe('Logging a bono session on a visit with a receipt', () => {
 
                 cy.login(account.email, account.password)
                 cy.visit(`/patients/${patient.id}?tab=billing`)
-                cy.get('[data-cy="log-session-open"]').click()
+                cy.openLogSession()
                 cy.get(`input[name="log-session-visit"][value="${appt.id}"]`).check()
                 cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
 
@@ -89,7 +89,7 @@ describe('Logging a bono session on a visit with a receipt', () => {
 
               cy.login(account.email, account.password)
               cy.visit(`/patients/${patient.id}?tab=billing`)
-              cy.get('[data-cy="log-session-open"]').click()
+              cy.openLogSession()
                 cy.get(`input[name="log-session-visit"][value="${appt.id}"]`).check()
               cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
 

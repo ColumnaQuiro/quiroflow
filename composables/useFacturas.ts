@@ -196,7 +196,18 @@ export function useFacturas() {
     rectifiesNumber?: string | null
     reason?: string
   }): Promise<{ number: string } | null> {
-    const corrects = input.rectifiesNumber ? `Rectificación de ${input.rectifiesNumber}` : 'Rectificación'
+    // The document in force: a factura whose name or NIF was corrected has
+    // been replaced by a rectificativa, and that one is what a refund corrects.
+    let rectifiesFacturaId = input.rectifiesFacturaId ?? null
+    let rectifiesNumber = input.rectifiesNumber ?? null
+    if (rectifiesFacturaId) {
+      const { data: inForce } = await supabase.rpc('factura_in_force', { p_factura_id: rectifiesFacturaId })
+      if (inForce?.[0]) {
+        rectifiesFacturaId = inForce[0].id
+        rectifiesNumber = inForce[0].number
+      }
+    }
+    const corrects = rectifiesNumber ? `Rectificación de ${rectifiesNumber}` : 'Rectificación'
 
     // A rectificativa carries the same tax treatment as the operation it
     // corrects, negated with it: money going back under an exemption does not
@@ -210,8 +221,8 @@ export function useFacturas() {
     // refunded at 21 %, not under the clinic's exemption for its services.
     const [{ data: taxDefaults }, { data: original }] = await Promise.all([
       supabase.from('accounts').select('factura_tax_rate_bp, factura_tax_exemption_code, region').eq('id', input.accountId).maybeSingle(),
-      input.rectifiesFacturaId
-        ? supabase.from('facturas').select('tax_rate_bp, tax_exemption_code').eq('id', input.rectifiesFacturaId).maybeSingle()
+      rectifiesFacturaId
+        ? supabase.from('facturas').select('tax_rate_bp, tax_exemption_code').eq('id', rectifiesFacturaId).maybeSingle()
         : Promise.resolve({ data: null }),
     ])
     if (!issuesFacturas(taxDefaults?.region)) return null
@@ -236,7 +247,7 @@ export function useFacturas() {
         taxAmountCents: -tax.taxAmountCents,
         taxExemptionCode: tax.taxExemptionCode,
       },
-      rectifiesFacturaId: input.rectifiesFacturaId ?? null,
+      rectifiesFacturaId,
     })
   }
 

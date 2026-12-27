@@ -217,10 +217,12 @@ const canSellBonos = computed(() => (can('packages_edit') || can('billing_config
 const canWriteOff = computed(() => can('financials_edit_all'))
 const moneyMode = ref<'pay' | 'sell' | null>(null)
 const moneyNotice = ref('')
-async function onMoneyDone(message: string) {
+// PatientMoneyDetail reads the ledger again, and the figures above with it.
+const moneyVersion = ref(0)
+function onMoneyDone(message: string) {
   moneyMode.value = null
   moneyNotice.value = message
-  await money.refresh()
+  moneyVersion.value++
 }
 // The composable keeps what it loaded for the life of the app, and the app
 // stays open all day: a balance read this morning is not the balance now.
@@ -674,13 +676,6 @@ onMounted(() => {
               <template v-else>
                 <p class="text-[14px] font-semibold text-ink-900" data-cy="patient-bonos">{{ t('None active', 'Ninguno activo') }}</p>
               </template>
-              <!-- Expired with sessions left: greyed, said, and nothing to use. -->
-              <div v-if="!money.loading.value && expiredBonoLines.length" class="mt-1.5 space-y-0.5" data-cy="patient-bonos-expired">
-                <p v-for="b in expiredBonoLines" :key="b.id" class="text-[12.5px] text-ink-faint">
-                  <span class="block truncate">{{ b.name }}</span>
-                  <span class="block">{{ b.text }}</span>
-                </p>
-              </div>
             </section>
             <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3">
               <h2 class="mb-1.5 text-[13px] font-normal text-ink-muted">{{ t('Balance', 'Saldo') }}</h2>
@@ -708,6 +703,7 @@ onMounted(() => {
             <AppButton variant="primary" v-if="canTakePayments" data-cy="patient-take-payment" @click="moneyMode = 'pay'">{{ t('Take payment', 'Cobrar') }}</AppButton>
             <AppButton v-if="canSellBonos" data-cy="patient-sell-bono" @click="moneyMode = 'sell'">{{ t('Sell a bono', 'Vender bono') }}</AppButton>
           </div>
+          <PatientMoneyDetail v-if="showMoney && !contextLoading" :patient-id="patientId" :version="moneyVersion" />
         </template>
 
         <!-- ===== Archivos: forms, then files ===== -->

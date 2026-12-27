@@ -37,7 +37,7 @@ describe('A bono migrated from PracticeHub', () => {
         cy.contains('Bono 12 sesiones').scrollIntoView().should('be.visible')
         cy.contains('264,00 € owed').scrollIntoView().should('be.visible')
         cy.contains('264,00 € paid of 528,00 €').scrollIntoView().should('be.visible')
-        cy.contains('paid in full').should('not.exist')
+        cy.get('[data-cy=bono-paid]').should('not.exist')
       })
     })
   })
@@ -62,12 +62,11 @@ describe('A bono migrated from PracticeHub', () => {
         // There is no invoice to take the money against, so this button used
         // to do nothing at all. It now raises one for the outstanding amount
         // and opens the payment panel prefilled with it.
-        // The bono's own button, not the account-level "Take payment" at the
-        // top of the tab -- only this one carries the ellipsis.
-        cy.contains('button', 'Take payment\u2026').click()
+        // The bono's own button, not the account-level one.
+        cy.get('[data-cy=bono-collect]').click()
         cy.contains('button', 'Record payment').click()
 
-        cy.contains('528,00 € paid in full').should('be.visible')
+        cy.get('[data-cy=bono-paid]').scrollIntoView().should('contain', 'Paid on')
         cy.contains('264,00 € owed').should('not.exist')
       })
     })

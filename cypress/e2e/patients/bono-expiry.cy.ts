@@ -66,15 +66,20 @@ describe('Bonos that expire', () => {
         cy.contains('[data-cy="bono-card"]', 'Bono viejo').within(() => {
           cy.get('[data-cy="bono-expired"]').should('contain', 'Expired')
           cy.get('[data-cy="bono-expired-line"]').should('contain', '4 unused')
-          cy.contains('button', 'Log session').should('be.disabled')
         })
+        cy.openBonoMenu('Bono viejo')
+        cy.get('[data-cy="log-session-open"]').should('be.disabled')
+        cy.get('body').type('{esc}')
         // The other one is live, with its date in amber.
         cy.contains('[data-cy="bono-card"]', 'Bono pronto').within(() => {
           cy.get('[data-cy="bono-expiry-note"]').should('contain', 'expires in 10 days')
-          cy.contains('button', 'Log session').should('not.be.disabled')
         })
+        cy.openBonoMenu('Bono pronto')
+        cy.get('[data-cy="log-session-open"]').should('not.be.disabled')
+        cy.get('body').type('{esc}')
 
-        cy.contains('[data-cy="bono-card"]', 'Bono viejo').find('[data-cy="bono-expiry-open"]').should('contain', 'Extend expiry').click()
+        cy.openBonoMenu('Bono viejo')
+        cy.get('[data-cy="bono-expiry-open"]').should('contain', 'Extend expiry').click()
         cy.get('[data-cy="bono-expiry-dialog"]').within(() => {
           cy.get('[data-cy="bono-expiry-choice-3"]').click()
           cy.get('[data-cy="bono-expiry-result"]').should('contain', 'It is open again with 4 sessions until')
@@ -85,8 +90,9 @@ describe('Bonos that expire', () => {
           cy.get('[data-cy="bono-expired"]').should('not.exist')
           cy.contains('4 of 10 sessions left').should('be.visible')
           cy.get('[data-cy="bono-expiry-note"]').should('contain', 'expires on')
-          cy.contains('button', 'Log session').should('not.be.disabled')
         })
+        cy.openBonoMenu('Bono viejo')
+        cy.get('[data-cy="log-session-open"]').should('not.be.disabled')
         cy.task('db:selectRows', { table: 'package_purchases', columns: 'is_closed, expires_at', match: { patient_id: patient.id, package_name: 'Bono viejo' } }).then((rows: any) => {
           expect(rows[0].is_closed).to.equal(false)
           expect(rows[0].expires_at > daysFromToday(80)).to.equal(true)

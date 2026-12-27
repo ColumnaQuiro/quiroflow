@@ -38,16 +38,15 @@ describe('Buying a bono', () => {
         })
 
         // Collecting the rest goes straight onto the bono, no invoice in sight.
-        // The bono's own button, not the account-level one at the top of the
-        // tab -- only this one carries the ellipsis.
-        cy.contains('button', 'Take payment\u2026').click()
+        // The bono's own button, not the account-level one.
+        cy.get('[data-cy=bono-collect]').click()
         cy.contains('button', 'Record payment').click()
         cy.contains('Recording…').should('not.exist')
 
         // Scrolled to first: recording the payment can leave the Money tab
         // scrolled down to the ledger, and text above a scroll box's view
         // reads as not visible even though it is on the page.
-        cy.contains('528,00 € paid in full').scrollIntoView().should('be.visible')
+        cy.get('[data-cy=bono-paid]').scrollIntoView().should('contain', 'Paid on')
         cy.contains('INV-').should('not.exist')
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'a factura for each payment').to.have.length(2)

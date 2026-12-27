@@ -36,9 +36,10 @@ import { isBirthdayOn } from '../../../utils/birthday'
 import { appointmentStage, isProcessedVisit, isUnconfirmedStage, isUnprocessedVisit, needsNextBookingFlag, pendingFormsFlag, type StageFilter } from '../../../utils/appointmentStage'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, defaultCalendarView, loadCalendarView, saveCalendarView } from '../../../utils/calendarView'
 import { formatMoney } from '../../../utils/money'
-import { blockKindName } from '../../../utils/blockKinds'
+import { printShortName } from '../../../utils/calendarPrint'
 import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
 import { gridLinearTops, gridMinuteAt, gridRowHeights, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
+import type { EditedBlock } from '~/utils/blockRows'
 import type { BlockView, PractitionerBadgeView } from '../../../components/calendar/AppointmentBlock.vue'
 
 const user = useSupabaseUser()
@@ -71,9 +72,7 @@ interface Appointment {
   /** Set only on a class's tile: the session, and how full it is. */
   _class?: { sessionId: string; taken: number; capacity: number }
 }
-interface ClassSession { id: string; starts_at: string; ends_at: string; practitioner_id: string; room_id: string | null; appointment_type_id: string; capacity: number; appointment_types: { name: string; color: string | null } | null }
-// kind: what the web's "Bloquear horario" says the block is for (utils/blockKinds.ts).
-interface Block { id: string; starts_at: string; ends_at: string; practitioner_id: string | null; room_id: string | null; note: string | null; kind: string | null }
+interface ClassSession { id: string; clinic_id: string | null; starts_at: string; ends_at: string; practitioner_id: string; room_id: string | null; appointment_type_id: string; capacity: number; appointment_types: { name: string; color: string | null } | null }
 interface Practitioner { id: string; full_name: string; color: string | null; business_hours: BusinessHours | null }
 
 const supabase = useSupabaseClient()
@@ -81,7 +80,7 @@ const route = useRoute()
 const router = useRouter()
 const t = useT()
 const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
-const { context, loading: contextLoading, restricted, ownDiaryOnly, can } = usePractitionerContext()
+const { context, loading: contextLoading, restricted, ownDiaryOnly, can, clinics } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 const readOnly = computed(() => restricted('calendar_read_only'))
 
@@ -93,8 +92,6 @@ const calendarView = reactive(defaultCalendarView())
 onMounted(() => Object.assign(calendarView, loadCalendarView()))
 watch(calendarView, (v) => saveCalendarView({ ...v, avisos: { ...v.avisos } }), { deep: true })
 const settingsOpen = ref(false)
-// The «···» menu in the day bar.
-const moreOpen = ref(false)
 // The working week: the week view's columns are the days anyone works or
 // anything is booked (Mon-Fri for most clinics); off, all seven. This phone's.
 const WORKWEEK_KEY = 'quiroflow_agenda_workweek'
@@ -147,6 +144,8 @@ watch(tz, () => { if (!day.value) day.value = today() }, { immediate: true })
 watch(() => route.query.day, (d) => {
   if (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d)) day.value = d
 })
+// Placing a visit, or several, on the agenda (usePlacingVisit).
+const { placing, info: placeInfo, picks, chosen, tap: tapMoment, removePick, leave: leavePlacing } = usePlacingVisit(day, tz)
 // Read against the ticking clock below, so an agenda left open past midnight
 // stops calling yesterday "today" (no Today button, the now-line on it).
 const todayDate = computed(() => clinicDateOf(now.value, tz.value))
@@ -158,13 +157,16 @@ const isToday = computed(() => day.value === todayDate.value)
 // scan for gaps the week list cannot show. An iPad has room for the week's
 // columns and the practitioners', so it offers day and week only.
 const VIEW_KEY = 'quiroflow_agenda_view'
-const view = ref<'day' | 'three' | 'week'>('day')
+const view = ref<'day' | 'three' | 'week' | 'month'>('day')
 onMounted(() => {
   try {
     const saved = localStorage.getItem(VIEW_KEY)
-    if (saved === 'week' || saved === 'three') view.value = saved
+    if (saved === 'month' && placing.value) return
+    if (saved === 'week' || saved === 'three' || saved === 'month') view.value = saved
   } catch {}
 })
+// Placing needs hours to tap: a month left open gives way to the day.
+watch(placing, (p) => { if (p && view.value === 'month') view.value = 'day' })
 watch(view, (v) => {
   selectedId.value = null
   try {
@@ -188,6 +190,9 @@ watch(rowsMode, (v) => {
   } catch {}
 })
 const isWeek = computed(() => view.value === 'week')
+// A month of days, each with how full it is (AgendaMonth); a tap opens the day.
+const isMonth = computed(() => view.value === 'month')
+const monthShown = computed(() => new Date(Number(day.value.slice(0, 4)), Number(day.value.slice(5, 7)) - 1, 1))
 const isThree = computed(() => view.value === 'three' && !wide.value)
 // Columns by date rather than by practitioner.
 const multiDay = computed(() => isWeek.value || isThree.value)
@@ -206,11 +211,12 @@ const weekStart = computed(() => {
 const weekDates = computed(() => Array.from({ length: 7 }, (_, i) => addDaysToDate(weekStart.value, i)))
 // Every date on screen.
 const spanDates = computed(() => (isWeek.value ? weekDates.value : isThree.value ? [0, 1, 2].map((i) => addDaysToDate(day.value, i)) : [day.value]))
-const shownToday = computed(() => (multiDay.value ? spanDates.value.includes(todayDate.value) : isToday.value))
+const shownToday = computed(() => (isMonth.value ? day.value.slice(0, 7) === todayDate.value.slice(0, 7) : multiDay.value ? spanDates.value.includes(todayDate.value) : isToday.value))
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString(locale.value, { ...o, timeZone: 'UTC' })
 const title = computed(() => {
+  if (isMonth.value) return capital(fmt(day.value, { month: 'long', year: 'numeric' }))
   if (!multiDay.value) return capital(shortDayLabel(new Date(`${day.value}T12:00:00Z`), locale.value, 'UTC'))
   const dates = spanDates.value
   const first = dates[0]
@@ -241,7 +247,7 @@ function openDay(date: string) {
 
 // -- Width: columns from iPad portrait, the side panel from landscape --------
 const wide = ref(false)
-const viewOptions = computed(() => (wide.value ? (['day', 'week'] as const) : (['day', 'three', 'week'] as const)))
+const viewOptions = computed(() => (wide.value ? (['day', 'week', 'month'] as const) : (['day', 'three', 'week', 'month'] as const)))
 // Three days remembered from the phone reads as the day on an iPad.
 const activeView = computed(() => (view.value === 'three' && wide.value ? 'day' : view.value))
 const panelWide = ref(false)
@@ -273,9 +279,13 @@ onMounted(() => {
 
 // -- Data ---------------------------------------------------------------------
 const appointments = ref<Appointment[]>([])
-const blocks = ref<Block[]>([])
+// Blocked time, and the bands painted behind the visits (calendar_bands).
+const blocks = ref<EditedBlock[]>([])
 const practitioners = ref<Practitioner[]>([])
 const clinicHours = ref<BusinessHours | null>(null)
+// Each clinic on screen: its hours, and its team with the hours they work there.
+const teams = ref<Record<string, { hours: BusinessHours | null; team: Practitioner[] }>>({})
+const { memberships, myClinics, offersAllClinics, allClinics, clinicIds, toggleAllClinics } = useAllClinics(view, placing)
 // «Sala abierta»: visits here can be nobody's until somebody sees them, so
 // the ones with no practitioner are on duty, not missing one.
 const openRoom = ref(false)
@@ -366,29 +376,31 @@ async function load(quiet = false) {
   const from = startOfLocalDate(dates[0], tz.value).toISOString()
   const to = startOfLocalDate(nextDate(dates[dates.length - 1]), tz.value).toISOString()
   const clinicId = context.value.clinicId
-  const needStatic = !quiet || staticFor !== clinicId
+  const ids = clinicIds.value
+  const needStatic = !quiet || staticFor !== ids.join()
   const none = Promise.resolve({ data: null, error: null })
-  const [ap, bl, reads, cl, cs] = await Promise.all([
+  const [ap, bl, bands, reads, cl, cs] = await Promise.all([
     supabase
       .from('appointments')
       .select('id, patient_id, clinic_id, starts_at, ends_at, status, checked_in_at, confirmation_status, source, flow_with_practitioner_at, practitioner_by_flow, flow_checkout_at, practitioner_id, room_id, appointment_type_id, class_session_id, note, patients(first_name, last_name, sticky_note, pending_forms, red_flags, date_of_birth), appointment_types(name, color, default_price_cents)')
-      .eq('clinic_id', clinicId)
+      .in('clinic_id', ids)
       .neq('status', 'cancelled')
       // Deleted on the web calendar: status stays 'booked', only deleted_at is set.
       .is('deleted_at', null)
       .lt('starts_at', to)
       .gt('ends_at', from)
       .order('starts_at'),
-    supabase.from('availability_blocks').select('id, starts_at, ends_at, practitioner_id, room_id, note, kind').eq('clinic_id', clinicId).lt('starts_at', to).gt('ends_at', from),
+    supabase.from('availability_blocks').select('id, clinic_id, starts_at, ends_at, practitioner_id, room_id, note, kind, color, series_id').in('clinic_id', ids).lt('starts_at', to).gt('ends_at', from),
+    readCalendarBands(supabase, ids, from, to),
     // The team, every location's links (the week somebody works at their
     // OTHER location takes that time out of this one), their one-off days
     // (an extra Friday is a working day), each practitioner's own price for a
     // type ("Cobrar 45 €" on the unprocessed list) and the clinic's rooms: one
     // request, as the web calendar reads them (utils/calendarReference).
     needStatic ? readCalendarReference(supabase, clinicId).then((data) => ({ data, error: null }), (error) => ({ data: null, error })) : none,
-    needStatic ? supabase.from('clinics').select('business_hours').eq('id', clinicId).maybeSingle() : none,
+    needStatic ? supabase.from('clinics').select('id, business_hours').in('id', ids) : none,
     // Group classes on in the range, drawn as one tile each (shownAppointments).
-    supabase.from('class_sessions').select('id, starts_at, ends_at, practitioner_id, room_id, appointment_type_id, capacity, appointment_types(name, color)').eq('clinic_id', clinicId).is('cancelled_at', null).lt('starts_at', to).gt('ends_at', from),
+    supabase.from('class_sessions').select('id, clinic_id, starts_at, ends_at, practitioner_id, room_id, appointment_type_id, capacity, appointment_types(name, color)').in('clinic_id', ids).is('cancelled_at', null).lt('starts_at', to).gt('ends_at', from),
   ])
   if (run !== loadRun) return
   const failed = [ap, bl, reads, cl, cs].find((r) => r.error)
@@ -400,31 +412,39 @@ async function load(quiet = false) {
   }
   appointments.value = (ap.data as unknown as Appointment[] | null) ?? []
   void loadDetails(run, clinicId, from, to)
-  void loadWeekCounts(run, clinicId)
+  void loadWeekCounts(run, ids)
   classSessions.value = (cs.data as unknown as ClassSession[] | null) ?? []
-  blocks.value = (bl.data as Block[] | null) ?? []
+  // Bands first, drawn behind the blocks. One that cannot be read is a background missing, not a broken day.
+  blocks.value = [...((bands.data as EditedBlock[] | null) ?? []).map((b) => ({ ...b, band: true })), ...((bl.data as EditedBlock[] | null) ?? [])]
   if (needStatic) {
     const reference = reads.data as CalendarReference
     const allLinks = reference.team_member_clinics
-    const linked = new Set(allLinks.filter((l) => l.clinic_id === clinicId).map((l) => l.team_member_id))
+    memberships.value = allLinks
     const everyone = reference.team_members as Practitioner[]
-    const hours = ((cl.data as { business_hours: BusinessHours | null } | null)?.business_hours ?? null)
-    // Each with the hours they work at the clinic on screen (practitionerHoursAt),
+    // Each with the hours they work at each clinic on screen (practitionerHoursAt),
     // as the web calendar: the day's reach reads business_hours off this list.
     const days = reference.day_hours
-    practitioners.value = (linked.size ? everyone.filter((p) => linked.has(p.id)) : everyone).map((p) => ({
-      ...p,
-      business_hours: withDayHours(
-        practitionerHoursAt(clinicId, hours, p.business_hours, allLinks.filter((l) => l.team_member_id === p.id)),
-        days.filter((d) => d.team_member_id === p.id),
-      ),
+    const hoursOf = new Map(((cl.data as { id: string; business_hours: BusinessHours | null }[] | null) ?? []).map((c) => [c.id, c.business_hours]))
+    teams.value = Object.fromEntries(ids.map((id) => {
+      const linked = new Set(allLinks.filter((l) => l.clinic_id === id).map((l) => l.team_member_id))
+      const hours = hoursOf.get(id) ?? null
+      const team = (linked.size ? everyone.filter((p) => linked.has(p.id)) : everyone).map((p) => ({
+        ...p,
+        business_hours: withDayHours(
+          practitionerHoursAt(id, hours, p.business_hours, allLinks.filter((l) => l.team_member_id === p.id)),
+          days.filter((d) => d.team_member_id === p.id),
+        ),
+      }))
+      return [id, { hours, team }]
     }))
-    clinicHours.value = hours
+    const team = teams.value[clinicId]?.team ?? []
+    practitioners.value = [...team, ...Object.values(teams.value).flatMap((x) => x.team).filter((p, i, all) => !team.some((o) => o.id === p.id) && all.findIndex((o) => o.id === p.id) === i)]
+    clinicHours.value = hoursOf.get(clinicId) ?? null
     openRoom.value = (reference.open_room_clinic_ids ?? []).includes(clinicId)
     priceOverrides.value = reference.overrides
     // "Camilla 2" before "Camilla 10".
     rooms.value = [...reference.rooms].sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true, sensitivity: 'base' }))
-    staticFor = clinicId
+    staticFor = ids.join()
   }
   loading.value = false
 }
@@ -455,10 +475,10 @@ async function loadCharged(run: number) {
 // diary on screen. One light read of start times; the day's own visits are the
 // full read above.
 const weekCountRows = ref<{ starts_at: string; practitioner_id: string | null }[]>([])
-async function loadWeekCounts(run: number, clinicId: string) {
+async function loadWeekCounts(run: number, ids: string[]) {
   const from = startOfLocalDate(weekDates.value[0], tz.value).toISOString()
   const to = startOfLocalDate(nextDate(weekDates.value[6]), tz.value).toISOString()
-  const { data, error } = await supabase.from('appointments').select('starts_at, practitioner_id').eq('clinic_id', clinicId).neq('status', 'cancelled').is('deleted_at', null).is('class_session_id', null).gte('starts_at', from).lt('starts_at', to)
+  const { data, error } = await supabase.from('appointments').select('starts_at, practitioner_id').in('clinic_id', ids).neq('status', 'cancelled').is('deleted_at', null).is('class_session_id', null).gte('starts_at', from).lt('starts_at', to)
   if (run !== loadRun || error) return
   weekCountRows.value = (data as { starts_at: string; practitioner_id: string | null }[] | null) ?? []
 }
@@ -524,6 +544,10 @@ function rowAction(a: Appointment): { label: string; quick: boolean; sub: string
   return { label: t('Process', 'Procesar'), quick: false, sub: type }
 }
 const quickFor = ref<Appointment | null>(null)
+function openUnprocessed(id: string) {
+  if (can('billing_access')) checkoutFor.value = unprocessedList.value.find((a) => a.id === id) ?? null
+  else navigateTo(`/calendar/${id}`)
+}
 function quickCharge(a: Appointment) {
   if (quickFor.value) return
   if (!rowAction(a).quick) {
@@ -615,7 +639,7 @@ function dismissGutterTip() {
 }
 
 // A day inside the week already shown needs no new read.
-watch([() => context.value?.clinicId, () => (isWeek.value ? `w${weekStart.value}` : isThree.value ? `3${day.value}` : day.value)], () => load(), { immediate: true })
+watch([() => clinicIds.value.join(), () => (isMonth.value ? 'month' : isWeek.value ? `w${weekStart.value}` : isThree.value ? `3${day.value}` : day.value)], () => load(), { immediate: true })
 
 // Kept current while it is open: a booking at the desk or online shows up
 // without leaving the tab.
@@ -635,7 +659,7 @@ onBeforeUnmount(() => {
 })
 
 function shiftDay(n: number) {
-  day.value = addDaysToDate(day.value, n * (isWeek.value ? 7 : isThree.value ? 3 : 1))
+  day.value = isMonth.value ? addMonthsToDate(`${day.value.slice(0, 7)}-01`, n) : addDaysToDate(day.value, n * (isWeek.value ? 7 : isThree.value ? 3 : 1))
   selectedId.value = null
 }
 // Swiping sideways does what the arrows do (8 Dec 2026): over the agenda, the
@@ -681,7 +705,7 @@ const dateOfIso = (iso: string) => clinicDateOf(new Date(iso), tz.value)
 const windowsOn = (date: string) => {
   const key = weekdayKeyOf(date) as keyof BusinessHours
   // A one-off day (filed under the date by withDayHours) instead of the week's.
-  return [...(clinicHours.value?.[key] ?? []), ...practitioners.value.flatMap((p) => dayHoursOn(p.business_hours, date) ?? p.business_hours?.[key] ?? [])] as [string, string][]
+  return Object.values(teams.value).flatMap(({ hours, team }) => [...(hours?.[key] ?? []), ...team.flatMap((p) => dayHoursOn(p.business_hours, date) ?? p.business_hours?.[key] ?? [])]) as [string, string][]
 }
 // From the earliest anyone opens to the latest anyone closes that day -- or
 // any day of the week shown (8 to 20 when no hours are set), stretched to
@@ -733,6 +757,8 @@ interface Column {
   date: string
   /** A room's column: the room, or null for the visits in none. Undefined: not split by room. */
   roomId?: string | null
+  /** A clinic's column («Todas las clínicas»). */
+  clinicId?: string
 }
 /** One practitioner's tab is open (not everyone, not "no practitioner"). */
 const scopePractitioner = computed(() => (who.value === ALL_PRACTITIONERS || who.value === UNASSIGNED_PRACTITIONER ? null : who.value))
@@ -786,7 +812,7 @@ const ROOM_MIN_PX = 72
 // The time column (pl-12) and, at landscape width, the side panel.
 const roomsWidth = computed(() => viewportWidth.value - 48 - (panelWide.value ? 300 : 0))
 const roomColumns = computed<Column[] | null>(() => {
-  if (!roomColumnsOn.value || multiDay.value || rooms.value.length === 0) return null
+  if (!roomColumnsOn.value || allClinics.value || multiDay.value || rooms.value.length === 0) return null
   if (wide.value && who.value === ALL_PRACTITIONERS && practitioners.value.length > 0) return null
   const onDay = shownAppointments.value.filter((a) => inWho(a) && dateOfIso(a.starts_at) === day.value)
   const roomed = onDay.filter(inRoom).length
@@ -805,6 +831,7 @@ const ON_DUTY_COLUMN = 'duty'
 const columns = computed<Column[]>(() => {
   if (isWeek.value) return weekColumnsDates.value.map((date) => ({ key: date, practitionerId: scopePractitioner.value, name: dayHead(date), date }))
   if (isThree.value) return spanDates.value.map((date) => ({ key: date, practitionerId: scopePractitioner.value, name: dayHead(date), date }))
+  if (allClinics.value) return myClinics.value.map((c) => ({ key: `clinic:${c.id}`, practitionerId: scopePractitioner.value, name: c.name, date: day.value, clinicId: c.id }))
   if (roomColumns.value) return roomColumns.value
   const one = scopePractitioner.value
   if (one) return [{ key: one, practitionerId: one, name: practitionerName(one) ?? context.value?.fullName ?? '', date: day.value }]
@@ -825,13 +852,13 @@ const showColumnHeads = computed(() => columns.value.length > 1 || multiDay.valu
 const CLOSED_STEP = 15
 function workingWindowsFor(c: Column): [string, string][] | null {
   const d = new Date(`${c.date}T12:00:00`)
-  const clinic = clinicHours.value
+  const { hours: clinic = null, team = [] } = teams.value[c.clinicId ?? context.value?.clinicId ?? ''] ?? {}
   if (c.practitionerId) {
-    const hours = practitioners.value.find((p) => p.id === c.practitionerId)?.business_hours ?? null
+    const hours = team.find((p) => p.id === c.practitionerId)?.business_hours ?? null
     if (!dayHoursOn(hours, c.date) && !hasBusinessHoursConfigured(clinic) && !hasBusinessHoursConfigured(hours)) return null
     return practitionerWindowsForDay(windowsForDay(d, clinic), hours, dayKeyFor(d), c.date)
   }
-  return unionWorkingWindows(d, clinic, practitioners.value.map((p) => p.business_hours))
+  return unionWorkingWindows(d, clinic, team.map((p) => p.business_hours))
 }
 const closedRects = computed<Record<string, { top: number; height: number }[]>>(() => {
   const out: Record<string, { top: number; height: number }[]> = {}
@@ -867,7 +894,7 @@ const shownAppointments = computed<Appointment[]>(() => {
     ...classSessions.value.map((c) => ({
       id: `class:${c.id}`,
       patient_id: '',
-      clinic_id: null,
+      clinic_id: c.clinic_id,
       starts_at: c.starts_at,
       ends_at: c.ends_at,
       status: 'booked',
@@ -942,6 +969,7 @@ const listsByColumn = computed(() => {
     const list = shownAppointments.value.filter(
       (a) =>
         inWho(a) &&
+        (!c.clinicId || a.clinic_id === c.clinicId) &&
         (c.key === ON_DUTY_COLUMN ? !a.practitioner_id : !c.practitionerId || a.practitioner_id === c.practitionerId) &&
         (!multiDay.value || dateOfIso(a.starts_at) === c.date) &&
         // A room's column holds that room's visits; "Sin sala" the rest (a
@@ -959,21 +987,27 @@ const placedByColumn = computed(() => {
 })
 // A practitioner's own blocks in their column; a whole-clinic closure in every
 // column. A room's block closes the room, not a diary, so it is drawn only in
-// that room's own column.
+// that room's own column. In the whole clinic's one column a colleague's block
+// is drawn with their name and closes nothing: the others can still be booked.
 function blocksFor(c: Column) {
-  return blocks.value
-    .filter(
-      (b) =>
-        (b.practitioner_id === null && b.room_id === null) ||
-        (c.practitionerId !== null && b.practitioner_id === c.practitionerId) ||
-        (!!c.roomId && b.practitioner_id === null && b.room_id === c.roomId),
-    )
-    .map((b) => ({ b, s: minuteOfDay(b.starts_at, c.date), e: minuteOfDay(b.ends_at, c.date) }))
-    // A block on another day of the week sits wholly before or after this one.
-    .filter(({ s, e }) => e > s)
-    .map(({ b, s, e }) => {
-      return { b, top: yOf(Math.max(s, range.value.start)), height: Math.max(18, yOf(Math.min(e, range.value.end)) - yOf(Math.max(s, range.value.start))) }
-    })
+  return blocks.value.flatMap((b) => {
+    if (c.clinicId && b.clinic_id !== c.clinicId) return []
+    const closes = (!b.practitioner_id && !b.room_id) || (!!c.practitionerId && b.practitioner_id === c.practitionerId) || (!!c.roomId && !b.practitioner_id && b.room_id === c.roomId)
+    const colleague = !!b.practitioner_id && !c.practitionerId && c.roomId === undefined && who.value === ALL_PRACTITIONERS && c.key !== ON_DUTY_COLUMN
+    if (!closes && !colleague) return []
+    const s = minuteOfDay(b.starts_at, c.date)
+    const e = minuteOfDay(b.ends_at, c.date)
+    // A block on another day of the week sits wholly before or after this one,
+    // and one outside the hours drawn has nowhere to be.
+    if (e <= s || e <= range.value.start || s >= range.value.end) return []
+    const top = yOf(Math.max(s, range.value.start))
+    return [{ b, blocking: closes && !b.band, who: colleague ? practitionerName(b.practitioner_id) : null, top, height: Math.max(18, yOf(Math.min(e, range.value.end)) - top) }]
+  })
+}
+const canEditBlock = (b: EditedBlock) => !readOnly.value && (!ownDiaryOnly.value || b.practitioner_id === context.value?.teamMemberId)
+function openBlock(b: EditedBlock) {
+  // Letting go of a hold on a band books there; placing a visit, a tap picks the time.
+  if (!placing.value && !newVisit.value) blockAt.value = { time: null, practitionerId: b.practitioner_id, block: b }
 }
 
 const now = ref(new Date())
@@ -1096,11 +1130,11 @@ function localDateKey(d: Date) {
 const canChange = (a: Appointment) => !readOnly.value && a.status === 'booked' && !a._class
 
 // -- Sheets --------------------------------------------------------------------
-const newVisit = ref<{ preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null } | null>(null)
+const newVisit = ref<{ preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null; clinicId?: string } | null>(null)
 // `roomId`: where it was dropped, on the room columns; absent, it keeps its room.
 const moveFor = ref<{ a: Appointment; preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null } | null>(null)
 const cancelFor = ref<Appointment | null>(null)
-const blockAt = ref<{ time: string | null; practitionerId: string | null } | null>(null)
+const blockAt = ref<{ time: string | null; practitionerId: string | null; block?: EditedBlock } | null>(null)
 const notice = ref('')
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
 function say(message: string) {
@@ -1108,62 +1142,24 @@ function say(message: string) {
   clearTimeout(noticeTimer)
   noticeTimer = setTimeout(() => (notice.value = ''), 3500)
 }
-// -- Placing a visit (8 Dec 2026, canvas C4) -------------------------------------
+// -- Placing visits (8 Dec 2026, canvas C4) --------------------------------------
 // Opened by usePlaceInCalendar: the next visit from the checkout sheet, a
-// move, the record's «Reservar». The agenda is the picker -- a tap on a moment
-// picks it, with who else is booked around it in view -- and a short sheet
-// confirms it (BookVisitSheet `placed`), then the app goes back where it was.
-interface PlaceInfo { name: string; typeName: string | null; duration: number; move: { id: string; startsAt: string; endsAt: string; roomId: string | null; practitionerId: string | null; typeId: string | null } | null }
-const placing = computed(() => {
-  const q = route.query
-  if (q.place !== '1' || typeof q.patient !== 'string') return null
-  const str = (v: unknown) => (typeof v === 'string' && v ? v : null)
-  return { patientId: q.patient, typeId: str(q.type), practitionerId: str(q.practitioner), move: str(q.move), plan: q.plan === '1' }
-})
-const placeInfo = ref<PlaceInfo | null>(null)
-const placedAt = ref<{ date: string; minute: number; practitionerId: string | null; roomId?: string | null } | null>(null)
-watch(placing, async (p) => {
-  placedAt.value = null
-  placeInfo.value = null
-  if (!p) return
-  if (typeof route.query.day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(route.query.day)) day.value = route.query.day
-  const [patient, type, moving] = await Promise.all([
-    supabase.from('patients').select('first_name, last_name').eq('id', p.patientId).maybeSingle(),
-    p.typeId ? supabase.from('appointment_types').select('name, duration_minutes').eq('id', p.typeId).maybeSingle() : Promise.resolve({ data: null }),
-    p.move ? supabase.from('appointments').select('id, starts_at, ends_at, room_id, practitioner_id, appointment_type_id').eq('id', p.move).maybeSingle() : Promise.resolve({ data: null }),
-  ])
-  const pt = patient.data as { first_name: string; last_name: string | null } | null
-  const ty = type.data as { name: string; duration_minutes: number | null } | null
-  const mv = moving.data as { id: string; starts_at: string; ends_at: string; room_id: string | null; practitioner_id: string | null; appointment_type_id: string | null } | null
-  const duration = mv ? Math.round((Date.parse(mv.ends_at) - Date.parse(mv.starts_at)) / 60000) : (ty?.duration_minutes ?? 30)
-  placeInfo.value = {
-    name: pt ? shortPatientName(pt.first_name, pt.last_name) : '',
-    typeName: ty?.name ?? null,
-    duration: Math.max(5, duration),
-    move: mv ? { id: mv.id, startsAt: mv.starts_at, endsAt: mv.ends_at, roomId: mv.room_id, practitionerId: mv.practitioner_id, typeId: mv.appointment_type_id } : null,
-  }
-}, { immediate: true })
-const placedStart = computed(() => (placedAt.value ? new Date(wallClockToUtc(placedAt.value.date, hhmm(placedAt.value.minute), tz.value)).toISOString() : null))
-const placedGhost = computed(() => {
-  const at = placedAt.value
-  if (!at || !placeInfo.value) return null
-  const col = columns.value.find((c) => c.date === at.date && (c.roomId === undefined || c.roomId === (at.roomId ?? null)) && (columnPractitioner(c) === at.practitionerId || columns.value.length === 1))
-  if (!col) return null
-  return { columnKey: col.key, top: yOf(at.minute), height: Math.max(yOf(at.minute + placeInfo.value.duration) - yOf(at.minute), 22), label: `${placeInfo.value.name} · ${clockLabel(hhmm(at.minute))}` }
-})
+// move, the record's «Reservar», «Elegir varias en el calendario». The agenda
+// is the picker -- a tap on a moment picks it, with who else is booked around
+// it in view, and the next tap adds another, on any day -- and the bar under
+// it (BookVisitSheet `bar`) books them all, then the app goes back where it was.
+const placedGhosts = computed(() =>
+  picks.value.flatMap((at) => {
+    const col = placeInfo.value && columns.value.find((c) => c.date === at.date && (c.roomId === undefined || c.roomId === (at.roomId ?? null)) && (columnPractitioner(c) === at.practitionerId || columns.value.length === 1 || multiDay.value))
+    if (!col) return []
+    return [{ key: `${at.date} ${at.minute}`, columnKey: col.key, top: yOf(at.minute), height: Math.max(yOf(at.minute + placeInfo.value!.duration) - yOf(at.minute), 22), label: `${placeInfo.value!.name} · ${clockLabel(hhmm(at.minute))}` }]
+  }),
+)
 function onPlaceTap(e: MouseEvent, c: Column) {
   if (!placing.value || readOnly.value) return
   if ((e.target as HTMLElement).closest('[data-block]')) return
   const m = minuteAtY(e.currentTarget as HTMLElement, e.clientY)
-  placedAt.value = { date: c.date, minute: m, practitionerId: columnPractitioner(c) ?? placing.value.practitionerId, roomId: c.roomId }
-  navigator.vibrate?.(10)
-}
-const { showToast } = useToast()
-function leavePlacing(message?: string) {
-  placedAt.value = null
-  if (message) showToast(message)
-  if (window.history.state?.back) router.back()
-  else router.replace({ path: '/calendar', query: { day: day.value } })
+  tapMoment({ date: c.date, minute: m, practitionerId: columnPractitioner(c) ?? placing.value.practitionerId, roomId: c.roomId })
 }
 async function afterPlaced(b: { appointmentId: string; count?: number }) {
   const moved = !!placeInfo.value?.move
@@ -1192,10 +1188,46 @@ async function afterCancelled(message: string) {
   await load(true)
   say(message)
 }
-async function afterBlocked() {
+async function afterBlocked(message: string) {
   blockAt.value = null
   await load(true)
-  say(t('Time blocked.', 'Tiempo bloqueado.'))
+  say(message)
+}
+
+// The day on screen on paper, or to send: what the grid shows, less the
+// classes' tiles. In privacy mode, the short names and no notes.
+const { shareDay } = useShareDay()
+function shareShownDay() {
+  const one = scopePractitioner.value
+  const visits = shownAppointments.value.filter((a) => !a._class && inWho(a) && dateOfIso(a.starts_at) === day.value)
+  void shareDay({
+    date: day.value,
+    timeZone: tz.value,
+    clinic: allClinics.value ? t('All clinics', 'Todas las clínicas') : (clinics.value.find((c) => c.id === context.value?.clinicId)?.name ?? ''),
+    members: practitioners.value,
+    only: one ? { id: one, name: practitionerName(one) ?? '' } : null,
+    noOne: noOneLabel.value,
+    visits: visits.map((a) => {
+      const bono = details.bonoOf(a.id, a.patient_id)
+      return {
+        id: a.id,
+        startsAt: a.starts_at,
+        endsAt: a.ends_at,
+        practitionerId: a.practitioner_id,
+        practitionerName: practitionerName(a.practitioner_id),
+        patientName: shown(fullNameOf(a.patients)),
+        shortName: printShortName(a.patients?.first_name, a.patients?.last_name),
+        typeName: a.appointment_types?.name ?? null,
+        typeColor: null,
+        note: privacy.value ? null : a.note?.trim() || null,
+        patientNote: privacy.value ? null : a.patients?.sticky_note?.trim() || null,
+        age: null,
+        phone: null,
+        bono: bono ? { packageName: bono.packageName, remaining: bono.remaining, total: bono.total, choices: bono.choices } : null,
+        owesCents: details.owesCents(a.patient_id),
+      }
+    }),
+  })
 }
 
 // -- Holding a free slot, dragging a visit --------------------------------------
@@ -1231,7 +1263,7 @@ function onSlotDown(e: PointerEvent, c: Column) {
     const m = minuteAtY(column, y)
     ghost.value = { columnKey: c.key, top: yOf(m), height: yOf(m + 30) - yOf(m), label: clockLabel(hhmm(m)) }
     navigator.vibrate?.(10)
-    newVisit.value = { preferredStart: new Date(wallClockToUtc(c.date, hhmm(m), tz.value)).toISOString(), practitionerId: columnPractitioner(c), date: c.date, roomId: c.roomId ?? null }
+    newVisit.value = { preferredStart: new Date(wallClockToUtc(c.date, hhmm(m), tz.value)).toISOString(), practitionerId: columnPractitioner(c), date: c.date, roomId: c.roomId ?? null, clinicId: c.clinicId }
   }, HOLD_MS)
 }
 function onPointerMove(e: PointerEvent) {
@@ -1302,6 +1334,9 @@ function moveDrag(e: { clientX: number; clientY: number }) {
   lastPointer = { clientX: e.clientX, clientY: e.clientY }
   const d = drag.value!
   for (const [key, el] of Object.entries(columnEls.value)) {
+    // A visit stays at its clinic: another clinic's column does not take it.
+    const clinic = columns.value.find((x) => x.key === key)?.clinicId
+    if (clinic && clinic !== d.a.clinic_id) continue
     const r = el.getBoundingClientRect()
     if (e.clientX >= r.left && e.clientX < r.right) d.columnKey = key
   }
@@ -1341,7 +1376,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <div class="min-w-0 flex-1">
         <p class="truncate text-[15px] font-medium text-brand-text">{{ placeInfo?.move ? t(`Moving ${placeInfo.name}`, `Moviendo a ${placeInfo.name}`) : t(`Placing ${placeInfo?.name ?? ''}`, `Colocando a ${placeInfo?.name ?? ''}`) }}</p>
         <p class="truncate text-[12.5px] text-brand-text/80">
-          <template v-if="placeInfo?.typeName">{{ placeInfo.typeName }} · </template><template v-if="placeInfo">{{ placeInfo.duration }} min · </template>{{ t('tap a time', 'toca un hueco') }}
+          <template v-if="placeInfo?.typeName">{{ placeInfo.typeName }} · </template><template v-if="placeInfo">{{ placeInfo.duration }} min · </template>{{ placeInfo?.move ? t('tap a time', 'toca un hueco') : t('tap one time or several', 'toca un hueco o varios') }}
         </p>
       </div>
       <button type="button" class="h-11 shrink-0 rounded-ctl px-3 text-[15px] font-medium text-brand-text active:bg-surface/60" data-cy="agenda-placing-cancel" @click="leavePlacing()">{{ t('Cancel', 'Cancelar') }}</button>
@@ -1366,51 +1401,30 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         <input ref="datePicker" type="date" :value="day" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" tabindex="-1" aria-hidden="true" data-cy="agenda-date-input" @change="jumpTo" />
       </div>
       <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-ctl px-3 text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="isMonth ? t('Previous month', 'Mes anterior') : isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="isMonth ? t('Next month', 'Mes siguiente') : isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
       <!-- Privacy mode, while it is on: one tap turns it off again. -->
       <button v-if="privacy" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-900" :aria-label="t('Privacy mode', 'Modo privacidad')" aria-pressed="true" data-cy="agenda-privacy-on" @click="togglePrivacy">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.1M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a9.8 9.8 0 0 0 4-.9" /></svg>
       </button>
-      <!-- What is used now and then, in one menu (lujo y simplicidad, 7 Dec
-           2026): filter, privacy, the cash, blocking time on a phone, and the
-           calendar's settings. They were a row of their own under the week. -->
-      <div class="relative shrink-0">
-        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :class="moreOpen ? 'bg-surface-subtle' : ''" aria-haspopup="menu" :aria-expanded="moreOpen" :aria-label="t('More options', 'Más opciones')" data-cy="agenda-more" @click="moreOpen = !moreOpen">
-          <svg width="20" height="20" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
-        </button>
-        <template v-if="moreOpen">
-          <div class="fixed inset-0 z-[60]" aria-hidden="true" @click="moreOpen = false" />
-          <div role="menu" class="absolute right-0 top-12 z-[61] w-64 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="agenda-more-menu">
-            <button type="button" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-filter" @click="moreOpen = false; filterOpen = true">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-700" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
-              {{ t('Filter visits', 'Filtrar citas') }}
-            </button>
-            <button type="button" role="menuitemcheckbox" :aria-checked="privacy" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-privacy" @click="moreOpen = false; togglePrivacy()">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-700" aria-hidden="true"><path d="M2 12c1-2.5 5-7 10-7s9 4.5 10 7c-1 2.5-5 7-10 7S3 14.5 2 12zM12 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6z" /></svg>
-              <span class="flex-1">{{ t('Privacy mode', 'Modo privacidad') }}</span>
-              <svg v-if="privacy" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5" /></svg>
-            </button>
-            <!-- On a past day, that day's close (closed late if nobody closed it) -->
-            <NuxtLink v-if="can('payments_allocate')" :to="view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-cash" @click="moreOpen = false">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" class="shrink-0 text-ink-700" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
-              {{ t('Cash', 'Caja') }}
-            </NuxtLink>
-            <button v-if="!readOnly" type="button" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle md:hidden" data-cy="agenda-block-menu" @click="moreOpen = false; blockAt = { time: null, practitionerId: scopePractitioner }">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" class="shrink-0 text-ink-700" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
-              {{ t('Block time', 'Bloquear tiempo') }}
-            </button>
-            <button type="button" role="menuitem" class="flex h-12 w-full items-center gap-3 px-4 text-left text-[15px] font-normal text-ink-900 active:bg-surface-subtle border-t border-line-divider" data-cy="agenda-settings" @click="moreOpen = false; settingsOpen = true">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-700" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
-              {{ t('Calendar settings', 'Ajustes del calendario') }}
-            </button>
-          </div>
-        </template>
-      </div>
+      <!-- The cash: on a past day, that day's close (closed late if nobody closed it). -->
+      <AgendaMoreMenu
+        :privacy="privacy"
+        :all-clinics="offersAllClinics ? allClinics : null"
+        :can-share="view === 'day' && !loading"
+        :cash-to="!can('payments_allocate') ? null : view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'"
+        :can-block="!readOnly"
+        @filter="filterOpen = true"
+        @privacy="togglePrivacy()"
+        @all-clinics="toggleAllClinics"
+        @share="shareShownDay"
+        @block="blockAt = { time: null, practitionerId: scopePractitioner }"
+        @settings="settingsOpen = true"
+      />
       <template v-if="!readOnly">
         <button type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-3.5 text-ink-700 active:bg-surface-subtle md:flex" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
@@ -1431,7 +1445,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <!-- The week, always on screen: a tap is that day. The chosen day is a
            brand circle, today's number is brand-coloured; how full each day
            is stays in its label for screen readers, not as dots. -->
-      <div class="flex gap-0.5 px-2 short:hidden" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd($event, 'week')">
+      <div v-if="!isMonth" class="flex gap-0.5 px-2 short:hidden" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd($event, 'week')">
         <button
           v-for="d in weekStrip"
           :key="d.date"
@@ -1500,9 +1514,9 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         </label>
         <div v-else class="flex-1 short:hidden" />
         <div v-glide role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center short:order-3" data-cy="agenda-views">
-          <div class="grid gap-0.5 rounded-ctl bg-chip-bg p-[3px]" :class="wide ? 'grid-cols-2' : 'grid-cols-3'">
-            <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] rounded-ctlSm px-3 text-[13px] font-normal" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
-              {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana') }}
+          <div class="flex gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
+            <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] whitespace-nowrap rounded-ctlSm px-2 text-[13px] font-normal md:px-3" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
+              {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : v === 'week' ? t('Week', 'Semana') : t('Month', 'Mes') }}
             </button>
           </div>
         </div>
@@ -1513,6 +1527,17 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <div class="flex min-w-0 flex-1 flex-col bg-surface short:pr-[env(safe-area-inset-right)]">
         <AppSkeletonList v-if="contextLoading || loading" :rows="6" class="flex-1" />
         <p v-else-if="loadError" class="m-4 rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">{{ loadError }}</p>
+        <AgendaMonth
+          v-else-if="isMonth && context?.clinicId"
+          :month="monthShown"
+          :clinic-id="context.clinicId"
+          :clinic-hours="clinicHours"
+          :practitioners="scopePractitioner ? practitioners.filter((p) => p.id === scopePractitioner) : practitioners"
+          :today="todayDate"
+          @open-day="openDay"
+          @touchstart.passive="onSwipeStart"
+          @touchend.passive="onSwipeEnd($event, 'view')"
+        />
         <template v-else>
           <div v-if="showColumnHeads" class="flex shrink-0 border-b border-line" :class="narrowWeek ? 'pl-8' : 'pl-12'">
             <template v-for="c in columns" :key="c.key">
@@ -1555,21 +1580,21 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
               >
                 <!-- Hours nobody works: a flat tint, under everything else and never in the way of a tap -->
                 <div v-for="r in closedRects[c.key]" :key="r.top" class="agenda-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${r.top}px`, height: `${r.height}px` }" data-cy="agenda-closed-hours" />
-                <!-- The visit being placed, where the tap put it -->
-                <div v-if="placedGhost && placedGhost.columnKey === c.key" class="pointer-events-none absolute left-1 right-1 z-[5] flex items-start overflow-hidden rounded-tile border-[1.5px] border-brand bg-brand-tint px-2 py-1 text-[12px] font-medium text-brand-text" :style="{ top: `${placedGhost.top + 1}px`, height: `${placedGhost.height - 2}px` }" data-cy="agenda-placed">
-                  <span class="truncate">{{ placedGhost.label }}</span>
+                <!-- The visits being placed, where each tap put one -->
+                <div v-for="g in placedGhosts.filter((x) => x.columnKey === c.key)" :key="g.key" class="pointer-events-none absolute left-1 right-1 z-[5] flex items-start overflow-hidden rounded-tile border-[1.5px] border-brand bg-brand-tint px-2 py-1 text-[12px] font-medium text-brand-text" :style="{ top: `${g.top + 1}px`, height: `${g.height - 2}px` }" data-cy="agenda-placed">
+                  <span class="truncate">{{ g.label }}</span>
                 </div>
-                <div
+                <AgendaBlockTile
                   v-for="x in blocksFor(c)"
                   :key="x.b.id"
-                  data-block
-                  class="agenda-blocked absolute overflow-hidden rounded-tile border border-line py-1 text-[11.5px] text-ink-muted"
-                  :class="narrowWeek ? 'left-0.5 right-0.5 truncate px-1' : 'left-1 right-1 px-2'"
+                  :block="x.b"
+                  :blocking="x.blocking"
+                  :editable="canEditBlock(x.b)"
+                  :narrow="narrowWeek"
+                  :who="x.who"
                   :style="{ top: `${x.top + 1}px`, height: `${x.height - 2}px` }"
-                  data-cy="agenda-blocked"
-                >
-                  {{ blockKindName(x.b.kind) ? t(blockKindName(x.b.kind)!.en, blockKindName(x.b.kind)!.es) : t('Blocked', 'Bloqueado') }}<template v-if="x.b.note"> · {{ x.b.note }}</template>
-                </div>
+                  @open="openBlock(x.b)"
+                />
 
                 <button
                   v-for="p in placedByColumn[c.key]"
@@ -1634,7 +1659,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       </div>
 
       <!-- The selected visit, beside the day (iPad landscape) -->
-      <aside v-if="panelWide" class="flex w-[300px] shrink-0 flex-col gap-2.5 border-l border-line bg-surface-page p-3.5" data-cy="agenda-panel">
+      <aside v-if="panelWide && !isMonth" class="flex w-[300px] shrink-0 flex-col gap-2.5 border-l border-line bg-surface-page p-3.5" data-cy="agenda-panel">
         <template v-if="selected">
           <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
             <p class="text-[15px] font-normal text-ink-900">{{ shown(fullNameOf(selected.patients)) }}</p>
@@ -1661,21 +1686,24 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <span class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-normal text-surface shadow-popover" data-cy="agenda-notice">{{ notice }}</span>
     </div>
 
-    <!-- The moment picked while placing: confirm it (no grid of times) -->
+    <!-- The moments picked while placing: a bar under the agenda, or, for a move, the sheet that confirms it -->
     <BookVisitSheet
-      v-if="placing && placedAt && placedStart"
+      v-if="placing && chosen.length"
       placed
+      :bar="!placing.move"
+      :picks="placing.move ? undefined : chosen"
       :patient-id="placing.patientId"
-      :practitioner-id="placedAt.practitionerId ?? placing.practitionerId"
+      :practitioner-id="chosen[0].practitionerId ?? placing.practitionerId"
       :type-id="placeInfo?.move?.typeId ?? placing.typeId"
-      :suggested-date="placedAt.date"
-      :preferred-start="placedStart"
-      :room-id="placedAt.roomId ?? null"
-      :room-name="placedAt.roomId !== undefined ? roomName(placedAt.roomId ?? null) : null"
+      :suggested-date="picks[0].date"
+      :preferred-start="chosen[0].startsAt"
+      :room-id="chosen[0].roomId"
+      :room-name="roomName(chosen[0].roomId)"
       :follow-plan="placing.plan"
-      :move="placeInfo?.move ? { appointmentId: placeInfo.move.id, startsAt: placeInfo.move.startsAt, endsAt: placeInfo.move.endsAt, roomId: placeInfo.move.roomId, ...(placedAt.roomId !== undefined ? { toRoomId: placedAt.roomId ?? null } : {}) } : null"
+      :move="placeInfo?.move ? { appointmentId: placeInfo.move.id, startsAt: placeInfo.move.startsAt, endsAt: placeInfo.move.endsAt, roomId: placeInfo.move.roomId, ...(picks[0].roomId !== undefined ? { toRoomId: picks[0].roomId } : {}) } : null"
       @booked="afterPlaced"
-      @close="placedAt = null"
+      @remove-pick="removePick"
+      @close="picks = []"
     />
     <NewVisitSheet
       v-if="newVisit"
@@ -1684,6 +1712,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :practitioner-id="newVisit.practitionerId"
       :room-id="newVisit.roomId ?? null"
       :room-name="roomName(newVisit.roomId)"
+      :clinic-id="newVisit.clinicId"
       :can-block="!wide"
       @booked="(b) => afterBooked(b, t('Visit booked.', 'Cita reservada.'))"
       @block="blockInstead"
@@ -1692,6 +1721,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
     <BookVisitSheet
       v-if="moveFor"
       :patient-id="moveFor.a.patient_id"
+      :clinic-id="moveFor.a.clinic_id"
       :practitioner-id="moveFor.practitionerId"
       :type-id="moveFor.a.appointment_type_id"
       :suggested-date="moveFor.date ?? dateOfIso(moveFor.a.starts_at)"
@@ -1719,58 +1749,17 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       @done="afterCancelled"
       @close="cancelFor = null"
     />
-    <!-- The filter's sheet: the day's counters, one at a time. "No vino" is in the gear's «Qué citas se ven» since 14 Dec, as on the web. -->
-    <AppSheet v-if="filterOpen" framed :width="400" cy="agenda-filter-sheet" class="pb-[max(env(safe-area-inset-bottom),1rem)]" :label="t('Filter visits', 'Filtrar citas')" @close="filterOpen = false">
-      <p class="px-4 pb-2 pt-1 text-[17px] font-semibold text-ink-900">{{ t('Filter visits', 'Filtrar citas') }}</p>
-      <button type="button" role="menuitemradio" :aria-checked="!counterFilter" class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]" :class="!counterFilter ? 'text-brand-text' : 'text-ink-900'" data-cy="agenda-filter-all" @click="pickCounter(null)">
-        <span class="flex-1">{{ t('All visits', 'Todas las citas') }}</span>
-        <span class="tabular-nums text-[13px] text-ink-muted">{{ dayVisits.length }}</span>
-      </button>
-      <button
-        v-for="c in counters"
-        :key="c.key"
-        type="button"
-        role="menuitemradio"
-        :aria-checked="counterFilter === c.key"
-        class="flex min-h-12 w-full items-center gap-3 border-b border-line-row px-4 text-left text-[14.5px]"
-        :class="counterFilter === c.key ? 'bg-brand-tint text-brand-text' : 'text-ink-900'"
-        :data-cy="`agenda-counter-${c.key}`"
-        @click="pickCounter(c.key)"
-      >
-        <span class="flex-1">{{ c.label }}</span>
-        <span class="tabular-nums text-[13px]" :class="counterFilter === c.key ? '' : 'text-ink-muted'">{{ c.n }}</span>
-      </button>
-    </AppSheet>
-    <!-- "Sin procesar" (design E2): the day's unprocessed visits, highlighted
-         on the timeline and processed from here -- each button charges it as
-         its checkout would ("Con bono", "Cobrar 45 €"), which marks that the
-         patient came. The name opens the checkout, to change anything. -->
-    <div v-if="counterFilter === 'unprocessed' && unprocessedList.length" class="fixed inset-x-0 bottom-0 z-40 md:inset-x-auto md:bottom-6 md:right-6 md:w-[400px]" data-cy="agenda-unprocessed">
-      <div class="rounded-t-[22px] bg-surface pb-[max(env(safe-area-inset-bottom),1rem)] pt-2 shadow-popover md:rounded-[18px]">
-        <div class="mx-auto mb-1 h-1 w-[38px] rounded-full bg-line-control md:hidden" />
-        <div class="flex items-center gap-2 px-4 pb-2">
-          <p class="flex-1 text-[17px] font-semibold text-ink-900">{{ t(`Unprocessed · ${unprocessedList.length}`, `Sin procesar · ${unprocessedList.length}`) }}</p>
-          <span class="text-[12.5px] text-ink-muted">{{ isToday ? t('today', 'hoy') : title }}</span>
-          <button type="button" class="-mr-1.5 flex h-11 w-11 items-center justify-center rounded-full" :aria-label="t('Close', 'Cerrar')" data-cy="agenda-unprocessed-close" @click="counterFilter = null">
-            <span class="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-900"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></span>
-          </button>
-        </div>
-        <ul class="flex max-h-[40vh] flex-col gap-2 overflow-y-auto px-3">
-          <li v-for="a in unprocessedList" :key="a.id" class="flex items-center gap-2.5 rounded-card border border-line bg-surface py-1.5 pl-3 pr-1.5" data-cy="agenda-unprocessed-row">
-            <span class="w-10 shrink-0 tabular-nums text-[12.5px] text-ink-muted">{{ timeLabel(a.starts_at) }}</span>
-            <button type="button" class="min-h-11 min-w-0 flex-1 text-left" @click="can('billing_access') ? (checkoutFor = a) : navigateTo(`/calendar/${a.id}`)">
-              <span class="block truncate text-[14px] font-normal text-ink-900">{{ shown(fullNameOf(a.patients)) }}</span>
-              <span class="block truncate text-[12.5px] text-ink-muted">{{ rowAction(a).sub }}</span>
-            </button>
-            <button v-if="can('billing_access') && !readOnly" type="button" class="flex h-11 shrink-0 items-center" :disabled="!!quickFor" :data-cy="`agenda-unprocessed-process-${a.id}`" @click="quickCharge(a)">
-              <span class="flex h-9 items-center rounded-ctl bg-brand px-3 text-[13px] font-normal text-brand-on" :class="quickFor && quickFor.id !== a.id ? 'opacity-50' : ''">{{ quickFor?.id === a.id ? t('Charging…', 'Cobrando…') : rowAction(a).label }}</span>
-            </button>
-            <NuxtLink v-else :to="`/calendar/${a.id}`" class="flex h-11 shrink-0 items-center"><span class="flex h-9 items-center rounded-ctl border border-line-control px-3 text-[13px] font-normal text-ink-900">{{ t('Open', 'Abrir') }}</span></NuxtLink>
-          </li>
-        </ul>
-        <p class="px-4 pt-2 text-[12px] leading-snug text-ink-muted">{{ t('Each button charges the visit as its checkout would, and marks that they came. To change anything, tap the name.', 'Cada botón cobra la visita como en su salida y la marca como «vino». Para cambiar algo, toca el nombre.') }}</p>
-      </div>
-    </div>
+    <AgendaFilterSheet v-if="filterOpen" :counters="counters" :active="counterFilter" :total="dayVisits.length" @pick="(k) => pickCounter(k as CounterKey | null)" @close="filterOpen = false" />
+    <AgendaUnprocessed
+      v-if="counterFilter === 'unprocessed' && unprocessedList.length"
+      :rows="unprocessedList.map((a) => ({ id: a.id, time: timeLabel(a.starts_at), name: shown(fullNameOf(a.patients)), sub: rowAction(a).sub, action: rowAction(a).label }))"
+      :when="isToday ? t('today', 'hoy') : title"
+      :can-charge="can('billing_access') && !readOnly"
+      :charging="quickFor?.id ?? null"
+      @open="openUnprocessed"
+      @charge="(id) => quickCharge(unprocessedList.find((x) => x.id === id)!)"
+      @close="counterFilter = null"
+    />
     <QuickVisitCharge v-if="quickFor" :key="quickFor.id" :appointment-id="quickFor.id" :appointment="quickFor" @done="afterQuick" @needs-sheet="quickNeedsSheet" />
     <VisitCheckoutSheet
       v-if="checkoutFor"
@@ -1816,6 +1805,8 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :time="blockAt.time"
       :practitioner-id="blockAt.practitionerId"
       :practitioners="practitioners"
+      :rooms="!blockAt.block?.clinic_id || blockAt.block.clinic_id === context?.clinicId ? rooms : []"
+      :block="blockAt.block"
       @saved="afterBlocked"
       @close="blockAt = null"
     />
@@ -1827,9 +1818,5 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
    stripes, so it never reads as a block. */
 .agenda-closed {
   background: rgb(var(--color-cal-closed));
-}
-.agenda-blocked {
-  /* Theme variables, so the stripes follow a dark theme too. */
-  background: repeating-linear-gradient(135deg, rgb(var(--color-line-row)), rgb(var(--color-line-row)) 6px, rgb(var(--color-surface-subtle)) 6px, rgb(var(--color-surface-subtle)) 12px);
 }
 </style>

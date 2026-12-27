@@ -20,6 +20,8 @@ export interface PlaceRequest {
   move?: string | null
   /** Start with "the rest of the plan" on. */
   plan?: boolean
+  /** A start (ISO) already chosen: the first of several to pick on the calendar. */
+  at?: string | null
 }
 
 export function placeInCalendarQuery(r: PlaceRequest): Record<string, string> {
@@ -29,6 +31,7 @@ export function placeInCalendarQuery(r: PlaceRequest): Record<string, string> {
   if (r.day) q.day = r.day
   if (r.move) q.move = r.move
   if (r.plan) q.plan = '1'
+  if (r.at) q.at = r.at
   return q
 }
 

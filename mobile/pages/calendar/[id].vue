@@ -508,14 +508,7 @@ watch(
     <template v-else>
       <!-- What must not be missed, always in view: the red flag and the yellow one -->
       <div class="shrink-0 px-4 pt-2 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]">
-        <div v-if="redFlags" class="mb-1.5 flex items-start gap-2.5 rounded-[10px] border border-danger-border bg-danger-bg px-3.5 py-2.5 text-[14px] font-medium leading-[1.45] text-danger-text" role="note" :aria-label="t('Red flag', 'Alerta roja')" data-cy="visit-red-flags">
-          <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
-          <span class="min-w-0 whitespace-pre-wrap break-words">{{ redFlags }}</span>
-        </div>
-        <div v-if="yellowFlag" class="mb-1.5 flex items-start gap-2.5 rounded-[10px] border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[14px] leading-[1.45] text-warning-text" role="note" :aria-label="t('Yellow flag', 'Alerta amarilla')" data-cy="visit-yellow-flag">
-          <svg class="mt-0.5 h-4 w-4 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 14V2.5M4 3h7.5l-1.5 2.75L11.5 8.5H4" /></svg>
-          <span class="min-w-0 whitespace-pre-wrap break-words">{{ yellowFlag }}</span>
-        </div>
+        <VisitFlags :red="redFlags" :yellow="yellowFlag" />
         <!-- Their type and why they come -->
         <div class="flex min-w-0 items-center gap-2 py-1">
           <button
@@ -531,6 +524,8 @@ watch(
           </button>
           <p v-if="reason" class="min-w-0 flex-1 truncate text-[13px] text-ink-muted" data-cy="visit-reason"><span class="text-ink-700">{{ t('Reason', 'Motivo') }}:</span> {{ reason }}</p>
         </div>
+        <VisitAppointmentNote :appointment-id="appointment.id" :note="appointment.note" :read-only="readOnlyCalendar" @saved="(n) => (appointment!.note = n)" />
+        <VisitVideoCall :appointment-id="appointment.id" :status="appointment.status" />
         <!-- Nota · Ficha · Historial · Archivos -->
         <div v-glide role="tablist" :aria-label="t('Visit', 'Visita')" class="-mx-1 flex border-b border-line" data-cy="visit-tabs">
           <button

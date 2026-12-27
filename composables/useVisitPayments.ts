@@ -1,4 +1,4 @@
-import { resolveVisitPayment, type VisitPayment } from '../utils/visitPayment'
+import { resolveVisitPayment, standingInvoice, type VisitPayment } from '../utils/visitPayment'
 import type { Database } from '../types/database.types'
 
 // How each of a set of visits was paid for, keyed by appointment id.
@@ -62,7 +62,7 @@ export function visitPaymentsFromRows(appointmentIds: string[], rows: VisitPayme
   const resolved: Record<string, VisitPayment> = {}
   for (const id of appointmentIds) {
     const session = sessionByAppointment.get(id)
-    const invoice = invoices.find((i) => i.appointment_id === id) ?? null
+    const invoice = standingInvoice(invoices.filter((i) => i.appointment_id === id))
     const invoicePayments = invoice?.payments ?? []
     resolved[id] = resolveVisitPayment({
       session: session

@@ -151,3 +151,10 @@ export function bonoForVisit(
   if (!first) return null
   return { packageName: first.package_name, remaining: first.sessions_total - first.sessions_used, total: first.sessions_total, drawn: false, choices: live.length }
 }
+
+/** The receipt a visit is judged by: the one that stands. A visit can carry a
+ *  voided receipt and the one raised after it, and they are read in no
+ *  particular order. */
+export function standingInvoice<I extends { status: string }>(invoices: readonly I[]): I | null {
+  return invoices.find((i) => i.status !== 'void') ?? invoices[0] ?? null
+}

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatTime } from '~/utils/billing'
 import { formatPhoneDisplay } from '~/utils/phone'
+import { deliveryStatusLabel, isInboundMessage as isInbound, type PatientThreadMessage as MessageRow } from '~/utils/patientThread'
 import type { Tables } from '~/types/database.types'
 
 // The conversation with this patient, as a conversation.
@@ -22,72 +23,23 @@ const props = withDefaults(
   { canContact: true, doNotContact: false },
 )
 
-interface MessageRow {
-  id: string
-  direction: string
-  purpose: string | null
-  template_name: string | null
-  status: string
-  error_code: string | null
-  error_message: string | null
-  body_preview: string | null
-  created_at: string
-  /** Which way the message went out. Email rows join the same thread. */
-  channel: 'whatsapp' | 'email'
-}
-
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
 const { formatLongDate } = useDates()
 
-const messages = ref<MessageRow[]>([])
-const loading = ref(true)
+const { messages, loading, load: loadMessages, sendEmail } = usePatientMessages(() => props.patientId)
 const newMessageOpen = ref(false)
 const retryTemplate = ref<string | null>(null)
 
 const primaryNumber = ref<Tables<'patient_contact_numbers'> | null>(null)
 
 async function load() {
-  loading.value = true
-  const [{ data }, { data: emails }, { data: numbers }] = await Promise.all([
-    supabase
-      .from('whatsapp_messages')
-      .select('id, direction, purpose, template_name, status, error_code, error_message, body_preview, created_at')
-      .eq('patient_id', props.patientId)
-      // Oldest first. A thread reads forwards; the old list read backwards.
-      .order('created_at'),
-    // Email belongs in the same thread. A message that failed on WhatsApp
-    // and went by email instead is one conversation, not two, and an email
-    // recorded nowhere visible is indistinguishable from one never sent.
-    supabase
-      .from('email_messages')
-      .select('id, recipient_email, subject, sent_at, delivered_at, bounced_at, failed_at, failure_reason, first_opened_at, dry_run')
-      .eq('patient_id', props.patientId)
-      .order('sent_at'),
+  const [, { data: numbers }] = await Promise.all([
+    loadMessages(),
     supabase.from('patient_contact_numbers').select('*').eq('patient_id', props.patientId).order('created_at').limit(1),
   ])
-
-  const whatsapp: MessageRow[] = (data ?? []).map((m) => ({ ...m, channel: 'whatsapp' as const }))
-  const emailRows: MessageRow[] = (emails ?? []).map((e) => ({
-    id: e.id,
-    direction: 'outbound',
-    purpose: null,
-    template_name: null,
-    // Mapped onto the same five states the ticks already speak, so email
-    // does not need a second vocabulary for the same four facts.
-    // A test-mode rule records the email instead of sending it, and says so
-    // in the same words a test-mode WhatsApp does.
-    status: e.dry_run ? 'would_send' : e.failed_at || e.bounced_at ? 'failed' : e.first_opened_at ? 'read' : e.delivered_at ? 'delivered' : 'sent',
-    error_code: null,
-    error_message: e.failure_reason ?? (e.bounced_at ? t('The address bounced.', 'La dirección rebotó.') : null),
-    body_preview: e.subject,
-    created_at: e.sent_at ?? new Date().toISOString(),
-    channel: 'email' as const,
-  }))
-  messages.value = [...whatsapp, ...emailRows].sort((a, b) => a.created_at.localeCompare(b.created_at))
   primaryNumber.value = numbers?.[0] ?? null
-  loading.value = false
 }
 onMounted(load)
 watch(() => props.patientId, load)
@@ -95,8 +47,6 @@ watch(() => props.patientId, load)
 const phone = computed(() =>
   primaryNumber.value ? formatPhoneDisplay(primaryNumber.value.number, primaryNumber.value.country_code) : null,
 )
-
-const isInbound = (m: MessageRow) => m.direction === 'inbound' || m.status === 'received'
 
 /** Messages grouped under one date heading each, the way a thread reads. */
 const days = computed(() => {
@@ -113,17 +63,7 @@ const days = computed(() => {
 // Sent / Delivered / Read are drawn, not written: one tick, two ticks, two
 // tinted ticks. The label stays in the title and the screen-reader text, so
 // the state is never carried by the glyph alone.
-const DELIVERY_LABELS = computed<Record<string, string>>(() => ({
-  sent: t('Sent', 'Enviado'),
-  delivered: t('Delivered', 'Entregado'),
-  read: t('Read', 'Leído'),
-  failed: t('Failed', 'Fallido'),
-  received: t('Received', 'Recibido'),
-  would_send: t('Not sent: test mode', 'No enviado: modo de prueba'),
-}))
-function deliveryLabel(m: MessageRow) {
-  return DELIVERY_LABELS.value[m.status] ?? m.status
-}
+const deliveryLabel = (m: MessageRow) => deliveryStatusLabel(m.status, t)
 const tickCount = (status: string) => (status === 'sent' ? 1 : status === 'delivered' || status === 'read' ? 2 : 0)
 
 /**
@@ -170,11 +110,8 @@ async function sendByEmailInstead(m: MessageRow) {
   if (emailingId.value) return
   emailingId.value = m.id
   try {
-    const res = await useStaffFetch<{ to: string }>(`/api/patients/${props.patientId}/send-email`, {
-      method: 'POST',
-      body: { body: m.body_preview ?? '', subject: t('A message from your clinic', 'Un mensaje de tu clínica') },
-    })
-    showToast(`${t('Sent by email to', 'Enviado por correo a')} ${res.to}`)
+    const to = await sendEmail(t('A message from your clinic', 'Un mensaje de tu clínica'), m.body_preview ?? '')
+    showToast(`${t('Sent by email to', 'Enviado por correo a')} ${to}`)
     await load()
   } catch (e: any) {
     showToast(e?.data?.statusMessage ?? t('Could not send the email.', 'No se pudo enviar el correo.'), 'error')

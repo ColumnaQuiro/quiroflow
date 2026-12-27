@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { FAMILY_RELATIONS, inverseRelation, relationLabel, type FamilyRelation } from '~/utils/familyRelations'
+import { FAMILY_RELATIONS, relationLabel, type FamilyRelation } from '~/utils/familyRelations'
+import { automaticGuardian } from '~/utils/familyAppAccess'
 import { patientAge } from '~/utils/patientAge'
+import type { FamilyLink, FamilyManagerLink, RelatedPatient } from '~/composables/usePatientFamily'
 
 // "Familia" on a patient's record: the people in their family who are
 // patients too, each a link to their own record -- the mother who brings the
@@ -18,10 +20,6 @@ import { patientAge } from '~/utils/patientAge'
 // Removing the link removes any access between the two with it, since the
 // access is only shown, and only taken away, under the link.
 
-interface Person { id: string; first_name: string; last_name: string | null; gender: string | null; date_of_birth: string | null; is_minor?: boolean | null; user_id?: string | null }
-interface ManagerLink { id: string; manager_patient_id: string; patient_id: string; basis: 'guardian' | 'consent'; access: 'full' | 'admin'; note: string | null }
-interface Link { id: string; related_patient_id: string; relation: FamilyRelation; related: Person | null }
-
 // `preloaded`: on the Overview the links and the app access arrive with the
 // tab's one request (patient_overview). null while that request is out, the
 // rows once it is in; left out, the card reads its own. Adding and removing
@@ -31,32 +29,12 @@ const props = defineProps<{
   preloaded?: { links: unknown[]; managers: unknown[] } | null
 }>()
 
-const supabase = useSupabaseClient()
-const store = useAccountStore()
 const t = useT()
 const { can } = usePermission()
 const { showToast } = useToast()
 
-const links = ref<Link[]>([])
-const managerLinks = ref<ManagerLink[]>([])
-const loading = ref(true)
-async function load() {
-  const [{ data }, { data: managed }] = await Promise.all([
-    supabase
-      .from('patient_relations')
-      .select('id, related_patient_id, relation, related:patients!patient_relations_related_patient_id_fkey(id, first_name, last_name, gender, date_of_birth, is_minor, user_id)')
-      .eq('patient_id', props.patient.id)
-      .order('created_at'),
-    supabase
-      .from('patient_managers')
-      .select('id, manager_patient_id, patient_id, basis, access, note')
-      .or(`patient_id.eq.${props.patient.id},manager_patient_id.eq.${props.patient.id}`),
-  ])
-  links.value = (data as unknown as Link[] | null) ?? []
-  managerLinks.value = (managed as ManagerLink[] | null) ?? []
-  loading.value = false
-}
-const self = computed<Person>(() => ({
+const { links, managerLinks, loading, load, link, unlink } = usePatientFamily(() => props.patient)
+const self = computed<RelatedPatient>(() => ({
   id: props.patient.id,
   first_name: props.patient.first_name,
   last_name: props.patient.last_name ?? null,
@@ -69,8 +47,8 @@ watch(
   () => props.preloaded,
   (given, was) => {
     if (given) {
-      links.value = given.links as Link[]
-      managerLinks.value = given.managers as ManagerLink[]
+      links.value = given.links as FamilyLink[]
+      managerLinks.value = given.managers as FamilyManagerLink[]
       loading.value = false
     } else if (given === undefined && was !== undefined) {
       // The parent's request failed before anything landed: read our own.
@@ -86,25 +64,17 @@ watch(() => props.patient.id, () => {
   if (props.preloaded === undefined) load()
 })
 
-const nameOf = (p: Person | null) => fullNameOf(p) || t('Patient', 'Paciente')
+const nameOf = (p: RelatedPatient | null) => fullNameOf(p) || t('Patient', 'Paciente')
 
 // Adding: find the person, say what they are to this patient.
 const adding = ref(false)
 const search = ref('')
-const picked = ref<Person | null>(null)
+const picked = ref<RelatedPatient | null>(null)
 const relation = ref<FamilyRelation>('parent')
 const saving = ref(false)
-const { results } = usePatientSearch<Person>(search, { select: 'id, first_name, last_name, gender, date_of_birth, is_minor', exclude: () => [props.patient.id, ...links.value.map((l) => l.related_patient_id)] })
+const { results } = usePatientSearch<RelatedPatient>(search, { select: 'id, first_name, last_name, gender, date_of_birth, is_minor', exclude: () => [props.patient.id, ...links.value.map((l) => l.related_patient_id)] })
 // Said before saving, so the desk knows what linking a child gives the parent.
-const autoGuardian = computed(() => {
-  if (!picked.value || (relation.value !== 'child' && relation.value !== 'parent')) return null
-  const [parent, child] = relation.value === 'child' ? [self.value, picked.value] : [picked.value, self.value]
-  const childAge = patientAge(child.date_of_birth)
-  const parentAge = patientAge(parent.date_of_birth)
-  if (!(childAge !== null ? childAge < 16 : Boolean(child.is_minor))) return null
-  if (parent.is_minor || (parentAge !== null && parentAge < 18)) return null
-  return { parent, child }
-})
+const autoGuardian = computed(() => (picked.value ? automaticGuardian(relation.value, self.value, picked.value) : null))
 function closeAdd() {
   adding.value = false
   search.value = ''
@@ -115,40 +85,17 @@ function closeAdd() {
 async function add() {
   if (!picked.value || saving.value) return
   saving.value = true
-  const other = picked.value.id
-  const createdBy = store.teamMember?.id ?? null
-  const { error } = await supabase.from('patient_relations').insert([
-    { account_id: props.patient.account_id, patient_id: props.patient.id, related_patient_id: other, relation: relation.value, created_by: createdBy },
-    { account_id: props.patient.account_id, patient_id: other, related_patient_id: props.patient.id, relation: inverseRelation(relation.value), created_by: createdBy },
-  ])
+  const saved = await link(picked.value.id, relation.value)
   saving.value = false
-  if (error) {
+  if (!saved) {
     showToast(t('The family link could not be saved.', 'No se ha podido guardar el familiar.'), 'error')
     return
   }
   closeAdd()
   await load()
 }
-async function remove(link: Link) {
-  const other = link.related_patient_id
-  const { error: accessError } = await supabase
-    .from('patient_managers')
-    .delete()
-    .or(`and(manager_patient_id.eq.${props.patient.id},patient_id.eq.${other}),and(manager_patient_id.eq.${other},patient_id.eq.${props.patient.id})`)
-  if (accessError) {
-    showToast(t('The family link could not be removed.', 'No se ha podido quitar el familiar.'), 'error')
-    return
-  }
-  managerLinks.value = managerLinks.value.filter((m) => !(m.manager_patient_id === other || m.patient_id === other))
-  const { error } = await supabase
-    .from('patient_relations')
-    .delete()
-    .or(`and(patient_id.eq.${props.patient.id},related_patient_id.eq.${link.related_patient_id}),and(patient_id.eq.${link.related_patient_id},related_patient_id.eq.${props.patient.id})`)
-  if (error) {
-    showToast(t('The family link could not be removed.', 'No se ha podido quitar el familiar.'), 'error')
-    return
-  }
-  links.value = links.value.filter((l) => l.id !== link.id)
+async function remove(family: FamilyLink) {
+  if (!(await unlink(family))) showToast(t('The family link could not be removed.', 'No se ha podido quitar el familiar.'), 'error')
 }
 </script>
 

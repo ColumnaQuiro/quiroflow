@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { listingSummary, sideLettersFor, type Listings } from '~/utils/spinalListings'
-import { NOTE_SECTIONS, composeVisitNote, parseVisitNote, visitNoteEditSections, type NoteSection } from '~/utils/visitNote'
-import type { Json } from '~/types/database.types'
+import { NOTE_SECTIONS } from '~/utils/visitNote'
 import type { DocField } from '~/utils/docFields'
-import { composeTemplatedNote, withOriginsCleared } from '~/utils/noteTemplates'
 const props = defineProps<{ patientId: string }>()
 
 interface VisitNoteRow {
@@ -31,71 +29,15 @@ const notes = ref<VisitNoteRow[]>([])
 const loading = ref(true)
 const deletingId = ref<string | null>(null)
 
-// The pencil: corrected in place and saved as it is typed
-// (useVisitNoteEditing), the same as appointments/NotesPanel.vue.
-const { editingId, editDraft, startEdit, finishEdit, cancelEdit, onEditInput, editState, editErrorKind } = useVisitNoteEditing((id, body) => {
+// The pencil: corrected in place, in the shape the note was written in
+// (useVisitNoteCorrection), the same as appointments/NotesPanel.vue.
+const {
+  editingId, editDraft, editSections, editStructured, beginEdit, finishEdit, cancelEdit, onEditInput, onSectionInput, editState, editErrorKind,
+  templateEditId, templateEditFields, templateEditBody, templateEditSaving, templateEditFailed, onTemplateEditFields, saveTemplateEdit,
+} = useVisitNoteCorrection((id, saved) => {
   const note = notes.value.find((n) => n.id === id)
-  if (note) note.body = body
+  if (note) Object.assign(note, saved)
 })
-
-// A charted note is corrected in its four boxes, the way it was written,
-// rather than as one block of text with "Subjective:" typed into it -- which
-// is what the pencil used to open, and where deleting a label by accident
-// quietly turned a section into loose text. The boxes are put back together
-// in the charting pane's own shape (composeVisitNote) and saved as before. A
-// note written as free text is corrected as free text.
-const editSections = reactive<Record<NoteSection, string>>({ Subjective: '', Objective: '', Action: '', Plan: '' })
-const editStructured = ref(false)
-// A note on a template is corrected in its own fields, the way it was
-// written. Not saved as it is typed like the boxes below: "Cancel" has to put
-// a drawing or a ticked option back, and the note is whole only once its
-// text and its fields are written together -- which Save does, in one write.
-const templateEditId = ref<string | null>(null)
-const templateEditFields = ref<DocField[]>([])
-const templateEditSaving = ref(false)
-const templateEditFailed = ref(false)
-function onTemplateEditFields(next: DocField[]) {
-  templateEditFields.value = withOriginsCleared(templateEditFields.value, next)
-}
-async function saveTemplateEdit(note: VisitNoteRow) {
-  const fields = templateEditFields.value
-  const body = composeTemplatedNote(fields, t)
-  if (!body) return
-  templateEditSaving.value = true
-  templateEditFailed.value = false
-  // Read back: a write RLS refuses changes no row and reports no error.
-  const { data, error } = await supabase.from('visit_notes').update({ fields: fields as unknown as Json, body }).eq('id', note.id).select('id')
-  templateEditSaving.value = false
-  if (error || !data?.length) {
-    templateEditFailed.value = true
-    return
-  }
-  note.fields = fields
-  note.body = body
-  templateEditId.value = null
-}
-
-async function beginEdit(note: VisitNoteRow) {
-  if (Array.isArray(note.fields)) {
-    if (!(await finishEdit())) return
-    templateEditFailed.value = false
-    templateEditFields.value = JSON.parse(JSON.stringify(note.fields)) as DocField[]
-    templateEditId.value = note.id
-    return
-  }
-  templateEditId.value = null
-  await startEdit(note, note.appointment_id)
-  if (editingId.value !== note.id) return
-  editStructured.value = parseVisitNote(note.body).structured
-  Object.assign(editSections, visitNoteEditSections(note.body))
-}
-function onSectionInput() {
-  // Four empty boxes are an empty note, not four bare labels: left blank, the
-  // autosave writes nothing and Save stays off, as with the single box.
-  const blank = NOTE_SECTIONS.every((s) => !editSections[s].trim())
-  editDraft.value = blank ? '' : composeVisitNote(editSections)
-  onEditInput()
-}
 function rowsFor(text: string) {
   return Math.min(12, Math.max(2, text.split('\n').length + Math.floor(text.length / 90)))
 }
@@ -239,7 +181,7 @@ async function deleteNote() {
             <DocBlocks :fields="templateEditFields" mode="fill" kind="note" @update:fields="onTemplateEditFields" />
           </div>
           <div class="flex flex-wrap items-center gap-2 border-t border-line-divider py-3">
-            <UiBtn size="sm" variant="primary" :disabled="templateEditSaving || !composeTemplatedNote(templateEditFields, t)" data-cy="note-history-save" @click="saveTemplateEdit(note)">
+            <UiBtn size="sm" variant="primary" :disabled="templateEditSaving || !templateEditBody" data-cy="note-history-save" @click="saveTemplateEdit">
               {{ templateEditSaving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}
             </UiBtn>
             <UiBtn size="sm" variant="ghost" :disabled="templateEditSaving" @click="templateEditId = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>

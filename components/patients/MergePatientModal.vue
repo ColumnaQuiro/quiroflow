@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { sanitizeSearchToken, searchNameFilter } from '~/utils/searchText'
 import { formatMoney } from '~/utils/money'
+import type { PatientHoldings } from '~/composables/usePatientMerge'
 import type { Tables } from '~/types/database.types'
 
 const props = defineProps<{ patient: Tables<'patients'> }>()
@@ -22,18 +23,8 @@ interface Candidate {
   created_at: string
 }
 
-// What each side is actually holding. The whole point of the preview is that
-// "the empty duplicate" often isn't -- on this account the record that looked
-// blank was the one carrying a Bono 12 and 176,00 of credit -- so the counts
-// are shown before anything moves, for both records, side by side.
-interface Holdings {
-  appointments: number
-  invoices: number
-  bonos: number
-  docs: number
-  files: number
-  creditCents: number
-}
+// What each side holds, and the merge (composables/usePatientMerge.ts).
+const { holdingsFor, merge } = usePatientMerge()
 
 const search = ref('')
 const results = ref<Candidate[]>([])
@@ -48,8 +39,8 @@ const keep = ref<'current' | 'other'>('current')
 const merging = ref(false)
 const error = ref('')
 
-const mine = ref<Holdings | null>(null)
-const theirs = ref<Holdings | null>(null)
+const mine = ref<PatientHoldings | null>(null)
+const theirs = ref<PatientHoldings | null>(null)
 // A count that could not be read is not a zero: "0 bonos" on the record about
 // to be deleted is exactly what this preview is here to rule out. Nothing is
 // merged until both sides have been read.
@@ -59,26 +50,6 @@ const survivor = computed(() => (keep.value === 'current' ? props.patient : sele
 const duplicate = computed(() => (keep.value === 'current' ? selected.value : props.patient))
 const survivorHoldings = computed(() => (keep.value === 'current' ? mine.value : theirs.value))
 const duplicateHoldings = computed(() => (keep.value === 'current' ? theirs.value : mine.value))
-
-async function holdingsFor(patientId: string): Promise<Holdings | null> {
-  let failed = false
-  const countOf = async (table: 'appointments' | 'invoices' | 'package_purchases' | 'patient_docs' | 'patient_files') => {
-    const { count, error: countError } = await supabase.from(table).select('id', { count: 'exact', head: true }).eq('patient_id', patientId)
-    if (countError) failed = true
-    return count ?? 0
-  }
-  const [appointments, invoices, bonos, docs, files, credits] = await Promise.all([
-    countOf('appointments'),
-    countOf('invoices'),
-    countOf('package_purchases'),
-    countOf('patient_docs'),
-    countOf('patient_files'),
-    supabase.from('account_credits').select('amount_cents').eq('patient_id', patientId),
-  ])
-  if (failed || credits.error) return null
-  const creditCents = (credits.data ?? []).reduce((sum, row) => sum + (row.amount_cents ?? 0), 0)
-  return { appointments, invoices, bonos, docs, files, creditCents }
-}
 
 let searchToken = 0
 async function runSearch() {
@@ -154,23 +125,11 @@ async function confirmMerge() {
   merging.value = true
   error.value = ''
   try {
-    // merge_patients keeps the survivor's photo when it has one, and the
-    // duplicate's row -- the only thing naming the duplicate's photo -- is
-    // deleted. Read both before, to remove that file after.
-    const { data: photos } = await supabase.from('patients').select('id, photo_storage_path').in('id', [survivorId, duplicateId])
-    const photoOf = (id: string) => photos?.find((p) => p.id === id)?.photo_storage_path || null
-    const { error: rpcError } = await supabase.rpc('merge_patients', {
-      p_survivor_id: survivorId,
-      p_duplicate_id: duplicateId,
-    })
-    if (rpcError) {
-      error.value = `${t('The records were not merged. Nothing was moved or deleted.', 'No se han fusionado las fichas. No se ha movido ni eliminado nada.')} (${rpcError.message})`
+    const refused = await merge(survivorId, duplicateId)
+    if (refused) {
+      error.value = refused
       return
     }
-    // When the survivor had none, it took the duplicate's path and the file
-    // is still in use: nothing to remove.
-    const orphaned = photoOf(duplicateId)
-    if (orphaned && photoOf(survivorId) && orphaned !== photoOf(survivorId)) await supabase.storage.from('patient-photos').remove([orphaned])
     showToast(t('Patients merged', 'Pacientes fusionados'))
     emit('merged', survivorId)
   } finally {

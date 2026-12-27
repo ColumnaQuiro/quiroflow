@@ -2,8 +2,6 @@
 import type { Tables } from '~/types/database.types'
 import { sanitizeStorageFilename } from '~/utils/storageFilename'
 import { editableFileName, renamedFileName } from '~/utils/renameFile'
-import { patientFileObjectPaths } from '~/utils/patientFileStorage'
-import { MIN_DOCUMENT_PASSWORD_LENGTH, captionRevealsPassword, defaultProtectedCaption, documentPassword, isSpanishId } from '~/utils/protectedDocument'
 
 const props = defineProps<{ patientId: string }>()
 
@@ -56,7 +54,7 @@ function onDrop(event: DragEvent) {
   if (dropped?.length) uploadFiles(dropped)
 }
 const error = ref('')
-const { progress: uploadProgress, begin, send, end } = useStorageUpload()
+const { progress: uploadProgress, begin, send: upload, end } = useStorageUpload()
 const whiteboard = ref<{ open: () => void } | null>(null)
 
 async function load() {
@@ -95,9 +93,6 @@ async function load() {
   thumbUrls.value = urls
 }
 
-function isPdf(file: PatientFile) {
-  return file.file_type === 'application/pdf' || /\.pdf$/i.test(file.file_name)
-}
 function isImage(file: PatientFile) {
   return !!file.file_type?.startsWith('image/')
 }
@@ -171,7 +166,7 @@ async function uploadFiles(fileList: FileList | File[]) {
   begin(chosen)
   for (const file of chosen) {
     const path = `${store.accountId}/${patientId}/${Date.now()}-${sanitizeStorageFilename(file.name)}`
-    const { error: uploadError } = await send('patient-files', path, file)
+    const { error: uploadError } = await upload('patient-files', path, file)
     if (uploadError) {
       error.value = `${t(`${file.name} was not uploaded.`, `No se ha subido ${file.name}.`)} (${uploadError.message})`
       continue
@@ -232,90 +227,25 @@ function download(file: Tables<'patient_files'>) {
   })
 }
 
-// Sends the file into the patient's WhatsApp chat as a PDF that opens only
-// with their DNI/NIE -- or a password the clinic tells them when there is no
-// DNI on file (88 of 1,598 Columnaquiro patients had one on 3 Oct 2026).
-// utils/protectedDocument.ts and /api/patients/files/[id]/send-protected
-// have the rest. PDFs and photos only: those are what a phone opens.
-function canSendProtected(file: PatientFile) {
-  return !!file.storage_path && can('inbox_access') && (isPdf(file) || ['image/jpeg', 'image/png', 'image/webp'].includes(file.file_type ?? ''))
-}
-
-const protecting = ref<PatientFile | null>(null)
-const protectPatient = ref<{ national_id: string | null; preferred_language: string } | null>(null)
-const protectPassword = ref('')
-const protectSaveId = ref(false)
-const protectCaption = ref('')
-const protectCaptionEdited = ref(false)
-const protectBusy = ref(false)
-const protectError = ref('')
-
-const protectNormalised = computed(() => documentPassword(protectPassword.value))
-const storedNationalId = computed(() => (protectPatient.value?.national_id ? documentPassword(protectPatient.value.national_id) : null))
-const protectUsesNationalId = computed(() => isSpanishId(protectNormalised.value) && (protectNormalised.value === storedNationalId.value || protectSaveId.value))
-const protectCanSaveId = computed(() => !protectPatient.value?.national_id && isSpanishId(protectNormalised.value))
-const protectLeaksPassword = computed(() => captionRevealsPassword(protectCaption.value, protectNormalised.value))
-const protectReady = computed(() => protectNormalised.value.length >= MIN_DOCUMENT_PASSWORD_LENGTH && !!protectCaption.value.trim() && !protectLeaksPassword.value)
-
-function suggestedCaption() {
-  if (!protecting.value) return ''
-  return defaultProtectedCaption({ fileName: protecting.value.file_name, passwordIsNationalId: protectUsesNationalId.value, english: protectPatient.value?.preferred_language === 'en' })
-}
-// The suggested message follows the password (DNI or not) until someone
-// writes their own.
-watch(protectUsesNationalId, () => {
-  if (!protectCaptionEdited.value) protectCaption.value = suggestedCaption()
-})
-
-async function openProtect(file: PatientFile) {
-  protecting.value = file
-  protectError.value = ''
-  protectSaveId.value = false
-  protectCaptionEdited.value = false
-  const { data } = await supabase.from('patients').select('national_id, preferred_language').eq('id', props.patientId).maybeSingle()
-  protectPatient.value = data
-  protectPassword.value = data?.national_id ? documentPassword(data.national_id) : ''
-  protectCaption.value = suggestedCaption()
-}
-
+// Sending one protected by WhatsApp (composables/usePatientFileActions.ts).
+const canSendProtected = (file: PatientFile) => can('inbox_access') && isProtectableFile(file)
+const { file: protecting, password: protectPassword, saveId: protectSaveId, caption: protectCaption, captionEdited: protectCaptionEdited, busy: protectBusy, error: protectError, canSaveId: protectCanSaveId, leaksPassword: protectLeaksPassword, ready: protectReady, passwordNote: protectPasswordNote, open: openProtect, send } = useProtectedFileSend<PatientFile>(() => props.patientId)
 async function sendProtected() {
-  const file = protecting.value
-  if (!file || !protectReady.value) return
-  protectBusy.value = true
-  protectError.value = ''
-  try {
-    await useStaffFetch(`/api/patients/files/${file.id}/send-protected`, {
-      method: 'POST',
-      body: { password: protectPassword.value, caption: protectCaption.value, saveAsNationalId: protectCanSaveId.value && protectSaveId.value },
-    })
-    protecting.value = null
-    showToast(t('Sent to the patient on WhatsApp, password-protected.', 'Enviado al paciente por WhatsApp, protegido con contraseña.'))
-  } catch (err: any) {
-    protectError.value = err?.data?.statusMessage ?? t('Could not send the document.', 'No se pudo enviar el documento.')
-  } finally {
-    protectBusy.value = false
-  }
+  if (await send()) showToast(t('Sent to the patient on WhatsApp, password-protected.', 'Enviado al paciente por WhatsApp, protegido con contraseña.'))
 }
 
-// The row first, then the file. It was the other way round, with neither
-// result checked: storage lets any member remove an object, but the row needs
-// patient_files_delete (and, under own-docs scope, to be theirs) -- so a role
-// without it removed the file, had the row refused, and left a file on the
-// patient that opens to nothing. Four such rows were found in production on
-// 30 Sep 2026. Asked in an in-app dialog rather than confirm().
+// Asked in an in-app dialog rather than confirm().
+const removeFile = usePatientFileRemoval()
 const deleting = ref<Tables<'patient_files'> | null>(null)
 async function confirmRemove() {
   const file = deleting.value
   if (!file) return
   deleting.value = null
-  const { data: gone, error: deleteError } = await supabase.from('patient_files').delete().eq('id', file.id).select('id')
-  if (deleteError || !gone?.length) {
-    error.value = deleteError ? `${t('The file was not deleted.', 'No se ha eliminado el archivo.')} (${deleteError.message})` : t('This file was not deleted: your role cannot delete it.', 'No se ha eliminado el archivo: tu rol no puede eliminarlo.')
+  const refused = await removeFile(file)
+  if (refused) {
+    error.value = refused
     return
   }
-  // Its thumbnail goes with it; a path with nothing behind it is ignored.
-  const objects = patientFileObjectPaths(file)
-  if (objects.length) await supabase.storage.from('patient-files').remove(objects)
   files.value = files.value.filter((f) => f.id !== file.id)
 }
 </script>
@@ -479,9 +409,7 @@ async function confirmRemove() {
             class="mt-1 w-full tabular-nums"
           />
           <span class="mt-1 block text-[12px] text-ink-muted2">
-            <template v-if="storedNationalId && protectNormalised === storedNationalId">{{ t('Their DNI/NIE on file.', 'Su DNI/NIE guardado.') }}</template>
-            <template v-else-if="!protectPatient?.national_id">{{ t('No DNI/NIE saved for this patient. Type it, or a password you will tell them in person or by phone.', 'Este paciente no tiene DNI/NIE guardado. Escríbelo, o una contraseña que le dirás en persona o por teléfono.') }}</template>
-            <template v-else>{{ t('Not the DNI/NIE on file: tell the patient this password yourself.', 'No es el DNI/NIE guardado: dile tú esta contraseña al paciente.') }}</template>
+            {{ protectPasswordNote }}
           </span>
         </label>
         <label v-if="protectCanSaveId" class="flex items-center gap-2 text-[12.5px]">

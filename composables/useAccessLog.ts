@@ -1,4 +1,4 @@
-import type { Json } from '~/types/database.types'
+import type { Json } from '../types/database.types'
 
 export type AccessKind = 'record_opened' | 'file_viewed' | 'file_downloaded' | 'export'
 

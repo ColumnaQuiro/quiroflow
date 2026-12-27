@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { letterFileName, sanitizeLetterHtml } from '~/utils/letters'
+import { letterFileName } from '~/utils/letters'
+import type { PatientLetter as Letter } from '~/composables/usePatientLetters'
 
 // Letters written about this patient (patient_letters,
 // 20261023064438_letters.sql). "New letter" fills a template from Settings ›
@@ -11,29 +12,11 @@ import { letterFileName, sanitizeLetterHtml } from '~/utils/letters'
 
 const props = defineProps<{ patientId: string }>()
 
-const supabase = useSupabaseClient()
-const store = useAccountStore()
 const t = useT()
 const { formatLongDate } = useDates()
-const { showToast } = useToast()
 const { can } = usePermission()
-const logAccess = useAccessLog()
+const { letters, templates, loading, load, editing, title, body, showLogo, clinicalOmitted, drafting, saving, newLetter: startLetter, openLetter, closeEditor, save, busyId, fetchPdf: pdfBlob, remove } = usePatientLetters(() => props.patientId)
 
-interface Letter {
-  id: string
-  title: string
-  body: string
-  show_logo: boolean
-  clinic_id: string | null
-  template_id: string | null
-  created_at: string
-  updated_at: string
-  author: { full_name: string } | null
-}
-
-const letters = ref<Letter[]>([])
-const templates = ref<{ id: string; name: string }[]>([])
-const loading = ref(true)
 const showNewMenu = ref(false)
 // Closes on a press outside it and on Escape, like the record's other menus
 // (Banner.vue). It stayed open over the list until its own button was hit again.
@@ -53,108 +36,19 @@ onBeforeUnmount(() => {
   document.removeEventListener('keydown', onNewMenuKeydown)
 })
 
-async function load() {
-  loading.value = true
-  const [{ data: letterData }, { data: templateData }] = await Promise.all([
-    supabase
-      .from('patient_letters')
-      .select('id, title, body, show_logo, clinic_id, template_id, created_at, updated_at, author:team_members!patient_letters_created_by_fkey(full_name)')
-      .eq('patient_id', props.patientId)
-      .order('created_at', { ascending: false }),
-    supabase.from('letter_templates').select('id, name').order('name'),
-  ])
-  letters.value = (letterData as unknown as Letter[]) ?? []
-  templates.value = templateData ?? []
-  loading.value = false
-}
 onMounted(load)
 
-// ---- the editor: a new draft, or a saved letter opened again
-const editing = ref<{ id: string | null; templateId: string | null; clinicId: string | null } | null>(null)
-const title = ref('')
-const body = ref('')
-const showLogo = ref(true)
-const clinicalOmitted = ref(false)
-const drafting = ref(false)
-const saving = ref(false)
 const readOnly = computed(() => !can('patients_edit'))
 
-async function newLetter(templateId: string | null) {
+function newLetter(templateId: string | null) {
   showNewMenu.value = false
-  drafting.value = true
-  try {
-    const draft = await useStaffFetch<{ title: string; body: string; showLogo: boolean; clinicId: string | null; clinicalOmitted: boolean }>(`/api/patients/${props.patientId}/letters/draft`, {
-      method: 'POST',
-      body: { templateId, clinicId: store.currentClinicId },
-    })
-    editing.value = { id: null, templateId, clinicId: draft.clinicId }
-    title.value = draft.title || t('Clinical report', 'Informe clínico')
-    body.value = draft.body
-    showLogo.value = draft.showLogo
-    clinicalOmitted.value = draft.clinicalOmitted
-  } catch (e: any) {
-    showToast(e?.data?.statusMessage ?? t('Could not start the report.', 'No se pudo empezar el informe.'), 'error')
-  } finally {
-    drafting.value = false
-  }
-}
-
-function openLetter(letter: Letter) {
-  editing.value = { id: letter.id, templateId: letter.template_id, clinicId: letter.clinic_id }
-  title.value = letter.title
-  body.value = letter.body
-  showLogo.value = letter.show_logo
-  clinicalOmitted.value = false
-  logAccess('file_viewed', props.patientId, { letter: letter.title })
-}
-
-function closeEditor() {
-  editing.value = null
-}
-
-async function save() {
-  const current = editing.value
-  if (!current) return
-  saving.value = true
-  const values = {
-    title: title.value.trim() || t('Clinical report', 'Informe clínico'),
-    body: sanitizeLetterHtml(body.value),
-    show_logo: showLogo.value,
-    updated_by: store.teamMember?.id ?? null,
-  }
-  const { error } = current.id
-    ? await supabase.from('patient_letters').update(values).eq('id', current.id)
-    : await supabase.from('patient_letters').insert({
-        ...values,
-        account_id: store.accountId!,
-        patient_id: props.patientId,
-        template_id: current.templateId,
-        clinic_id: current.clinicId,
-        created_by: store.teamMember?.id ?? null,
-      })
-  saving.value = false
-  if (error) {
-    showToast(`${t('The report was not saved.', 'No se ha guardado el informe.')} (${error.message})`, 'error')
-    return
-  }
-  showToast(t('Report saved', 'Informe guardado'))
-  editing.value = null
-  load()
+  return startLetter(templateId)
 }
 
 // ---- the PDF
-const busyId = ref<string | null>(null)
 async function fetchPdf(letter: Letter, inline: boolean) {
-  busyId.value = letter.id
-  try {
-    const blob = await useStaffFetch<Blob>(`/api/patient-letters/${letter.id}/pdf${inline ? '?inline=1' : ''}`, { responseType: 'blob' })
-    return URL.createObjectURL(blob)
-  } catch (e: any) {
-    showToast(e?.data?.statusMessage ?? t('Could not prepare the PDF.', 'No se pudo preparar el PDF.'), 'error')
-    return null
-  } finally {
-    busyId.value = null
-  }
+  const blob = await pdfBlob(letter, inline)
+  return blob ? URL.createObjectURL(blob) : null
 }
 async function download(letter: Letter) {
   const url = await fetchPdf(letter, false)
@@ -194,13 +88,7 @@ const deleting = ref<Letter | null>(null)
 async function confirmDelete() {
   const letter = deleting.value
   if (!letter) return
-  const { error } = await supabase.from('patient_letters').delete().eq('id', letter.id)
-  if (error) {
-    showToast(`${t('The report was not deleted.', 'No se ha eliminado el informe.')} (${error.message})`, 'error')
-    return
-  }
-  deleting.value = null
-  letters.value = letters.value.filter((x) => x.id !== letter.id)
+  if (await remove(letter)) deleting.value = null
 }
 
 function metaFor(letter: Letter) {

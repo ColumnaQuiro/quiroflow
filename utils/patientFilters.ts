@@ -1,4 +1,4 @@
-import { rulesAreEmpty, sanitizeAudienceRules, type AudienceRules } from '~/utils/audienceRules'
+import { rulesAreEmpty, sanitizeAudienceRules, type AudienceRules } from './audienceRules'
 
 // The patient list's filters, in the three shapes they take:
 //
@@ -254,6 +254,23 @@ export function queryHasFilters(query: Record<string, unknown>): boolean {
 
 export function sameFilters(a: PatientFilters, b: PatientFilters): boolean {
   return JSON.stringify(normalizeFilters({ ...a })) === JSON.stringify(normalizeFilters({ ...b }))
+}
+
+/**
+ * How many filters are on, for a button that says so. The search and the
+ * status are not counted (both show on the list itself), a from–to range is
+ * one, each tag and each type is one, and every clinic is no filter.
+ */
+export function countPatientFilters(filters: PatientFilters): number {
+  const { q: _q, status: _status, tags, types, clinic, lastVisitFrom, lastVisitTo, createdFrom, createdTo, bonoSessionsMax: _max, ...single } = normalizeFilters({ ...filters })
+  return (
+    Object.keys(single).length +
+    (tags?.length ?? 0) +
+    (types?.length ?? 0) +
+    (clinic && clinic !== 'all' ? 1 : 0) +
+    (lastVisitFrom || lastVisitTo ? 1 : 0) +
+    (createdFrom || createdTo ? 1 : 0)
+  )
 }
 
 /** The keys edited in the "More filters" panel rather than on the toolbar. */

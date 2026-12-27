@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { patientAge } from '~/utils/patientAge'
+import { familyAccessDirections, isGuardianAge, type FamilyAccessDirection as Dir } from '~/utils/familyAppAccess'
+import type { FamilyManagerLink, RelatedPatient } from '~/composables/usePatientFamily'
 import type { FamilyRelation } from '~/utils/familyRelations'
 
 // "Acceso en la app" under one family link on the ficha: whether one of the
@@ -12,36 +13,22 @@ import type { FamilyRelation } from '~/utils/familyRelations'
 // parent manages a child); between partners, siblings or "other" the desk
 // says which way. A minor under 16 can be managed by a parent or guardian;
 // from 16, and for any adult, only with their consent, written down here.
-interface Person { id: string; first_name: string; last_name: string | null; date_of_birth: string | null; is_minor?: boolean | null; user_id?: string | null }
-interface ManagerLink { id: string; manager_patient_id: string; patient_id: string; basis: 'guardian' | 'consent'; access: 'full' | 'admin'; note: string | null }
-
 const props = defineProps<{
   accountId: string
-  self: Person
-  related: Person
+  self: RelatedPatient
+  related: RelatedPatient
   relation: FamilyRelation
-  links: ManagerLink[]
+  links: FamilyManagerLink[]
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
-const supabase = useSupabaseClient()
-const store = useAccountStore()
 const t = useT()
 const { can } = usePermission()
 const { showToast } = useToast()
+const { grant, revoke: revokeAccess } = useFamilyAppAccess()
 
-type Dir = 'in' | 'out' // in: related manages self; out: self manages related
 const pair = (d: Dir) => (d === 'in' ? { manager: props.related, managed: props.self } : { manager: props.self, managed: props.related })
-const isAdult = (p: Person) => !p.is_minor && (patientAge(p.date_of_birth) ?? 18) >= 18
-const guardianAge = (p: Person) => {
-  const age = patientAge(p.date_of_birth)
-  return age !== null ? age < 16 : Boolean(p.is_minor)
-}
-
-const dirs = computed<Dir[]>(() => {
-  const possible: Dir[] = props.relation === 'child' ? ['out'] : props.relation === 'parent' ? ['in'] : ['in', 'out']
-  return possible.filter((d) => isAdult(pair(d).manager))
-})
+const dirs = computed(() => familyAccessDirections(props.relation, props.self, props.related))
 const existing = computed(() =>
   dirs.value.flatMap((d) => {
     const { manager, managed } = pair(d)
@@ -58,7 +45,7 @@ const basis = ref<'guardian' | 'consent'>('consent')
 const access = ref<'full' | 'admin'>('admin')
 const note = ref('')
 const saving = ref(false)
-const canGuardian = computed(() => guardianAge(pair(dir.value).managed))
+const canGuardian = computed(() => isGuardianAge(pair(dir.value).managed))
 function start() {
   dir.value = free.value[0] ?? 'out'
   resetFor()
@@ -76,19 +63,10 @@ async function save() {
   if (!canSave.value) return
   saving.value = true
   const { manager, managed } = pair(dir.value)
-  const { error } = await supabase.from('patient_managers').insert({
-    account_id: props.accountId,
-    manager_patient_id: manager.id,
-    patient_id: managed.id,
-    basis: basis.value,
-    access: access.value,
-    note: note.value.trim() || null,
-    granted_by: store.teamMember?.id ?? null,
-  })
+  const saved = await grant({ accountId: props.accountId, managerId: manager.id, managedId: managed.id, basis: basis.value, access: access.value, note: note.value })
   saving.value = false
-  if (error) {
-    // The trigger's own words are Spanish and meant for the desk.
-    showToast(error.message.includes('16') || error.message.includes('mayor') ? error.message : t('App access could not be saved.', 'No se ha podido guardar el acceso en la app.'), 'error')
+  if (!saved.ok) {
+    showToast(saved.reason ?? t('App access could not be saved.', 'No se ha podido guardar el acceso en la app.'), 'error')
     return
   }
   open.value = false
@@ -96,8 +74,7 @@ async function save() {
 }
 
 async function revoke(id: string) {
-  const { error } = await supabase.from('patient_managers').delete().eq('id', id)
-  if (error) {
+  if (!(await revokeAccess(id))) {
     showToast(t('App access could not be removed.', 'No se ha podido quitar el acceso en la app.'), 'error')
     return
   }

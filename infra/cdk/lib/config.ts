@@ -58,6 +58,9 @@ export const DOMAINS = {
 /** Alarm emails. SNS sends a confirmation link first; nothing arrives until it is clicked. */
 export const ALARM_EMAIL = 'hola@quiroflow.com'
 
+/** The host's Elastic IP (ProdStack's HostEip): its role used from anywhere else means its credentials were copied. */
+export const HOST_ADDRESS = '52.209.205.86'
+
 /** GitHub repository whose release workflow may deploy to the host. */
 export const GITHUB_REPO = 'ColumnaQuiro/quiroflow'
 

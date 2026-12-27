@@ -11,9 +11,6 @@ import {
   aws_cloudwatch_actions as cwActions,
   aws_ec2 as ec2,
   aws_ecr as ecr,
-  aws_events as events,
-  aws_events_targets as targets,
-  aws_guardduty as guardduty,
   aws_iam as iam,
   aws_rds as rds,
   aws_s3 as s3,
@@ -627,7 +624,8 @@ export class ProdStack extends Stack {
       comparisonOperator: cw.ComparisonOperator.GREATER_THAN_OR_EQUAL_TO_THRESHOLD,
     })
 
-    // -------------------------------------------------- who did what, and threats
+    // -------------------------------------------------------------- who did what
+    // Read every morning by TrailReviewStack.
     // Every management call in every Region, kept in the backups account under
     // Object Lock, where prod's credentials cannot remove it. The first copy of
     // management events is free; data events are off because they are not.
@@ -638,28 +636,6 @@ export class ProdStack extends Stack {
       isMultiRegionTrail: true,
       includeGlobalServiceEvents: true,
       enableFileValidation: true,
-    })
-
-    // GuardDuty's foundational detection only: CloudTrail, VPC flow and DNS
-    // logs. The paid protection plans are named and off, because a new
-    // detector turns several of them on by itself.
-    new guardduty.CfnDetector(this, 'ThreatDetector', {
-      enable: true,
-      findingPublishingFrequency: 'FIFTEEN_MINUTES',
-      features: ['S3_DATA_EVENTS', 'EKS_AUDIT_LOGS', 'EBS_MALWARE_PROTECTION', 'RDS_LOGIN_EVENTS', 'LAMBDA_NETWORK_LOGS', 'RUNTIME_MONITORING']
-        .map((name) => ({ name, status: 'DISABLED' })),
-    })
-    // Medium and above reaches the alarm email; low ones wait in the console.
-    new events.Rule(this, 'ThreatFound', {
-      description: 'GuardDuty finding of medium severity or higher',
-      eventPattern: { source: ['aws.guardduty'], detailType: ['GuardDuty Finding'], detail: { severity: [{ numeric: ['>=', 4] }] } },
-      targets: [
-        new targets.SnsTopic(alarmTopic, {
-          message: events.RuleTargetInput.fromText(
-            `GuardDuty: ${events.EventField.fromPath('$.detail.title')} (severity ${events.EventField.fromPath('$.detail.severity')}). ${events.EventField.fromPath('$.detail.type')}`,
-          ),
-        }),
-      ],
     })
 
     // ------------------------------------------------------------ CloudFront

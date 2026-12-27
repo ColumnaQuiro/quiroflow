@@ -196,7 +196,7 @@ describe('The calendar inside WhatsApp', () => {
   it('believes nothing a phone says about whose visit it is', () => {
     setUp((x) => {
       screen(x, { action: 'INIT', flow_token: '00000000-0000-4000-8000-000000000000' }).its('screen').should('eq', 'NOTICE')
-      screen(x, { action: 'data_exchange', screen: 'REVIEW', flow_token: 'unused', data: { step: 'save', type: x.typeId, practitioner: 'any', day: '2030-01-07', time: '10:00' } }).its('screen').should('eq', 'NOTICE')
+      screen(x, { action: 'data_exchange', screen: 'REVIEW', flow_token: 'unused', data: { step: 'save', type: x.typeId, practitioner: 'any', day: '2030-01-07', time: '10:00' } }).its('screen').should('eq', 'NOTICE_AFTER')
       cy.task('db:selectRows', { table: 'appointments', columns: 'id', match: { patient_id: x.patientId } }).should('have.length', 1)
     })
   })

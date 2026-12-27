@@ -9,6 +9,7 @@ import { ManagementTrailStack } from '../lib/management-trail-stack'
 import { DATABASE, HOST, ORG } from '../lib/config'
 import { CRON_JOBS } from '../lib/crons'
 import { ProdStack } from '../lib/prod-stack'
+import { TrailReviewStack } from '../lib/trail-review-stack'
 
 const CERTIFICATE = `arn:aws:acm:us-east-1:${ORG.prodAccount}:certificate/00000000-0000-0000-0000-000000000000`
 
@@ -17,7 +18,8 @@ function synth({ cronsEnabled = false, appCertificateArn = CERTIFICATE as string
   const prod = new ProdStack(app, 'Prod', { env: { account: ORG.prodAccount, region: ORG.region }, cronsEnabled, appCertificateArn: appCertificateArn ?? undefined })
   const vault = new BackupVaultStack(app, 'Vault', { env: { account: ORG.backupsAccount, region: ORG.region } })
   const management = new ManagementTrailStack(app, 'Management', { env: { account: ORG.managementAccount, region: ORG.region } })
-  return { prod, vault, t: { prod: Template.fromStack(prod), vault: Template.fromStack(vault), management: Template.fromStack(management) } }
+  const review = new TrailReviewStack(app, 'Review', { env: { account: ORG.backupsAccount, region: ORG.region } })
+  return { prod, vault, t: { prod: Template.fromStack(prod), vault: Template.fromStack(vault), management: Template.fromStack(management), review: Template.fromStack(review) } }
 }
 
 const { prod, vault, t } = synth()
@@ -49,9 +51,9 @@ test('CloudFront serves the app and clinic subdomains over HTTPS to an HTTPS ori
   synth({ appCertificateArn: null }).t.prod.resourceCountIs('AWS::CloudFront::Distribution', 0)
 })
 
-test('no NAT gateway, and no Lambda anywhere', () => {
+test('no NAT gateway, and no Lambda but the trail review', () => {
   t.prod.resourceCountIs('AWS::EC2::NatGateway', 0)
-  for (const template of Object.values(t)) template.resourceCountIs('AWS::Lambda::Function', 0)
+  for (const [name, template] of Object.entries(t)) template.resourceCountIs('AWS::Lambda::Function', name === 'review' ? 1 : 0)
 })
 
 test('database is a single-AZ, encrypted, private db.t4g.small that cannot be deleted by accident', () => {
@@ -284,11 +286,16 @@ test('the management account holds its audit trail and nothing else', () => {
   assert.equal(t.management.toJSON().Parameters?.BootstrapVersion, undefined)
 })
 
-test('GuardDuty runs its foundational detection only, and tells the alarm address', () => {
-  const [detector] = Object.values(t.prod.findResources('AWS::GuardDuty::Detector'))
-  assert.equal(detector!.Properties.Enable, true)
-  assert.ok(detector!.Properties.Features.every((f: { Status: string }) => f.Status === 'DISABLED'))
-  t.prod.hasResourceProperties('AWS::Events::Rule', { EventPattern: Match.objectLike({ source: ['aws.guardduty'] }) })
+test('the audit trails are reviewed every day, by something that can only read them and say so', () => {
+  t.review.hasResourceProperties('AWS::Scheduler::Schedule', { ScheduleExpression: 'cron(30 6 * * ? *)', State: 'ENABLED' })
+  t.review.hasResourceProperties('AWS::SNS::Subscription', { Protocol: 'email', Endpoint: 'hola@quiroflow.com' })
+  // It failed, and it did not run: a review that stopped looks like a quiet day.
+  t.review.resourceCountIs('AWS::CloudWatch::Alarm', 2)
+  t.review.hasResourceProperties('AWS::CloudWatch::Alarm', { MetricName: 'Invocations', TreatMissingData: 'breaching' })
+  const actions = Object.values(t.review.findResources('AWS::IAM::Policy'))
+    .flatMap((p: any) => p.Properties.PolicyDocument.Statement as any[])
+    .flatMap((s) => s.Action)
+  assert.deepEqual([...new Set(actions)].sort(), ['lambda:InvokeFunction', 's3:GetObject', 's3:ListBucket', 'sns:Publish'])
 })
 
 test("the app's own role can send email and nothing else, and only the host may assume it", () => {

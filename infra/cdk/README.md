@@ -19,21 +19,22 @@ npx cdk synth --strict
 
 ## What it creates
 
-Three stacks, all in **eu-west-1**:
+Four stacks, all in **eu-west-1**:
 
 | Stack | Account | Holds |
 |---|---|---|
 | `QuiroflowBackupVault` | quiroflow-backups `901869887818` | The copy of backups and files that prod cannot delete |
 | `QuiroflowProd` | quiroflow-prod `353744712717` | Everything that runs, CloudFront included |
 | `QuiroflowManagementTrail` | the organization's management account `881777829440` | The record of what is done there, and nothing else |
+| `QuiroflowTrailReview` | quiroflow-backups `901869887818` | The daily look at both audit trails |
 
 The only thing in **us-east-1** is CloudFront's ACM certificate. You request it
 once by hand (step 5). It is not in a stack, because a CloudFormation stack in
 us-east-1 needs a CDK bootstrap there. That bootstrap is an S3 bucket and an
 ECR repository, which are regional resources the org's SCP keeps out of
 us-east-1. CloudFront itself is global, so it is declared in the eu-west-1
-stack. Nothing in either stack is a Lambda (a test checks this), and there is
-no Lambda@Edge and no cross-Region anything.
+stack. The only Lambda is the daily trail review, which serves nobody (a test
+checks this), and there is no Lambda@Edge and no cross-Region anything.
 
 ### QuiroflowProd
 
@@ -61,7 +62,6 @@ no Lambda@Edge and no cross-Region anything.
 | `GitHubOidc` and `GitHubDeployRole` | GitHub Actions OIDC (no stored keys) for `ColumnaQuiro/quiroflow` on **tags and `main` only**. It can push the app image, write `compose/` in the deploy bucket, run **only** the `quiroflow-deploy` SSM document on **only** this host, open **only** the `quiroflow-db-tunnel` session to it, read the parameter, and list and read (never change) the cron schedules. | A release cannot run arbitrary commands on the host, open a shell, or forward to anything but the database. Pull requests from forks get no token. Used by [`deploy-aws.yml`](../../.github/workflows/deploy-aws.yml), see [Releases](#releases). |
 | `AppMailRole` | `quiroflow-prod-app-mail`: send email through SES as quiroflow.com, nothing else. The host assumes it and hands the app its credentials ([`infra/docker/host`](../docker/host)) | The app container cannot reach the host's own role: only Storage and the cron consumer can. |
 | `Trail` | CloudTrail, every Region, management events only (the free first copy), written to the vault account | Prod's credentials cannot erase the record of what they did. |
-| `ThreatDetector` and `ThreatFound` | GuardDuty, foundational detection only; medium findings and above go to the alarm email | 30 days free, then a few dollars a month at this size. The paid protection plans are off by name. |
 | `DeployDocument` | SSM command document that runs `/opt/quiroflow/bin/deploy.sh` | |
 | `DbTunnelDocument` | SSM Session document `quiroflow-db-tunnel`: forwards a port on the caller to the database's endpoint and port, both fixed in the document | The database has no route in from outside the VPC; this is how a release's checks reach it, through the host (and `migrate.yml`, once it targets RDS). |
 | `Edge` (only with `appCertificateArn`) | CloudFront for `app.quiroflow.com`, `api.quiroflow.com` (the mobile app's Supabase URL) and `*.quiroflow.com`: HTTP/2 and HTTP/3, TLS 1.2 (2021 policy) or newer, Price Class 100. The origin is `origin.quiroflow.com` over HTTPS with a 60 s timeout. Default behaviour: no caching, every viewer header except Host. `/_nuxt/*` is cached with the query string in the key. `/book/*` is cached only as the origin's `Cache-Control` allows, keyed by host, language (es/en/fr) and every query string. Two CloudFront Functions do the rest (see below). | |
@@ -94,6 +94,28 @@ free first copy). That account runs nothing but can enter the other two, so
 what is done in it is recorded where it cannot be erased from there. It has no
 CDK bootstrap and does not need one:
 `cdk deploy QuiroflowManagementTrail --profile quiroflow-mgmt`.
+
+### QuiroflowTrailReview
+
+Every day at 06:30 UTC a small Lambda reads what both trails wrote in the last
+24 hours and emails hola@quiroflow.com **only when something stands out**: the
+trail stopped or changed, no log arriving, root used, somebody unknown, the
+host's credentials used from another address, new users, keys or permissions,
+a way in opened to the host or the database, backups or bucket protection
+changed, or 20 denied calls by one actor. The rules are in
+[`trail-review/rules.mjs`](trail-review/rules.mjs); a `cdk deploy` shows up in
+the next morning's email if it touches one of them, which is intended.
+
+It replaced GuardDuty on 27 Dec 2026 (the owner's choice). What was given up:
+it looks once a day, not every few minutes, and it does not see network
+traffic. Two alarms cover the review itself: it failed, or it did not run.
+
+To see what it would say about the last 24 hours without emailing anybody:
+
+```bash
+aws lambda invoke --function-name quiroflow-trail-review --cli-binary-format raw-in-base64-out \
+  --payload '{"dryRun":true}' --profile quiroflow-backups --region eu-west-1 /dev/stdout
+```
 
 ### The origin's shared header
 

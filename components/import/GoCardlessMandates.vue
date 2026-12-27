@@ -304,17 +304,16 @@ const everyLabel = (unit: string, n: number) => {
                 {{ m.ambiguous ? t('Several patients could be this one: choose.', 'Varios pacientes podrían ser este: elige.') : t('No patient found: choose one.', 'No se ha encontrado paciente: elige uno.') }}
               </span>
               <div v-if="picking === m.id" class="flex flex-col gap-1">
-                <input
+                <UiInput
                   v-model="search"
                   type="search"
                   autocomplete="off"
                   name="search"
                   data-1p-ignore
                   data-lpignore="true"
-                  class="h-9 rounded-ctl border border-line-control bg-surface px-3 text-[13.5px]"
                   :placeholder="m.customer?.name ? t(`Search a patient (GoCardless: ${m.customer.name})`, `Buscar un paciente (GoCardless: ${m.customer.name})`) : t('Search a patient', 'Buscar un paciente')"
                   data-cy="gocardless-patient-search"
-                >
+                />
                 <button
                   v-for="p in results"
                   :key="p.id"
@@ -346,16 +345,16 @@ const everyLabel = (unit: string, n: number) => {
 
               <template v-if="syncable(m, s)">
                 <span class="flex-1" />
-                <select
+                <UiSelect
                   v-if="plans.length"
                   v-model="planChoice[s.id]"
                   :aria-label="t(`Membership plan for ${s.name ?? s.id}`, `Plan de membresía para ${s.name ?? s.id}`)"
-                  class="rounded-md border border-line-control bg-surface px-2 py-1 text-[12.5px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  size="sm"
                   data-cy="gocardless-sync-plan"
                 >
                   <option value="">{{ t('Choose its membership plan', 'Elige su plan de membresía') }}</option>
                   <option v-for="p in plans" :key="p.id" :value="p.id">{{ p.name }} · {{ formatMoney(p.priceCents) }}</option>
-                </select>
+                </UiSelect>
                 <NuxtLink v-else to="/settings/memberships" class="font-normal text-brand-text hover:underline">{{ t('Create its membership plan first', 'Crea antes su plan de membresía') }}</NuxtLink>
                 <UiBtn v-if="plans.length" :disabled="!planChoice[s.id] || syncing === s.id" data-cy="gocardless-sync" @click="sync(s)">{{ t('Sync', 'Sincronizar') }}</UiBtn>
               </template>

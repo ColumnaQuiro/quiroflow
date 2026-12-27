@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Native <input type="date"> on Android defaults to a calendar grid with no
+// A native date input on Android defaults to a calendar grid with no
 // direct way to jump to a year -- for a date of birth that means paging
 // back a month at a time through decades. Day/month/year selects sidestep
 // that entirely: the year is always one dropdown-tap away, on any browser.
@@ -19,9 +19,10 @@ const year = ref(initial.year)
 
 // A patientField link (see docFields.ts) can resolve and prefill this
 // after mount -- keep the selects in sync if modelValue changes from
-// outside rather than only reading it once.
+// outside rather than only reading it once. "No date" is one value however it
+// is written: a missing one turning into null wiped the first pick.
 watch(
-  () => props.modelValue,
+  () => props.modelValue || null,
   (v) => {
     const p = parse(v)
     day.value = p.day
@@ -70,26 +71,17 @@ watch([day, month, year], ([d, m, y]) => {
 
 <template>
   <div class="mt-1 flex gap-1.5">
-    <select
-      v-model="day"
-      class="rounded-ctl border border-line-control px-2 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900"
-    >
+    <UiSelect v-model="day" :aria-label="t('Day', 'Día')">
       <option value="" disabled>{{ t('Day', 'Día') }}</option>
       <option v-for="d in DAYS" :key="d" :value="d">{{ Number(d) }}</option>
-    </select>
-    <select
-      v-model="month"
-      class="min-w-0 flex-1 rounded-ctl border border-line-control px-2 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900"
-    >
+    </UiSelect>
+    <UiSelect v-model="month" :aria-label="t('Month', 'Mes')" class="min-w-0 flex-1">
       <option value="" disabled>{{ t('Month', 'Mes') }}</option>
       <option v-for="m in MONTHS" :key="m.value" :value="m.value">{{ m.label }}</option>
-    </select>
-    <select
-      v-model="year"
-      class="rounded-ctl border border-line-control px-2 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand bg-surface text-ink-900"
-    >
+    </UiSelect>
+    <UiSelect v-model="year" :aria-label="t('Year', 'Año')">
       <option value="" disabled>{{ t('Year', 'Año') }}</option>
       <option v-for="y in YEARS" :key="y" :value="String(y)">{{ y }}</option>
-    </select>
+    </UiSelect>
   </div>
 </template>

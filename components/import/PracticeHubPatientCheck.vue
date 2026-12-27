@@ -249,14 +249,14 @@ const fieldId = useId()
     <div v-else class="mt-4 space-y-4">
       <div>
         <label :for="`${fieldId}-search`" class="block text-sm font-normal text-ink-700">{{ t('Find a patient', 'Buscar un paciente') }}</label>
-        <input :id="`${fieldId}-search`"
+        <UiInput :id="`${fieldId}-search`"
           v-model="search"
           type="search"
           autocomplete="off"
           name="search"
           data-1p-ignore
           data-lpignore="true"
-          class="mt-1 w-full max-w-md rounded-md border border-line px-3 py-2 text-sm"
+          class="mt-1 w-full max-w-md"
           :placeholder="t('Name or PracticeHub number…', 'Nombre o número de PracticeHub…')"
         />
         <ul v-if="matches.length > 0" class="mt-1 max-w-md overflow-hidden rounded-md border border-line bg-surface">

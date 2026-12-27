@@ -173,10 +173,10 @@ const fieldId = useId()
           <div v-if="sharedVariables.length > 0" class="mt-3 space-y-2">
             <div v-for="(v, i) in sharedVariables" :key="i">
               <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ slot(i + 2) }} {{ t('(same for everyone)', '(igual para todos)') }}</label>
-              <input :id="`${fieldId}-variable-${i}`"
+              <UiInput :id="`${fieldId}-variable-${i}`"
                 v-model="sharedVariables[i]"
                 type="text"
-                class="mt-1 w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+                class="mt-1 w-full"
               />
             </div>
           </div>
@@ -190,33 +190,31 @@ const fieldId = useId()
 
           <div v-if="isLocationTemplate" class="mt-3 space-y-2">
             <label class="block text-xs font-normal text-ink-muted">{{ t('Location', 'Ubicación') }} {{ t('(required by template)', '(requerido por la plantilla)') }}</label>
-            <div class="grid grid-cols-2 gap-2">
-              <input
+            <div class="grid gap-2 sm:grid-cols-2">
+              <UiInput
                 v-model="locationLatitude"
                 type="number"
                 step="any"
                 :placeholder="t('Latitude, e.g. 19.4326', 'Latitud, ej. 19.4326')"
-                class="rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
               />
-              <input
+              <UiInput
                 v-model="locationLongitude"
                 type="number"
                 step="any"
                 :placeholder="t('Longitude, e.g. -99.1332', 'Longitud, ej. -99.1332')"
-                class="rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
               />
             </div>
-            <input
+            <UiInput
               v-model="locationName"
               type="text"
               :placeholder="t('Location name, e.g. Main Clinic', 'Nombre del lugar, ej. Clínica Principal')"
-              class="w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+              class="w-full"
             />
-            <input
+            <UiInput
               v-model="locationAddress"
               type="text"
               :placeholder="t('Address, e.g. 123 Main St', 'Dirección, ej. Calle Principal 123')"
-              class="w-full rounded-ctl border border-line-control px-3 py-1.5 text-[13px] focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand-tintBorder"
+              class="w-full"
             />
           </div>
         </template>

@@ -608,14 +608,14 @@ const fieldId = useId()
 
       <div>
         <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-normal text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
-        <select :id="`${fieldId}-targetClinicId`"
+        <UiSelect :id="`${fieldId}-targetClinicId`"
           v-model="targetClinicId"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full"
           @change="clinicManuallySet = true"
         >
           <option value="">{{ t('No primary clinic', 'Sin clínica principal') }}</option>
           <option v-for="c in store.clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        </UiSelect>
       </div>
 
       <div class="overflow-hidden rounded-lg border border-line bg-surface">

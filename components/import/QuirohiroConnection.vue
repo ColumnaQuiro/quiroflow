@@ -92,15 +92,15 @@ async function disconnect() {
       </p>
       <div>
         <label :for="`${fieldId}-location`" class="block text-sm font-normal text-ink-700">{{ t('QuiroHiro address', 'Dirección de QuiroHiro') }}</label>
-        <input :id="`${fieldId}-location`" v-model="location" type="text" placeholder="https://app.quirohiro.io/v2/location/…" data-cy="qh-location"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+        <UiInput :id="`${fieldId}-location`" v-model="location" type="text" placeholder="https://app.quirohiro.io/v2/location/…" data-cy="qh-location"
+          class="mt-1 w-full" />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Paste the address of any QuiroHiro page you are signed in to; only the clinic\'s id is kept.', 'Pega la dirección de cualquier página de QuiroHiro en la que hayas iniciado sesión; solo se guarda el identificador de la clínica.') }}</p>
       </div>
       <div>
         <label :for="`${fieldId}-token`" class="block text-sm font-normal text-ink-700">{{ t('Private Integration token', 'Token de la integración privada') }}</label>
-        <input :id="`${fieldId}-token`" v-model="token" type="password" autocomplete="off" data-cy="qh-token"
+        <UiInput :id="`${fieldId}-token`" v-model="token" type="password" autocomplete="off" data-cy="qh-token"
           :placeholder="connection?.hasToken ? '••••••••••••' : 'pit-…'"
-          class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" />
+          class="mt-1 w-full" />
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <UiBtn variant="primary" type="submit" :disabled="saving" data-cy="qh-save">

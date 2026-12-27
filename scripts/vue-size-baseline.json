@@ -35,7 +35,7 @@
   "pages/patients/index.vue": 1732,
   "pages/practitioner.vue": 814,
   "pages/recalls.vue": 1178,
-  "pages/reports/leads.vue": 674,
+  "pages/reports/leads.vue": 666,
   "pages/settings/activity.vue": 870,
   "pages/settings/appointment-types/[id].vue": 1465,
   "pages/settings/education/[id].vue": 665,

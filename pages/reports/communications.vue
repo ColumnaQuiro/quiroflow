@@ -116,9 +116,9 @@ const when = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-
 const shownFrom = computed(() => (total.value ? page.value * PAGE + 1 : 0))
 const shownTo = computed(() => Math.min(total.value, page.value * PAGE + rows.value.length))
 
-const select = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11'
-// A filter as text and ▾, grey only when it is narrowing the list.
-const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2 text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11', on ? 'bg-chip-bg2 text-ink-900' : 'bg-transparent']
+const channelOptions = computed(() => [{ value: '', label: t('All channels', 'Todos los canales') }, ...CHANNELS.value])
+const kindOptions = computed(() => [{ value: '', label: t('All types', 'Todos los tipos') }, ...Object.entries(KINDS.value).map(([value, label]) => ({ value, label }))])
+const statusOptions = computed(() => [{ value: '', label: t('Any status', 'Cualquier estado') }, ...Object.entries(STATUSES.value).map(([value, s]) => ({ value, label: s.label }))])
 </script>
 
 <template>
@@ -129,22 +129,13 @@ const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2
 
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="communications-log" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-2">
-        <input v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" :class="[select, 'w-full sm:w-72']" data-cy="comms-search" />
+        <UiInput v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search by name, recipient or message', 'Buscar por nombre, destinatario o mensaje')" class="w-full sm:w-72" data-cy="comms-search" />
         <UiDateRangeSelect v-model="range" />
-        <select v-model="channel" :class="dropdown(!!channel)" :aria-label="t('Channel', 'Canal')" data-cy="comms-channel">
-          <option value="">{{ t('All channels', 'Todos los canales') }}</option>
-          <option v-for="c in CHANNELS" :key="c.value" :value="c.value">{{ c.label }}</option>
-        </select>
+        <UiTextSelect v-model="channel" :options="channelOptions" :aria-label="t('Channel', 'Canal')" data-cy="comms-channel" />
         <!-- Type and status under the funnel: one period, one dropdown in sight. -->
         <ReportsMoreFilters :active="!!kind || !!status" :hint="t('type, status', 'tipo, estado')">
-          <select v-model="kind" :class="dropdown(!!kind)" :aria-label="t('Type', 'Tipo')" data-cy="comms-kind">
-            <option value="">{{ t('All types', 'Todos los tipos') }}</option>
-            <option v-for="(label, k) in KINDS" :key="k" :value="k">{{ label }}</option>
-          </select>
-          <select v-model="status" :class="dropdown(!!status)" :aria-label="t('Status', 'Estado')" data-cy="comms-status">
-            <option value="">{{ t('Any status', 'Cualquier estado') }}</option>
-            <option v-for="(s, k) in STATUSES" :key="k" :value="k">{{ s.label }}</option>
-          </select>
+          <UiTextSelect v-model="kind" :options="kindOptions" :aria-label="t('Type', 'Tipo')" class="w-full" data-cy="comms-kind" />
+          <UiTextSelect v-model="status" :options="statusOptions" :aria-label="t('Status', 'Estado')" class="w-full" data-cy="comms-status" />
         </ReportsMoreFilters>
       </div>
 

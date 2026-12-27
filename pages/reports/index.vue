@@ -233,14 +233,14 @@ async function createPage() {
       <div class="space-y-3 text-left" data-cy="report-page-create">
         <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Name', 'Nombre') }}
-          <input v-model="newName" type="text" maxlength="120" data-cy="report-page-create-name" class="mt-1 h-9 w-full rounded-ctl border border-line-control px-3 text-[13px] font-normal focus:border-brand focus:outline-none" />
+          <UiInput v-model="newName" type="text" maxlength="120" data-cy="report-page-create-name" class="mt-1 w-full" />
         </label>
         <label class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Start from', 'Empezar desde') }}
-          <select v-model="newTemplate" data-cy="report-page-create-template" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] font-normal">
+          <UiSelect v-model="newTemplate" data-cy="report-page-create-template" class="mt-1 w-full">
             <option value="">{{ t('An empty page', 'Una página vacía') }}</option>
             <option v-for="tpl in templates" :key="tpl.key" :value="tpl.key">{{ tpl.name }} — {{ tpl.description }}</option>
-          </select>
+          </UiSelect>
         </label>
         <fieldset class="space-y-1.5 text-[13px] text-ink-700">
           <legend class="mb-1 text-[12.5px] font-normal">{{ t('Who can see it', 'Quién puede verla') }}</legend>

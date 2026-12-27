@@ -125,7 +125,6 @@ function costTitle(r: Pick<ProfitRow, 'costSource' | 'employmentType'>) {
 }
 const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
 const td = 'whitespace-nowrap px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
-const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface px-2 text-right tabular-nums text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11'
 </script>
 
 <template>
@@ -138,7 +137,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
       <StaffPlanGate v-if="!store.hasStaffSection" class="mt-8" />
       <template v-else>
       <div class="flex flex-wrap items-center gap-3">
-        <input v-model="month" type="month" class="h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-900 touch:h-11" :aria-label="t('Month', 'Mes')" data-cy="profitability-month" />
+        <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="profitability-month" />
         <span v-if="totals" class="ml-auto text-[13px] text-ink-700">{{ t('Margin', 'Margen') }}: <strong class="tabular-nums text-[15px]" :class="totals.margin < 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="profitability-total-margin">{{ formatMoney(totals.margin) }}</strong></span>
       </div>
       <p v-if="error" role="alert" class="mt-3 text-[13px] text-danger-text">{{ error }}</p>
@@ -169,7 +168,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
               <td :class="td">{{ r.visits }}</td>
               <td :class="td" data-cy="profitability-cost">
                 <form v-if="editing === r.id" class="flex items-center gap-1.5" @submit.prevent="saveCost(r.id)">
-                  <input v-model="draft" inputmode="decimal" :class="inputClass" :aria-label="t(`Cost to the clinic for ${r.name}`, `Coste empresa de ${r.name}`)" data-cy="profitability-cost-input" />
+                  <UiInput v-model="draft" inputmode="decimal" size="sm" class="w-28 text-right tabular-nums" :aria-label="t(`Cost to the clinic for ${r.name}`, `Coste empresa de ${r.name}`)" data-cy="profitability-cost-input" />
                   <UiBtn size="sm" variant="primary" type="submit" data-cy="profitability-cost-save">{{ t('Save', 'Guardar') }}</UiBtn>
                   <UiBtn size="sm" variant="ghost" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
                 </form>
@@ -200,7 +199,7 @@ const inputClass = 'h-8 w-28 rounded-ctl border border-line-control bg-surface p
                   <UiBtn v-for="p in result.frontDesk.people" :key="p.id" variant="link" inline class="mr-2" data-cy="profitability-front-desk-edit" @click="startEdit(p.id)">{{ p.name }}</UiBtn>
                 </span>
                 <form v-if="editing && result.frontDesk.people.some((p) => p.id === editing)" class="mt-1 flex items-center gap-1.5" @submit.prevent="saveCost(editing!)">
-                  <input v-model="draft" inputmode="decimal" :class="inputClass" :aria-label="t('Cost to the clinic', 'Coste empresa')" />
+                  <UiInput v-model="draft" inputmode="decimal" size="sm" class="w-28 text-right tabular-nums" :aria-label="t('Cost to the clinic', 'Coste empresa')" />
                   <UiBtn size="sm" variant="primary" type="submit">{{ t('Save', 'Guardar') }}</UiBtn>
                 </form>
               </td>

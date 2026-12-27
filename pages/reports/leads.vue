@@ -433,7 +433,19 @@ const thr = 'px-3 py-2 text-right text-[11px] font-medium uppercase tracking-[.0
 const td = 'px-3 py-2 text-[13px] text-ink-800 whitespace-nowrap'
 const tdr = 'px-3 py-2 text-right tabular-nums text-[13px] text-ink-800 whitespace-nowrap'
 // A filter as text and ▾, grey only when it is narrowing the report.
-const dropdown = (on: boolean) => ['h-8 cursor-pointer rounded-ctl border-0 px-2 text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus touch:h-11', on ? 'bg-chip-bg2 text-ink-900' : 'bg-transparent']
+const same = (value: string) => ({ value, label: value })
+const named = (o: { id: string; name: string }) => ({ value: o.id, label: o.name })
+const channelOptions = computed(() => [{ value: '', label: t('All channels', 'Todos los canales') }, ...report.value.options.channels.map(same)])
+const compareOptions = computed(() => [{ value: 'previous', label: t('Compare with the period before', 'Comparar con el periodo anterior') }, { value: 'none', label: t('No comparison', 'Sin comparar') }])
+const clinicOptions = computed(() => [{ value: '', label: t('All clinics', 'Todas las clínicas') }, ...clinics.value.map(named)])
+const campaignOptions = computed(() => [{ value: '', label: t('All campaigns', 'Todas las campañas') }, ...report.value.options.campaigns.map(same)])
+const stageOptions = computed(() => [{ value: '', label: t('All stages', 'Todas las etapas') }, ...Object.entries(STAGE).map(([value, s]) => ({ value, label: t(s.en, s.es) }))])
+const ownerFilterOptions = computed(() => [
+  { value: '', label: t('Everyone', 'Todos los responsables') },
+  { value: 'ai', label: t('AI receptionist', 'Recepcionista IA') },
+  { value: 'none', label: t('Unassigned', 'Sin asignar') },
+  ...ownerOptions.value.map(named),
+])
 const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500')
 </script>
 
@@ -458,34 +470,14 @@ const chipClass = (on: boolean) => (on ? 'border-brand bg-brand-tint text-brand-
       <template v-else>
         <div class="flex flex-wrap items-center gap-2" data-pdf-skip>
           <UiDateRangeSelect v-model="range" />
-          <select v-model="filters.channel" :aria-label="t('Channel', 'Canal')" :class="dropdown(!!filters.channel)" data-cy="leads-report-channel">
-            <option value="">{{ t('All channels', 'Todos los canales') }}</option>
-            <option v-for="c in report.options.channels" :key="c" :value="c">{{ c }}</option>
-          </select>
+          <UiTextSelect v-model="filters.channel" :options="channelOptions" :aria-label="t('Channel', 'Canal')" data-cy="leads-report-channel" />
           <!-- The rest under the funnel: one period, one dropdown in sight. -->
           <ReportsMoreFilters :active="compare !== 'previous' || !!filters.clinicId || !!filters.campaign || !!filters.stage || !!filters.ownerId" :hint="t('comparison, clinic, campaign, stage, owner', 'comparación, clínica, campaña, etapa, responsable')">
-            <select v-model="compare" :aria-label="t('Compare with', 'Comparar con')" :class="dropdown(compare !== 'previous')" data-cy="leads-report-compare">
-              <option value="previous">{{ t('Compare with the period before', 'Comparar con el periodo anterior') }}</option>
-              <option value="none">{{ t('No comparison', 'Sin comparar') }}</option>
-            </select>
-            <select v-if="clinics.length > 1" v-model="filters.clinicId" :aria-label="t('Clinic', 'Clínica')" :class="dropdown(!!filters.clinicId)" data-cy="leads-report-clinic">
-              <option value="">{{ t('All clinics', 'Todas las clínicas') }}</option>
-              <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-            </select>
-            <select v-if="report.options.campaigns.length" v-model="filters.campaign" :aria-label="t('Campaign', 'Campaña')" :class="dropdown(!!filters.campaign)" data-cy="leads-report-campaign">
-              <option value="">{{ t('All campaigns', 'Todas las campañas') }}</option>
-              <option v-for="c in report.options.campaigns" :key="c" :value="c">{{ c }}</option>
-            </select>
-            <select v-model="filters.stage" :aria-label="t('Stage', 'Etapa')" :class="dropdown(!!filters.stage)" data-cy="leads-report-stage">
-              <option value="">{{ t('All stages', 'Todas las etapas') }}</option>
-              <option v-for="(s, key) in STAGE" :key="key" :value="key">{{ t(s.en, s.es) }}</option>
-            </select>
-            <select v-model="filters.ownerId" :aria-label="t('Owner', 'Responsable')" :class="dropdown(!!filters.ownerId)" data-cy="leads-report-owner">
-              <option value="">{{ t('Everyone', 'Todos los responsables') }}</option>
-              <option value="ai">{{ t('AI receptionist', 'Recepcionista IA') }}</option>
-              <option value="none">{{ t('Unassigned', 'Sin asignar') }}</option>
-              <option v-for="o in ownerOptions" :key="o.id" :value="o.id">{{ o.name }}</option>
-            </select>
+            <UiTextSelect v-model="compare" :options="compareOptions" default-value="previous" :aria-label="t('Compare with', 'Comparar con')" class="w-full" data-cy="leads-report-compare" />
+            <UiTextSelect v-if="clinics.length > 1" v-model="filters.clinicId" :options="clinicOptions" :aria-label="t('Clinic', 'Clínica')" class="w-full" data-cy="leads-report-clinic" />
+            <UiTextSelect v-if="report.options.campaigns.length" v-model="filters.campaign" :options="campaignOptions" :aria-label="t('Campaign', 'Campaña')" class="w-full" data-cy="leads-report-campaign" />
+            <UiTextSelect v-model="filters.stage" :options="stageOptions" :aria-label="t('Stage', 'Etapa')" class="w-full" data-cy="leads-report-stage" />
+            <UiTextSelect v-model="filters.ownerId" :options="ownerFilterOptions" :aria-label="t('Owner', 'Responsable')" class="w-full" data-cy="leads-report-owner" />
           </ReportsMoreFilters>
           <span class="text-[12.5px] text-ink-muted">{{ t('Leads that came in during the period; what became of them, up to today.', 'Leads que entraron en el periodo; lo que les pasó después, hasta hoy.') }}</span>
         </div>

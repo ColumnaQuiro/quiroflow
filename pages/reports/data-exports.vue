@@ -381,9 +381,9 @@ const fieldId = useId()
 
           <div class="mt-4">
             <label :for="`${fieldId}-dataType`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Data Type', 'Tipo de datos') }}</label>
-            <select :id="`${fieldId}-dataType`" v-model="dataType" data-cy="data-export-type" class="mt-1 h-9 w-full max-w-xs rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+            <UiSelect :id="`${fieldId}-dataType`" v-model="dataType" data-cy="data-export-type" class="mt-1 w-full max-w-xs">
               <option v-for="dt in DATA_TYPES" :key="dt.value" :value="dt.value">{{ dt.label }}</option>
-            </select>
+            </UiSelect>
             <p v-if="!EXPORTABLE.includes(dataType)" class="mt-1 text-[12px] text-warning-text">{{ t("This data type isn't available to export yet.", 'Este tipo de datos todavía no se puede exportar.') }}</p>
           </div>
 
@@ -394,10 +394,10 @@ const fieldId = useId()
             </template>
             <template v-else>
               <label :for="`${fieldId}-dateBasis`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Date Range', 'Periodo') }}</label>
-              <select :id="`${fieldId}-dateBasis`" v-model="dateBasis" data-cy="data-export-date-basis" class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 focus:border-brand focus:outline-none touch:h-11">
+              <UiSelect :id="`${fieldId}-dateBasis`" v-model="dateBasis" data-cy="data-export-date-basis" class="mt-1 w-full">
                 <option value="created">{{ t('By the date the patient was created', 'Por la fecha de alta del paciente') }}</option>
                 <option value="first_visit">{{ t('By the date of their first visit', 'Por la fecha de su primera visita') }}</option>
-              </select>
+              </UiSelect>
               <p class="mt-1 text-[11.5px] text-ink-faint2">{{ dateBasis === 'first_visit' ? t('New patients: whose first completed visit falls in the period', 'Pacientes nuevos: su primera visita realizada cae en el periodo') : t('Imported patients are created on the day of the import', 'Los pacientes importados tienen de alta el día de la importación') }}</p>
             </template>
             <button
@@ -431,9 +431,9 @@ const fieldId = useId()
               <div class="mt-1 border-t border-line-divider pt-2">
                 <p class="px-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ t('Custom range', 'Periodo personalizado') }}</p>
                 <div class="mt-1 flex items-center gap-1.5 px-2">
-                  <input v-model="customFrom" type="date" :max="customTo || undefined" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
+                  <UiInput v-model="customFrom" type="date" :max="customTo || undefined" size="sm" class="min-w-0 flex-1 !px-1.5 tabular-nums" />
                   <span class="shrink-0 text-ink-faint2">–</span>
-                  <input v-model="customTo" type="date" :min="customFrom || undefined" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
+                  <UiInput v-model="customTo" type="date" :min="customFrom || undefined" size="sm" class="min-w-0 flex-1 !px-1.5 tabular-nums" />
                 </div>
                 <UiBtn variant="primary" size="sm" class="mt-2 w-full" :disabled="!customFrom || !customTo" data-cy="data-export-range-apply" @click="applyCustomRange">
                   {{ t('Apply', 'Aplicar') }}
@@ -485,9 +485,9 @@ const fieldId = useId()
             </div>
             <div class="mt-3 flex items-center gap-2">
               <label :for="`${fieldId}-filterAgeMin`" class="text-[13px] text-ink-700">{{ t('Age', 'Edad') }}</label>
-              <input :id="`${fieldId}-filterAgeMin`" v-model="filterAgeMin" type="number" min="0" :placeholder="t('Min', 'Mín.')" class="h-8 w-20 rounded-ctlSm border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 touch:h-11" />
+              <UiInput :id="`${fieldId}-filterAgeMin`" v-model="filterAgeMin" type="number" min="0" :placeholder="t('Min', 'Mín.')" size="sm" class="w-20 tabular-nums" />
               <span class="text-ink-faint2">–</span>
-              <input v-model="filterAgeMax" type="number" min="0" :placeholder="t('Max', 'Máx.')" class="h-8 w-20 rounded-ctlSm border border-line-control bg-surface px-2 tabular-nums text-[13px] text-ink-700 touch:h-11" />
+              <UiInput v-model="filterAgeMax" type="number" min="0" :placeholder="t('Max', 'Máx.')" size="sm" class="w-20 tabular-nums" />
             </div>
           </div>
 

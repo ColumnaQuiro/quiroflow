@@ -1,4 +1,4 @@
-import { isReadOnlyAccount, trialGraceEndsAt, trialPhase } from '../../utils/billing'
+import { dataExportBlocked, isReadOnlyAccount, trialGraceEndsAt, trialPhase } from '../../utils/billing'
 import { blindSpotIncluded } from '../../utils/blindSpotPlan'
 
 // The web app resolves account/clinic context from stores/account.ts, a
@@ -55,6 +55,8 @@ export interface PractitionerContext {
    * (20261120184541_trial_grace_then_read_only.sql). The layout says so.
    */
   readOnly: boolean
+  /** On a free trial, or ended without ever paying: no data exports (dataExportBlocked, as the web's store). */
+  exportsBlocked: boolean
   /** The trial ended with no card: the day the account turns read-only. Null otherwise. */
   graceEndsAt: string | null
 }
@@ -109,7 +111,7 @@ let loadSeq = 0
 let retryTimer: ReturnType<typeof setTimeout> | undefined
 // The web's account store asks the same two things (isReadOnly, trialEnded),
 // from the same shared rules in utils/billing.ts.
-function billingStateFrom(subscription: BootstrapSubscription | null | undefined): { readOnly: boolean; graceEndsAt: string | null } {
+function billingStateFrom(subscription: BootstrapSubscription | null | undefined): { readOnly: boolean; exportsBlocked: boolean; graceEndsAt: string | null } {
   const comped = !!subscription?.comped
   const phase = trialPhase({
     status: subscription?.status ?? null,
@@ -119,6 +121,7 @@ function billingStateFrom(subscription: BootstrapSubscription | null | undefined
   })
   return {
     readOnly: isReadOnlyAccount(subscription?.status ?? null, comped),
+    exportsBlocked: dataExportBlocked(subscription),
     graceEndsAt: phase === 'grace' && subscription?.trial_ends_at ? trialGraceEndsAt(subscription.trial_ends_at).toISOString() : null,
   }
 }

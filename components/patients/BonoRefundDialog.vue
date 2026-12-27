@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { bonoAfterRefund, bonoRefundAmountValid, type BonoRefundMode, type BonoRefundPlan } from '~/utils/bonoRefund'
+import { formatMoney } from '../../utils/money'
+import { bonoAfterRefund, bonoRefundAmountValid, type BonoRefundMode, type BonoRefundPlan } from '../../utils/bonoRefund'
 
 // Refunding a bono (canvas «Reembolsar bono», 14 Dec 2026). Two ways, and the
 // rules behind both are utils/bonoRefund:

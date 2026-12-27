@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import type { AudienceSource } from '~/composables/useAudiencePatients'
 import type { AudiencePatientRow, AudienceReason } from '~/utils/automationAudienceList'
-import { saveSheetFile, sheetCsv, sheetXlsx, type SheetCell } from '~/utils/spreadsheetFile'
+import { sheetCsv, type SheetCell } from '~/utils/sheetCsv'
+import { saveSheetFile, sheetXlsx } from '~/utils/spreadsheetFile'
 
 // "Exportar pacientes": the group's list as it is right now, as a file --
 // only the recipients, or with whoever is left out and a column saying why.

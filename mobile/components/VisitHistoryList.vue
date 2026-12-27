@@ -12,7 +12,8 @@ import type { MyDayHistoryFilter, MyDayHistoryItem } from '../../composables/use
 const props = defineProps<{ patientId: string; appointmentId: string; initialFilter?: MyDayHistoryFilter }>()
 const t = useT()
 
-const { items, loading, counts, day } = useMyDayHistory({ patientId: () => props.patientId, appointmentId: () => props.appointmentId })
+const { can } = usePermission()
+const { items, loading, counts, day, load } = useMyDayHistory({ patientId: () => props.patientId, appointmentId: () => props.appointmentId })
 
 const filter = ref<MyDayHistoryFilter>(props.initialFilter ?? 'all')
 watch(() => props.initialFilter, (f) => {
@@ -51,6 +52,9 @@ const metaOf = (i: MyDayHistoryItem) => (i.kind === 'note' || i.kind === 'exerci
 const previewOf = (i: MyDayHistoryItem) => i.lines.map((l) => l.v).join(' · ')
 
 const open = ref<string | null>(null)
+// An earlier note is corrected from here, as the web's history does
+// (StaffNoteSheet); reloaded once it is.
+const editNote = ref<string | null>(null)
 // Where the entries that do not unfold here are kept on the record.
 function recordTab(i: MyDayHistoryItem) {
   if (i.kind === 'file') return 'files'
@@ -117,9 +121,11 @@ function tap(i: MyDayHistoryItem) {
                 <dd class="whitespace-pre-wrap text-[14px] leading-snug text-ink-900">{{ l.v }}</dd>
               </div>
             </dl>
-            <p v-else-if="open === i.key" class="pb-4 pl-[62px] text-[13.5px] text-ink-muted">{{ t('Nothing written in it.', 'No tiene nada escrito.') }}</p>
+            <button v-if="open === i.key && i.kind === 'note' && can('visit_notes_edit')" type="button" class="-mt-3 mb-2 ml-[62px] flex h-11 items-center text-[14px] text-ink-900 underline decoration-line-control underline-offset-4" data-cy="visit-history-edit" @click="editNote = i.key.slice('note:'.length)">{{ t('Edit note', 'Editar nota') }}</button>
+            <p v-if="open === i.key && !i.lines.length" class="pb-4 pl-[62px] text-[13.5px] text-ink-muted">{{ t('Nothing written in it.', 'No tiene nada escrito.') }}</p>
           </li>
         </ul>
       </div>
+      <StaffNoteSheet v-if="editNote" :note-id="editNote" edit-on-open @changed="load" @close="editNote = null" />
   </div>
 </template>

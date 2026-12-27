@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { parseVisitNote, type NoteSection } from '~/utils/visitNote'
-import { noteSections, type NoteSectionView } from '~/utils/noteTemplates'
+import { parseVisitNote, type NoteSection } from '../../utils/visitNote'
+import { noteSections, type NoteSectionView } from '../../utils/noteTemplates'
 
 // A visit note read section by section: S, O, A and P down a left margin, so
 // a practitioner scanning past visits finds "what was the Plan" without

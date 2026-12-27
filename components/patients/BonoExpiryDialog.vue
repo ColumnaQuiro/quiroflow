@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatShortDateYear } from '~/utils/billing'
-import { addBonoExpiry, bonoIsExpired, bonoLocalToday } from '~/utils/bonoExpiry'
+import { formatShortDateYear } from '../../utils/billing'
+import { addBonoExpiry, bonoIsExpired, bonoLocalToday } from '../../utils/bonoExpiry'
 
 // Changing the date a sold bono expires on, from its card in the Billing tab
 // (canvas "Bonos que caducan", 14 Dec 2026). The usual case is reopening one

@@ -19,7 +19,7 @@ import { nextStepWithin, STAGE_TRACK, trackIndex, type AppointmentStage } from '
 import type { VisitBono, VisitPayment } from './visitPayment'
 import { isReceipt } from './paymentReceipts'
 import { formatMoney, withCurrencySymbol } from './money'
-import type { SheetCell } from './spreadsheetFile'
+import type { SheetCell } from './sheetCsv'
 
 type T = (en: string, es: string) => string
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { paymentRefusedMessage } from '~/utils/paymentReceipts'
+import { formatMoney } from '../../utils/money'
+import { paymentRefusedMessage } from '../../utils/paymentReceipts'
 
 // Activate a membership on the Billing tab: the patient_memberships row, and
 // what was paid there and then (maybe less than the price -- the rest goes

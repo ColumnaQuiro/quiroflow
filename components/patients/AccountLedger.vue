@@ -8,11 +8,9 @@
 // Since 0170 invoice_id can be null -- money on account, which is how
 // PracticeHub records most of a bono patient's payments -- and such a row
 // simply matches no invoice here.
-import { isReceipt } from '~/utils/paymentReceipts'
 import type { OwingBono } from '~/utils/owing'
-import { dateKeyFor } from '~/utils/businessHours'
-import { buildLedgerRows, ledgerMoney, type LedgerRow, type LedgerSharedBonoDraw, type LedgerSourceCredit, type LedgerSourceInvoice, type LedgerSourcePayment, type LedgerSourceSession, type LedgerStatusTone } from '~/utils/ledgerRows'
-import type { LedgerIconName } from './LedgerIcon.vue'
+import { ledgerMoney, type LedgerSharedBonoDraw, type LedgerSourceCredit, type LedgerSourceInvoice, type LedgerSourcePayment, type LedgerSourceSession } from '~/utils/ledgerRows'
+import type { LedgerAction } from '~/types/accountLedger'
 
 // The rows and what they are built from: utils/ledgerRows.ts.
 type InvoiceRow = LedgerSourceInvoice
@@ -92,9 +90,6 @@ const emit = defineEmits<{
 
 const t = useT()
 const store = useAccountStore()
-// "Send receipt by WhatsApp" beside "Email receipt" on each receipt row.
-const whatsapp = useInvoiceWhatsApp(() => props.patientId)
-
 const expandedKey = ref<string | null>(null)
 const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -102,23 +97,39 @@ useDismissOnOutside(menuRoot, menuOpen)
 
 const money = ledgerMoney
 
-const rows = computed<LedgerRow[]>(() =>
-  buildLedgerRows(
-    {
-      patientId: props.patientId,
-      invoices: props.invoices,
-      payments: props.payments,
-      credits: props.credits,
-      packageSessions: props.packageSessions,
-      lineItemDescriptions: props.lineItemDescriptions,
-      lineItemBonoIds: props.lineItemBonoIds,
-      bonos: props.bonos,
-      sharedBonoDraws: props.sharedBonoDraws,
-      gocardlessPaymentRefs: props.gocardlessPaymentRefs,
-    },
-    { t, date: formatShortDateYear, method: methodLabel },
-  ),
-)
+// The lines, their actions and the dialogs those open: shared with the app.
+const {
+  rows,
+  entries,
+  rowActions,
+  methodLabel,
+  refundDialog,
+  openRefundModal,
+  saveRefund,
+  methodDialog,
+  saveMethod,
+  dateDialog,
+  saveDate,
+  transferModalOpen,
+  openTransferCredit,
+  onCreditTransferred,
+  statementSending,
+  statementMessage,
+  sendStatement,
+} = useAccountLedger(props, {
+  takePayment: (target) => emit('takePayment', target),
+  sendInvoice: (id) => emit('sendInvoice', id),
+  deleteInvoice: (id) => emit('deleteInvoice', id),
+  deletePayment: (p) => emit('deletePayment', p),
+  changePaymentMethod: (p) => emit('changePaymentMethod', p),
+  correctPaymentAmount: (id) => emit('correctPaymentAmount', id),
+  changePaymentDate: (p) => emit('changePaymentDate', p),
+  writeOffInvoice: (id) => emit('writeOffInvoice', id),
+  refundInvoice: (p) => emit('refundInvoice', p),
+  refundBono: (id) => emit('refundBono', id),
+  creditsChanged: () => emit('creditsChanged'),
+  closeMenu: () => (menuOpen.value = false),
+})
 
 // The ledger scrolls inside its own box, so a row opened near its bottom
 // would open out of sight: its payments and its buttons below the fold, with
@@ -130,89 +141,7 @@ function toggleExpanded(key: string) {
   nextTick(() => scroller.value?.querySelector('[data-cy=ledger-row-detail]')?.scrollIntoView({ block: 'nearest' }))
 }
 
-// --- One row per receipt ------------------------------------------------------
-// A receipt and the payments that pay it are ONE row: the payments are listed
-// inside it, each with its own actions, and the row says how it was paid
-// ("Efectivo 20,00 € + Tarjeta 25,00 €"). It used to be a row for the receipt
-// and another for every payment, so an ordinary visit took two lines and a
-// split one three, and the desk had to pair them up by eye. A payment only
-// stands alone when there is no receipt to put it in: money on account, a
-// bono bought, a refund with no rectificativa, a receipt since deleted. A
-// top-up's credit row and the payment that brought its money in are one row
-// the same way.
-interface LedgerEntry {
-  key: string
-  row: LedgerRow
-  /** The payments shown inside this row, oldest first. */
-  payments: LedgerRow[]
-  amountText: string
-  paidWith: string
-  statusClass: string
-}
-
-function signedAmount(row: LedgerRow): string {
-  if (row.noMoneyMoved) return '—'
-  if (row.voided) return '—'
-  if (row.debitCents > 0) return money(row.kind === 'paymentOut' ? -row.debitCents : row.debitCents)
-  if (row.creditCents > 0) return row.kind === 'refundReceipt' ? money(-row.creditCents) : `+${money(row.creditCents)}`
-  return ''
-}
-
-function paidWithText(row: LedgerRow, payments: LedgerRow[]): string {
-  const moved = payments.filter((p) => (p.paymentAmountCents ?? 0) !== 0)
-  if (moved.length === 1) return methodLabel(moved[0]!.paymentMethod ?? '')
-  if (moved.length > 1) return moved.map((p) => `${methodLabel(p.paymentMethod ?? '')} ${money(Math.abs(p.paymentAmountCents ?? 0))}`).join(' + ')
-  if (row.paymentId) return methodLabel(row.paymentMethod ?? '')
-  if (row.kind === 'bonoVisit' || row.kind === 'bono') return row.bonoName ?? t('Bono', 'Bono')
-  // Paid with no payment of its own: from someone else's bono, or settled by
-  // the imported history. The note says which.
-  if (row.invoiceId && (row.invoiceOpenCents ?? 0) === 0 && row.note) return row.note.replace(/\.$/, '')
-  return '—'
-}
-
-const STATUS_CLASS: Record<LedgerStatusTone, string> = {
-  danger: 'font-medium text-danger-text',
-  success: 'text-ink-700',
-  neutral: 'text-ink-muted',
-  info: 'text-ink-muted',
-}
-
-const entries = computed<LedgerEntry[]>(() => {
-  const byInvoice = new Map<string, LedgerRow[]>()
-  const byPaymentId = new Map<string, LedgerRow>()
-  for (const r of rows.value) if (r.paymentId) byPaymentId.set(r.paymentId, r)
-  const invoiceIds = new Set(rows.value.filter((r) => r.invoiceId).map((r) => r.invoiceId!))
-  const folded = new Set<string>()
-  for (const r of rows.value) {
-    if (!r.paymentId || !r.paymentInvoiceId || !invoiceIds.has(r.paymentInvoiceId)) continue
-    const list = byInvoice.get(r.paymentInvoiceId) ?? []
-    list.push(r)
-    byInvoice.set(r.paymentInvoiceId, list)
-    folded.add(r.key)
-  }
-  const creditPayment = new Map<string, LedgerRow>()
-  for (const r of rows.value) {
-    if (r.kind !== 'credit' || !r.creditPaymentId) continue
-    const p = byPaymentId.get(r.creditPaymentId)
-    if (!p || folded.has(p.key)) continue
-    creditPayment.set(r.key, p)
-    folded.add(p.key)
-  }
-  const oldestFirst = (a: LedgerRow, b: LedgerRow) => new Date(a.date).getTime() - new Date(b.date).getTime()
-  return rows.value
-    .filter((r) => !folded.has(r.key))
-    .map((row) => {
-      const payments = row.invoiceId ? [...(byInvoice.get(row.invoiceId) ?? [])].sort(oldestFirst) : creditPayment.has(row.key) ? [creditPayment.get(row.key)!] : []
-      return {
-        key: row.key,
-        row,
-        payments,
-        amountText: signedAmount(row),
-        paidWith: paidWithText(row, payments),
-        statusClass: STATUS_CLASS[row.statusTone],
-      }
-    })
-})
+type LedgerEntry = (typeof entries.value)[number]
 
 // --- Everything together, or by bono --------------------------------------------
 // What PracticeHub calls "By care plan": the bono a row belongs to -- its
@@ -242,161 +171,6 @@ const views = computed(() => [
   { key: 'all' as const, label: t('All', 'Todo'), count: entries.value.length },
   { key: 'bono' as const, label: t('By bono', 'Por bono'), count: null },
 ])
-
-// --- Actions ----------------------------------------------------------------
-// One list per row, drawn twice: as buttons in the expanded panel and as the
-// row's "…" menu. They used to be faint text links in the panel only, set in
-// the same grey as the facts above them, so a person looking for "Change
-// method" read straight past it -- and a collapsed row showed none of them.
-// Each one appears under exactly the conditions it always did.
-interface LedgerAction {
-  key: string
-  label: string
-  icon: LedgerIconName
-  /** Mono figure after the label: what the action will move. */
-  amount?: string
-  tone?: 'primary' | 'default' | 'danger'
-  /** A link rather than a button (Open receipt). */
-  to?: string
-  disabled?: boolean
-  /** Why it is disabled, as a tooltip. */
-  title?: string
-  /** Plain text standing where the action was, e.g. "Receipt sent". */
-  textOnly?: boolean
-  dataCy?: string
-  run?: () => void
-}
-interface ActionGroup {
-  key: string
-  danger?: boolean
-  /** One line under the group, for an action whose effect is not obvious. */
-  hint?: string
-  actions: LedgerAction[]
-}
-
-function actionGroups(row: LedgerRow): ActionGroup[] {
-  const groups: ActionGroup[] = []
-  const push = (g: ActionGroup) => {
-    if (g.actions.length > 0) groups.push(g)
-  }
-
-  // The visit a bono row is for. Its session is given back from there --
-  // cancelling or deleting the visit, or undoing a completed one -- which is
-  // where return_visit_bono_session and undo_visit already run; the ledger
-  // offered no way to do it before and does not grow a second one now. On a
-  // receipt it sits with the receipt's documents, before the delete.
-  const openVisit = (): ActionGroup => ({
-    key: 'visit',
-    actions: row.appointmentId ? [{ key: 'visit', label: t('Open visit', 'Abrir cita'), icon: 'calendar', to: `/calendar?appointment=${row.appointmentId}`, dataCy: 'ledger-open-visit' }] : [],
-  })
-
-  if (row.paymentId) {
-    const paymentId = row.paymentId
-    push({
-      key: 'correct',
-      actions: [
-        ...(props.canChangePaymentMethod && row.paymentMethodChangeable
-          ? [{ key: 'method', label: t('Change method…', 'Cambiar método…'), icon: 'swap' as const, dataCy: 'payment-change-method', run: () => openMethodModal(paymentId, row.paymentMethod ?? '') }]
-          : []),
-        ...(props.canChangePaymentMethod && row.paymentAmountCorrectable
-          ? [{ key: 'amount', label: t('Correct amount…', 'Corregir importe…'), icon: 'pencil' as const, dataCy: 'payment-correct-amount', run: () => { menuOpen.value = false; emit('correctPaymentAmount', paymentId) } }]
-          : []),
-        // Same gate as changing the method: both correct a payment already
-        // received, and change_payment_date() checks the same two permissions.
-        ...(props.canChangePaymentMethod && row.paymentDateChangeable
-          ? [{ key: 'date', label: t('Change date…', 'Cambiar fecha…'), icon: 'calendar' as const, dataCy: 'payment-change-date', run: () => openDateModal(paymentId, row.date, row.paymentMethod ?? '', row.paymentAmountCents ?? 0) }]
-          : []),
-      ],
-    })
-    // Refunds THIS payment: capped at what came in on it and pre-set to the
-    // method it came in on. Removing a payment says it never happened and
-    // reopens the receipt; this says it happened and went back.
-    // A payment towards a bono is never refundable on its own -- the bono
-    // would keep sessions paid for by money that went back -- so its row
-    // refunds the bono with it (utils/bonoRefund).
-    push({
-      key: 'refund',
-      actions:
-        props.canRefund && (row.paymentRefundableCents ?? 0) > 0
-          ? [{ key: 'refund', label: t('Refund…', 'Reembolsar…'), icon: 'refund', amount: money(row.paymentRefundableCents ?? 0), run: () => openPaymentRefundModal(paymentId, row.paymentInvoiceId ?? null, row.paymentRefundableCents ?? 0, row.paymentMethod ?? '') }]
-          : props.canRefund && props.bonoRefundPaymentIds?.includes(paymentId)
-            ? [{ key: 'refund-bono', label: t('Refund bono…', 'Reembolsar bono…'), icon: 'refund', dataCy: 'payment-refund-bono', run: () => { menuOpen.value = false; emit('refundBono', paymentId) } }]
-            : [],
-    })
-    push({
-      key: 'remove',
-      danger: true,
-      hint: t('Refunds nothing. The receipt reopens if it is no longer fully paid.', 'No reembolsa nada. El recibo se reabre si deja de estar pagado.'),
-      actions: props.canDeletePayments
-        ? [{ key: 'remove', label: t('Remove payment', 'Eliminar pago'), icon: 'trash', tone: 'danger', run: () => emit('deletePayment', { paymentId, invoiceId: row.paymentInvoiceId ?? null, amountCents: row.paymentAmountCents ?? 0 }) }]
-        : [],
-    })
-  }
-
-  if (row.invoiceId) {
-    const invoiceId = row.invoiceId
-    const open = row.invoiceOpenCents ?? 0
-    push({
-      key: 'collect',
-      actions:
-        props.canTakePayments && !row.voided && !row.isRefund && open > 0
-          ? [{ key: 'collect', label: t('Collect', 'Cobrar'), icon: 'collect', amount: money(open), tone: 'primary', run: () => emit('takePayment', { invoiceId, amountCents: open }) }]
-          : [],
-    })
-    push({
-      key: 'documents',
-      actions: [
-        { key: 'open', label: t('Open receipt', 'Abrir recibo'), icon: 'open', to: `/billing/${invoiceId}` },
-        props.sendResultInvoiceId === invoiceId
-          ? { key: 'email', label: props.sendResultMessage, icon: 'mail', textOnly: true }
-          : {
-              key: 'email',
-              label: props.sendingInvoiceId === invoiceId ? t('Sending…', 'Enviando…') : t('Email receipt', 'Enviar recibo por correo'),
-              icon: 'mail',
-              disabled: props.sendingInvoiceId === invoiceId,
-              run: () => emit('sendInvoice', invoiceId),
-            },
-        whatsapp.results.value[invoiceId]
-          ? { key: 'whatsapp', label: whatsapp.results.value[invoiceId]!.message, icon: 'mail', textOnly: true, dataCy: 'ledger-whatsapp-result' }
-          : {
-              key: 'whatsapp',
-              label: whatsapp.sendingId.value === invoiceId ? t('Sending…', 'Enviando…') : t('Send receipt by WhatsApp', 'Enviar recibo por WhatsApp'),
-              icon: 'mail',
-              disabled: !whatsapp.canSend.value || whatsapp.sendingId.value === invoiceId,
-              title: whatsapp.reason.value || undefined,
-              dataCy: 'ledger-send-whatsapp',
-              run: () => whatsapp.send('invoice', invoiceId),
-            },
-      ],
-    })
-    push(openVisit())
-    push({
-      key: 'money',
-      actions: [
-        ...(props.canWriteOff && !row.voided && open > 0
-          ? [{ key: 'writeoff', label: t('Write off', 'Condonar'), icon: 'write-off' as const, amount: money(open), run: () => writeOffInvoice(invoiceId) }]
-          : []),
-        ...(props.canRefund && !row.isRefund && (row.refundableCents ?? 0) > 0
-          ? [{ key: 'refund', label: t('Refund…', 'Reembolsar…'), icon: 'refund' as const, run: () => openRefundModal(invoiceId, row.refundableCents ?? 0) }]
-          : []),
-      ],
-    })
-    push({
-      key: 'delete',
-      danger: true,
-      actions: props.canDeleteInvoices ? [{ key: 'delete', label: t('Delete receipt', 'Eliminar recibo'), icon: 'trash', tone: 'danger', run: () => emit('deleteInvoice', invoiceId) }] : [],
-    })
-  }
-
-  if (!row.invoiceId) push(openVisit())
-
-  if (row.kind === 'credit' && props.spendableCreditCents > 0) {
-    push({ key: 'credit', actions: [{ key: 'transfer', label: t('Transfer credit', 'Transferir crédito'), icon: 'transfer', run: openTransferCredit }] })
-  }
-
-  return groups
-}
-const rowActions = computed(() => Object.fromEntries(rows.value.map((r) => [r.key, actionGroups(r)])))
 
 function actionLook(a: LedgerAction) {
   if (a.tone === 'primary') return { variant: 'primary', size: 'sm' } as const
@@ -481,52 +255,6 @@ function takePayment() {
   emit('takePayment')
 }
 
-// --- Write-off: settles an invoice's remaining balance without collecting
-// money, via the parent (which owns the `invoices` array and the same
-// paidCents->status flip logic used by every other payment path). ---------
-function writeOffInvoice(invoiceId: string) {
-  menuOpen.value = false
-  emit('writeOffInvoice', invoiceId)
-}
-
-// --- Refund: opens with the full refundable amount pre-filled (the common
-// case, a full refund), staff can lower it for a partial one. -------------
-// Which receipt or payment RefundDialog is open for.
-const refundDialog = ref<{ invoiceId: string | null; paymentId: string | null; maxCents: number; method: string; receiptGoCardless: boolean } | null>(null)
-const { defaultMethod, labelFor: methodLabel } = usePaymentMethods()
-
-// The receipt's own Refund refunds no payment in particular, so it could never
-// send anything back through GoCardless: a direct-debit membership refunded
-// from its receipt was recorded, given its rectificativa, and the patient's
-// bank never saw a cent of it. Only the payment row's Refund went through
-// GoCardless, and nothing on the receipt said so. When GoCardless collected
-// the receipt's money on its own, the receipt's Refund now IS that payment's
-// refund. When the receipt was split with another method, there is no single
-// payment to pick, so the modal says where the GoCardless part is refunded.
-function openRefundModal(invoiceId: string, maxCents: number) {
-  const received = props.payments.filter((p) => p.invoice_id === invoiceId && p.amount_cents > 0 && isReceipt(p.method))
-  const collected = received.filter((p) => props.gocardlessPaymentIds?.includes(p.id))
-  const only = collected.length === 1 && received.length === 1 ? collected[0]! : null
-  const onlyRefundable = only ? (rows.value.find((r) => r.paymentId === only.id)?.paymentRefundableCents ?? 0) : 0
-  if (only && onlyRefundable > 0) {
-    openPaymentRefundModal(only.id, invoiceId, Math.min(maxCents, onlyRefundable), only.method)
-    return
-  }
-  menuOpen.value = false
-  refundDialog.value = { invoiceId, paymentId: null, maxCents, method: defaultMethod.value, receiptGoCardless: collected.length > 0 }
-}
-
-// Refunding one payment. The method defaults to the one the money arrived on
-// rather than the account default: sending EUR 20 back out by the route it
-// came in is the ordinary case, and it is the whole reason this action exists
-// -- the receipt-level refund can only offer a free choice, which is how
-// "EUR 50 back to card" could be recorded against EUR 20 of card. Still a
-// dropdown, because a card refund genuinely does sometimes go back as cash.
-function openPaymentRefundModal(paymentId: string, invoiceId: string | null, maxCents: number, method: string) {
-  menuOpen.value = false
-  refundDialog.value = { invoiceId, paymentId, maxCents, method: method || defaultMethod.value, receiptGoCardless: false }
-}
-
 // Waits for `rows`, which are derived from invoices/payments loaded by the
 // parent -- landing here from a deep link means arriving before they exist.
 // Refuses silently if the receipt turns out not to be refundable after all
@@ -544,70 +272,6 @@ watch(
   { immediate: true },
 )
 
-// Correcting how a payment came in -- taken as cash, really card. Changes
-// nothing but the method: same amount, same date, same receipt, so the
-// receipt never reopens and a factura issued for it still matches. Offered
-// only for methods on the clinic's own list; a payment on a method since
-// deactivated can still be moved OFF it, but the dropdown will not offer it
-// back.
-// Which payment PaymentMethodDialog is open for.
-const methodDialog = ref<{ paymentId: string; current: string } | null>(null)
-function openMethodModal(paymentId: string, current: string) {
-  methodDialog.value = { paymentId, current }
-}
-function saveMethod(method: string) {
-  if (methodDialog.value) emit('changePaymentMethod', { paymentId: methodDialog.value.paymentId, method })
-  methodDialog.value = null
-}
-
-// Moving a payment recorded on the wrong day to the day it was really made
-// (PaymentDateDialog, which reads what does not move with it). The two date
-// limits are change_payment_date()'s own: not before the payment a refund
-// sends back, not after a refund of it.
-const dateDialog = ref<{ paymentId: string; current: string; method: string; min?: string; max: string } | null>(null)
-function openDateModal(paymentId: string, paidAt: string, method: string, amountCents: number) {
-  const current = dateKeyFor(new Date(paidAt))
-  const today = dateKeyFor(new Date())
-  // A refund: not before the payment it sends back.
-  const refundInvoiceId = amountCents < 0 ? props.payments.find((p) => p.id === paymentId)?.invoice_id : null
-  const refundOf = refundInvoiceId ? props.invoices.find((i) => i.id === refundInvoiceId)?.refunds_payment_id : null
-  const refunded = refundOf ? props.payments.find((p) => p.id === refundOf) : undefined
-  const min = refunded ? dateKeyFor(new Date(refunded.paid_at)) : undefined
-  // A payment: not after the first refund of it.
-  const refundInvoiceIds = new Set(props.invoices.filter((i) => i.refunds_payment_id === paymentId).map((i) => i.id))
-  const firstRefund = props.payments
-    .filter((p) => p.amount_cents < 0 && p.invoice_id && refundInvoiceIds.has(p.invoice_id))
-    .map((p) => dateKeyFor(new Date(p.paid_at)))
-    .sort()[0]
-  const max = firstRefund && firstRefund < today ? firstRefund : today
-  dateDialog.value = { paymentId, current, method, min, max }
-}
-function saveDate(paidOn: string) {
-  if (dateDialog.value) emit('changePaymentDate', { paymentId: dateDialog.value.paymentId, paidOn })
-  dateDialog.value = null
-}
-
-// What RefundDialog chose, sent on with the receipt or payment it was opened for.
-function saveRefund(payload: { amountCents: number; reason: string; method: string; restock: { productId: string; units: number }[] }) {
-  const d = refundDialog.value
-  refundDialog.value = null
-  if (d) emit('refundInvoice', { invoiceId: d.invoiceId, paymentId: d.paymentId, ...payload })
-}
-
-// --- Transfer credit: moves an amount from this patient's credit ledger to
-// another patient's (e.g. a cancelled package's refund redirected to a
-// family member) -- a linked pair of account_credits rows, mirroring the
-// existing package-sharing search pattern in BillingTab.vue. ---------------
-const transferModalOpen = ref(false)
-function openTransferCredit() {
-  menuOpen.value = false
-  transferModalOpen.value = true
-}
-function onCreditTransferred() {
-  transferModalOpen.value = false
-  emit('creditsChanged')
-}
-
 // --- Superbill (US): the visits in a period, coded for insurance. ---
 const superbillOpen = ref(false)
 function openSuperbill() {
@@ -617,8 +281,6 @@ function openSuperbill() {
 
 // --- Statement: a PDF of this whole ledger, mirroring the invoice
 // download/send pattern (pages/billing/[id].vue, server/utils/invoiceData.ts). ---
-const statementSending = ref(false)
-const statementMessage = ref('')
 async function downloadStatement() {
   menuOpen.value = false
   const blob = await useStaffFetch<Blob>(`/api/patients/${props.patientId}/statement`, { responseType: 'blob' })
@@ -628,19 +290,6 @@ async function downloadStatement() {
   a.download = `statement-${props.patientId}.pdf`
   a.click()
   URL.revokeObjectURL(url)
-}
-async function sendStatement() {
-  menuOpen.value = false
-  statementSending.value = true
-  statementMessage.value = ''
-  try {
-    await useStaffFetch(`/api/patients/${props.patientId}/statement/send`, { method: 'POST' })
-    statementMessage.value = t('Statement emailed.', 'Extracto enviado por correo.')
-  } catch (e: any) {
-    statementMessage.value = e?.data?.statusMessage ?? e?.data?.message ?? t('Failed to send statement.', 'No se pudo enviar el extracto.')
-  }
-  statementSending.value = false
-  setTimeout(() => (statementMessage.value = ''), 4000)
 }
 </script>
 

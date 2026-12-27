@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  countPatientFilters,
   emptyFilterForm,
   filtersFromQuery,
   filtersToForm,
@@ -85,5 +86,13 @@ describe('patient filters', () => {
     expect(normalizeFilters({ rules: { all: [] } }).rules).toBeUndefined()
     expect(normalizeFilters({ rules: '{not json' }).rules).toBeUndefined()
     expect(emptyFilterForm().rules).toBeNull()
+  })
+
+  it('counts what is on for the button, leaving out what the list already shows', () => {
+    expect(countPatientFilters({})).toBe(0)
+    expect(countPatientFilters({ q: 'ana', status: 'inactive', clinic: 'all' })).toBe(0)
+    expect(countPatientFilters({ tags: ['vip', 'new'], practitioner: '3f0c8a52-6d0e-4b7f-9a43-0d6a3a1b2c3d' })).toBe(3)
+    // A range is one filter, and so is a bono with a number of sessions.
+    expect(countPatientFilters({ lastVisitFrom: '2026-01-01', lastVisitTo: '2026-02-01', bono: 'active', bonoSessionsMax: 2 })).toBe(2)
   })
 })

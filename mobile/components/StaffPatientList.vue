@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Json } from '../../types/database.types'
+import { countPatientFilters, emptyFilterForm, formToFilters } from '../../utils/patientFilters'
 // The patients list: the Patients tab on a phone, and the left column of the
 // record on a wide iPad (pages/patients/[id].vue), with the open one marked.
 defineProps<{ selectedId?: string }>()
@@ -16,7 +17,7 @@ const supabase = useSupabaseClient()
 const t = useT()
 const { preference: lang } = useLang()
 const locale = computed(() => uiLocaleTag(lang.value))
-const { context } = usePractitionerContext()
+const { context, clinics } = usePractitionerContext()
 const tz = computed(() => context.value?.timeZone ?? DEFAULT_CLINIC_TIMEZONE)
 
 // Who the list shows, as on the web's Patients page: Active (the default),
@@ -36,6 +37,12 @@ const passScan = usePassScan()
 // which Nuxt rebuilds for every patient tapped -- the search used to clear
 // itself on each tap.
 const search = useState('staff-patient-search', () => '')
+// The web's filters, on the same form (StaffPatientFilters). Kept across
+// remounts like the search, and across every clinic unless one is picked.
+const filterForm = useState('staff-patient-filters', emptyFilterForm)
+const filters = computed(() => formToFilters(filterForm.value))
+const filterCount = computed(() => countPatientFilters(filters.value))
+const filtering = ref(false)
 const patients = ref<Patient[]>([])
 const loading = ref(true)
 const loadError = ref(false)
@@ -70,7 +77,7 @@ async function load(opts: { silent?: boolean } = {}) {
   const q = search.value.trim()
   const status = view.value === 'all' || (q && view.value === 'active') ? 'any' : view.value
   const { data, error } = await supabase
-    .rpc('patients_matching', { p_filters: { q, status, clinic: 'all' } as Json })
+    .rpc('patients_matching', { p_filters: { ...filters.value, q, status, clinic: filters.value.clinic ?? 'all' } as unknown as Json })
     .select('id, first_name, last_name, status, photo_storage_path')
     .order('first_name')
     .limit(100)
@@ -83,6 +90,7 @@ async function load(opts: { silent?: boolean } = {}) {
 }
 onMounted(() => load())
 watch(view, () => load())
+watch(() => JSON.stringify(filters.value), () => load())
 
 // One grey line under each name: the next visit, else the last one, read from
 // the same summary the web's list uses (patient_list_visit_summary).
@@ -120,11 +128,11 @@ function lineFor(id: string): string | null {
 // Today's patients first, in the order they come, so the desk finds whoever
 // is at the counter without typing: from an hour ago on, the next six at
 // most, so a full day does not push the list off the screen (everyone is in
-// it below anyway). Only on the plain list: a search or the Inactive view is
+// it below anyway). Only on the plain list: a search, a filter or the Inactive view is
 // a different question.
 interface TodayRow { id: string; starts_at: string; patient: Patient; type: string | null }
 const today = ref<TodayRow[]>([])
-const showToday = computed(() => !search.value.trim() && (view.value === 'all' || view.value === 'active') && today.value.length > 0)
+const showToday = computed(() => !search.value.trim() && !filterCount.value && (view.value === 'all' || view.value === 'active') && today.value.length > 0)
 async function loadToday() {
   const clinicId = context.value?.clinicId
   if (!clinicId) return
@@ -179,6 +187,10 @@ watch(search, () => {
         >
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M2.5 8h11" /></svg>
         </button>
+        <button type="button" class="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full text-[14px] tabular-nums text-ink-900 active:bg-surface-subtle" :class="filterCount ? 'bg-chip-bg px-3.5' : ''" :title="t('Filter patients', 'Filtrar pacientes')" :aria-label="filterCount ? t(`Filter patients: ${filterCount} on`, `Filtrar pacientes: ${filterCount} puestos`) : t('Filter patients', 'Filtrar pacientes')" data-cy="patients-filter" @click="filtering = true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
+          <template v-if="filterCount">{{ filterCount }}</template>
+        </button>
         <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle" :title="t('New patient', 'Nuevo paciente')" :aria-label="t('New patient', 'Nuevo paciente')" data-cy="patients-new" @click="adding = true">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
@@ -217,7 +229,10 @@ watch(search, () => {
       <p class="text-sm text-danger-text">{{ t('Could not load the patients.', 'No se han podido cargar los pacientes.') }}</p>
       <AppButton @click="load()">{{ t('Try again', 'Reintentar') }}</AppButton>
     </div>
-    <p v-else-if="patients.length === 0" class="flex flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">{{ t('No patients found.', 'No se encontraron pacientes.') }}</p>
+    <div v-else-if="patients.length === 0" class="flex flex-1 flex-col items-center justify-center gap-1 px-6 text-center text-sm text-ink-muted">
+      <p>{{ t('No patients found.', 'No se encontraron pacientes.') }}</p>
+      <button v-if="filterCount" type="button" class="min-h-11 text-ink-900 underline decoration-line-control underline-offset-4" data-cy="patients-filters-clear" @click="filterForm = emptyFilterForm()">{{ t('Clear the filters', 'Quitar los filtros') }}</button>
+    </div>
 
     <div v-else ref="listBox" class="flex-1 overflow-y-auto">
       <template v-if="showToday">
@@ -253,6 +268,7 @@ watch(search, () => {
         {{ t('Showing the first 100. Search to find anyone else.', 'Se muestran los 100 primeros. Busca para encontrar a cualquier otro.') }}
       </p>
     </div>
+    <StaffPatientFilters v-if="filtering" :form="filterForm" :clinics="clinics" :found="loading ? null : patients.length" :capped="patients.length >= 100" :count="filterCount" @clear="filterForm = emptyFilterForm()" @close="filtering = false" />
     <NewPatientSheet v-if="adding" :initial-name="search" @created="created" @close="adding = false" />
   </div>
 </template>

@@ -41,8 +41,10 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
       { to: '/reports/scheduled-reminders', label: t('Scheduled Reminders', 'Recordatorios programados'), description: t('WhatsApp delivery and who has confirmed, is pending, or wants to reschedule.', 'Entrega de WhatsApp y quién ha confirmado, está pendiente o quiere reprogramar.') },
       { to: '/reports/communications', label: t('Communications', 'Comunicaciones'), description: t('Every message sent to patients and leads, with its status.', 'Todos los mensajes enviados a pacientes y leads, con su estado.') },
       { to: '/reports/upcoming-visits', label: t('Upcoming Visits', 'Próximas visitas'), description: t('How appointments are spread across the month.', 'Cómo se reparten las citas a lo largo del mes.') },
+      { to: '/reports/birthdays', label: t('Birthdays', 'Cumpleaños'), description: t('Whose birthday is coming up', 'A quién le toca cumplir años') },
       { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('Time in the clinic and punctuality', 'Tiempo en la clínica y puntualidad') },
       { to: '/reports/appointment-distribution', label: t('Appointment Distribution', 'Distribución de citas'), description: t('Which shift and time of day performs best.', 'Qué turno y hora del día rinde mejor.') },
+      { to: '/reports/clinical-content', label: t('Documents and readings', 'Documentos y lecturas'), description: t('How many patients each form and each reading reached', 'A cuántos pacientes ha llegado cada formulario y cada lectura') },
     ],
   },
   {
@@ -51,6 +53,7 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
       { to: '/reports/retention', label: t('Retention', 'Retención'), description: t('Who comes back, rebooking, and unfinished care plans.', 'Quién vuelve, reservas y planes sin terminar.') },
       { to: '/reports/recalls', label: t('Recalls', 'Recuperaciones'), description: t('What the recall automations brought back.', 'Lo que han recuperado las automatizaciones.') },
       { to: '/reports/referrals', label: t('Referrals', 'Recomendaciones'), description: t('Who brought whom, who came, and rewards still to give.', 'Quién trajo a quién, quién vino y detalles pendientes.') },
+      { to: '/reports/leads', label: t('Leads', 'Leads'), description: t('How many came in, from where, what they cost and how many became patients', 'Cuántos entran, de dónde, cuánto cuestan y cuántos acaban siendo pacientes') },
       { to: '/reports/statistics', label: t('Statistics', 'Estadísticas'), description: t('First visits, reports, revisions, PVA, conversion.', 'Primeras visitas, informes, revisiones, PVA, conversión.') },
       { to: '/reports/income-performance', label: t('Income Performance', 'Rendimiento de ingresos'), description: t('Practitioners and months side by side.', 'Profesionales y meses uno junto a otro.') },
     ],
@@ -60,10 +63,13 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
     items: [
       { to: '/reports/income', label: t('Income & Payments', 'Ingresos y pagos'), description: t('Revenue by period, payment method, practitioner, visit type.', 'Ingresos por periodo, método de pago, profesional y tipo de visita.') },
       { to: '/reports/commissions', label: t('Commissions', 'Comisiones'), description: t('What each person earned this month from their pay plan.', 'Lo que ha generado cada persona en el mes según su retribución.') },
+      { to: '/reports/profitability', label: t('Profitability by practitioner', 'Rentabilidad por profesional'), description: t('What each practitioner brings in, beside what they cost', 'Lo que aporta cada profesional, frente a lo que cuesta') },
       { to: '/reports/daily-transactions', label: t('Daily Transactions', 'Transacciones del día'), description: t('Every payment and refund on a day, for the cash count.', 'Todos los pagos y reembolsos de un día, para el cuadre de caja.') },
       { to: '/reports/debtors', label: t('Debtors', 'Deudores'), description: t('Bonos with money still owed on them.', 'Bonos con dinero pendiente.') },
+      { to: '/reports/bonos', label: t('Bonos', 'Bonos'), description: t('Bonos sold in the period, and the sessions still to use', 'Bonos vendidos en el periodo y las sesiones que quedan por usar') },
       { to: '/reports/third-parties', access: '/billing/third-parties', label: t('Third parties owed', 'Pendiente de terceros'), description: t('What insurers, mutuas and companies owe.', 'Lo que deben aseguradoras, mutuas y empresas.') },
       { to: '/reports/memberships', label: t('Memberships', 'Membresías'), description: t('Active memberships, monthly revenue, failed payments.', 'Membresías activas, ingresos mensuales y pagos fallidos.') },
+      { to: '/reports/stock', label: t('Stock', 'Stock'), description: t('Sales, deliveries and adjustments of each product', 'Ventas, entradas y ajustes de cada producto') },
     ],
   },
   {

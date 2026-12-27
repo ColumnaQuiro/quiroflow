@@ -2,10 +2,10 @@
 import Papa from 'papaparse'
 import { Bar } from 'vue-chartjs'
 import { chartColor } from '~/utils/chartSetup'
-import { computePresetRange, rangeBounds, type DateRange } from '~/composables/useDateRangePresets'
-import { fetchAllRows } from '~/composables/useFetchAllRows'
+import { computePresetRange, type DateRange } from '~/composables/useDateRangePresets'
+import { loadLeadsReportLeads } from '~/composables/leadsReportData'
 import { formatMoney } from '~/utils/money'
-import { leadReach, type LeadFunnelStage } from '~/utils/leadReach'
+import type { LeadFunnelStage } from '~/utils/leadReach'
 import { leadChannel, type SpendRow } from '~/utils/reportMetrics'
 import { changePct, leadInList, leadsReport, localDayOf, monthsCovered, NO_FILTERS, previousPeriod, type AdSetSpend, type LeadListFilter, type LeadsReportFilters, type LeadsReportLead } from '~/utils/leadsReport'
 
@@ -47,79 +47,6 @@ const clinics = ref<{ id: string; name: string }[]>([])
 
 type MetaAnswer = { connected: false } | { connected: true; rows: AdSetSpend[] } | { connected: true; rows: null; problem: string }
 
-function chunk<T>(list: T[], size = 200): T[][] {
-  return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size))
-}
-
-type LeadRow = {
-  id: string
-  created_at: string
-  full_name: string
-  stage: string
-  furthest_stage: string | null
-  source: string | null
-  clinic_id: string | null
-  owner_team_member_id: string | null
-  ai_state: string | null
-  estimated_value_cents: number | null
-}
-
-async function loadLeads(period: DateRange): Promise<LeadsReportLead[]> {
-  const { from, to } = rangeBounds(period)
-  const [rows, progress] = await Promise.all([
-    fetchAllRows<LeadRow>((f, tt) =>
-      supabase
-        .from('leads')
-        .select('id, created_at, full_name, stage, furthest_stage, source, clinic_id, owner_team_member_id, ai_state, estimated_value_cents')
-        .is('deleted_at', null)
-        .gte('created_at', from.toISOString())
-        .lte('created_at', to.toISOString())
-        .order('id')
-        .range(f, tt),
-    ),
-    fetchAllRows((f, tt) =>
-      supabase
-        .rpc('growth_lead_report', { p_account_id: store.accountId!, p_since: from.toISOString(), p_until: to.toISOString() })
-        .order('lead_id')
-        .range(f, tt),
-    ),
-  ])
-  const attribution = (
-    await Promise.all(
-      chunk(rows.map((r) => r.id)).map(async (ids) => {
-        const { data, error } = await supabase.from('lead_attribution').select('lead_id, campaign, audience').in('lead_id', ids)
-        if (error) throw error
-        return data ?? []
-      }),
-    )
-  ).flat()
-  const progressById = new Map(progress.map((p) => [p.lead_id, p]))
-  const attributionById = new Map(attribution.map((a) => [a.lead_id, a]))
-  return rows.map((l) => {
-    const p = progressById.get(l.id)
-    const a = attributionById.get(l.id)
-    return {
-      id: l.id,
-      at: Date.parse(l.created_at),
-      name: l.full_name,
-      stage: l.stage,
-      furthestStage: l.furthest_stage,
-      source: l.source,
-      clinicId: l.clinic_id,
-      ownerId: l.owner_team_member_id,
-      aiHandled: !!l.ai_state && l.ai_state !== 'none',
-      estimatedValueCents: l.estimated_value_cents,
-      campaign: a?.campaign?.trim() || null,
-      adSet: a?.audience?.trim() || null,
-      reached: leadReach(l.furthest_stage, p),
-      appointmentDue: !!p?.appointment_due,
-      firstContactAt: p?.first_contact_at ? Date.parse(p.first_contact_at) : null,
-      firstAppointmentAt: p?.first_appointment_at ? Date.parse(p.first_appointment_at) : null,
-      firstAppointmentAttended: p?.first_appointment_attended ?? null,
-    }
-  })
-}
-
 // Spend is counted by whole months (utils/leadsReport.ts), so Meta is read
 // for the same months: its ad sets then add up to the monthly figure.
 async function loadMeta(period: DateRange): Promise<{ rows: AdSetSpend[] | null; problem: string | null }> {
@@ -150,8 +77,8 @@ async function load() {
   failed.value = false
   try {
     const [now, then, spend, account, metaA, metaB] = await Promise.all([
-      loadLeads(range.value),
-      compare.value === 'previous' ? loadLeads(before.value) : Promise.resolve([]),
+      loadLeadsReportLeads(supabase, store.accountId, range.value),
+      compare.value === 'previous' ? loadLeadsReportLeads(supabase, store.accountId, before.value) : Promise.resolve([]),
       readChannelSpend(supabase),
       supabase.from('accounts').select('lead_default_value_cents').eq('id', store.accountId).maybeSingle(),
       loadMeta(range.value),

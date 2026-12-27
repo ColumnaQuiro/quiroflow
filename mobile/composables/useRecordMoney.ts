@@ -114,21 +114,23 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
    * the rest stays owed on the purchase). Returns why the payment failed, or
    * null -- the bono is sold either way, as on the web. `priceCents` is a
    * special price for this sale (utils/bonoSale specialBonoPriceCents), null
-   * for the bono's own. The same steps as the
+   * for the bono's own. `installments` is 1 for at once, or one of the bono's
+   * split options (utils/bonoInstallments); `optionGone` when the clinic has
+   * removed that option since the list was read. The same steps as the
    * web's Billing tab and the visit checkout: utils/bonoSale.
    */
-  async function sellBono(packageId: string, amountCents: number, method: string, priceCents: number | null = null): Promise<{ error: string | null; sold: boolean }> {
+  async function sellBono(packageId: string, amountCents: number, method: string, priceCents: number | null = null, installments = 1): Promise<{ error: string | null; sold: boolean; optionGone?: boolean }> {
     const accountId = opts.accountId()
     if (!accountId) return { error: refused(null), sold: false }
-    const { purchase, error } = await recordBonoSale(supabase, { issueFactura, t }, {
+    const { purchase, error, optionGone } = await recordBonoSale(supabase, { issueFactura, t }, {
       accountId,
       patientId: opts.patientId(),
       teamMemberId: opts.teamMemberId() ?? null,
       packageId,
-      installments: 1,
+      installments,
       amountCents,
       // A special price (a discount) for this sale, or null for the bono's
-      // own. At once only, which is all the app sells.
+      // own. At once only: a split option has its own price.
       priceCents,
       method,
       // Never 'credit' here (see the header), so nothing to check or draw.
@@ -136,7 +138,7 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
       creditLedgerCents: 0,
     })
     if (purchase) homeWidget.refresh({ force: true })
-    return { error, sold: !!purchase }
+    return { error, sold: !!purchase, optionGone }
   }
 
   return { loadOwedReceipts, payInvoice, writeOffInvoice, sellBono }

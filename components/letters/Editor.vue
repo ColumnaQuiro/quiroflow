@@ -11,8 +11,8 @@
 // with its name («Nombre del paciente», canvas «Ajustes 8») and turned back
 // into {{key}} in what is emitted, so the stored body is unchanged. `readonly` shows the letter without the toolbar, for
 // someone who may read it but not change it.
-import { LETTER_MERGE_FIELDS } from '~/utils/docFields'
-import { escapeLetterText, sanitizeLetterHtml } from '~/utils/letters'
+import { LETTER_MERGE_FIELDS } from '../../utils/docFields'
+import { escapeLetterText, sanitizeLetterHtml } from '../../utils/letters'
 
 const props = defineProps<{ modelValue: string; fields?: boolean; label?: string; readonly?: boolean }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()

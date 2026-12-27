@@ -287,18 +287,21 @@ describe('The one-screen checkout', () => {
             cy.get('[data-cy=checkout-book-on-calendar]').click()
           })
 
-          // Tomorrow at 09:30, as in the spec above.
+          // Tomorrow, half a day from the visit's own time: the week offers the
+          // times nearest to it, and one of those may already be ticked (on a
+          // Sunday from 08:16 on, that was tomorrow at 09:30).
+          const hour = new Date(startsAt).getHours() < 12 ? 15 : 9
           cy.get('[aria-label="Next"]').click()
           cy.get('[data-cal-col]').first().then(($c) => {
             const px = $c[0]!.getBoundingClientRect().height / 12
-            cy.wrap($c).click(30, px * 1.5 + 5)
+            cy.wrap($c).click(30, px * (hour + 0.5 - 8) + 5)
           })
           cy.get('[data-cy=checkout-dialog], [data-cy=confirm-dialog]', { timeout: 15000 }).then(($el) => {
             if ($el.is('[data-cy=confirm-dialog]')) cy.get('[data-cy=confirm-dialog-confirm]').click()
           })
 
           cy.get('[data-cy=checkout-dialog]', { timeout: 15000 }).within(() => {
-            cy.get('[data-cy=checkout-dialog-new]', { timeout: 15000 }).should('have.length', 3).and('contain', '09:30')
+            cy.get('[data-cy=checkout-dialog-new]', { timeout: 15000 }).should('have.length', 3).and('contain', hour === 9 ? '09:30' : '15:30')
             cy.get('[data-cy=checkout-dialog-primary]').should('have.attr', 'title').and('contain', 'book 3 visits')
             cy.get('[data-cy=checkout-dialog-primary]').should('contain', 'Process').click()
           })

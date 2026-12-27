@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { formatTime } from '~/utils/billing'
-import { formatMoney } from '~/utils/money'
-import type { BookedVisit, CoveredVisit, LogSessionChoice, UnloggedVisit } from '~/utils/unloggedVisits'
+import { formatTime } from '../../utils/billing'
+import { formatMoney } from '../../utils/money'
+import type { BookedVisit, CoveredVisit, LogSessionChoice, UnloggedVisit } from '../../utils/unloggedVisits'
 
 // Logging a bono session: which visit it pays for, and what that does to the
 // bono, before anything is written.

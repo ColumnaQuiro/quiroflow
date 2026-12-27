@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { recordBonoSale, specialBonoPriceCents } from '~/utils/bonoSale'
-import { installmentOptionLabel, optionFirstCents, optionTotalCents, readInstallmentOptions } from '~/utils/bonoInstallments'
+import { formatMoney } from '../../utils/money'
+import { recordBonoSale, specialBonoPriceCents } from '../../utils/bonoSale'
+import { installmentOptionLabel, optionFirstCents, optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 
 // Sell a bono on the Billing tab. The sale itself is utils/bonoSale
 // recordBonoSale, the same function the visit checkout sells through: the

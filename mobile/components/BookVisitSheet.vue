@@ -27,6 +27,8 @@ import type { BookingBusyRange, StaffTime, StaffTimeState } from '../../utils/bo
 import type { AppointmentTypeOverride } from '../../utils/appointmentOverrides'
 import type { ClashCandidateBlock } from '../../utils/moveClash'
 import { planVisitsToBook } from '../../utils/planRenewal'
+import type { RepeatRule } from '../../utils/repeatSeries'
+import type { RepeatChoice } from './BookVisitOptions.vue'
 
 const props = defineProps<{
   patientId: string
@@ -73,22 +75,35 @@ const props = defineProps<{
    * and no grid of times here, only what is about to be booked and the button.
    */
   placed?: boolean
+  /**
+   * The moments tapped on the agenda so far, in order; the first is
+   * `preferredStart`. Two or more are booked together, each with whose column
+   * and room it was tapped in, and told to the patient in one message.
+   */
+  picks?: { startsAt: string; practitionerId: string | null; roomId: string | null }[]
+  /** Placed: a bar under the agenda, which stays live for the next tap, rather than a sheet over it. */
+  bar?: boolean
+  /** The clinic to book at, when it is not the one the app is working in (the all-clinics day). */
+  clinicId?: string | null
 }>()
 
 const emit = defineEmits<{
   /** `count`: how many were booked, when it was a series. */
   booked: [{ appointmentId: string; startsAt: string; endsAt: string; count?: number }]
   close: []
+  /** Placed: take back the moment at this position. */
+  removePick: [index: number]
 }>()
 
 const moving = computed(() => !!props.move)
 // The room the visit ends up in: the one it was dragged to, the one it is in,
 // or, for a new visit, the room column its slot was held in.
-const targetRoomId = computed(() => (props.move ? (props.move.toRoomId !== undefined ? props.move.toRoomId : props.move.roomId) : (props.roomId ?? null)))
+const targetRoomId = computed(() => (props.move ? (props.move.toRoomId !== undefined ? props.move.toRoomId : props.move.roomId) : roomTouched.value ? room.value || null : (props.roomId ?? null)))
 const roomChanged = computed(() => !!props.move && targetRoomId.value !== props.move.roomId)
 
 const supabase = useSupabaseClient()
-const authedFetch = useAuthedFetch()
+const { insertVisits, saveMove: writeMove } = useBookVisits()
+const { place } = usePlaceInCalendar()
 const t = useT()
 const { context, ownDiaryOnly } = usePractitionerContext()
 
@@ -113,7 +128,22 @@ const plan = ref<PlanRow | null>(null)
 const lastVisit = ref<VisitRow | null>(null)
 const nextVisit = ref<VisitRow | null>(null)
 
+// -- The rest of the booking (BookVisitOptions) --------------------------------
+const note = ref('')
+const rooms = ref<{ id: string; name: string }[]>([])
+const roomTouched = ref(false)
+const room = ref(props.roomId ?? '')
+function chooseRoom(id: string) {
+  roomTouched.value = true
+  room.value = id
+}
+const shownRoomName = computed(() => (roomTouched.value ? (rooms.value.find((r) => r.id === room.value)?.name ?? null) : props.roomName))
+const repeat = ref<RepeatChoice>('none')
+const sendConfirmation = ref(true)
+const askDeposit = ref(true)
+
 const typeId = ref('')
+const deposit = useTypeDeposit(typeId)
 const practitionerId = ref('')
 const anchorDate = ref('')
 const selectedDate = ref('')
@@ -141,8 +171,9 @@ const practitioners = computed(() => {
 // two locations can have a week for each, and the time they are down to be at
 // the other one is not theirs here. Everything below reads business_hours off
 // this, so the days, the times and the series check all follow.
-const practitioner = computed(() => {
-  const chosen = practitioners.value.find((p) => p.id === practitionerId.value)
+const practitioner = computed(() => withHoursHere(practitionerId.value))
+function withHoursHere(id: string) {
+  const chosen = practitioners.value.find((p) => p.id === id)
   if (!chosen) return null
   return {
     ...chosen,
@@ -151,7 +182,7 @@ const practitioner = computed(() => {
       dayHours.value.filter((d) => d.team_member_id === chosen.id),
     ),
   }
-})
+}
 const type = computed(() => types.value.find((x) => x.id === typeId.value) ?? null)
 // «Sala abierta»: a type seen by whoever is on duty is booked at the clinic
 // with nobody's name, unless somebody is chosen. practitionerId is then
@@ -184,9 +215,12 @@ async function dutyPlaceAt(start: Date): Promise<{ free: boolean; error: boolean
 const typeChanged = computed(() => !!props.move && !!props.typeId && typeId.value !== props.typeId)
 const duration = computed(() => {
   if (props.move && !typeChanged.value) return Math.max(5, Math.round((Date.parse(props.move.endsAt) - Date.parse(props.move.startsAt)) / 60000))
-  if (isDutyType.value) return type.value!.duration_minutes
-  return type.value ? effectiveDuration(type.value.duration_minutes, type.value.id, practitionerId.value, overrides.value) : 30
+  return durationWith(practitionerId.value)
 })
+function durationWith(who: string) {
+  if (isDutyType.value) return type.value!.duration_minutes
+  return type.value ? effectiveDuration(type.value.duration_minutes, type.value.id, who, overrides.value) : 30
+}
 const timeZone = computed(() => clinic.value?.timezone || DEFAULT_CLINIC_TIMEZONE)
 
 // Staff booking treats "no hours set anywhere" as no restriction (the web
@@ -371,6 +405,19 @@ watch([selectedDate, practitionerId, () => (onDuty.value ? typeId.value : '')], 
   selectedSlot.value = null
   loadBusy()
 })
+// Placed: the first moment tapped can change while this is open.
+const whoTouched = ref(false)
+watch([() => props.preferredStart, () => props.suggestedDate, () => props.practitionerId], () => {
+  if (loading.value || !props.bar) return
+  if (!whoTouched.value) practitionerId.value = startingPractitioner()
+  if (props.suggestedDate) anchorDate.value = selectedDate.value = props.suggestedDate
+  const p = preferredMs.value
+  selectedSlot.value = p !== null && times.value.some((x) => x.at.getTime() === p) ? p : null
+})
+/** On duty unless a colleague's column was tapped, or the visit being moved is somebody's. */
+function startingPractitioner() {
+  return isDutyType.value && !props.practitionerId && !ownDiaryOnly.value ? ON_DUTY : usualPractitioner()
+}
 // A type on duty starts with nobody chosen, and any other needs somebody.
 watch(typeId, () => {
   if (loading.value) return
@@ -448,7 +495,7 @@ async function load() {
   // into store.currentClinicId -- not the patient's home clinic: booked
   // there from clinic B's agenda, the visit landed on A, never showed on the
   // agenda it was made from, and was checked against A's closures.
-  clinic.value = clinics.find((c) => c.id === context.value!.clinicId) ?? clinics.find((c) => c.id === patient.value!.clinic_id) ?? clinics[0] ?? null
+  clinic.value = clinics.find((c) => c.id === (props.clinicId ?? context.value!.clinicId)) ?? clinics.find((c) => c.id === patient.value!.clinic_id) ?? clinics[0] ?? null
 
   // The practitioners who work at this clinic, when the clinic has any linked.
   clinicLinks.value = (links.data as typeof clinicLinks.value | null) ?? []
@@ -461,8 +508,10 @@ async function load() {
 
   const typeCandidates = [props.typeId, lastVisit.value?.appointment_type_id, nextVisit.value?.appointment_type_id]
   typeId.value = typeCandidates.find((id) => id && types.value.some((x) => x.id === id)) ?? types.value[0]?.id ?? ''
-  // On duty unless a colleague's column was held down, or the visit being moved is somebody's.
-  practitionerId.value = isDutyType.value && !props.practitionerId && !ownDiaryOnly.value ? ON_DUTY : usualPractitioner()
+  practitionerId.value = startingPractitioner()
+  if (!props.move && clinic.value) {
+    supabase.from('calendar_resources').select('id, name').eq('clinic_id', clinic.value.id).order('name').then(({ data }) => (rooms.value = data ?? []))
+  }
 
   // A day picked on the agenda, or the day of the visit being moved, is
   // kept as it is: the answer for that day ("no free times") belongs on
@@ -506,98 +555,109 @@ async function loadPlanRemaining() {
   planRemaining.value = planVisitsToBook(p, 0, count ?? 0)
   seriesOn.value = !!props.followPlan && planRemaining.value > 1
 }
-const seriesAvailable = computed(() => !moving.value && planRemaining.value > 1)
+// Several moments tapped on the agenda are the dates themselves: no series on top.
+const severalPicks = computed(() => (props.picks?.length ?? 0) > 1)
+const seriesAvailable = computed(() => !moving.value && !severalPicks.value && planRemaining.value > 1)
+// The web panel's plain repeat: eight visits; daily steps over days nobody works.
+const REPEAT_OCCURRENCES = 8
+const REPEAT_UNIT = { daily: 'day', weekly: 'week', monthly: 'month' } as const
+watch(seriesOn, (on) => on && (repeat.value = 'none'))
+watch(repeat, (r) => r !== 'none' && (seriesOn.value = false))
 const series = computed<Date[]>(() => {
-  if (!seriesOn.value || !seriesAvailable.value || !plan.value || !selectedStart.value) return []
+  if (moving.value || severalPicks.value || !selectedStart.value) return []
+  if (repeat.value !== 'none') {
+    const rule: RepeatRule = { unit: REPEAT_UNIT[repeat.value], every: 1, count: REPEAT_OCCURRENCES }
+    if (repeat.value === 'daily') rule.skipDay = (d) => !isWorkingDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
+    return seriesStartsInZone(selectedStart.value, rule, timeZone.value)
+  }
+  if (!seriesOn.value || !seriesAvailable.value || !plan.value) return []
   const p = plan.value
   return seriesStartsInZone(selectedStart.value, { unit: p.frequency_unit, every: p.frequency_value, perPeriod: planVisitsPerPeriod(p), count: Math.min(planRemaining.value, MAX_PLAN_SERIES) }, timeZone.value)
 })
 const seriesPreview = computed(() => series.value.map((d) => new Date(d).toLocaleDateString(locale.value, { day: 'numeric', month: 'short', timeZone: timeZone.value })).join(', '))
 
-// Dates in the series that do not fit, waiting for the desk's answer: skip
-// them, book them anyway, or go back -- the web panel's three choices.
-interface SeriesClash { start: Date; reason: string }
-const pendingSeries = ref<{ starts: Date[]; problems: (SeriesClash & { index: number })[] } | null>(null)
-watch([selectedSlot, selectedDate, practitionerId, typeId, seriesOn], () => (pendingSeries.value = null))
-async function checkSeries(starts: Date[]) {
-  if (onDuty.value) {
-    const checks = await Promise.all(starts.map(dutyPlaceAt))
-    if (checks.some((c) => c.error)) return { error: 'places', problems: [] }
-    return { error: null, problems: starts.flatMap((start, index) => (checks[index].free ? [] : [{ index, start, reason: t('No place left', 'Sin plazas') }])) }
+// Every visit this books, when it is more than one: the moments tapped on the
+// agenda, each with whose column and room it was tapped in (unless one was
+// chosen here for all), or the series.
+type Slot = { start: Date; practitionerId: string; roomId: string | null; durationMin: number }
+const slots = computed<Slot[]>(() => {
+  if (severalPicks.value) {
+    return props.picks!.map((p) => {
+      const who = whoTouched.value || ownDiaryOnly.value ? practitionerId.value : p.practitionerId && practitioners.value.some((m) => m.id === p.practitionerId) ? p.practitionerId : startingPractitioner()
+      return { start: new Date(p.startsAt), practitionerId: who, roomId: roomTouched.value ? room.value || null : p.roomId, durationMin: durationWith(who) }
+    })
   }
-  const last = starts[starts.length - 1]
-  const fresh = await fetchBusy(starts[0].toISOString(), new Date(last.getTime() + duration.value * 60000).toISOString(), practitionerId.value)
-  if (fresh.error) return { error: fresh.error, problems: [] }
-  const blocks = fresh.blocks.filter((b) => b.practitioner_id === practitionerId.value || (b.practitioner_id === null && b.room_id === null))
-  const problems: (SeriesClash & { index: number })[] = []
-  starts.forEach((start, index) => {
-    const s = start.getTime()
-    const e = s + duration.value * 60000
-    const reasons: string[] = []
-    if (blocks.some((b) => Date.parse(b.starts_at) < e && Date.parse(b.ends_at) > s)) reasons.push(t('Blocked', 'Bloqueada'))
-    const date = clinicDateOf(start, timeZone.value)
-    const inHours = staffDayTimes({ date, timeZone: timeZone.value, clinicHours: clinicHours.value, practitionerHours: practitioner.value?.business_hours, durationMinutes: duration.value, busy: [], notBefore: new Date(0), extra: [start] }).find((x) => x.at.getTime() === s)?.state === 'free'
-    if (!inHours) reasons.push(t('Not working then', 'Fuera de horario'))
-    if (reasons.length) problems.push({ index, start, reason: reasons.join(' · ') })
-  })
-  return { error: null, problems }
+  return series.value.map((start) => ({ start, practitionerId: practitionerId.value, roomId: targetRoomId.value, durationMin: duration.value }))
+})
+const several = computed(() => slots.value.length > 1)
+const whenLabel = (d: Date) => `${longDay(clinicDateOf(d, timeZone.value))} · ${clockLabel(clinicTimeLabel(d, timeZone.value))}`
+const pickRows = computed(() => (props.picks ?? []).map((p, i) => ({ key: p.startsAt, label: whenLabel(new Date(p.startsAt)), who: several.value && slots.value[i] ? (practitioners.value.find((m) => m.id === slots.value[i]!.practitionerId)?.full_name ?? '') : '' })))
+
+// Dates that do not fit, waiting for the desk's answer (BookSeriesConflicts).
+const pending = ref<{ slots: Slot[]; problems: { index: number; key: string; label: string; reason: string }[] } | null>(null)
+watch([selectedSlot, selectedDate, practitionerId, typeId, seriesOn, repeat, room, () => props.picks], () => (pending.value = null))
+async function checkSlots(list: Slot[]) {
+  const found: { index: number; reason: string }[] = []
+  const duty = list.flatMap((s, index) => (s.practitionerId === ON_DUTY ? [{ s, index }] : []))
+  const checks = await Promise.all(duty.map(({ s }) => dutyPlaceAt(s.start)))
+  if (checks.some((c) => c.error)) return null
+  duty.forEach(({ index }, i) => !checks[i]!.free && found.push({ index, reason: t('No place left', 'Sin plazas') }))
+  for (const who of new Set(list.map((s) => s.practitionerId).filter((id) => id !== ON_DUTY))) {
+    const own = list.flatMap((s, index) => (s.practitionerId === who ? [{ s, index }] : []))
+    const last = own[own.length - 1]!.s
+    const { blocks, error } = await fetchBusy(own[0]!.s.start.toISOString(), new Date(last.start.getTime() + last.durationMin * 60000).toISOString(), who)
+    if (error) return null
+    for (const { s, index } of own) {
+      const reasons: string[] = []
+      if (moveClashes({ appointmentId: '', practitionerId: who, roomId: s.roomId, clinicId: clinic.value!.id, startsAt: s.start, endsAt: new Date(s.start.getTime() + s.durationMin * 60000) }, blocks).length) reasons.push(t('Blocked', 'Bloqueada'))
+      const inHours = staffDayTimes({ date: clinicDateOf(s.start, timeZone.value), timeZone: timeZone.value, clinicHours: clinicHours.value, practitionerHours: withHoursHere(who)?.business_hours, durationMinutes: s.durationMin, busy: [], notBefore: new Date(0), extra: [s.start] }).find((x) => x.at.getTime() === s.start.getTime())?.state === 'free'
+      if (!inHours) reasons.push(t('Not working then', 'Fuera de horario'))
+      if (reasons.length) found.push({ index, reason: reasons.join(' · ') })
+    }
+  }
+  return found.sort((a, b) => a.index - b.index).map((f) => ({ ...f, key: list[f.index]!.start.toISOString(), label: whenLabel(list[f.index]!.start) }))
 }
 
-// Every visit, then one message for the lot (send-series-confirmation): the
-// first visit's confirmation and the list of dates, not one per visit.
-async function insertSeries(starts: Date[]) {
-  const created: string[] = []
-  for (const [i, start] of starts.entries()) {
-    const end = new Date(start.getTime() + duration.value * 60000)
-    const { data, error } = await supabase
-      .from('appointments')
-      .insert({
-        account_id: context.value!.accountId,
-        clinic_id: clinic.value!.id,
-        patient_id: props.patientId,
-        practitioner_id: savedPractitionerId.value,
-        appointment_type_id: typeId.value || null,
-        room_id: targetRoomId.value,
-        starts_at: start.toISOString(),
-        ends_at: end.toISOString(),
-        status: 'booked',
-        source: 'staff',
-      } as never)
-      .select('id')
-      .single()
-    if (error || !data) {
-      const why = error?.message ?? t('Could not book the visit.', 'No se ha podido reservar la cita.')
-      // Part of the series is in: say how much, so a retry is not a blind second copy.
-      bookError.value = i === 0 ? why : t(`Booked ${i} of ${starts.length}; ${longDay(clinicDateOf(start, timeZone.value))} failed: ${why}`, `Reservadas ${i} de ${starts.length}; ${longDay(clinicDateOf(start, timeZone.value))} ha fallado: ${why}`)
-      break
+async function insert(list: Slot[]) {
+  const { ids, error, failed } = await insertVisits(
+    list.map((s) => ({ start: s.start, durationMin: s.durationMin, practitionerId: s.practitionerId === ON_DUTY ? null : s.practitionerId || null, roomId: s.roomId })),
+    {
+      accountId: context.value!.accountId,
+      clinicId: clinic.value!.id,
+      patientId: props.patientId,
+      typeId: typeId.value || null,
+      typeIds: types.value.map((x) => x.id),
+      note: note.value.trim() || null,
+      confirm: sendConfirmation.value,
+      canMessage: canNotify.value,
+      askDeposit: !!deposit.value && askDeposit.value && list.length === 1,
+    },
+  )
+  if (failed) {
+    const why = error ?? t('Could not book the visit.', 'No se ha podido reservar la cita.')
+    const day = list[ids.length] ? longDay(clinicDateOf(list[ids.length]!.start, timeZone.value)) : ''
+    // Part of it is in: say how much, so a retry is not a blind second copy.
+    bookError.value = !ids.length ? why : t(`Booked ${ids.length} of ${list.length}; ${day} failed: ${why}`, `Reservadas ${ids.length} de ${list.length}; ${day} ha fallado: ${why}`)
+    if (ids.length) {
+      // The dates tapped that are in leave the choice; a series is counted again.
+      const inNow = list.slice(0, ids.length).map((s) => (props.picks ?? []).findIndex((p) => Date.parse(p.startsAt) === s.start.getTime()))
+      if (severalPicks.value) for (const i of inNow.sort((a, b) => b - a)) emit('removePick', i)
+      else await loadPlanRemaining()
     }
-    const appointmentId = (data as { id: string }).id
-    created.push(appointmentId)
-    authedFetch('/api/automations/fire', { method: 'POST', body: { triggerEvent: 'appointment.booked', patientId: props.patientId, appointmentId } }).catch(() => {})
+    return
   }
-  if (created.length && !patient.value?.is_minor && !patient.value?.do_not_contact) {
-    if (created.length === 1) authedFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: created[0] } }).catch(() => {})
-    else authedFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: created } }).catch(() => {})
-  }
-  if (created.length === starts.length) {
-    emit('booked', { appointmentId: created[0], startsAt: starts[0].toISOString(), endsAt: new Date(starts[0].getTime() + duration.value * 60000).toISOString(), count: created.length })
-  } else if (created.length) {
-    await loadPlanRemaining()
-  }
+  const first = list[0]!
+  emit('booked', { appointmentId: ids[0]!, startsAt: first.start.toISOString(), endsAt: new Date(first.start.getTime() + first.durationMin * 60000).toISOString(), ...(ids.length > 1 ? { count: ids.length } : {}) })
 }
-async function resolveSeries(choice: 'skip' | 'all') {
-  const pending = pendingSeries.value
-  if (!pending || booking.value) return
-  const skip = new Set(pending.problems.map((p) => p.index))
-  const starts = choice === 'all' ? pending.starts : pending.starts.filter((_, i) => !skip.has(i))
-  pendingSeries.value = null
-  if (!starts.length) return
+async function resolvePending(choice: 'skip' | 'all') {
+  const p = pending.value
+  if (!p || booking.value) return
+  const skip = new Set(p.problems.map((x) => x.index))
+  const list = choice === 'all' ? p.slots : p.slots.filter((_, i) => !skip.has(i))
+  pending.value = null
+  if (!list.length) return
   booking.value = true
-  try {
-    await insertSeries(starts)
-  } finally {
-    booking.value = false
-  }
+  await insert(list).finally(() => (booking.value = false))
 }
 
 // -- Moving: whether the patient hears about it ------------------------------
@@ -606,6 +666,7 @@ const canNotify = computed(() => !!patient.value && !patient.value.is_minor && !
 const selectedStart = computed(() => (selectedSlot.value === null ? null : new Date(selectedSlot.value)))
 const ctaLabel = computed(() => {
   if (booking.value) return moving.value ? t('Moving…', 'Moviendo…') : t('Booking…', 'Reservando…')
+  if (severalPicks.value) return t(`Book ${slots.value.length} visits`, `Reservar ${slots.value.length} citas`)
   if (!selectedStart.value) return t('Pick a time', 'Elige una hora')
   if (series.value.length > 1) return t(`Book ${series.value.length} visits from ${longDay(selectedDate.value)}, ${clockLabel(clinicTimeLabel(selectedStart.value, timeZone.value))}`, `Reservar ${series.value.length} visitas desde el ${longDay(selectedDate.value)}, ${clockLabel(clinicTimeLabel(selectedStart.value, timeZone.value))}`)
   const verb = forcing.value ? (moving.value ? t('Move anyway to', 'Mover igualmente al') : t('Book anyway', 'Reservar igualmente')) : moving.value ? t('Move to', 'Mover al') : t('Book', 'Reservar')
@@ -613,110 +674,47 @@ const ctaLabel = computed(() => {
 })
 const heading = computed(() => props.title || (moving.value ? t('Move the visit', 'Mover la cita') : t('Book the next visit', 'Reservar la próxima cita')))
 
-// The web's reschedule (calendar.vue confirmReschedule): the new time, marked
-// rescheduled, a row in appointment_reschedules, and the patient told only
-// when staff leave that on. The scheduling-policy fee stays a web action --
-// it raises a numbered invoice.
 async function saveMove(start: Date, end: Date) {
   const move = props.move!
-  // Same start, only the type (or practitioner) changed: not a reschedule --
-  // no "rescheduled" mark, no reschedule log, nothing sent to the patient.
-  const timeMoved = start.getTime() !== Date.parse(move.startsAt)
-  const { error } = await supabase
-    .from('appointments')
-    .update({ starts_at: start.toISOString(), ends_at: end.toISOString(), practitioner_id: savedPractitionerId.value, ...(timeMoved ? { rescheduled: true } : {}), ...(typeChanged.value ? { appointment_type_id: typeId.value || null } : {}), ...(roomChanged.value ? { room_id: targetRoomId.value } : {}) } as never)
-    .eq('id', move.appointmentId)
-  if (error) {
-    bookError.value = error.message
-    return
-  }
-  if (!timeMoved) {
-    emit('booked', { appointmentId: move.appointmentId, startsAt: start.toISOString(), endsAt: end.toISOString() })
-    return
-  }
-  await supabase.from('appointment_reschedules').insert({
-    account_id: context.value!.accountId,
-    appointment_id: move.appointmentId,
-    from_starts_at: move.startsAt,
-    to_starts_at: start.toISOString(),
-    reason_id: reasonId.value,
-    note: null,
-    fee_applied: false,
-    created_by: context.value!.teamMemberId,
-  } as never)
-  // The time it left, to the waitlist, when the clinic offers freed slots
-  // automatically (offer-next decides, against the row just logged).
-  authedFetch('/api/waitlist/offer-next', { method: 'POST', body: { appointmentId: move.appointmentId, movedFrom: move.startsAt } }).catch(() => {})
-  if (notifyPatient.value && canNotify.value) {
-    authedFetch('/api/automations/fire', { method: 'POST', body: { triggerEvent: 'appointment.rescheduled', patientId: props.patientId, appointmentId: move.appointmentId } }).catch(() => {})
-  }
-  emit('booked', { appointmentId: move.appointmentId, startsAt: start.toISOString(), endsAt: end.toISOString() })
+  const failed = await writeMove({
+    appointmentId: move.appointmentId,
+    patientId: props.patientId,
+    accountId: context.value!.accountId,
+    teamMemberId: context.value!.teamMemberId,
+    from: move.startsAt,
+    start,
+    end,
+    practitionerId: savedPractitionerId.value,
+    changes: { ...(typeChanged.value ? { appointment_type_id: typeId.value || null } : {}), ...(roomChanged.value ? { room_id: targetRoomId.value } : {}) },
+    reasonId: reasonId.value,
+    notify: notifyPatient.value && canNotify.value,
+  })
+  if (failed) bookError.value = failed
+  else emit('booked', { appointmentId: move.appointmentId, startsAt: start.toISOString(), endsAt: end.toISOString() })
 }
-
-// The web's staff booking (NewAppointmentPanel): same columns, source 'staff'.
-async function insertVisit(start: Date, end: Date) {
-  const { data: created, error } = await supabase
-    .from('appointments')
-    .insert({
-      account_id: context.value!.accountId,
-      clinic_id: clinic.value!.id,
-      patient_id: props.patientId,
-      practitioner_id: savedPractitionerId.value,
-      appointment_type_id: typeId.value || null,
-      room_id: targetRoomId.value,
-      starts_at: start.toISOString(),
-      ends_at: end.toISOString(),
-      status: 'booked',
-      source: 'staff',
-    } as never)
-    .select('id')
-    .single()
-  if (error || !created) {
-    bookError.value = error?.message ?? t('Could not book the visit.', 'No se ha podido reservar la cita.')
-    return
-  }
-  const appointmentId = (created as { id: string }).id
-  // As the web's staff booking does, both fire-and-forget: the visit is
-  // booked whatever happens to them. Through authedFetch, which reaches the
-  // deployed API from inside the app (a relative /api/ call goes nowhere
-  // there). No confirmation to a minor or a do-not-contact patient, whom
-  // nothing messages.
-  authedFetch('/api/automations/fire', { method: 'POST', body: { triggerEvent: 'appointment.booked', patientId: props.patientId, appointmentId } }).catch(() => {})
-  if (!patient.value?.is_minor && !patient.value?.do_not_contact) {
-    authedFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId } }).catch(() => {})
-  }
-  emit('booked', { appointmentId, startsAt: start.toISOString(), endsAt: end.toISOString() })
-}
+const save = (start: Date, end: Date) => (props.move ? saveMove(start, end) : insert([{ start, practitionerId: practitionerId.value, roomId: targetRoomId.value, durationMin: duration.value }]))
 
 async function book() {
-  if (!selectedStart.value || !context.value || !clinic.value || booking.value) return
+  if (!(several.value || selectedStart.value) || !context.value || !clinic.value || booking.value) return
   bookError.value = ''
   booking.value = true
   try {
-    if (series.value.length > 1) {
+    if (several.value) {
       // Every date checked, not only the first; a clash or a closed day is
       // put to the desk rather than booked over or quietly dropped.
-      const starts = series.value
-      const { error, problems } = await checkSeries(starts)
-      if (error) {
-        bookError.value = t("Couldn't check the other dates. Try again.", 'No se han podido comprobar las demás fechas. Inténtalo de nuevo.')
-        return
-      }
-      if (problems.length) {
-        pendingSeries.value = { starts, problems }
-        return
-      }
-      await insertSeries(starts)
+      const list = slots.value
+      const problems = await checkSlots(list)
+      if (!problems) bookError.value = t("Couldn't check the other dates. Try again.", 'No se han podido comprobar las demás fechas. Inténtalo de nuevo.')
+      else if (problems.length) pending.value = { slots: list, problems }
+      else await insert(list)
       return
     }
-    const start = selectedStart.value
+    const start = selectedStart.value!
     const end = new Date(start.getTime() + duration.value * 60000)
     const roomId = targetRoomId.value
-    // A taken or out-of-hours time chosen on purpose (greyed, and the button
-    // says "anyway") is booked over, as the web does once asked.
+    // A greyed time chosen on purpose is booked over, as the web does once asked.
     if (forcing.value) {
-      if (props.move) await saveMove(start, end)
-      else await insertVisit(start, end)
+      await save(start, end)
       return
     }
     if (onDuty.value) {
@@ -728,8 +726,7 @@ async function book() {
         if (!place.error) await loadBusy()
         return
       }
-      if (props.move) await saveMove(start, end)
-      else await insertVisit(start, end)
+      await save(start, end)
       return
     }
     // Asked again now: someone at the desk may have blocked the time since
@@ -748,17 +745,38 @@ async function book() {
       await loadBusy()
       return
     }
-    if (props.move) await saveMove(start, end)
-    else await insertVisit(start, end)
+    await save(start, end)
   } finally {
     booking.value = false
   }
 }
+
+const slotWarning = computed(() => {
+  if (!forcing.value || several.value) return ''
+  if (selectedState.value === 'closed') return t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.')
+  return onDuty.value ? t('That time is full. It will be saved anyway.', 'Esa hora está llena. Se guardará igualmente.') : t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.')
+})
+
+// -- The bar under the agenda ------------------------------------------------
+// The plan's visits open as the sheet, whose dates are worth reading; so does
+// anything that needs an answer.
+const expanded = ref(!props.bar || !!props.followPlan)
+watch([bookError, pending, loadError], ([e, p, l]) => {
+  if (e || p || l) expanded.value = true
+})
+function close() {
+  if (props.bar) expanded.value = false
+  else emit('close')
+}
+function chooseSeveral() {
+  void place({ patientId: props.patientId, typeId: typeId.value, practitionerId: savedPractitionerId.value, day: selectedDate.value, at: selectedStart.value?.toISOString() })
+  emit('close')
+}
 </script>
 
-
 <template>
-  <AppSheet :label="heading" :width="520" cy="book-visit-sheet" @close="emit('close')">
+  <PlacePicksBar v-if="!expanded" :picks="pickRows" :cta="ctaLabel" :disabled="loading || booking || !(several || selectedStart)" :warning="slotWarning" @remove="(i) => emit('removePick', i)" @options="expanded = true" @book="book" />
+  <AppSheet v-else :label="heading" :width="520" cy="book-visit-sheet" @close="close">
     <slot name="header" />
 
     <template v-if="loading">
@@ -778,14 +796,14 @@ async function book() {
         <p class="text-[14px] font-normal text-ink-900">{{ heading }}</p>
         <p class="mt-0.5 text-[12.5px] leading-snug text-ink-muted2" data-cy="book-visit-context">
           <template v-if="suggestionLead">{{ suggestionLead }} · </template>
-          {{ type?.name }} {{ duration }} min, {{ whoName }}<template v-if="roomName"> · <span data-cy="book-visit-room">{{ roomName }}</span></template>
+          {{ type?.name }} {{ duration }} min, {{ whoName }}<template v-if="shownRoomName"> · <span data-cy="book-visit-room">{{ shownRoomName }}</span></template>
           <button type="button" class="ml-1 font-normal text-brand-text" @click="changing = !changing">{{ changing ? t('Done', 'Listo') : t('Change', 'Cambiar') }}</button>
         </p>
         <div v-if="changing" class="mt-2.5 grid gap-2" :class="ownDiaryOnly ? 'grid-cols-1' : 'grid-cols-2'">
           <select v-model="typeId" data-cy="book-type" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Type', 'Tipo')">
             <option v-for="x in types" :key="x.id" :value="x.id">{{ x.name }}</option>
           </select>
-          <select v-if="!ownDiaryOnly" v-model="practitionerId" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Practitioner', 'Profesional')">
+          <select v-if="!ownDiaryOnly" v-model="practitionerId" @change="whoTouched = true" class="h-11 min-w-0 rounded-ctl border border-line-control bg-surface px-2.5 text-[14px] text-ink-700" :aria-label="t('Practitioner', 'Profesional')">
             <option v-if="isDutyType" :value="ON_DUTY">{{ t('Whoever is on duty', 'Quien esté de turno') }}</option>
             <option v-for="m in practitioners" :key="m.id" :value="m.id">{{ m.full_name }}</option>
           </select>
@@ -793,12 +811,16 @@ async function book() {
       </div>
 
       <!-- Placed on the agenda: the moment itself, large, instead of the grid -->
-      <div v-if="placed && selectedStart" class="px-0.5" data-cy="book-visit-placed">
+      <ul v-if="severalPicks" class="border-y border-line-row" data-cy="book-picks">
+        <li v-for="(p, i) in pickRows" :key="p.key" class="flex min-h-12 items-center gap-2" :class="i ? 'border-t border-line-row' : ''" data-cy="book-pick">
+          <span class="min-w-0 flex-1 text-[15px] tabular-nums text-ink-900 first-letter:uppercase">{{ p.label }}<span v-if="p.who" class="block truncate text-[13px] text-ink-muted">{{ p.who }}</span></span>
+          <button type="button" class="-mr-2 h-11 px-2 text-[14px] text-ink-muted" :aria-label="t(`Remove ${p.label}`, `Quitar ${p.label}`)" data-cy="book-pick-remove" @click="emit('removePick', i)">{{ t('Remove', 'Quitar') }}</button>
+        </li>
+      </ul>
+      <div v-else-if="placed && selectedStart" class="px-0.5" data-cy="book-visit-placed">
         <p class="text-[20px] font-semibold capitalize tracking-[-0.015em] text-ink-900">{{ longDay(selectedDate) }} · <span class="tabular-nums">{{ clockLabel(clinicTimeLabel(selectedStart, timeZone)) }}</span></p>
-        <p class="text-[13.5px] text-ink-muted first-letter:uppercase">{{ whoName }}<template v-if="roomName"> · {{ roomName }}</template></p>
-        <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
-          {{ onDuty && selectedState === 'busy' ? t('That time is full. It will be saved anyway.', 'Esa hora está llena. Se guardará igualmente.') : selectedState === 'busy' ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.') : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.') }}
-        </p>
+        <p class="text-[13.5px] text-ink-muted first-letter:uppercase">{{ whoName }}<template v-if="shownRoomName"> · {{ shownRoomName }}</template></p>
+        <p v-if="slotWarning" role="status" class="mt-2 text-[13px] text-warning-text" data-cy="book-slot-warning">{{ slotWarning }}</p>
       </div>
       <template v-else>
       <div class="flex gap-1.5" role="listbox" :aria-label="t('Day', 'Día')">
@@ -845,15 +867,7 @@ async function book() {
           <p v-if="freeCount > 0 && freeCount < times.length" class="mt-2 text-[11.5px] text-ink-faint">
             {{ onDuty ? t('Grey times are full. You can still choose one.', 'Las horas en gris están llenas. Aun así puedes elegir una.') : t('Grey times are blocked or outside working hours. You can still choose one.', 'Las horas en gris están bloqueadas o fuera de horario. Aun así puedes elegir una.') }}
           </p>
-          <p v-if="forcing" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">
-            {{
-              onDuty && selectedState === 'busy'
-                ? t('That time is full. It will be saved anyway.', 'Esa hora está llena. Se guardará igualmente.')
-                : selectedState === 'busy'
-                ? t('This falls in blocked time. It will be saved anyway.', 'Coincide con un bloqueo. Se guardará igualmente.')
-                : t('This is outside working hours. It will be saved anyway.', 'Está fuera del horario de atención. Se guardará igualmente.')
-            }}
-          </p>
+          <p v-if="slotWarning" role="status" class="mt-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] text-warning-text" data-cy="book-slot-warning">{{ slotWarning }}</p>
         </template>
         <p v-if="!hoursConfigured" class="mt-2 text-[11.5px] text-ink-faint">{{ t('No working hours set up, so 08:00–20:00 counts as open.', 'No hay horario configurado; se toma de 08:00 a 20:00.') }}</p>
       </div>
@@ -880,45 +894,30 @@ async function book() {
         </label>
       </template>
 
-      <!-- The rest of the care plan in one go -->
-      <div v-if="seriesAvailable" class="rounded-card border border-line bg-surface px-3.5 py-2.5" data-cy="book-plan-series">
-        <label class="flex items-center justify-between gap-3 text-[13.5px] font-normal text-ink-800">
-          <span>
-            <template v-if="plan?.total_visits === null">{{ t(`Book the next ${planRemaining} visits`, `Reservar las próximas ${planRemaining} visitas`) }}</template>
-            <template v-else>{{ t(`Book the rest of the plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visits)`, `Reservar el resto del plan (${Math.min(planRemaining, MAX_PLAN_SERIES)} visitas)`) }}</template>
-            <span class="block text-[12px] font-normal text-ink-muted2">{{ plan ? cadenceLabel(plan, t) : '' }}</span>
-          </span>
-          <input v-model="seriesOn" type="checkbox" class="h-5 w-5 shrink-0 accent-brand" data-cy="book-plan-series-toggle" />
-        </label>
-        <p v-if="series.length > 1" class="mt-1.5 text-[12px] leading-snug text-ink-muted" data-cy="book-plan-series-dates">{{ seriesPreview }}</p>
-        <p v-if="seriesOn && planRemaining > MAX_PLAN_SERIES" class="mt-1 text-[11.5px] text-ink-faint">{{ t(`The first ${MAX_PLAN_SERIES}; book the rest later.`, `Las primeras ${MAX_PLAN_SERIES}; el resto, más adelante.`) }}</p>
-      </div>
+      <BookPlanSeries v-if="seriesAvailable && plan" v-model="seriesOn" :open-ended="plan.total_visits === null" :remaining="planRemaining" :max="MAX_PLAN_SERIES" :cadence="cadenceLabel(plan, t)" :dates="seriesOn && series.length > 1 ? seriesPreview : ''" />
 
-      <div v-if="pendingSeries" role="alert" class="flex flex-col gap-2 rounded-card border border-warning-border bg-warning-bg px-3.5 py-2.5 text-[13px]" data-cy="book-series-conflicts">
-        <p class="font-normal text-warning-text">
-          {{ t(`${pendingSeries.problems.length} of ${pendingSeries.starts.length} dates don’t fit`, `${pendingSeries.problems.length} de ${pendingSeries.starts.length} fechas no caben`) }}
-        </p>
-        <ul class="space-y-0.5">
-          <li v-for="p in pendingSeries.problems" :key="p.index" class="text-ink-700" data-cy="book-series-conflict">
-            <span class="font-normal">{{ longDay(clinicDateOf(p.start, timeZone)) }}, {{ clockLabel(clinicTimeLabel(p.start, timeZone)) }}</span> · {{ p.reason }}
-          </li>
-        </ul>
-        <div class="flex flex-wrap gap-2">
-          <AppButton variant="primary" v-if="pendingSeries.problems.length < pendingSeries.starts.length" data-cy="book-series-skip" @click="resolveSeries('skip')">
-            {{ t(`Book the other ${pendingSeries.starts.length - pendingSeries.problems.length}`, `Reservar las otras ${pendingSeries.starts.length - pendingSeries.problems.length}`) }}
-          </AppButton>
-          <AppButton data-cy="book-series-anyway" @click="resolveSeries('all')">
-            {{ t('Book all anyway', 'Reservar todas igualmente') }}
-          </AppButton>
-          <AppButton variant="quiet" @click="pendingSeries = null">{{ t('Back', 'Volver') }}</AppButton>
-        </div>
-      </div>
+      <BookVisitOptions
+        v-if="!moving"
+        v-model:note="note"
+        v-model:repeat="repeat"
+        v-model:confirm="sendConfirmation"
+        v-model:ask-deposit="askDeposit"
+        :room="room"
+        :rooms="rooms"
+        :can-repeat="!severalPicks"
+        :can-message="canNotify"
+        :deposit="several ? null : deposit"
+        @update:room="chooseRoom"
+      />
+      <p v-if="repeat !== 'none' && series.length > 1" class="text-[13px] leading-snug text-ink-muted" data-cy="book-repeat-dates">{{ seriesPreview }}</p>
+
+      <BookSeriesConflicts v-if="pending" :total="pending.slots.length" :problems="pending.problems" @resolve="resolvePending" @back="pending = null" />
 
       <p v-if="bookError" class="text-[13px] text-danger-text" data-cy="book-visit-error">{{ bookError }}</p>
 
       <AppButton
-        variant="primary"
-        :disabled="!selectedStart || booking"
+        v-if="!pending" variant="primary"
+        :disabled="!(several || selectedStart) || booking"
         data-cy="book-visit-confirm"
         @click="book"
       >
@@ -929,11 +928,12 @@ async function book() {
     <!-- Opaque and kept at the bottom, so the times scroll under it rather
          than show through it (8 Dec 2026). Placed: Cancel only. -->
     <div class="sticky -bottom-5 -mx-4 flex items-center justify-center gap-5 bg-surface px-4 pb-1 pt-1">
-      <label v-if="!loading && !loadError && !placed" class="relative text-[13.5px] font-normal text-brand-text">
+      <label v-if="!loading && !loadError && !placed" class="relative whitespace-nowrap text-[13.5px] font-normal text-brand-text">
         {{ t('Other date…', 'Otra fecha…') }}
         <input type="date" :min="todayKey" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="book-other-date" @change="onOtherDate" />
       </label>
-      <AppButton variant="quiet" @click="emit('close')">{{ placed ? t('Cancel', 'Cancelar') : t('Not now', 'Ahora no') }}</AppButton>
+      <button v-if="!loading && !loadError && !placed && !moving" type="button" class="min-h-11 whitespace-nowrap text-[13.5px] text-brand-text" data-cy="book-choose-several" @click="chooseSeveral">{{ t('Choose several', 'Elegir varias') }}</button>
+      <AppButton variant="quiet" @click="close">{{ bar ? t('Back to the calendar', 'Volver al calendario') : placed ? t('Cancel', 'Cancelar') : t('Not now', 'Ahora no') }}</AppButton>
     </div>
   </AppSheet>
 </template>

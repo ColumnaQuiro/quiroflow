@@ -150,7 +150,7 @@ const linkClass = 'self-start text-[13px] text-ink-700 underline decoration-line
 
 <template>
   <div class="flex flex-col" data-cy="soap-fields">
-    <div v-for="k in KEYS" :key="k" class="flex flex-col gap-1.5 border-b border-line py-3.5">
+    <div v-for="k in KEYS" :key="k" :data-phrase-section="k" class="flex flex-col gap-1.5 border-b border-line py-3.5">
       <div class="flex items-baseline gap-2">
         <span :id="`soap-label-${k}`" class="text-[13px] font-medium text-ink-700">{{ LABELS[k] }}</span>
         <slot :name="`head-${k}`" />

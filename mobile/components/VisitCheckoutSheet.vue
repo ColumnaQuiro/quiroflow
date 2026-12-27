@@ -1242,10 +1242,8 @@ async function run() {
           </button>
           <div v-if="choosingSell" ref="sellBox" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-sell">
             <p class="text-[14px] font-medium text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
-            <select v-model="sellId" :aria-label="t('Bono', 'Bono')" :disabled="busy" data-cy="checkout-sell-select" class="h-11 w-full rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
-              <option value="" disabled>{{ bonoTemplates.length ? t('Choose a bono…', 'Elige un bono…') : t('No bonos set up', 'No hay bonos configurados') }}</option>
-              <option v-for="b in bonoTemplates" :key="b.id" :value="b.id">{{ b.name }} ({{ b.session_count }}, {{ formatMoney(b.price_cents) }})</option>
-            </select>
+            <BonoChoice v-if="bonoTemplates.length" v-model="sellId" :templates="bonoTemplates" :disabled="busy" cy="checkout-sell-select" />
+            <p v-else class="text-[13.5px] text-ink-muted">{{ t('No bonos set up', 'No hay bonos configurados') }}</p>
             <template v-if="sellTemplate">
               <label v-if="sellDiscounting" class="flex flex-col gap-1 text-[12.5px] text-ink-muted">
                 {{ withCurrencySymbol(t('Discounted price (€)', 'Precio con descuento (€)')) }}

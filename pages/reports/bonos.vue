@@ -1,31 +1,19 @@
 <script setup lang="ts">
 import { computePresetRange, rangeBounds } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
+import { BONO_SALE_COLUMNS, bonoSalesLines, bonoSalesTotal, type BonoSaleRow } from '~/utils/bonoSalesReport'
 import { formatMoney } from '~/utils/money'
 
 // Informes › Bonos: what each bono sold in a period, for how much, and how
 // many of those still have sessions to use. Settings › Bonos used to carry a
 // "N vendidos · M con sesiones" line per bono; Settings shows no figures since
 // Ajustes 5 (11 Dec 2026), so they are here, for any period.
-//
-// A sale is grouped under the template it was sold from, or under its own name
-// when the template has since been removed (package_id is then null) or it
-// was imported without one.
-interface Purchase {
-  package_id: string | null
-  package_name: string
-  sessions_total: number
-  sessions_used: number
-  is_closed: boolean
-  price_cents: number
-}
-interface Line { key: string; name: string; sold: number; cents: number; open: number; pending: number }
-
+// The counting is utils/bonoSalesReport.ts, shared with the app's report.
 const supabase = useSupabaseClient()
 const t = useT()
 
 const range = ref(computePresetRange({ months: 1 }))
-const rows = ref<Purchase[]>([])
+const rows = ref<BonoSaleRow[]>([])
 const templates = ref<Map<string, string>>(new Map())
 const loading = ref(true)
 const failed = ref(false)
@@ -39,10 +27,10 @@ async function load() {
   try {
     const { from, to } = rangeBounds(range.value)
     const [data, { data: pk }] = await Promise.all([
-      fetchAllRows<Purchase>((f, tt) =>
+      fetchAllRows<BonoSaleRow>((f, tt) =>
         supabase
           .from('package_purchases')
-          .select('package_id, package_name, sessions_total, sessions_used, is_closed, price_cents')
+          .select(BONO_SALE_COLUMNS)
           .gte('purchased_at', from.toISOString())
           .lt('purchased_at', to.toISOString())
           .order('purchased_at', { ascending: false })
@@ -61,26 +49,8 @@ async function load() {
 }
 watch(range, load, { immediate: true })
 
-// A bono still has sessions when it is not closed and not used up.
-const left = (p: Purchase) => (p.is_closed ? 0 : Math.max(0, p.sessions_total - p.sessions_used))
-
-const lines = computed<Line[]>(() => {
-  const by = new Map<string, Line>()
-  for (const p of rows.value) {
-    const key = p.package_id && templates.value.has(p.package_id) ? p.package_id : `name:${p.package_name}`
-    const name = (p.package_id && templates.value.get(p.package_id)) || p.package_name
-    const line = by.get(key) ?? { key, name, sold: 0, cents: 0, open: 0, pending: 0 }
-    line.sold += 1
-    line.cents += p.price_cents
-    if (left(p) > 0) {
-      line.open += 1
-      line.pending += left(p)
-    }
-    by.set(key, line)
-  }
-  return [...by.values()].sort((a, b) => b.sold - a.sold || a.name.localeCompare(b.name))
-})
-const total = computed(() => lines.value.reduce((a, l) => ({ sold: a.sold + l.sold, cents: a.cents + l.cents, open: a.open + l.open, pending: a.pending + l.pending }), { sold: 0, cents: 0, open: 0, pending: 0 }))
+const lines = computed(() => bonoSalesLines(rows.value, templates.value))
+const total = computed(() => bonoSalesTotal(lines.value))
 
 const th = 'px-3 py-2 text-left text-[13px] font-normal text-ink-500'
 const td = 'px-3 py-2.5 text-[13.5px] text-ink-700 tabular-nums'

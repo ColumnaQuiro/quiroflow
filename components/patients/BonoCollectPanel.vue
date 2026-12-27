@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { formatMoney } from '~/utils/money'
-import { recordBonoPayment } from '~/utils/bonoSale'
-import { bonoCollectPrefillCents, installmentBeingPaid, type BonoOwedPosition } from '~/utils/bonoInstallments'
-import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '~/utils/paymentDate'
+import { formatMoney } from '../../utils/money'
+import { recordBonoPayment } from '../../utils/bonoSale'
+import { bonoCollectPrefillCents, installmentBeingPaid, type BonoOwedPosition } from '../../utils/bonoInstallments'
+import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '../../utils/paymentDate'
 
 // Collecting the rest of a bono, from its card on the Billing tab. It used to
 // raise an invoice for the outstanding amount and send the front desk to the

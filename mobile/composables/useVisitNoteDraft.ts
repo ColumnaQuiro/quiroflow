@@ -47,6 +47,8 @@ export interface VisitNoteRow {
   body: string
   created_at: string
   created_by: string | null
+  /** The answers of a note written on a clinic's template; null for plain text. */
+  fields?: unknown
   team_members: { full_name: string } | null
 }
 
@@ -148,7 +150,7 @@ export function useVisitNoteDraft(opts: {
     loadError.value = false
     const { data, error } = await supabase
       .from('visit_notes')
-      .select('id, body, created_at, created_by, team_members(full_name)')
+      .select('id, body, fields, created_at, created_by, team_members(full_name)')
       .eq('appointment_id', opts.appointmentId)
       .order('created_at', { ascending: true })
     if (error) {
@@ -161,8 +163,12 @@ export function useVisitNoteDraft(opts: {
     notes.value = (data as unknown as VisitNoteRow[]) ?? []
 
     const me = opts.teamMemberId()
+    // A note on a template is never put in this box: it holds text only, and the
+    // web shows such a note from its fields, so what was typed here would be
+    // saved where nobody reads it. It is shown beside the box, and corrected
+    // in its own fields (StaffNoteSheet).
     const mine = opts.canWrite()
-      ? [...notes.value].reverse().find((n) => opts.scopeAll() || (me && n.created_by === me)) ?? null
+      ? [...notes.value].reverse().find((n) => !n.fields && (opts.scopeAll() || (me && n.created_by === me))) ?? null
       : null
     noteId.value = mine?.id ?? null
     savedBody = mine?.body ?? ''
@@ -179,7 +185,7 @@ export function useVisitNoteDraft(opts: {
     // Text typed on this phone that never reached the database.
     const local = opts.canWrite() ? readLocal() : null
     if (local && local.body.trim()) {
-      const target = (local.noteId && notes.value.find((n) => n.id === local.noteId)) || mine
+      const target = (local.noteId && notes.value.find((n) => n.id === local.noteId && !n.fields)) || mine
       if (target && target.id !== noteId.value && (opts.scopeAll() || target.created_by === me)) {
         noteId.value = target.id
         savedBody = target.body

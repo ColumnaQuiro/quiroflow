@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { insertPhrase, matchPhrases, phrasesForType, slashQuery, type NotePhrase } from '~/utils/notePhrases'
+import { insertPhrase, matchPhrases, phrasesForType, slashQuery, type NotePhrase } from '../../utils/notePhrases'
 
 // Quick text over one visit note (Settings › Quick text, utils/notePhrases):
 //
@@ -15,10 +15,15 @@ import { insertPhrase, matchPhrases, phrasesForType, slashQuery, type NotePhrase
 // It writes through the textarea itself (value, then an `input` event), so
 // whatever v-model and autosave the note already has sees an ordinary edit.
 // The note owns its boxes; this only needs the element that holds them.
-const props = withDefaults(defineProps<{ root: HTMLElement | null; accountId: string | null; appointmentTypeId?: string | null; editable: boolean; bar?: boolean; manageTo?: string | null }>(), {
+//
+// In the app the keyboard covers the bottom of the screen without making the
+// window shorter: `keyboardInset` is how much of it, so the list opens above
+// the keyboard, and the line about arrow keys is left out.
+const props = withDefaults(defineProps<{ root: HTMLElement | null; accountId: string | null; appointmentTypeId?: string | null; editable: boolean; bar?: boolean; manageTo?: string | null; keyboardInset?: number | null }>(), {
   appointmentTypeId: null,
   bar: true,
   manageTo: null,
+  keyboardInset: null,
 })
 
 const t = useT()
@@ -107,9 +112,20 @@ function place(el: HTMLTextAreaElement, at: number) {
   mirror.remove()
   const below = caretTop + lineHeight + 6
   const height = 300
+  const width = Math.min(WIDTH, window.innerWidth - 16)
+  const left = Math.max(8, Math.min(caretLeft - 8, window.innerWidth - width - 8))
+  const sides = { left: `${Math.round(left)}px`, width: `${width}px` }
+  if (props.keyboardInset !== null) {
+    // Whichever side of the line has more room, and no taller than that room.
+    const roomBelow = window.innerHeight - props.keyboardInset - below - 8
+    const roomAbove = caretTop - 6 - 60
+    menuStyle.value = roomBelow >= Math.min(roomAbove, height)
+      ? { ...sides, top: `${Math.round(below)}px`, maxHeight: `${Math.round(Math.min(height, roomBelow))}px` }
+      : { ...sides, bottom: `${Math.round(window.innerHeight - caretTop + 6)}px`, maxHeight: `${Math.round(Math.min(height, roomAbove))}px` }
+    return
+  }
   const top = below + height > window.innerHeight && caretTop - height > 8 ? caretTop - height - 6 : below
-  const left = Math.max(8, Math.min(caretLeft - 8, window.innerWidth - WIDTH - 8))
-  menuStyle.value = { top: `${Math.round(top)}px`, left: `${Math.round(left)}px`, width: `${WIDTH}px` }
+  menuStyle.value = { ...sides, top: `${Math.round(top)}px` }
 }
 
 function isBox(target: EventTarget | null): target is HTMLTextAreaElement {
@@ -168,8 +184,12 @@ watch(
   { immediate: true },
 )
 // A scrolled page leaves the list behind: close it rather than chase the caret.
-function onScroll() {
-  if (menu.value) close()
+// In the app the note scrolls under the keyboard as it grows, so the list
+// follows the line there instead (and may be scrolled itself).
+function onScroll(e: Event) {
+  if (!menu.value) return
+  if (props.keyboardInset === null) return close()
+  if (!(e.target instanceof HTMLElement && e.target.id === listId)) place(menu.value.el, menu.value.start)
 }
 onMounted(() => window.addEventListener('scroll', onScroll, true))
 onBeforeUnmount(() => {
@@ -199,7 +219,8 @@ onBeforeUnmount(() => {
       :id="listId"
       role="listbox"
       :aria-label="t('Quick text', 'Frases rápidas')"
-      class="fixed z-[70] overflow-hidden rounded-[10px] border border-line bg-surface shadow-popover"
+      class="fixed z-[70] rounded-[10px] border border-line bg-surface shadow-popover"
+      :class="keyboardInset === null ? 'overflow-hidden' : 'overflow-y-auto'"
       :style="menuStyle"
       data-cy="note-phrase-menu"
     >
@@ -218,7 +239,7 @@ onBeforeUnmount(() => {
         <span class="text-[12.5px] font-semibold text-ink-900">{{ p.name }}</span>
         <span class="truncate text-[12.5px] text-ink-muted2">{{ p.body }}</span>
       </div>
-      <div class="border-t border-line-row px-3.5 py-2 text-[11.5px] text-ink-muted2">{{ t('↑ ↓ to choose · Enter to add · Esc to close', '↑ ↓ para elegir · Intro para añadir · Esc para cerrar') }}</div>
+      <div v-if="keyboardInset === null" class="border-t border-line-row px-3.5 py-2 text-[11.5px] text-ink-muted2">{{ t('↑ ↓ to choose · Enter to add · Esc to close', '↑ ↓ para elegir · Intro para añadir · Esc para cerrar') }}</div>
     </div>
   </Teleport>
 </template>

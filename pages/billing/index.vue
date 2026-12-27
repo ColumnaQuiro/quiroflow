@@ -255,7 +255,7 @@ async function exportCsv() {
       rows.push(...((data as unknown as InvoiceRow[]) ?? []))
       if (!data || data.length < 1000) break
     }
-    const { sheetCsv, saveSheetFile } = await import('~/utils/spreadsheetFile')
+    const [{ sheetCsv }, { saveSheetFile }] = await Promise.all([import('~/utils/sheetCsv'), import('~/utils/spreadsheetFile')])
     const header = [t('Receipt', 'Recibo'), t('Date', 'Fecha'), t('Patient', 'Paciente'), t('Status', 'Estado'), t('Amount', 'Importe')]
     const body = rows.map((r) => [
       r.invoice_number,

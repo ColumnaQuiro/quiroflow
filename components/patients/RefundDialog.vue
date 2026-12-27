@@ -5,7 +5,7 @@
 // what is refundable and which method to start on, and sends what is chosen
 // here on as refundInvoice.
 // Every amount here is above zero (the most that can still be refunded).
-import { formatMoney as money } from '~/utils/money'
+import { formatMoney as money } from '../../utils/money'
 
 const props = defineProps<{
   invoiceId: string | null

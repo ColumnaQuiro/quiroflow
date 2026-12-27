@@ -128,9 +128,11 @@ button,
   background-color: rgb(var(--switch-on));
 }
 
-/* A head that stays put while the content scrolls under it. */
+/* A head that stays put while the content scrolls under it. Above a page's own
+   sticky rows (z-10, the record's tabs), or a menu opened from the head is cut
+   off by them. */
 .qf-fade {
-  z-index: 3;
+  z-index: 11;
 }
 
 /* The figures the planes lead with: large, tight and tabular. */

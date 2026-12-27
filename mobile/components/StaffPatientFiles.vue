@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The patient's files on the staff app's patient record: to look at the
-// X-ray in the room, rename one, take a posture photo with the phone's camera, or add
-// what is already on the phone -- a photo from the gallery, a PDF report.
+// X-ray in the room, take a posture photo with the phone's camera, or add
+// what is already on the phone -- a photo from the gallery, a PDF report. The
+// rest (a copy, renaming, sending one protected, removing) is behind each
+// file's "···" (StaffFileSheet).
 //
 // Read and written exactly as the web's Files tab (components/patients/
 // FilesTab.vue): patient_files rows under the same RLS -- docs_files_scope
@@ -9,19 +11,20 @@
 // bucket, uploads to <account>/<patient>/<time>-<name>, and the same
 // fire-and-forget compression pass afterwards.
 import { sanitizeStorageFilename } from '../../utils/storageFilename'
-import { editableFileName, renamedFileName } from '../../utils/renameFile'
 
 const props = defineProps<{ patientId: string; accountId: string; teamMemberId: string }>()
 
 const supabase = useSupabaseClient()
 const authedFetch = useAuthedFetch()
 const t = useT()
+const logAccess = useAccessLog()
 
 interface FileRow {
   id: string
   file_name: string
   file_type: string | null
   storage_path: string | null
+  thumb_path: string | null
   created_at: string
 }
 
@@ -56,7 +59,7 @@ async function load() {
   error.value = ''
   const { data, error: err } = await supabase
     .from('patient_files')
-    .select('id, file_name, file_type, storage_path, created_at')
+    .select('id, file_name, file_type, storage_path, thumb_path, created_at')
     .eq('patient_id', props.patientId)
     .order('created_at', { ascending: false })
   if (err) {
@@ -83,6 +86,7 @@ onMounted(load)
 // system viewer, through openWhenReady -- the only way out of the app's
 // WebView that works after an await (see utils/openWhenReady.ts).
 function open(f: FileRow) {
+  logAccess('file_viewed', props.patientId, { file: f.file_name })
   if (isImage(f) && urls.value[f.id]) {
     lightbox.value = f
     return
@@ -95,41 +99,17 @@ function open(f: FileRow) {
   })
 }
 
+// The file whose "···" is open.
+const acting = ref<FileRow | null>(null)
+function onRemoved(f: FileRow) {
+  files.value = files.value.filter((x) => x.id !== f.id)
+}
+
 // Two ways in. The camera input carries `capture`, which opens the camera
 // straight away and nothing else -- it was the only one, so a report already
 // on the phone could not be added at all. The other has no `capture` and no
 // `accept`: iOS offers the photo library, the camera and Files, Android its
 // file picker, and several can be picked at once.
-// Renaming: the pencil on each tile, a sheet with the name. Only the name
-// changes (utils/renameFile.ts), as on the web's Files tab.
-const renaming = ref<FileRow | null>(null)
-const renameInput = ref('')
-const renameError = ref('')
-const renameSaving = ref(false)
-function startRename(f: FileRow) {
-  renaming.value = f
-  renameInput.value = editableFileName(f.file_name)
-  renameError.value = ''
-}
-async function saveRename() {
-  const f = renaming.value
-  if (!f || renameSaving.value) return
-  const next = renamedFileName(renameInput.value, f.file_name)
-  if (!next) {
-    renaming.value = null
-    return
-  }
-  renameSaving.value = true
-  const { error: e } = await supabase.from('patient_files').update({ file_name: next } as never).eq('id', f.id)
-  renameSaving.value = false
-  if (e) {
-    renameError.value = t('The file could not be renamed.', 'No se ha podido renombrar el archivo.')
-    return
-  }
-  f.file_name = next
-  renaming.value = null
-}
-
 const cameraInput = ref<HTMLInputElement>()
 const fileInput = ref<HTMLInputElement>()
 async function onFilesChosen(e: Event) {
@@ -189,7 +169,7 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
 <template>
   <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-files">
     <div class="flex items-center justify-between">
-      <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Files', 'Archivos') }}</h2>
+      <h2 class="text-[13px] font-normal text-ink-muted">{{ t('Files', 'Archivos') }}</h2>
       <button v-if="files.length > PREVIEW_COUNT" type="button" class="text-[12.5px] font-normal text-brand-text" @click="showAll = !showAll">
         <template v-if="showAll">{{ t('Fewer', 'Menos') }}</template><template v-else>{{ t('All', 'Todos') }} {{ files.length }} <AppChevron :size="12" /></template>
       </button>
@@ -221,16 +201,16 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
             </span>
           </button>
           <!-- Its own button beside the tile, not inside it: a tap on the tile
-               opens the file. 44pt to hit, a small pencil to see. -->
+               opens the file. 44pt to hit, a small mark to see. -->
           <button
             type="button"
             class="absolute right-0 top-0 flex h-11 w-11 items-start justify-end p-1.5"
-            :aria-label="t(`Rename ${f.file_name}`, `Renombrar ${f.file_name}`)"
-            data-cy="patient-file-rename"
-            @click="startRename(f)"
+            :aria-label="t(`More for ${f.file_name}`, `Más de ${f.file_name}`)"
+            data-cy="patient-file-more"
+            @click="acting = f"
           >
             <span class="flex h-6 w-6 items-center justify-center rounded-full bg-black/45 text-white">
-              <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" /></svg>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
             </span>
           </button>
         </div>
@@ -258,24 +238,9 @@ async function uploadOne(file: File, patientId: string): Promise<boolean> {
       </div>
     </template>
 
+    <StaffFileSheet v-if="acting" :patient-id="patientId" :file="acting" @open="open(acting)" @renamed="(name) => (acting!.file_name = name)" @deleted="onRemoved(acting)" @close="acting = null" />
+
     <Teleport to="body">
-      <AppSheet v-if="renaming" as="form" stacked :width="480" data-cy="patient-file-rename-sheet" :label="t('Rename file', 'Renombrar archivo')" @close="renaming = null" @submit.prevent="saveRename">
-        <p class="text-[17px] font-semibold text-ink-900">{{ t('Rename file', 'Renombrar archivo') }}</p>
-        <input
-          v-model="renameInput"
-          type="text"
-          maxlength="200"
-          enterkeyhint="done"
-          class="h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none"
-          :aria-label="t('File name', 'Nombre del archivo')"
-          data-cy="patient-file-rename-input"
-        />
-        <p v-if="renameError" class="text-[12.5px] text-danger-text">{{ renameError }}</p>
-        <div class="grid grid-cols-2 gap-2">
-          <AppButton type="button" variant="secondary" @click="renaming = null">{{ t('Cancel', 'Cancelar') }}</AppButton>
-          <AppButton type="submit" variant="primary" :disabled="renameSaving" data-cy="patient-file-rename-save">{{ renameSaving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</AppButton>
-        </div>
-      </AppSheet>
       <div v-if="lightbox" class="fixed inset-0 z-[60] flex flex-col bg-black/95" data-cy="patient-file-lightbox" @click="lightbox = null">
         <div class="flex items-center gap-3 px-3 py-2" style="padding-top: calc(env(safe-area-inset-top) + 8px)">
           <p class="min-w-0 flex-1 truncate text-[13.5px] font-normal text-white">{{ lightbox.file_name }}</p>

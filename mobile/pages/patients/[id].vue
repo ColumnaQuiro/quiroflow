@@ -21,7 +21,7 @@ import { formatShortDateYear } from '../../../utils/billing'
 import { formatMoney } from '../../../utils/money'
 import { bonoExpiryLine, bonoLocalToday } from '../../../utils/bonoExpiry'
 import { openEndedPlanLabel, planVisitsToBook } from '../../../utils/planRenewal'
-import { formatPhoneDisplay, toE164 } from '../../../utils/phone'
+import { formatPhoneDisplay } from '../../../utils/phone'
 import { patientGoalItems } from '../../../utils/patientGoals'
 
 definePageMeta({ layout: 'practitioner' })
@@ -33,7 +33,6 @@ const route = useRoute()
 const router = useRouter()
 const patientId = route.params.id as string
 const supabase = useSupabaseClient()
-const config = useRuntimeConfig()
 const t = useT()
 const { context, loading: contextLoading, can, restricted, ownDiaryOnly } = usePractitionerContext()
 
@@ -54,6 +53,14 @@ interface Patient {
   is_minor: boolean
   do_not_contact: boolean
   default_practitioner_id: string | null
+  account_id: string
+  status: string
+  gender: string | null
+  tutor_patient_id: string | null
+  external_reference: string | null
+  pregnancy_due_date: string | null
+  pregnancy_multiples: number | null
+  pregnancy_notes: string | null
   practitioner: { full_name: string } | null
   clinic: { timezone: string | null } | null
 }
@@ -69,7 +76,7 @@ async function loadPatient() {
   const { data, error } = await supabase
     .from('patients')
     .select(
-      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, default_practitioner_id, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
+      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, default_practitioner_id, account_id, status, gender, tutor_patient_id, external_reference, pregnancy_due_date, pregnancy_multiples, pregnancy_notes, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
     )
     .eq('id', patientId)
     .maybeSingle()
@@ -109,7 +116,7 @@ const age = computed(() => patientAge(patient.value?.date_of_birth))
 const identityLine = computed(() => {
   if (!patient.value) return ''
   const since = new Date(patient.value.created_at).toLocaleDateString(locale.value, { month: 'short', year: 'numeric' })
-  return [age.value !== null ? String(age.value) : null, `${t('patient since', 'paciente desde')} ${since}`, patient.value.practitioner?.full_name ?? null]
+  return [age.value !== null ? String(age.value) : null, `${t('patient since', 'paciente desde')} ${since}`, patient.value.practitioner?.full_name ?? null, patient.value.status === 'inactive' ? t('Inactive', 'Inactivo') : null]
     .filter(Boolean)
     .join(' · ')
 })
@@ -262,9 +269,6 @@ const expiredBonoLines = computed(() => {
     .map((p) => ({ id: p.id, name: p.package_name, text: bonoExpiryLine(p, today, t, bonoDay)?.text ?? '' }))
 })
 
-// -- Forms (patient_docs) -----------------------------------------------------
-const receptionOpen = ref(false)
-
 // The clinical summary the web's Clinical tab opens with: why they came,
 // the working diagnosis, and the goals (one free-text column, shown as chips
 // split the way the web splits them).
@@ -280,31 +284,15 @@ function onEdited() {
   loadPatient()
   loadNumbers()
 }
-interface Doc { id: string; title: string; completed_at: string | null; public_token: string | null }
-const docs = ref<Doc[]>([])
-const docsLoading = ref(true)
-// Tapping a form opens what was answered and signed (DocViewSheet).
-const viewDocId = ref<string | null>(null)
-const docsError = ref('')
-async function loadDocs() {
-  const { data, error } = await supabase.from('patient_docs').select('id, title, completed_at, public_token').eq('patient_id', patientId).order('created_at', { ascending: false })
-  if (error) docsError.value = t('Could not load the forms.', 'No se han podido cargar los formularios.')
-  docs.value = (data as unknown as Doc[]) ?? []
-  docsLoading.value = false
-}
-// The web's own send path for a form (DocsTab.sendViaWhatsApp): its public
-// link in a wa.me message from the phone's WhatsApp. The link points at the
-// deployed app, not at the WebView's own origin.
-const docSendDigits = computed(() => {
-  const n = whatsappNumber.value ?? primaryNumber.value
-  return n ? toE164(n.number, n.country_code) : null
-})
-function sendDoc(doc: Doc) {
-  if (!doc.public_token || !docSendDigits.value) return
-  const link = `${(config.public as { apiBase?: string }).apiBase ?? ''}/doc/${doc.public_token}`
-  const message = `${t('Hi! Please complete this document:', '¡Hola! Por favor completa este documento:')} ${link}`
-  const url = `https://wa.me/${docSendDigits.value}?text=${encodeURIComponent(message)}`
-  openWhenReady(async () => url)
+// Merged with another record (StaffPatientMenu): the one that was kept opens,
+// read again from the start when it is this one.
+const recordVersion = ref(0)
+function onMerged(survivorId: string) {
+  if (survivorId !== patientId) return void navigateTo(`/patients/${survivorId}`, { replace: true })
+  onEdited()
+  loadPlan()
+  if (showMoney.value) money.refresh()
+  recordVersion.value++
 }
 
 // -- Actions ------------------------------------------------------------------
@@ -399,7 +387,6 @@ onMounted(() => {
   loadPatient()
   loadNumbers()
   loadPlan()
-  loadDocs()
 })
 </script>
 
@@ -428,6 +415,7 @@ onMounted(() => {
         <button v-if="canEdit" type="button" :class="headIcon" :aria-label="t('Edit', 'Editar')" data-cy="patient-edit" @click="editOpen = true">
           <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 2.6l2.8 2.8L5.6 13.2l-3.4.6.6-3.4z" /><path d="M9.2 4l2.8 2.8" /></svg>
         </button>
+        <StaffPatientMenu :patient="patient" @changed="loadPatient" @merged="onMerged" />
       </div>
     </AppPageHeader>
 
@@ -493,7 +481,7 @@ onMounted(() => {
         </button>
       </div>
 
-      <div :id="`patient-panel-${tab}`" role="tabpanel" :aria-labelledby="`patient-tab-${tab}`" class="space-y-2.5 px-3.5 pb-10 pt-3 md:px-6 md:py-4">
+      <div :id="`patient-panel-${tab}`" :key="recordVersion" role="tabpanel" :aria-labelledby="`patient-tab-${tab}`" class="space-y-2.5 px-3.5 pb-10 pt-3 md:px-6 md:py-4">
         <!-- ===== Resumen ===== -->
         <template v-if="tab === 'summary'">
           <!-- Care plan, or just the next visit when there is no plan -->
@@ -604,6 +592,12 @@ onMounted(() => {
               <p v-if="!patient?.email && numbers.length === 0 && !numbersError" class="mt-1.5 text-[13px] text-ink-faint">{{ t('No contact details on file.', 'No hay datos de contacto.') }}</p>
             </template>
           </section>
+          <template v-if="patient && !contextLoading">
+            <StaffPatientMessages :patient-id="patientId" :first-name="patient.first_name" :email="patient.email" :is-minor="patient.is_minor" />
+            <StaffPatientFamily :patient="patient" />
+            <StaffPatientPregnancy :patient="patient" :today="clinicToday" @changed="loadPatient" />
+            <StaffPatientFields :patient-id="patientId" section="admin" />
+          </template>
         </template>
 
         <!-- ===== Clínico ===== -->
@@ -634,6 +628,9 @@ onMounted(() => {
 
           <!-- Recent visits and their notes: clinical access only -->
           <StaffPatientVisits v-if="!contextLoading && can('visit_notes_access')" :patient-id="patientId" :time-zone="timeZone" :show-money="showMoney" />
+
+          <StaffPatientNotes v-if="!contextLoading && can('visit_notes_access')" :patient-id="patientId" />
+          <StaffPatientFields v-if="!contextLoading" :patient-id="patientId" section="clinical" />
 
           <!-- Home exercises given to this patient, and how their week has gone -->
           <ExercisesStaff v-if="context && patient && clinicType.on('exercises')" :account-id="context.accountId" :patient-id="patient.id" :team-member-id="context.teamMemberId" />
@@ -708,38 +705,8 @@ onMounted(() => {
 
         <!-- ===== Archivos: forms, then files ===== -->
         <template v-else-if="tab === 'files'">
-          <section class="rounded-card border border-line bg-surface shadow-card px-3.5 py-3" data-cy="patient-forms">
-            <div class="flex items-center justify-between gap-2">
-              <h2 class="text-[13px] font-normal text-ink-muted">{{ t('Forms', 'Formularios') }}</h2>
-              <!-- Hand the iPad to the patient to fill in and sign their forms -->
-              <button type="button" class="tap-target inline-flex h-7 items-center gap-1 rounded-ctl bg-brand-tint px-2.5 text-[12px] font-normal text-brand-text" data-cy="patient-reception" @click="receptionOpen = true">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20c4-1 5-7 9-11l3 3c-4 4-10 5-11 9" /><path d="M14 8l2-2 2 2-2 2" /></svg>
-                {{ t('Sign at reception', 'Firmar en recepción') }}
-              </button>
-            </div>
-            <div v-if="docsLoading" class="mt-2 space-y-2">
-              <UiSkeleton class="h-4 w-full rounded-ctlSm" />
-              <UiSkeleton class="h-4 w-full rounded-ctlSm" />
-            </div>
-            <p v-else-if="docsError" class="mt-1.5 text-[13px] text-danger-text">{{ docsError }}</p>
-            <p v-else-if="docs.length === 0" class="mt-1.5 text-[13px] text-ink-faint">{{ t('No forms yet.', 'Aún no hay formularios.') }}</p>
-            <ul v-else class="mt-1.5 space-y-1.5">
-              <li v-for="d in docs" :key="d.id" class="flex items-center justify-between gap-2">
-                <button type="button" class="min-w-0 truncate text-left text-[13.5px] text-ink-900 underline-offset-2 active:underline" data-cy="patient-form-open" @click="viewDocId = d.id">{{ d.title }}</button>
-                <span v-if="d.completed_at" class="inline-flex h-6 shrink-0 items-center rounded-pill bg-success-bg px-2.5 text-[11.5px] font-normal text-success-text">{{ t('Signed', 'Firmado') }}</span>
-                <button
-                  v-else-if="canContact && docSendDigits && d.public_token"
-                  type="button"
-                  class="tap-target inline-flex h-7 shrink-0 items-center rounded-ctl bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text"
-                  data-cy="patient-form-send"
-                  @click="sendDoc(d)"
-                >
-                  {{ t('Not signed · Send', 'Sin firmar · Enviar') }}
-                </button>
-                <span v-else class="inline-flex h-6 shrink-0 items-center rounded-pill bg-warning-bg px-2.5 text-[11.5px] font-normal text-warning-text">{{ t('Not signed', 'Sin firmar') }}</span>
-              </li>
-            </ul>
-          </section>
+          <StaffPatientForms :patient-id="patientId" :send-to="canContact ? (whatsappNumber ?? primaryNumber) : null" />
+          <StaffPatientLetters v-if="context && patient" :patient-id="patientId" />
 
           <!-- Files, as RLS returns them for this role -->
           <StaffPatientFiles v-if="context" :patient-id="patientId" :account-id="context.accountId" :team-member-id="context.teamMemberId" />
@@ -749,9 +716,7 @@ onMounted(() => {
 
     <RecordMoneySheet v-if="moneyMode" :patient-id="patientId" :mode="moneyMode" :can-pay="canTakePayments" :can-sell="canSellBonos" :can-write-off="canWriteOff" @done="onMoneyDone" @close="moneyMode = null" />
     <CarePlanSheet v-if="planSheetOpen" :patient-id="patientId" :plan="plan" :today="clinicToday" @saved="onPlanSaved" @close="planSheetOpen = false" />
-    <DocViewSheet v-if="viewDocId" :doc-id="viewDocId" @close="viewDocId = null" />
     <EditPatientSheet v-if="editOpen && patient" :patient-id="patientId" :patient="patient" @saved="onEdited" @close="editOpen = false" />
-    <ReceptionSetupSheet v-if="receptionOpen" :patient-id="patientId" @close="receptionOpen = false" />
   </div>
   </div>
 </template>

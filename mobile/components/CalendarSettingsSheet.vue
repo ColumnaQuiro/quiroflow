@@ -24,7 +24,7 @@ import type { FlagIconKind } from '../../components/calendar/FlagIcon.vue'
 import type { StageFilter } from '../../utils/appointmentStage'
 import type { BlockView } from '../../components/calendar/AppointmentBlock.vue'
 
-type AgendaView = 'day' | 'three' | 'week'
+type AgendaView = 'day' | 'three' | 'week' | 'month'
 const props = defineProps<{
   view: CalendarViewPrefs
   accountId: string | null
@@ -134,7 +134,7 @@ function toggleAviso(k: CalendarAviso) {
 }
 
 // -- Calendario · tu vista ---------------------------------------------------------
-const viewLabel = (v: AgendaView) => (v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana'))
+const viewLabel = (v: AgendaView) => (v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : v === 'week' ? t('Week', 'Semana') : t('Month', 'Mes'))
 const whoLabel = computed(() => props.whoOptions.find((o) => o.value === props.who)?.label ?? '')
 
 // -- De la clínica ---------------------------------------------------------------------

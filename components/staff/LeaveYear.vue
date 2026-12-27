@@ -252,7 +252,6 @@ const overlapList = computed(() => [...overlaps.value.keys()].sort())
 
 const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
 const td = 'border-t border-line-row px-2.5 py-2 text-[13px] text-ink-900'
-const inputClass = UI_CONTROL_CLASS
 </script>
 
 <template>
@@ -281,10 +280,10 @@ const inputClass = UI_CONTROL_CLASS
       <p class="-mt-2 text-[12.5px] text-ink-muted">{{ t('For leave agreed in person. It goes in approved, and their calendar is blocked those days.', 'Para ausencias ya acordadas. Queda aprobada y su agenda se bloquea esos días.') }}</p>
       <label v-if="!memberId" class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Who', 'Quién') }}
-        <select v-model="form.member" :class="inputClass" data-cy="leave-add-member">
+        <UiSelect v-model="form.member" data-cy="leave-add-member">
           <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
           <option v-for="m in members" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-        </select>
+        </UiSelect>
       </label>
       <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Type', 'Tipo')">
         <button
@@ -303,17 +302,17 @@ const inputClass = UI_CONTROL_CLASS
       <div class="flex flex-wrap gap-3">
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('First day', 'Primer día') }}
-          <input v-model="form.from" type="date" :class="inputClass" data-cy="leave-add-from" />
+          <UiInput v-model="form.from" type="date" data-cy="leave-add-from" />
         </label>
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Last day', 'Último día') }}
-          <input v-model="form.to" type="date" :min="form.from || undefined" :class="inputClass" data-cy="leave-add-to" />
+          <UiInput v-model="form.to" type="date" :min="form.from || undefined" data-cy="leave-add-to" />
         </label>
       </div>
       <span v-if="formDays" class="text-[12.5px] text-ink-muted" data-cy="leave-add-days">{{ t(`${fmtDays(formDays)} working days`, `${fmtDays(formDays)} días laborables`) }}</span>
       <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Note (optional)', 'Nota (opcional)') }}
-        <input v-model="form.note" type="text" maxlength="200" :class="inputClass" data-cy="leave-add-note" />
+        <UiInput v-model="form.note" type="text" maxlength="200" data-cy="leave-add-note" />
         <span class="text-[12px] font-normal text-ink-muted">{{ t('Never a diagnosis: a sick leave needs only its dates.', 'Nunca un diagnóstico: una baja solo necesita sus fechas.') }}</span>
       </label>
       <p v-if="addError || (formProblem && form.member)" role="alert" class="text-[13px] text-danger-text">{{ addError || formProblem }}</p>

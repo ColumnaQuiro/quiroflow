@@ -17,7 +17,7 @@ import type { CareStop } from '~/composables/useCareStopReasons'
 //   Descartados    recall_parked 'dismissed' -- back on their own if they
 //                  attend again and lapse (20260924153000), or by Restaurar
 //
-// Every row action is its own control. The old single "Acción…" <select>
+// Every row action is its own control. The old single "Acción…" menu
 // fired whatever was picked -- sending, logging, prioritising and dismissing
 // all in one list with no undo. Overdue counts from the last visit the
 // patient ATTENDED: a no-show no longer resets the clock, and is named
@@ -848,26 +848,26 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
         <div v-if="tab === 'queue' && moreFiltersOpen" class="mt-3 flex flex-wrap items-end gap-x-5 gap-y-3 border-t border-line pt-3" data-cy="recalls-more-panel">
           <label class="flex flex-col gap-1 text-[12px] text-ink-muted">
             {{ t('Practitioner', 'Profesional') }}
-            <select v-model="practitionerFilter" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 touch:h-11">
+            <UiSelect v-model="practitionerFilter">
               <option value="">{{ t('Any practitioner', 'Cualquier profesional') }}</option>
               <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-            </select>
+            </UiSelect>
           </label>
           <label class="flex flex-col gap-1 text-[12px] text-ink-muted">
             {{ t('Balance', 'Saldo') }}
-            <select v-model="balanceFilter" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 touch:h-11">
+            <UiSelect v-model="balanceFilter">
               <option value="any">{{ t('Any', 'Cualquiera') }}</option>
               <option value="debit">{{ t('Owing', 'Debe') }}</option>
               <option value="credit">{{ t('In credit', 'A favor') }}</option>
-            </select>
+            </UiSelect>
           </label>
           <label class="flex flex-col gap-1 text-[12px] text-ink-muted">
             {{ t('Tag', 'Etiqueta') }}
-            <input v-model="tagFilter" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" class="h-9 w-40 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 touch:h-11" />
+            <UiInput v-model="tagFilter" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" class="w-40" />
           </label>
           <label class="flex flex-col gap-1 text-[12px] text-ink-muted">
             {{ t('Last visit since (instead of weeks)', 'Última visita desde (en vez de semanas)') }}
-            <input v-model="dateFrom" type="date" class="h-9 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900 touch:h-11" />
+            <UiInput v-model="dateFrom" type="date" />
           </label>
           <button
             type="button"
@@ -1127,7 +1127,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
       </div>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Or a date', 'O una fecha') }}
-        <input v-model="snoozeUntil" type="date" data-cy="snooze-date" :min="isoDateIn(1)" class="h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] font-normal text-ink-900" />
+        <UiInput v-model="snoozeUntil" type="date" data-cy="snooze-date" :min="isoDateIn(1)" />
       </label>
     </UiConfirmDialog>
 

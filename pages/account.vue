@@ -406,7 +406,6 @@ const labelCol = 'flex w-[220px] shrink-0 items-center gap-1 text-[14.5px] text-
 const group = 'flex items-center gap-1 pb-2 text-[13px] text-ink-500'
 const hint = 'text-[14px] text-ink-500'
 const value = 'min-w-0 flex-1 text-[14.5px] text-ink-900'
-const inputClass = 'h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-ink-900 focus:outline-none focus:ring-1 focus:ring-ink-900'
 const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-ink-muted'
 </script>
 
@@ -468,7 +467,7 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                 <div :class="row">
                   <label for="account-name" :class="labelCol">{{ t('Name', 'Nombre') }}</label>
                   <span class="min-w-0 flex-1">
-                    <input id="account-name" v-model="fullName" data-cy="account-name" type="text" autocomplete="name" :class="inputClass" class="max-w-[320px]" @change="saveName" />
+                    <UiInput id="account-name" v-model="fullName" data-cy="account-name" type="text" autocomplete="name" class="w-full max-w-[320px]" @change="saveName" />
                   </span>
                 </div>
                 <div :class="row">
@@ -502,8 +501,8 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                   <span ref="colorRoot" class="relative min-w-0 flex-1">
                     <button
                       type="button"
-                      :class="inputClass"
-                      class="relative flex max-w-[220px] items-center gap-2 pr-8 text-left"
+                      :class="UI_CONTROL_CLASS"
+                      class="relative flex w-full max-w-[220px] items-center gap-2 pr-8 text-left"
                       :aria-expanded="colorOpen"
                       aria-haspopup="dialog"
                       data-cy="account-color"
@@ -559,16 +558,15 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
                     <UiInfoTip :text="t('Applies at once, and only to you.', 'Se aplica al momento y solo a ti.')" />
                   </span>
                   <span class="min-w-0 flex-1">
-                    <select
+                    <UiSelect
                       id="account-language"
-                      :value="langPreference"
+                      :model-value="langPreference"
                       data-cy="account-language"
-                      :class="inputClass"
-                      class="max-w-[220px]"
-                      @change="chooseLanguage(($event.target as HTMLSelectElement).value as UiLanguage)"
+                      class="w-full max-w-[220px]"
+                      @update:model-value="chooseLanguage(String($event) as UiLanguage)"
                     >
                       <option v-for="opt in LANGUAGES" :key="opt.value" :value="opt.value" :lang="opt.value">{{ opt.label }}</option>
-                    </select>
+                    </UiSelect>
                   </span>
                 </div>
                 <div v-if="store.isOwner" :class="row" data-cy="account-weekly-digest">
@@ -676,11 +674,11 @@ const chevron = 'pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 t
       <form class="flex flex-col gap-4 pb-5" data-cy="account-password-form" @submit.prevent="changePassword">
         <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
           {{ t('New password', 'Nueva contraseña') }}
-          <input v-model="newPassword" data-cy="account-new-password" data-autofocus type="password" autocomplete="new-password" required minlength="8" :class="inputClass" />
+          <UiInput v-model="newPassword" data-cy="account-new-password" data-autofocus type="password" autocomplete="new-password" required minlength="8" class="w-full" />
         </label>
         <label class="flex flex-col gap-1.5 text-[13px] text-ink-500">
           {{ t('Repeat it', 'Repítela') }}
-          <input v-model="confirmPassword" data-cy="account-confirm-password" type="password" autocomplete="new-password" required minlength="8" :class="inputClass" />
+          <UiInput v-model="confirmPassword" data-cy="account-confirm-password" type="password" autocomplete="new-password" required minlength="8" class="w-full" />
         </label>
         <p v-if="confirmPassword" class="-mt-1 text-[13px]" :class="passwordsMatch ? 'text-ink-500' : 'text-danger-text'">
           {{ passwordsMatch ? t('They match', 'Coinciden') : t("They don't match yet", 'Aún no coinciden') }}

@@ -151,12 +151,15 @@ async function setCarryMax(value: string | number) {
   if (e) error.value = e.message
   await load()
 }
+// A refused save puts the saved figure back in its field, by drawing it again.
+const allowanceRefused = ref(0)
 async function setAllowance(m: Member, value: string) {
   const n = Number(value)
   if (!Number.isFinite(n) || n < 0) return
   const { error: e } = await supabase.from('staff_leave_allowances').upsert({ team_member_id: m.id, account_id: props.accountId, days_per_year: n })
   if (e) error.value = e.message
   await load()
+  if (e) allowanceRefused.value++
 }
 
 // ---- changing one day
@@ -251,7 +254,7 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
             <td v-for="d in days" :key="d" :class="td">
               <span v-if="absenceOf(m, d)" class="block rounded-ctlSm bg-warning-bg px-1.5 py-1 text-[11.5px] font-normal text-warning-text">{{ absenceKindLabel(absenceOf(m, d)!.kind, t) }}</span>
               <form v-else-if="editing && editing.memberId === m.id && editing.day === d" class="flex flex-col gap-1" @submit.prevent="saveDay">
-                <input v-model="editText" class="h-8 w-full min-w-[6.5rem] rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[11.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" placeholder="09:00-14:00" :aria-label="t('Hours that day', 'Horas ese día')" data-cy="shift-edit-input" />
+                <UiInput v-model="editText" size="sm" class="w-full min-w-[6.5rem] !px-1.5 tabular-nums" placeholder="09:00-14:00" :aria-label="t('Hours that day', 'Horas ese día')" data-cy="shift-edit-input" />
                 <span class="flex gap-1">
                   <UiBtn size="sm" variant="primary" type="submit" data-cy="shift-edit-save">{{ t('Save', 'Guardar') }}</UiBtn>
                   <UiBtn v-if="changed(m, d)" size="sm" variant="ghost" data-cy="shift-edit-reset" @click="resetDay">{{ t('Usual', 'Habitual') }}</UiBtn>
@@ -292,7 +295,7 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
           <tbody v-else>
             <tr v-for="m in members" :key="m.id" data-cy="leave-allowance-row" :data-name="m.full_name">
               <td :class="td" class="whitespace-nowrap">{{ m.full_name }}</td>
-              <td :class="td" class="whitespace-nowrap"><input :value="leaveOf(m).base" type="number" min="0" step="0.5" class="h-8 w-16 rounded-ctlSm border border-line-control bg-surface px-1.5 text-right tabular-nums text-[12.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" :aria-label="t(`Days for ${m.full_name}`, `Días de ${m.full_name}`)" data-cy="leave-allowance-input" @change="setAllowance(m, ($event.target as HTMLInputElement).value)" /><span v-if="leaveOf(m).carried" class="ml-1.5 tabular-nums text-[12px] text-ink-muted" :title="t('Carried over from last year', 'Pasan del año pasado')" data-cy="leave-allowance-carried">+{{ leaveOf(m).carried }}</span></td>
+              <td :class="td" class="whitespace-nowrap"><UiInput :key="allowanceRefused" :model-value="leaveOf(m).base" type="number" min="0" step="0.5" size="sm" class="w-16 !px-1.5 text-right tabular-nums" :aria-label="t(`Days for ${m.full_name}`, `Días de ${m.full_name}`)" data-cy="leave-allowance-input" @change="setAllowance(m, ($event.target as HTMLInputElement).value)" /><span v-if="leaveOf(m).carried" class="ml-1.5 tabular-nums text-[12px] text-ink-muted" :title="t('Carried over from last year', 'Pasan del año pasado')" data-cy="leave-allowance-carried">+{{ leaveOf(m).carried }}</span></td>
               <td :class="td" class="tabular-nums">{{ leaveOf(m).taken }}</td>
               <td :class="td" class="tabular-nums">{{ leaveOf(m).coming }}</td>
               <td :class="td" class="tabular-nums"><strong>{{ leaveOf(m).left }}</strong></td>
@@ -303,7 +306,7 @@ const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-in
         <p class="mt-2 text-[12px] text-ink-muted">{{ t('Working days, Monday to Friday. Days the whole clinic is closed do not count.', 'Días laborables, de lunes a viernes. Los días que cierra toda la clínica no cuentan.') }}</p>
         <label class="mt-3 flex flex-wrap items-center gap-2 border-t border-line-row pt-3 text-[13px] text-ink-700">
           {{ t('Unused days that carry over to next year, up to', 'Días sin usar que pasan al año siguiente, hasta') }}
-          <input v-model="carryMax" type="number" min="0" max="60" step="0.5" class="h-8 w-16 rounded-ctlSm border border-line-control bg-surface px-1.5 text-right tabular-nums text-[12.5px] text-ink-900 focus:border-brand focus:outline-none touch:h-11" data-cy="leave-carry-max" @change="setCarryMax(carryMax)" />
+          <UiInput v-model="carryMax" type="number" min="0" max="60" step="0.5" size="sm" class="w-16 !px-1.5 text-right tabular-nums" data-cy="leave-carry-max" @change="setCarryMax(carryMax)" />
           <span class="w-full text-[12px] text-ink-muted">{{ t('0 means none carry over. Carried days come from last year’s own allowance and do not carry on again a year later.', '0 si no pasa ninguno. Los días que pasan salen de los del año anterior y no vuelven a pasar al siguiente.') }}</span>
         </label>
       </section>

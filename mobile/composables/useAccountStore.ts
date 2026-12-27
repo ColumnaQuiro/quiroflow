@@ -11,6 +11,7 @@
 // it reads (grep "store\." in it and its children) and add the field.
 export function useAccountStore() {
   const { context } = usePractitionerContext()
+  const region = useMoneyRegion()
   return reactive({
     accountId: computed(() => context.value?.accountId ?? null),
     // The name the kept logins go by (composables/useSavedLogins.ts).
@@ -26,5 +27,9 @@ export function useAccountStore() {
     // The clinic's kind and the modules it switched off: useClinicType().
     clinicTypes: computed(() => context.value?.clinicTypes ?? null),
     hiddenModules: computed(() => context.value?.hiddenModules ?? []),
+    // Which clinics issue facturas (utils/facturaRegion.ts): the patient's money.
+    region,
+    // No exports on a trial that never paid: useExportsBlocked().
+    exportsBlocked: computed(() => context.value?.exportsBlocked ?? false),
   })
 }

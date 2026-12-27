@@ -34,8 +34,8 @@ definePageMeta({ layout: 'practitioner' })
 const user = useSupabaseUser()
 watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
-interface Shift { id: string; opened_at: string; opened_by: string | null; note: string | null; closed_at: string | null; late_closed_at: string | null }
-const SHIFT_COLUMNS = 'id, opened_at, opened_by, note, closed_at, late_closed_at'
+interface Shift { id: string; opened_at: string; opened_by: string | null; note: string | null; closed_at: string | null; late_closed_at: string | null; counted_cash_cents: number | null; expected_cash_cents: number | null }
+const SHIFT_COLUMNS = 'id, opened_at, opened_by, note, closed_at, late_closed_at, counted_cash_cents, expected_cash_cents'
 
 const supabase = useSupabaseClient()
 const t = useT()
@@ -65,16 +65,8 @@ const closesWithShift = ref<CashCloseVisit[]>([])
 const openedByName = ref<string | null>(null)
 const bonoSessions = ref<number | null>(0)
 
-const METHOD_LABEL = computed<Record<string, string>>(() => ({
-  card: t('Card', 'Tarjeta'),
-  cash: t('Cash', 'Efectivo'),
-  transfer: t('Transfer', 'Transferencia'),
-  bizum: 'Bizum',
-  other: t('Other', 'Otro'),
-  credit: t('Credit on account', 'Crédito en cuenta'),
-  write_off: t('Write-off', 'Baja contable'),
-}))
-
+const { labelFor: methodLabel, ensureLoaded: ensureMethods } = usePaymentMethods()
+onMounted(ensureMethods)
 const todayKey = () => clinicDateOf(new Date(), tz.value)
 const isToday = (iso: string) => clinicDateOf(new Date(iso), tz.value) === todayKey()
 /** The calendar date before `key`, as YYYY-MM-DD. */
@@ -296,6 +288,13 @@ const blockedByUnprocessed = computed(() => clinicSettings.settings.value.requir
 const countedInput = ref('')
 const countedCents = computed(() => parseCountedCents(countedInput.value))
 const differenceCents = computed(() => cashDifferenceCents(countedCents.value, expectedToday.value))
+// What the summary to share says: a closed day's own count, or the one typed.
+const summary = computed(() => {
+  if (loading.value || loadError.value || !(shift.value || pastKey.value || closed.value)) return null
+  const s = pastClosed.value ? shift.value : null
+  const difference = s ? (s.counted_cash_cents !== null && s.expected_cash_cents !== null ? s.counted_cash_cents - s.expected_cash_cents : null) : countCash.value ? differenceCents.value : null
+  return { paidByMethod: paidByMethod.value, settledWithoutMoney: settledWithoutMoney.value, bonoSessions: bonoSessions.value, expectedCents: s?.expected_cash_cents ?? expectedToday.value, differenceCents: difference, unprocessed: unprocessed.value.length }
+})
 const totalCollected = computed(() => paidByMethod.value.reduce((s, m) => s + m.cents, 0))
 const hhmm = (iso: string) => clockLabel(clinicTimeLabel(new Date(iso), tz.value))
 const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
@@ -397,7 +396,6 @@ async function closeShift() {
     error.value = e.message
     return
   }
-  closeNote.value = ''
   closed.value = true
   shift.value = null
 }
@@ -446,7 +444,9 @@ async function closeDayLate(key: string) {
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-page" data-cy="cash">
-    <AppPageHeader :title="headerTitle" :sub="closed ? undefined : headerSub" back @back="router.back()" />
+    <AppPageHeader :title="headerTitle" :sub="closed ? undefined : headerSub" back @back="router.back()">
+      <CashTools v-if="allowed && !contextLoading" :day="pastKey ?? todayKey()" :summary="summary" :sub="context?.accountName" :note="(pastClosed ? shift?.note : closeNote) ?? undefined" @open-day="openDay" />
+    </AppPageHeader>
 
     <p v-if="!contextLoading && !allowed" class="m-4 rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted">{{ t('Your role does not take payments.', 'Tu rol no registra cobros.') }}</p>
     <template v-else>
@@ -512,7 +512,7 @@ async function closeDayLate(key: string) {
               <p class="px-1 pb-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastKey ? t('Taken that day', 'Cobrado ese día') : t('Taken today', 'Cobrado hoy') }}</p>
               <div class="rounded-card border border-line bg-surface">
                 <div v-for="m in paidByMethod" :key="m.method" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0">
-                  <span class="flex-1 text-[14px] font-normal text-ink-900">{{ METHOD_LABEL[m.method] ?? m.method }}</span>
+                  <span class="flex-1 text-[14px] font-normal text-ink-900">{{ methodLabel(m.method) }}</span>
                   <span class="tabular-nums text-[14px] text-ink-900">{{ formatMoney(m.cents) }}</span>
                 </div>
                 <div v-if="!paidByMethod.length" class="flex min-h-11 items-center border-b border-line-row px-3.5 text-[13.5px] text-ink-muted last:border-b-0">{{ pastKey ? t('Nothing was taken that day.', 'Ese día no se cobró nada.') : t('Nothing taken yet.', 'Aún no se ha cobrado nada.') }}</div>
@@ -521,7 +521,7 @@ async function closeDayLate(key: string) {
                   <span class="tabular-nums text-[14px] text-ink-900">{{ t(`${bonoSessions} · no money`, `${bonoSessions} · sin dinero`) }}</span>
                 </div>
                 <div v-for="m in settledWithoutMoney" :key="m.method" class="flex min-h-11 items-center gap-3 border-b border-line-row px-3.5 last:border-b-0">
-                  <span class="flex-1 text-[13.5px] text-ink-muted">{{ METHOD_LABEL[m.method] ?? m.method }} · {{ t('no money in', 'sin entrada de dinero') }}</span>
+                  <span class="flex-1 text-[13.5px] text-ink-muted">{{ methodLabel(m.method) }} · {{ t('no money in', 'sin entrada de dinero') }}</span>
                   <span class="tabular-nums text-[13.5px] text-ink-muted">{{ formatMoney(m.cents) }}</span>
                 </div>
               </div>

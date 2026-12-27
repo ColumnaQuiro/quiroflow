@@ -516,6 +516,7 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
           @pointercancel="onPointerUp"
           @contextmenu.prevent
         />
+        <!-- ui-primitives-ok: typed on the drawing itself, in its pen's colour and size -->
         <input
           v-if="textEntry"
           ref="textInput"

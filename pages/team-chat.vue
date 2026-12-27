@@ -202,14 +202,14 @@ onMounted(() => {
         </div>
         <p v-if="sendError" class="border-t border-danger-border bg-danger-bg px-3 py-2 text-[12.5px] text-danger-text" role="alert">{{ sendError }}</p>
         <form class="flex shrink-0 items-end gap-2 border-t border-line bg-surface p-3" @submit.prevent="send">
-          <textarea
+          <UiTextarea
             v-model="draft"
             rows="1"
             maxlength="2000"
             data-cy="team-composer"
             :aria-label="selected === 'team' ? t('Message the whole team', 'Mensaje a todo el equipo') : t(`Message ${currentName}`, `Mensaje a ${currentName}`)"
             :placeholder="selected === 'team' ? t('Message the whole team…', 'Mensaje a todo el equipo…') : t(`Message ${currentName}…`, `Mensaje a ${currentName}…`)"
-            class="max-h-40 min-h-9 min-w-0 flex-1 resize-none rounded-ctl border border-line-control bg-surface px-3 py-[7px] text-[14px] text-ink-900 placeholder:text-ink-faint2 focus:border-brand focus:outline-none touch:min-h-11 touch:py-[10px]"
+            class="max-h-40 min-h-9 min-w-0 flex-1 resize-none !py-[7px] touch:min-h-11 touch:!py-[10px]"
             @keydown="onKey"
           />
           <UiBtn type="submit" variant="primary" data-cy="team-send" :disabled="sending || !draft.trim()">

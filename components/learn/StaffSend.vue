@@ -82,7 +82,6 @@ async function copy() {
 const channelLabel = (c: string | null) => (c === 'app' ? t('app', 'app') : c === 'email' ? t('email', 'email') : c === 'library' ? t('found it in the library', 'la abrió en la biblioteca') : t('link', 'enlace'))
 const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 const tagLine = (a: Article) => a.tags.map((x) => LEARN_TAGS[x] ?? x).join(' · ')
-const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-brand focus:outline-none'
 </script>
 
 <template>
@@ -123,9 +122,9 @@ const input = 'h-10 w-full rounded-ctl border border-line-control bg-surface px-
     <form v-if="open" class="mt-3 space-y-2.5 border-t border-line-row pt-3" data-cy="learn-send-form" @submit.prevent="send">
       <label class="block text-[12.5px] font-normal text-ink-700">
         {{ t('Article', 'Lectura') }}
-        <select v-model="pick" :class="[input, 'mt-1']" data-cy="learn-pick">
+        <UiSelect v-model="pick" class="w-full mt-1" data-cy="learn-pick">
           <option v-for="a in offered" :key="a.id" :value="a.id">{{ a.suggested ? '★ ' : '' }}{{ a.title }}{{ a.tags.length ? ` — ${tagLine(a)}` : '' }}</option>
-        </select>
+        </UiSelect>
       </label>
       <p v-if="patientTags.length" class="text-[12px] text-ink-muted">{{ t('★ Suggested for their reason for visit.', '★ Sugeridas por su motivo de consulta.') }}</p>
       <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>

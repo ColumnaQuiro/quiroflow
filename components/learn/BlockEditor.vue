@@ -865,13 +865,13 @@ const numberOf = (i: number) => {
             </template>
             <div v-else class="flex flex-col gap-2 rounded-card border border-line px-4 py-3.5">
               <span class="text-[13.5px] text-ink-900">{{ t('Video', 'Vídeo') }}</span>
-              <input
+              <UiInput
                 type="text"
                 inputmode="url"
                 autocapitalize="off"
                 :data-video-url="b.id"
                 :placeholder="t('Paste a YouTube or Vimeo link', 'Pega un enlace de YouTube o Vimeo')"
-                class="h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-900 focus:border-ink-500 focus:outline-none"
+                class="w-full"
                 data-cy="learn-block-video-url"
                 @keydown.enter.prevent="setVideoUrl(b.id, ($event.target as HTMLInputElement).value)"
                 @change="setVideoUrl(b.id, ($event.target as HTMLInputElement).value)"

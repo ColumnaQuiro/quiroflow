@@ -197,6 +197,9 @@ const FIELD_DIRS = [
   'pages/reports/', 'components/reports/', 'components/import/',
   'components/staff/', 'pages/personal/', 'components/timeclock/', 'pages/jornada.vue',
   'components/waitlist/', 'pages/waitlist/', 'pages/recalls.vue', 'pages/account.vue',
+  'components/inbox/', 'pages/inbox.vue', 'pages/team-chat.vue', 'components/appointments/', 'components/practitioner/', 'components/posture/',
+  'components/rom/', 'components/blindspot/', 'pages/blind-spot/', 'components/whiteboard/', 'components/dashboard/', 'pages/dashboard.vue', 'pages/practitioner.vue',
+  'components/letters/', 'components/learn/', 'components/account/',
   'components/*.vue', // the files directly in it, not its other folders
 ]
 const NOT_TEXT = /\stype="(checkbox|radio|file|hidden|range|color)"/
@@ -209,7 +212,9 @@ for (const file of FIELD_DIRS.flatMap(fieldFiles)) {
   const source = readFileSync(file, 'utf8')
   if (source.includes('ui-primitives-ok-file:')) continue
   const lines = source.split('\n')
+  const template = source.search(/^<template>/m) // a comment in the script may name a <select>
   for (const { index } of source.matchAll(/<(input|select|textarea)\b/g)) {
+    if (index < template) continue
     const tag = source.slice(index, tagEnd(source, index))
     if (NOT_TEXT.test(tag) || OTHER_LOOK.test(tag)) continue
     const line = source.slice(0, index).split('\n').length

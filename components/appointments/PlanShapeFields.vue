@@ -24,7 +24,6 @@ watch(
     if (v !== null) lastLength.value = v
   },
 )
-const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60'
 </script>
 
 <template>
@@ -37,7 +36,8 @@ const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface 
         max="7"
         :disabled="disabled"
         :aria-label="t('Visits', 'Visitas')"
-        :class="[field, 'w-16 text-center tabular-nums']"
+        :class="UI_CONTROL_CLASS"
+        class="w-16 !px-2 text-center tabular-nums"
         :data-cy="`${cyPrefix}-per-period`"
         @change="set('visits_per_period', clampInt(($event.target as HTMLInputElement).value, 1, 7))"
       />
@@ -49,14 +49,15 @@ const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface 
         max="52"
         :disabled="disabled"
         :aria-label="t('Every how many', 'Cada cuántas')"
-        :class="[field, 'w-16 text-center tabular-nums']"
+        :class="UI_CONTROL_CLASS"
+        class="w-16 !px-2 text-center tabular-nums"
         :data-cy="`${cyPrefix}-every`"
         @change="set('frequency_value', clampInt(($event.target as HTMLInputElement).value, 1, 52))"
       />
-      <select :value="model.frequency_unit" :disabled="disabled" :aria-label="t('Period', 'Periodo')" :class="field" :data-cy="`${cyPrefix}-unit`" @change="set('frequency_unit', ($event.target as HTMLSelectElement).value)">
+      <UiSelect :model-value="model.frequency_unit" :disabled="disabled" :aria-label="t('Period', 'Periodo')" :data-cy="`${cyPrefix}-unit`" @update:model-value="set('frequency_unit', String($event))">
         <option value="week">{{ model.frequency_value > 1 ? t('weeks', 'semanas') : t('week', 'semana') }}</option>
         <option value="month">{{ model.frequency_value > 1 ? t('months', 'meses') : t('month', 'mes') }}</option>
-      </select>
+      </UiSelect>
       <span class="text-[12.5px] text-ink-muted" :data-cy="`${cyPrefix}-cadence`">· {{ carePlanCadenceLabel(model, t) }}</span>
     </div>
     <div class="flex flex-col gap-2" role="radiogroup" :aria-label="t('How long', 'Duración')">
@@ -74,7 +75,8 @@ const field = 'h-9 touch:h-11 rounded-ctl border border-line-control bg-surface 
           max="200"
           :disabled="disabled || model.total_visits === null"
           :aria-label="t('Visits in the plan', 'Visitas del plan')"
-          :class="[field, 'w-20 text-center tabular-nums']"
+          :class="UI_CONTROL_CLASS"
+          class="w-20 !px-2 text-center tabular-nums"
           :data-cy="`${cyPrefix}-total`"
           @change="set('total_visits', clampInt(($event.target as HTMLInputElement).value, 1, 200))"
         />

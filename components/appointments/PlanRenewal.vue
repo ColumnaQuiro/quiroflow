@@ -64,7 +64,6 @@ watch(() => props.patientId, () => r.load(), { immediate: true })
 async function renew(withBono: boolean) {
   if (await r.renew(withBono)) emit('renewed')
 }
-const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text-[13px] text-ink-900'
 </script>
 
 <template>
@@ -132,19 +131,19 @@ const field = 'h-9 rounded-ctl border border-line-control bg-surface px-2.5 text
         </label>
 
         <div v-if="kind === 'continue'" class="mt-3 flex flex-wrap items-end gap-3">
-          <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Plan name', 'Nombre del plan') }}<input v-model="name" :class="field" class="w-52" data-cy="plan-renewal-name" /></label>
-          <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Starts', 'Empieza') }}<input v-model="startOn" type="date" :class="field" data-cy="plan-renewal-start" /></label>
+          <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Plan name', 'Nombre del plan') }}<UiInput v-model="name" class="w-52" data-cy="plan-renewal-name" /></label>
+          <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Starts', 'Empieza') }}<UiInput v-model="startOn" type="date" data-cy="plan-renewal-start" /></label>
           <label v-if="canSellBono && packages.length && !membershipChosen" class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Bono', 'Bono') }}
-            <select v-model="packageId" :class="field" class="w-56" data-cy="plan-renewal-bono">
+            <UiSelect v-model="packageId" class="w-56" data-cy="plan-renewal-bono">
               <option value="">{{ t('None', 'Ninguno') }}</option>
               <option v-for="p in packages" :key="p.id" :value="p.id">{{ p.name }}</option>
-            </select>
+            </UiSelect>
           </label>
           <label v-if="canSellBono && packageId && !membershipChosen && packageOptions.length" class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Paid', 'Forma de pago') }}
-            <select v-model.number="installments" :class="field" class="w-56" data-cy="plan-renewal-bono-installments">
+            <UiSelect v-model.number="installments" class="w-56" data-cy="plan-renewal-bono-installments">
               <option :value="1">{{ t(`At once · ${formatMoney(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`, `En un pago · ${formatMoney(packages.find((x) => x.id === packageId)?.price_cents ?? 0)}`) }}</option>
               <option v-for="o in packageOptions" :key="o.installments" :value="o.installments">{{ installmentOptionLabel(o, formatMoney, t) }}</option>
-            </select>
+            </UiSelect>
           </label>
         </div>
 

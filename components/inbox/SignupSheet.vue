@@ -206,7 +206,6 @@ function createAnyway() {
 const typed = ref(false)
 const formId = useId()
 
-const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none md:text-[14px]'
 const label = 'flex flex-col gap-1 text-[12.5px] text-ink-muted'
 </script>
 
@@ -253,11 +252,11 @@ const label = 'flex flex-col gap-1 text-[12.5px] text-ink-muted'
 
       <template v-else>
         <div class="grid grid-cols-2 gap-2.5">
-          <label :class="label">{{ t('First name', 'Nombre') }}<input v-model="firstName" :class="field" autocomplete="off" required :data-autofocus="initial.first ? undefined : ''" data-cy="inbox-signup-first" /></label>
-          <label :class="label">{{ t('Last name', 'Apellidos') }}<input v-model="lastName" :class="field" autocomplete="off" data-cy="inbox-signup-last" /></label>
+          <label :class="label">{{ t('First name', 'Nombre') }}<UiInput v-model="firstName" class="w-full !text-[16px] md:!text-[14px]" autocomplete="off" required :data-autofocus="initial.first ? undefined : ''" data-cy="inbox-signup-first" /></label>
+          <label :class="label">{{ t('Last name', 'Apellidos') }}<UiInput v-model="lastName" class="w-full !text-[16px] md:!text-[14px]" autocomplete="off" data-cy="inbox-signup-last" /></label>
         </div>
-        <div v-if="phone" :class="label">{{ t('Phone', 'Teléfono') }}<span class="flex h-11 items-center rounded-ctl bg-surface-subtle px-3 text-[15px] tabular-nums text-ink-700">{{ phone }}</span></div>
-        <label :class="label">{{ t('Email (optional)', 'Email (opcional)') }}<input v-model="email" type="email" :class="field" autocomplete="off" data-cy="inbox-signup-email" /></label>
+        <div v-if="phone" :class="label">{{ t('Phone', 'Teléfono') }}<span class="flex h-9 items-center rounded-ctl bg-surface-subtle px-3 text-[14px] touch:h-11 tabular-nums text-ink-700">{{ phone }}</span></div>
+        <label :class="label">{{ t('Email (optional)', 'Email (opcional)') }}<UiInput v-model="email" type="email" class="w-full !text-[16px] md:!text-[14px]" autocomplete="off" data-cy="inbox-signup-email" /></label>
       </template>
 
       <p v-if="error" role="alert" class="text-[13px] text-danger-text" data-cy="inbox-signup-error">{{ error }}</p>

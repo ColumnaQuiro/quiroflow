@@ -282,7 +282,7 @@ onBeforeUnmount(() => {
       <div class="flex min-w-0 flex-1 flex-col gap-4">
         <label class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ink-muted">{{ t('Name', 'Nombre') }}</span>
-          <input v-model="name" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand" data-cy="whiteboard-name">
+          <UiInput v-model="name" data-cy="whiteboard-name" />
         </label>
         <div>
           <div class="flex min-h-[52px] items-center gap-3.5 border-t border-line-divider text-[15px] text-ink-900">
@@ -306,11 +306,11 @@ onBeforeUnmount(() => {
         </div>
         <label v-if="sendToPatient" class="flex flex-col gap-1.5">
           <span class="text-[13px] text-ink-muted">{{ patientFirstName ? t(`Note for ${patientFirstName}`, `Nota para ${patientFirstName}`) : t('Note for the patient', 'Nota para el paciente') }}</span>
-          <textarea
+          <UiTextarea
             v-model="patientNote"
             rows="3"
             maxlength="2000"
-            class="resize-none rounded-ctl border border-line-control bg-surface px-3 py-2.5 text-[15px] leading-normal text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+            class="resize-none"
             :placeholder="t('What we saw today…', 'Lo que vimos hoy…')"
             data-cy="whiteboard-patient-note"
           />

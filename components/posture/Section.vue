@@ -447,11 +447,11 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
             <form v-if="scaleEditing" class="mt-2 flex flex-wrap items-end gap-2" data-cy="posture-scale-form" @submit.prevent="saveScale()">
               <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-700">
                 {{ t('Left foot', 'Pie izquierdo') }}
-                <span class="flex items-center gap-1.5"><input v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" data-cy="posture-scale-left" /><span class="font-normal text-ink-muted">kg</span></span>
+                <span class="flex items-center gap-1.5"><UiInput v-model.number="scaleLeft" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="w-[84px] tabular-nums" data-cy="posture-scale-left" /><span class="font-normal text-ink-muted">kg</span></span>
               </label>
               <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-700">
                 {{ t('Right foot', 'Pie derecho') }}
-                <span class="flex items-center gap-1.5"><input v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="h-9 w-[84px] rounded-ctl border border-line-control bg-surface px-2.5 tabular-nums text-[14px] touch:h-11" data-cy="posture-scale-right" /><span class="font-normal text-ink-muted">kg</span></span>
+                <span class="flex items-center gap-1.5"><UiInput v-model.number="scaleRight" type="number" inputmode="decimal" min="0" max="300" step="0.1" class="w-[84px] tabular-nums" data-cy="posture-scale-right" /><span class="font-normal text-ink-muted">kg</span></span>
               </label>
               <UiBtn type="submit" variant="primary" :loading="scaleSaving" :disabled="!scaleValid" data-cy="posture-scale-save">{{ t('Save', 'Guardar') }}</UiBtn>
               <UiBtn v-if="balance.scale" :disabled="scaleSaving" data-cy="posture-scale-clear" @click="saveScale(true)">{{ t('Remove', 'Quitar') }}</UiBtn>
@@ -581,7 +581,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
         </p>
         <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-700">
           {{ t('Your comment (optional)', 'Tu comentario (opcional)') }}
-          <textarea v-model="sendNote" rows="4" maxlength="2000" class="rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] font-normal text-ink-900 outline-none focus-visible:shadow-focus" :placeholder="t('What you want them to take from it', 'Lo que quieres que se lleve de ella')" data-cy="posture-comparison-note" />
+          <UiTextarea v-model="sendNote" rows="4" maxlength="2000" :placeholder="t('What you want them to take from it', 'Lo que quieres que se lleve de ella')" data-cy="posture-comparison-note" />
         </label>
       </div>
     </UiConfirmDialog>

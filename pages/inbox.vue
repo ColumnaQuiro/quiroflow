@@ -1893,7 +1893,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V16h0A1.5 1.5 0 0 1 4 14.5z" /><path d="M12 7.5v5M9.5 10h5" /></svg>
         </UiIconBtn>
         <div v-if="composeOpen" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-2 shadow-popover">
-          <input
+          <UiInput
             v-model="composeQuery"
             type="search"
             autocomplete="off"
@@ -1903,7 +1903,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             autofocus
             :aria-label="t('Search patients', 'Buscar pacientes')"
             :placeholder="t('Search patients…', 'Buscar pacientes…')"
-            class="h-9 touch:h-11 w-full rounded-ctl border border-line-control bg-surface px-3 text-[14px] text-ink-700 placeholder:text-ink-faint focus:border-ink-500 focus:outline-none"
+            class="w-full"
           />
           <ul class="mt-1 max-h-64 overflow-y-auto">
             <li v-for="p in filteredComposePatients" :key="p.id">

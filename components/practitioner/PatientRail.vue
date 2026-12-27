@@ -345,10 +345,11 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
                 <svg class="h-2.5 w-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke-linecap="round" /></svg>
               </button>
             </span>
-            <input
+            <UiInput
               v-if="addingTag"
               v-model="newTag"
-              class="h-7 w-32 rounded-ctl border border-line-control bg-surface px-2 text-[12px] text-ink-900 focus:border-brand focus:outline-none"
+              size="sm"
+              class="w-32"
               :aria-label="t('New tag', 'Etiqueta nueva')"
               data-cy="rail-tag-input"
               autofocus

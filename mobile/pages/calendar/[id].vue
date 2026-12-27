@@ -561,7 +561,7 @@ watch(
         <StaffPatientFiles v-if="context" :patient-id="appointment.patient_id" :account-id="context.accountId" :team-member-id="context.teamMemberId" />
       </div>
 
-      <div v-show="tab === 'note'" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]" :style="keyboardHeight ? { paddingBottom: `${keyboardHeight + 16}px` } : undefined" data-cy="visit-note">
+      <div v-show="tab === 'note'" class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 pb-6 md:px-[max(1.5rem,calc((100%_-_44rem)/2))]" :style="keyboardHeight ? { paddingBottom: `${keyboardHeight + 16}px` } : undefined" data-note-root data-cy="visit-note">
         <p v-if="appointment.status === 'cancelled'" class="mt-3 rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[14px] text-ink-700">{{ t('This visit was cancelled.', 'Esta cita se canceló.') }}</p>
         <p v-else-if="appointment.status === 'no_show'" class="mt-3 rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[14px] text-ink-700">{{ t('Marked as a no-show.', 'Marcada como no vino.') }}</p>
 
@@ -641,7 +641,7 @@ watch(
                   </div>
                 </template>
               </div>
-
+              <StaffNotePhrases v-if="context" :account-id="context.accountId" :appointment-type-id="appointment.appointment_type_id" editable />
               <SoapNoteFields v-if="noteMode === 'soap'" ref="soapRef" v-model="noteDraft" :previous="previousForNote" @input="note.onInput()" @blur="note.save()">
                 <template #after-Objective>
                   <RomVisitButton v-if="context && clinicType.on('rom')" class="mt-2" :appointment-id="appointment.id" :account-id="context.accountId" :team-member-id="context.teamMemberId" :editable="canWriteNotes" @change="onRomChange" />

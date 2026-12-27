@@ -18,6 +18,8 @@ const props = defineProps<{
   /** Offer "Block time" instead: the agenda's own block button has no room
    *  on a phone's header (design E1), so it lives here. */
   canBlock?: boolean
+  /** The clinic it is for, when it is not the one the app is working in. */
+  clinicId?: string | null
 }>()
 const emit = defineEmits<{ booked: [{ appointmentId: string; startsAt: string; endsAt: string }]; block: []; close: [] }>()
 
@@ -101,6 +103,7 @@ const dayLabel = computed(() => shortDayLabel(new Date(`${props.date}T12:00:00Z`
     :preferred-start="preferredStart"
     :room-id="roomId ?? null"
     :room-name="roomName ?? null"
+    :clinic-id="clinicId"
     :title="t(`New visit · ${chosen.name}`, `Nueva cita · ${chosen.name}`)"
     @booked="(b) => emit('booked', b)"
     @close="emit('close')"

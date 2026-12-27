@@ -30,7 +30,7 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
       </div>
 
       <h1 class="mt-8 text-2xl font-semibold text-ink-900">{{ t('Privacy policy', 'Política de privacidad') }}</h1>
-      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 12 December 2026', 'Última actualización: 12 de diciembre de 2026') }}</p>
+      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 27 December 2026', 'Última actualización: 27 de diciembre de 2026') }}</p>
 
       <div class="mt-8 rounded-card border border-line bg-surface p-5 text-[13.5px] leading-relaxed text-ink-700">
         <p class="font-normal text-ink-900">{{ t('Who this policy covers, and who it doesn\'t', 'A quién se aplica esta política, y a quién no') }}</p>
@@ -71,6 +71,15 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
                 t(
                   '(precise and approximate location, including in the background): only if the patient uses place-based habit reminders (Cuidarme › Mis hábitos). The patient saves a place, such as home, and the app checks whether they are there, even when the app is closed or not in use, so that a habit reminds them only at that place. The app asks before using location, and the patient can decline and keep reminders by time. Saved places and location readings are kept and processed only on the phone: they are not sent to QuiroFlow, to the clinic or to anyone else, are not used for advertising, and are erased when the patient deletes the place or uninstalls the app. Legal basis: the patient\'s consent (GDPR Art. 6(1)(a)), which they can withdraw at any time in the phone\'s settings.',
                   '(ubicación precisa y aproximada, también en segundo plano): solo si el paciente usa los recordatorios de hábitos por lugar (Cuidarme › Mis hábitos). El paciente guarda un lugar, como su casa, y la app comprueba si está allí, incluso con la app cerrada o sin usar, para que un hábito le avise solo en ese lugar. La app pide permiso antes de usar la ubicación, y el paciente puede negarlo y seguir con recordatorios por horas. Los lugares guardados y las lecturas de ubicación se guardan y se tratan solo en el teléfono: no se envían a QuiroFlow, a la clínica ni a nadie más, no se usan para publicidad y se borran cuando el paciente elimina el lugar o desinstala la app. Base jurídica: el consentimiento del paciente (art. 6.1.a RGPD), que puede retirar en cualquier momento desde los ajustes del teléfono.',
+                )
+              }}
+            </li>
+            <li data-cy="privacy-location-payments">
+              <strong>{{ t('Location, when a clinic takes a card with Tap to Pay', 'Ubicación, cuando una clínica cobra con Tap to Pay') }}</strong>
+              {{
+                t(
+                  '(precise and approximate location of the staff member\'s phone): only if the clinic turns on Tap to Pay and only on the phones of the staff who take payments with it. Stripe, which processes the payment, needs to know where the phone is to accept cards and to prevent fraud, so its software in the app reads the location while the app is open and sends it to Stripe. It is never read in the background. QuiroFlow does not receive or keep it, the patient\'s location is not used, and it is not used for advertising. The app explains this and asks before using location; without the permission Tap to Pay does not work, and everything else does. Legal basis: the legitimate interest in taking card payments securely (GDPR Art. 6(1)(f)). The permission can be withdrawn at any time in the phone\'s settings.',
+                  '(ubicación precisa y aproximada del teléfono del profesional): solo si la clínica activa Tap to Pay y solo en los teléfonos del personal que cobra con él. Stripe, que procesa el pago, necesita saber dónde está el teléfono para aceptar tarjetas y prevenir el fraude, así que su software dentro de la app lee la ubicación con la app abierta y la envía a Stripe. Nunca se lee en segundo plano. QuiroFlow no la recibe ni la guarda, no se usa la ubicación del paciente y no se usa para publicidad. La app lo explica y pide permiso antes de usar la ubicación; sin el permiso, Tap to Pay no funciona y todo lo demás sí. Base jurídica: el interés legítimo en cobrar con tarjeta de forma segura (art. 6.1.f RGPD). El permiso se puede retirar en cualquier momento desde los ajustes del teléfono.',
                 )
               }}
             </li>

@@ -80,9 +80,13 @@ export class BackupVaultStack extends Stack {
       { id: 'old-versions', noncurrentVersionExpiration: Duration.days(90) },
     ])
 
-    // Prod's CloudTrail (ProdStack's Trail): who did what there, where whoever
-    // did it cannot erase it. Only that one trail may write.
-    const trailArn = `arn:aws:cloudtrail:${ORG.region}:${ORG.prodAccount}:trail/${NAMES.trail}`
+    // CloudTrail from prod (ProdStack) and from the management account
+    // (ManagementTrailStack): who did what there, where whoever did it cannot
+    // erase it. Only those two trails may write, each under its own account.
+    const trails = [
+      { sid: '', account: ORG.prodAccount, name: NAMES.trail },
+      { sid: 'Management', account: ORG.managementAccount, name: NAMES.managementTrail },
+    ].map((t) => ({ ...t, arn: `arn:aws:cloudtrail:${ORG.region}:${t.account}:trail/${t.name}` }))
     const trail = new s3.Bucket(this, 'VaultTrail', {
       bucketName: NAMES.vaultTrailBucket,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -102,18 +106,20 @@ export class BackupVaultStack extends Stack {
         principals: [cloudTrail],
         actions: ['s3:GetBucketAcl'],
         resources: [trail.bucketArn],
-        conditions: { StringEquals: { 'aws:SourceArn': trailArn } },
+        conditions: { StringEquals: { 'aws:SourceArn': trails.map((t) => t.arn) } },
       }),
     )
-    trail.addToResourcePolicy(
-      new iam.PolicyStatement({
-        sid: 'CloudTrailWrite',
-        principals: [cloudTrail],
-        actions: ['s3:PutObject'],
-        resources: [trail.arnForObjects(`AWSLogs/${ORG.prodAccount}/*`)],
-        conditions: { StringEquals: { 'aws:SourceArn': trailArn, 's3:x-amz-acl': 'bucket-owner-full-control' } },
-      }),
-    )
+    for (const { sid, account, arn } of trails) {
+      trail.addToResourcePolicy(
+        new iam.PolicyStatement({
+          sid: `CloudTrailWrite${sid}`,
+          principals: [cloudTrail],
+          actions: ['s3:PutObject'],
+          resources: [trail.arnForObjects(`AWSLogs/${account}/*`)],
+          conditions: { StringEquals: { 'aws:SourceArn': arn, 's3:x-amz-acl': 'bucket-owner-full-control' } },
+        }),
+      )
+    }
 
     new CfnOutput(this, 'VaultBackupsBucket', { value: backups.bucketName })
     new CfnOutput(this, 'VaultStorageBucket', { value: storage.bucketName })

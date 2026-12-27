@@ -19,12 +19,13 @@ npx cdk synth --strict
 
 ## What it creates
 
-Two stacks, both in **eu-west-1**:
+Three stacks, all in **eu-west-1**:
 
 | Stack | Account | Holds |
 |---|---|---|
 | `QuiroflowBackupVault` | quiroflow-backups `901869887818` | The copy of backups and files that prod cannot delete |
 | `QuiroflowProd` | quiroflow-prod `353744712717` | Everything that runs, CloudFront included |
+| `QuiroflowManagementTrail` | the organization's management account `881777829440` | The record of what is done there, and nothing else |
 
 The only thing in **us-east-1** is CloudFront's ACM certificate. You request it
 once by hand (step 5). It is not in a stack, because a CloudFormation stack in
@@ -81,10 +82,18 @@ kept 90 days; files are kept as long as prod has them, plus 90 days for an
 older version. This is the copy that survives someone holding prod's
 credentials. It is same-Region replication, so no data leaves eu-west-1.
 
-A third bucket, `quiroflow-vault-trail-901869887818`, holds prod's CloudTrail:
-locked for 90 days, deleted after 400. **Deploy this stack before
-QuiroflowProd** whenever the trail is new: CloudTrail checks the bucket when it
-is created.
+A third bucket, `quiroflow-vault-trail-901869887818`, holds CloudTrail from
+prod and from the management account: locked for 90 days, deleted after 400.
+**Deploy this stack before the one with a new trail**: CloudTrail checks the
+bucket when it is created.
+
+### QuiroflowManagementTrail
+
+One trail, `quiroflow-management`: every Region, management events only (the
+free first copy). That account runs nothing but can enter the other two, so
+what is done in it is recorded where it cannot be erased from there. It has no
+CDK bootstrap and does not need one:
+`cdk deploy QuiroflowManagementTrail --profile quiroflow-mgmt`.
 
 ### The origin's shared header
 

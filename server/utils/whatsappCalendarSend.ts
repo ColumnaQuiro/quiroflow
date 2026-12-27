@@ -5,14 +5,14 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { DEFAULT_CLINIC_TIMEZONE, clinicStamp } from '~/utils/clinicClock'
 import { choiceLanguage, type ChoiceLanguage } from '~/utils/cancellationReason'
-import type { StoredOffer } from '~/utils/receptionistOffers'
+import { otherDayLanguage } from '~/utils/receptionistConversion'
 import { calendarChosenLine, calendarDoneMessage, calendarMessage, calendarVisitLine, calendarWhenWords } from '~/utils/whatsappCalendarWords'
 import { accountRegionOf } from '~/server/utils/accountMoney'
 import { claimAutomaticConfirmation, claimStaffAlert, notifyStaffOfOnlineBooking, sendAppointmentConfirmation } from '~/server/utils/appointmentNotifications'
 import { automationEvent } from '~/server/utils/automationEngine'
 import { fireBookedWithoutStaff } from '~/server/utils/automationTriggers'
 import { sendInboxMessage } from '~/server/utils/inboxSend'
-import { settleOpenOffers } from '~/server/utils/receptionistOffers'
+import { loadOpenOffer, settleOpenOffers } from '~/server/utils/receptionistOffers'
 import { noteInConversation } from '~/server/utils/receptionistSend'
 import { pushAppointmentEvent } from '~/server/utils/staffPush'
 import { storedMessageText } from '~/server/utils/storedMessageText'
@@ -84,17 +84,22 @@ async function quietly(what: string, accountId: string, run: () => Promise<boole
 }
 
 /**
- * «Ver más horas», under the times the receptionist has just offered. Only
- * for an offer the code itself could book (`auto`): for the person writing,
- * of a type or a visit it could resolve.
+ * «Elegir otro día», answering the «Otro día» under the receptionist's times.
+ * WhatsApp does not let that button open the calendar itself: buttons that
+ * answer and one that opens a calendar cannot go in the same message.
+ *
+ * Only for an offer the code itself could book (`auto`): for the person
+ * writing, of a type or a visit it could resolve. Not sent, the tap is the
+ * receptionist's to answer, as any other message.
  */
-export async function calendarAfterOffer(event: H3Event, service: Supa, accountId: string, patientId: string, offer: Omit<StoredOffer, 'id' | 'createdAt'> | null | undefined, language: string | null | undefined): Promise<boolean> {
-  if (!offer?.auto || !offer.slots.length) return false
-  return quietly('after an offer', accountId, async () => {
+export async function calendarForOtherDay(event: H3Event, service: Supa, accountId: string, patientId: string, tapped: string): Promise<boolean> {
+  return quietly('for another day', accountId, async () => {
     const settings = await loadCalendarSettings(service, accountId)
     if (!settings?.inOffers) return false
+    const offer = await loadOpenOffer(service, accountId, patientId)
+    if (!offer?.auto || !offer.slots.length) return false
     const who = { patient_id: patientId, sent_to_patient_id: patientId, source: 'offer' }
-    const words = choiceLanguage(language)
+    const words = otherDayLanguage(tapped) ?? (await languageOf(service, patientId))
     if (offer.moveVisitOn) {
       const on = offer.moveVisitOn.replace('T', ' ')
       const { data: visits } = await service

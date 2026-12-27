@@ -67,7 +67,7 @@ const state = computed(() => {
 })
 
 const places = computed(() => [
-  { key: 'whatsapp_calendar_in_offers' as const, title: t('When the receptionist offers times', 'Cuando la recepcionista ofrece horas'), text: t('Adds «See more times» under the ones she suggests', 'Añade «Ver más horas» debajo de sus propuestas') },
+  { key: 'whatsapp_calendar_in_offers' as const, title: t('When the receptionist offers times', 'Cuando la recepcionista ofrece horas'), text: t('When they tap «Another day», they get the calendar', 'Al tocar «Otro día», reciben el calendario') },
   { key: 'whatsapp_calendar_in_reminder' as const, title: t('On the visit reminder', 'En el recordatorio de la cita'), text: t('When they tap the button to change it, they get «Change the visit»', 'Al tocar el botón de cambiarla, reciben «Cambiar la cita»') },
   { key: 'whatsapp_calendar_in_recall' as const, title: t('On messages to patients who have not been for a while', 'En mensajes a pacientes que llevan tiempo sin venir'), text: t('When they tap the button to come back, they get «Book a visit»', 'Al tocar el botón de volver, reciben «Reservar cita»') },
 ])

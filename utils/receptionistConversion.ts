@@ -43,6 +43,11 @@ const OTHER_DAY: Record<SlotLanguage, string> = { es: 'Otro día', en: 'Another 
 const SLOT_BUTTON: Record<SlotLanguage, string> = { es: 'Elegir hora', en: 'Choose a time', fr: 'Choisir' }
 const LOCALE: Record<SlotLanguage, string> = { es: 'es-ES', en: 'en-GB', fr: 'fr-FR' }
 
+/** The language «Otro día» was tapped in, which is the one the times were offered in. */
+export function otherDayLanguage(title: string): SlotLanguage | null {
+  return (Object.keys(OTHER_DAY) as SlotLanguage[]).find((language) => OTHER_DAY[language] === title.trim()) ?? null
+}
+
 const SLOT_DATE = /^\d{4}-\d{2}-\d{2}$/
 const SLOT_TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 

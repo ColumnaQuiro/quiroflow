@@ -155,7 +155,7 @@ export function matchAcceptedSlot<S extends StoredOfferSlot>(slots: S[], inbound
 }
 
 /** The "Otro día" row under an offer, tapped. */
-function isOtherDayTap(message: string): boolean {
+export function isOtherDayTap(message: string): boolean {
   return ['otro dia', 'another day', 'un autre jour'].includes(fold(message))
 }
 

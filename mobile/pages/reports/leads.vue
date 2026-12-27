@@ -93,7 +93,7 @@ const report = computed(() =>
   }),
 )
 const channelOptions = computed(() => report.value.options.channels.map((c) => ({ id: c, name: c })))
-const eur = (cents: number | null) => (cents === null ? '—' : formatMoney(cents))
+const eur = (cents: number | null) => (cents === null ? '—' : formatMoney(cents)) // local-formatter-ok: formatMoney, plus a dash when there is no figure, as the web's report
 const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 const tiles = computed(() => {

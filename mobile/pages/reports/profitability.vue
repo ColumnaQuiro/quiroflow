@@ -71,7 +71,7 @@ const totals = computed(() => {
   const cost = r.practitioners.reduce((s, p) => s + (p.costCents ?? 0), 0) + r.frontDesk.costCents
   return { income, cost, margin: income - cost }
 })
-const money = (c: number | null) => (c === null ? '—' : formatMoney(c))
+const money = (c: number | null) => (c === null ? '—' : formatMoney(c)) // local-formatter-ok: formatMoney, plus a dash when there is no figure, as the web's report
 const open = ref<string | null>(null)
 
 // ---- the month's cost to the clinic, from the gestoría

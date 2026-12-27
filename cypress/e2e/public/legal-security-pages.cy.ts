@@ -45,6 +45,8 @@ describe('Security and privacy pages', () => {
     cy.get('[data-cy=subprocessors] li').should('have.length.at.least', 8)
     // Play rejects an app that reads location when the policy does not say so.
     cy.get('[data-cy=privacy-location]').should('contain', 'background').and('contain', 'only on the phone')
+    // Tap to Pay sends the staff phone's location to Stripe, unlike the habits.
+    cy.get('[data-cy=privacy-location-payments]').should('contain', 'Tap to Pay').and('contain', 'sends it to Stripe')
     // Claude's connector directory rejects a listing whose privacy policy does
     // not say what the connector collects and keeps; the listing links here.
     cy.get('#ai-assistants[data-cy=privacy-ai-assistants]')

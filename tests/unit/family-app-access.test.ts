@@ -36,7 +36,7 @@ describe('family app access', () => {
 
   it('between other relatives either adult manages the other', () => {
     const other = { id: 'other', date_of_birth: '1950-01-01' }
-    expect(familyAccessDirections('spouse', adult, other)).toEqual(['in', 'out'])
+    expect(familyAccessDirections('partner', adult, other)).toEqual(['in', 'out'])
     expect(familyAccessDirections('sibling', adult, child)).toEqual(['out'])
   })
 

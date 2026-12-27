@@ -110,9 +110,9 @@ async function add() {
         <p v-else-if="!editable.length" class="text-ink-muted2">
           {{ t('There is no report page you can change yet. Make one from Reports.', 'Todavía no hay una página de informes que puedas cambiar. Crea una desde Informes.') }}
         </p>
-        <select v-else v-model="pageId" data-cy="report-add-to-page-select" :aria-label="t('Report page', 'Página de informes')" class="h-9 w-full rounded-ctl border border-line-control bg-surface px-2.5 text-[13px]">
+        <UiSelect v-else v-model="pageId" data-cy="report-add-to-page-select" :aria-label="t('Report page', 'Página de informes')" class="w-full">
           <option v-for="p in editable" :key="p.id" :value="p.id">{{ p.name }}</option>
-        </select>
+        </UiSelect>
       </div>
     </UiConfirmDialog>
   </div>

@@ -1,6 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { deleteAccountSecret, getAccountSecret } from '~/server/utils/accountSecrets'
+import { forgetWhatsAppCalendar } from '~/server/utils/whatsappCalendarSetup'
 
 // Disconnects WhatsApp: ⋯ › Desconectar on its row in Settings ›
 // Integraciones. There was no way to do it before short of emptying the
@@ -41,5 +42,6 @@ export default defineEventHandler(async (event) => {
     .eq('id', teamMember.account_id)
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
   await deleteAccountSecret(admin, teamMember.account_id, 'whatsapp_access_token')
+  await forgetWhatsAppCalendar(admin, teamMember.account_id)
   return { ok: true }
 })

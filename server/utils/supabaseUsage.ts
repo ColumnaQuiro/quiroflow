@@ -239,14 +239,32 @@ export function usageAlerts(u: SupabaseUsage): UsageAlert[] {
   return alerts
 }
 
-/** The project's Prometheus metrics, or null when the endpoint cannot be read (it never can locally). */
+// Set once the endpoint has answered 404: it does not exist on this deployment
+// (self-hosted Supabase on AWS, or local), and asking again on every import
+// slice only logged the same error each time (JAVASCRIPT-NUXT-4D). Kept for
+// the life of the process; a restart asks once more.
+let metricsEndpointMissing = false
+
+/** For tests: forget that the endpoint answered 404. */
+export function resetScrapeMetricsState() {
+  metricsEndpointMissing = false
+}
+
+/** The project's Prometheus metrics, or null when the endpoint cannot be read (it never can locally, nor on AWS). */
 export async function scrapeMetrics(timeoutMs = 8000): Promise<Sample[] | null> {
+  if (metricsEndpointMissing) return null
   try {
     const url = `${useRuntimeConfig().public.supabase.url}/customer/v1/privileged/metrics`
     const res = await fetch(url, {
       headers: { Authorization: `Basic ${Buffer.from(`service_role:${serverSecretKey()}`).toString('base64')}` },
       signal: AbortSignal.timeout(timeoutMs),
     })
+    if (res.status === 404) {
+      // Not an error: the endpoint is hosted Supabase's, and this database is
+      // not there. The caller falls back to its own probe.
+      metricsEndpointMissing = true
+      return null
+    }
     if (!res.ok) {
       console.error(`[supabase-usage] metrics endpoint answered ${res.status}`)
       return null

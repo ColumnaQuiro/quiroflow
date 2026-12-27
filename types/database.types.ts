@@ -2156,6 +2156,16 @@ export type Database = {
           whatsapp_access_token: string | null
           whatsapp_business_account_id: string | null
           whatsapp_business_app_since: string | null
+          whatsapp_calendar_enabled: boolean
+          whatsapp_calendar_flow_id: string | null
+          whatsapp_calendar_flow_version: number | null
+          whatsapp_calendar_in_offers: boolean
+          whatsapp_calendar_in_recall: boolean
+          whatsapp_calendar_in_reminder: boolean
+          whatsapp_calendar_notice_minutes: number
+          whatsapp_calendar_phone_number_id: string | null
+          whatsapp_calendar_type_ids: string[] | null
+          whatsapp_calendar_window_days: number
           whatsapp_confirmation_template_language: string
           whatsapp_confirmation_template_name: string | null
           whatsapp_phone_number_id: string | null
@@ -2310,6 +2320,16 @@ export type Database = {
           whatsapp_access_token?: string | null
           whatsapp_business_account_id?: string | null
           whatsapp_business_app_since?: string | null
+          whatsapp_calendar_enabled?: boolean
+          whatsapp_calendar_flow_id?: string | null
+          whatsapp_calendar_flow_version?: number | null
+          whatsapp_calendar_in_offers?: boolean
+          whatsapp_calendar_in_recall?: boolean
+          whatsapp_calendar_in_reminder?: boolean
+          whatsapp_calendar_notice_minutes?: number
+          whatsapp_calendar_phone_number_id?: string | null
+          whatsapp_calendar_type_ids?: string[] | null
+          whatsapp_calendar_window_days?: number
           whatsapp_confirmation_template_language?: string
           whatsapp_confirmation_template_name?: string | null
           whatsapp_phone_number_id?: string | null
@@ -2465,6 +2485,16 @@ export type Database = {
           whatsapp_access_token?: string | null
           whatsapp_business_account_id?: string | null
           whatsapp_business_app_since?: string | null
+          whatsapp_calendar_enabled?: boolean
+          whatsapp_calendar_flow_id?: string | null
+          whatsapp_calendar_flow_version?: number | null
+          whatsapp_calendar_in_offers?: boolean
+          whatsapp_calendar_in_recall?: boolean
+          whatsapp_calendar_in_reminder?: boolean
+          whatsapp_calendar_notice_minutes?: number
+          whatsapp_calendar_phone_number_id?: string | null
+          whatsapp_calendar_type_ids?: string[] | null
+          whatsapp_calendar_window_days?: number
           whatsapp_confirmation_template_language?: string
           whatsapp_confirmation_template_name?: string | null
           whatsapp_phone_number_id?: string | null
@@ -11901,6 +11931,110 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: true
             referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_calendar_links: {
+        Row: {
+          account_id: string
+          appointment_id: string | null
+          appointment_type_id: string | null
+          clinic_id: string | null
+          created_at: string
+          expires_at: string
+          id: string
+          kind: string
+          language: string
+          patient_id: string
+          practitioner_id: string | null
+          sent_to_patient_id: string
+          source: string
+          status: string
+          told_at: string | null
+        }
+        Insert: {
+          account_id: string
+          appointment_id?: string | null
+          appointment_type_id?: string | null
+          clinic_id?: string | null
+          created_at?: string
+          expires_at: string
+          id?: string
+          kind: string
+          language?: string
+          patient_id: string
+          practitioner_id?: string | null
+          sent_to_patient_id: string
+          source: string
+          status?: string
+          told_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          appointment_id?: string | null
+          appointment_type_id?: string | null
+          clinic_id?: string | null
+          created_at?: string
+          expires_at?: string
+          id?: string
+          kind?: string
+          language?: string
+          patient_id?: string
+          practitioner_id?: string | null
+          sent_to_patient_id?: string
+          source?: string
+          status?: string
+          told_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_calendar_links_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_appointment_type_id_fkey"
+            columns: ["appointment_type_id"]
+            isOneToOne: false
+            referencedRelation: "appointment_types"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_clinic_id_fkey"
+            columns: ["clinic_id"]
+            isOneToOne: false
+            referencedRelation: "clinics"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_practitioner_id_fkey"
+            columns: ["practitioner_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_calendar_links_sent_to_patient_id_fkey"
+            columns: ["sent_to_patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
             referencedColumns: ["id"]
           },
         ]

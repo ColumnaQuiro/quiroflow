@@ -407,11 +407,12 @@ const fieldId = useId()
           <div v-if="openId === field.id" class="mb-3 ml-[68px] flex flex-col gap-2.5 text-[13.5px] text-ink-700" data-cy="doc-field-settings">
             <div v-if="field.type === 'choice'" class="flex flex-col gap-1.5">
               <div v-for="(opt, oi) in field.options ?? []" :key="oi" class="flex items-center gap-1.5">
-                <input
-                  :value="opt"
+                <UiInput
+                  :model-value="opt"
                   type="text"
-                  class="h-8 w-full max-w-[360px] rounded-ctl border border-line-control bg-surface px-2.5 text-[13.5px] focus:border-ink-500 focus:outline-none"
-                  @input="updateOption(i, oi, ($event.target as HTMLInputElement).value)"
+                  size="sm"
+                  class="w-full max-w-[360px]"
+                  @update:model-value="updateOption(i, oi, String($event))"
                 />
                 <UiIconBtn icon="close" :label="t('Remove option', 'Quitar opción')" @click="removeOption(i, oi)" />
               </div>
@@ -428,24 +429,21 @@ const fieldId = useId()
 
             <DocImagePicker v-if="field.type === 'drawable_image'" :image-path="field.imagePath ?? null" @update:image-path="(p) => update(i, { imagePath: p ?? undefined })" />
 
-            <select
+            <!-- Goes back to "+ Insert field" once it has put one in. -->
+            <UiSelect
               v-if="STATIC_BLOCK_TYPES.includes(field.type) && !isNote"
-              class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-700"
+              model-value=""
+              size="sm" class="max-w-[min(300px,100%)]"
               data-cy="doc-field-merge"
-              @change="
-                (e) => {
-                  const v = (e.target as HTMLSelectElement).value
-                  if (v) insertMergeField(i, v)
-                  ;(e.target as HTMLSelectElement).value = ''
-                }
-              "
+              @update:model-value="(v) => v && insertMergeField(i, String(v))"
+              @change="(e: Event) => ((e.target as HTMLSelectElement).value = '')"
             >
               <option value="">+ {{ t('Insert field', 'Insertar campo') }}</option>
               <option v-for="f in DOC_MERGE_FIELDS" :key="f.key" :value="f.key">{{ MERGE_FIELD_LABELS[f.key] }}</option>
               <optgroup v-if="customMergeFields.length" :label="t('Custom fields', 'Campos personalizados')">
                 <option v-for="f in customMergeFields" :key="f.key" :value="f.key">{{ f.label }}</option>
               </optgroup>
-            </select>
+            </UiSelect>
             <label v-else-if="!STATIC_BLOCK_TYPES.includes(field.type) && !isNote" class="flex items-center gap-2">
               <input type="checkbox" :checked="field.required" class="h-4 w-4 accent-ink-900" data-cy="doc-field-required" @change="update(i, { required: ($event.target as HTMLInputElement).checked })" />
               {{ t('Required', 'Obligatorio') }}
@@ -457,16 +455,16 @@ const fieldId = useId()
                   {{ t('Link with a form answer', 'Vincular con respuesta del formulario') }}
                   <UiHelpIcon :text="FILL_FROM_HELP" />
                 </span>
-                <select
-                  :value="field.fillFrom ?? ''"
+                <UiSelect
+                  :model-value="field.fillFrom ?? ''"
                   :aria-label="t('Link with a form answer', 'Vincular con respuesta del formulario')"
-                  class="h-8 max-w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+                  size="sm" class="max-w-full"
                   data-cy="note-field-fill-from"
-                  @change="update(i, { fillFrom: ($event.target as HTMLSelectElement).value || undefined })"
+                  @update:model-value="update(i, { fillFrom: String($event) || undefined })"
                 >
                   <option value="">{{ t('Not linked', 'Sin vincular') }}</option>
                   <option v-for="source in answerSources ?? []" :key="source.key" :value="source.key">{{ source.form }} › {{ source.label }}</option>
-                </select>
+                </UiSelect>
               </div>
               <label class="flex items-center gap-2">
                 <input type="checkbox" :checked="field.remember" class="h-4 w-4 accent-ink-900" data-cy="note-field-remember" @change="update(i, { remember: ($event.target as HTMLInputElement).checked || undefined })" />
@@ -476,56 +474,56 @@ const fieldId = useId()
             </template>
 
             <div v-if="LINKABLE_FIELD_TYPES.includes(field.type) && !isNote">
-              <select
-                :value="field.patientField ?? ''"
-                class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+              <UiSelect
+                :model-value="field.patientField ?? ''"
+                size="sm" class="max-w-[min(300px,100%)]"
                 data-cy="doc-field-patient-link"
-                @change="update(i, { patientField: ($event.target as HTMLSelectElement).value || undefined })"
+                @update:model-value="update(i, { patientField: String($event) || undefined })"
               >
                 <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
                 <option v-for="f in LINKABLE_PATIENT_FIELDS" :key="f.key" :value="f.key">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS[f.key] }}</option>
-              </select>
+              </UiSelect>
             </div>
 
             <div v-if="field.type === 'checkbox' && !isNote && offersSmsConsentLink">
-              <select
-                :value="field.patientField ?? ''"
-                class="h-8 max-w-[300px] rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+              <UiSelect
+                :model-value="field.patientField ?? ''"
+                size="sm" class="max-w-[min(300px,100%)]"
                 data-cy="doc-field-sms-consent-link"
-                @change="update(i, { patientField: ($event.target as HTMLSelectElement).value || undefined })"
+                @update:model-value="update(i, { patientField: String($event) || undefined })"
               >
                 <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
                 <option value="sms_consent">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS.sms_consent }}</option>
-              </select>
+              </UiSelect>
             </div>
 
             <label v-if="field.type === 'short_text' && !isNote" class="flex flex-wrap items-center gap-2">
               {{ t('Answer is', 'La respuesta es') }}
-              <select
-                :value="field.format ?? ''"
-                class="h-8 rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+              <UiSelect
+                :model-value="field.format ?? ''"
+                size="sm"
                 data-cy="doc-field-format"
-                @change="update(i, { format: (($event.target as HTMLSelectElement).value || undefined) as DocAnswerFormat | undefined })"
+                @update:model-value="update(i, { format: (String($event) || undefined) as DocAnswerFormat | undefined })"
               >
                 <option value="">{{ t('any text', 'texto libre') }}</option>
                 <option value="number">{{ t('a number', 'un número') }}</option>
                 <option value="email">{{ t('an email', 'un correo electrónico') }}</option>
                 <option value="phone">{{ t('a phone number', 'un teléfono') }}</option>
-              </select>
+              </UiSelect>
             </label>
 
             <div v-if="!isNote && docShowIfControllers(fields, i).length" class="flex flex-col gap-1.5" data-cy="doc-field-show-if">
               <label class="flex flex-wrap items-center gap-2">
                 {{ t('Show', 'Mostrar') }}
-                <select
-                  :value="field.showIf?.field ?? ''"
-                  class="h-8 max-w-full rounded-ctl border border-line-control bg-surface px-2 text-[13px] text-ink-900"
+                <UiSelect
+                  :model-value="field.showIf?.field ?? ''"
+                  size="sm" class="max-w-full"
                   data-cy="doc-field-show-if-question"
-                  @change="setShowIf(i, ($event.target as HTMLSelectElement).value)"
+                  @update:model-value="setShowIf(i, String($event))"
                 >
                   <option value="">{{ t('always', 'siempre') }}</option>
                   <option v-for="c in docShowIfControllers(fields, i)" :key="c.id" :value="c.id">{{ t(`only if «${shortLabel(c.label)}»`, `solo si «${shortLabel(c.label)}»`) }}</option>
-                </select>
+                </UiSelect>
               </label>
               <div v-if="controllerOf(field)?.type === 'choice'" class="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                 <span class="text-ink-muted">{{ t('is answered', 'se responde') }}</span>
@@ -613,13 +611,13 @@ const fieldId = useId()
                   />
                   {{ t('Other', 'Otro') }}
                 </label>
-                <input
+                <UiInput
                   v-if="isOtherActive(field)"
                   type="text"
-                  :value="otherText(field)"
+                  :model-value="otherText(field)"
                   :placeholder="t('Please specify…', 'Por favor, especifica…')"
-                  class="mt-1 w-full rounded-md border border-line-control px-2 py-1 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-                  @input="updateOtherText(i, ($event.target as HTMLInputElement).value)"
+                  class="mt-1 w-full"
+                  @update:model-value="updateOtherText(i, String($event))"
                 />
               </div>
             </div>
@@ -665,13 +663,13 @@ const fieldId = useId()
             <label :for="`${fieldId}-field-${field.id}`" class="block text-sm font-normal text-ink-700">
               {{ field.label }}<span v-if="field.required" class="text-danger-text">*</span>
             </label>
-            <textarea :id="`${fieldId}-field-${field.id}`"
+            <UiTextarea :id="`${fieldId}-field-${field.id}`"
               v-if="field.type === 'long_text'"
-              :value="field.value as string"
+              :model-value="field.value as string"
               rows="3"
-              class="mt-1 w-full rounded-md border border-line-control px-3 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-              @input="update(i, { value: ($event.target as HTMLTextAreaElement).value })"
-            ></textarea>
+              class="mt-1 w-full"
+              @update:model-value="update(i, { value: $event ?? '' })"
+            />
             <DocDateInput
               v-else-if="field.type === 'date'"
               :model-value="field.value as string | null"
@@ -690,15 +688,15 @@ const fieldId = useId()
               class="mt-1"
               @update:model-value="(v) => update(i, { value: v })"
             />
-            <input
+            <UiInput
               :id="`${fieldId}-field-${field.id}`"
               v-else
               :type="field.format === 'email' ? 'email' : field.format === 'phone' ? 'tel' : 'text'"
               :inputmode="field.format === 'number' ? 'decimal' : field.format === 'email' ? 'email' : field.format === 'phone' ? 'tel' : undefined"
               :autocomplete="field.format === 'email' ? 'email' : field.format === 'phone' ? 'tel' : undefined"
-              :value="field.value as string"
-              class="mt-1 w-full rounded-md border border-line-control px-3 py-1.5 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
-              @input="update(i, { value: ($event.target as HTMLInputElement).value })"
+              :model-value="field.value as string"
+              class="mt-1 w-full"
+              @update:model-value="update(i, { value: String($event) })"
             />
           </div>
         </div>

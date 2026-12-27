@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Choosing a WhatsApp template by what it says. The send dialogs used to
-// offer a <select> of raw Meta names ("recall_sin_proxima_cita (es)"), so the
+// offer a dropdown of raw Meta names ("recall_sin_proxima_cita (es)"), so the
 // only way to read a template was to pick it. Here each one is a card with a
 // readable name and the start of its text, with {{n}} already filled in where
 // the dialog knows the value, plus a search box and a language filter, since
@@ -168,7 +168,7 @@ function categoryLabel(category: string) {
     </div>
 
     <template v-else>
-      <input
+      <UiInput
         v-model="query"
         type="search"
         autocomplete="off"
@@ -177,7 +177,7 @@ function categoryLabel(category: string) {
         data-lpignore="true"
         :placeholder="t('Search by name or text', 'Buscar por nombre o texto')"
         :aria-label="t('Search templates', 'Buscar plantillas')"
-        class="mt-1 h-9 w-full rounded-ctl border border-line-control bg-surface px-3 text-[13px] text-ink-900 placeholder:text-ink-faint focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand/20"
+        class="mt-1 w-full"
         data-cy="whatsapp-template-search"
       />
 

@@ -171,7 +171,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
         <template v-if="countCash">
           <div class="mt-2 flex items-center justify-between gap-2">
             <label :for="`${fieldId}-counted`" class="font-normal text-ink-900">{{ t('What you counted', 'Lo que has contado') }}</label>
-            <input :id="`${fieldId}-counted`" v-model="countedInput" type="text" inputmode="decimal" placeholder="0,00" class="w-28 rounded-ctl border border-line-control bg-surface px-2 py-1 text-right tabular-nums text-sm text-ink-900" data-cy="shift-counted" />
+            <UiInput :id="`${fieldId}-counted`" v-model="countedInput" type="text" inputmode="decimal" placeholder="0,00" class="w-28 text-right tabular-nums" data-cy="shift-counted" />
           </div>
           <div v-if="differenceCents !== null" class="mt-1.5 flex justify-between font-normal" :class="differenceCents === 0 ? 'text-success-text' : 'text-danger-text'" data-cy="shift-difference">
             <span>{{ differenceCents === 0 ? t('It adds up', 'Cuadra') : differenceCents < 0 ? t('Missing', 'Faltan') : t('Over', 'Sobran') }}</span>
@@ -184,18 +184,18 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
       <form class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="addMovement">
         <div>
           <label :for="`${fieldId}-type`" class="block text-xs font-normal text-ink-muted">{{ t('Type', 'Tipo') }}</label>
-          <select :id="`${fieldId}-type`" v-model="type" class="mt-1 rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900">
+          <UiSelect :id="`${fieldId}-type`" v-model="type" class="mt-1">
             <option value="cash_in">{{ t('Cash in', 'Entrada de efectivo') }}</option>
             <option value="cash_out">{{ t('Cash out', 'Salida de efectivo') }}</option>
-          </select>
+          </UiSelect>
         </div>
         <div>
           <label :for="`${fieldId}-amount`" class="block text-xs font-normal text-ink-muted">{{ t('Amount', 'Importe') }}</label>
-          <input :id="`${fieldId}-amount`" v-model="amount" type="number" step="0.01" min="0" class="mt-1 w-24 rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
+          <UiInput :id="`${fieldId}-amount`" v-model="amount" type="number" step="0.01" min="0" class="mt-1 w-24" />
         </div>
         <div class="min-w-40 flex-1">
           <label :for="`${fieldId}-note`" class="block text-xs font-normal text-ink-muted">{{ t('Note', 'Nota') }}</label>
-          <input :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. bank drop', 'p. ej. ingreso en banco')" class="mt-1 w-full rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
+          <UiInput :id="`${fieldId}-note`" v-model="note" type="text" :placeholder="t('e.g. bank drop', 'p. ej. ingreso en banco')" class="mt-1 w-full" />
         </div>
         <UiBtn type="submit" :loading="saving">{{ saving ? t('Saving…', 'Guardando…') : t('Add', 'Añadir') }}</UiBtn>
       </form>
@@ -213,7 +213,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
 
       <div class="mt-4 border-t border-line-divider pt-3">
         <label :for="`${fieldId}-closeNote`" class="block text-xs font-normal text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
-        <input :id="`${fieldId}-closeNote`" v-model="closeNote" type="text" :placeholder="t('Optional', 'Opcional')" class="mt-1 w-full rounded-ctl border border-line-control px-2 py-1.5 text-sm bg-surface text-ink-900" />
+        <UiInput :id="`${fieldId}-closeNote`" v-model="closeNote" type="text" :placeholder="t('Optional', 'Opcional')" class="mt-1 w-full" />
         <div v-if="canCashOptions" class="mt-2">
           <UiBtn
             variant="link" tone="ink" size="sm"

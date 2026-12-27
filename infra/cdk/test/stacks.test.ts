@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { App } from 'aws-cdk-lib'
 import { Match, Template } from 'aws-cdk-lib/assertions'
 import { BackupVaultStack } from '../lib/backup-vault-stack'
+import { ManagementTrailStack } from '../lib/management-trail-stack'
 import { DATABASE, HOST, ORG } from '../lib/config'
 import { CRON_JOBS } from '../lib/crons'
 import { ProdStack } from '../lib/prod-stack'
@@ -15,7 +16,8 @@ function synth({ cronsEnabled = false, appCertificateArn = CERTIFICATE as string
   const app = new App()
   const prod = new ProdStack(app, 'Prod', { env: { account: ORG.prodAccount, region: ORG.region }, cronsEnabled, appCertificateArn: appCertificateArn ?? undefined })
   const vault = new BackupVaultStack(app, 'Vault', { env: { account: ORG.backupsAccount, region: ORG.region } })
-  return { prod, vault, t: { prod: Template.fromStack(prod), vault: Template.fromStack(vault) } }
+  const management = new ManagementTrailStack(app, 'Management', { env: { account: ORG.managementAccount, region: ORG.region } })
+  return { prod, vault, t: { prod: Template.fromStack(prod), vault: Template.fromStack(vault), management: Template.fromStack(management) } }
 }
 
 const { prod, vault, t } = synth()
@@ -258,8 +260,28 @@ test('prod cannot erase its own audit trail: it is written to a locked bucket in
   const writers = Object.values(t.vault.findResources('AWS::S3::BucketPolicy'))
     .flatMap((p: any) => p.Properties.PolicyDocument.Statement as any[])
     .filter((s) => s.Principal?.Service === 'cloudtrail.amazonaws.com')
-  assert.equal(writers.length, 2)
-  for (const s of writers) assert.equal(s.Condition.StringEquals['aws:SourceArn'], 'arn:aws:cloudtrail:eu-west-1:353744712717:trail/quiroflow-prod')
+  const prodTrail = 'arn:aws:cloudtrail:eu-west-1:353744712717:trail/quiroflow-prod'
+  const managementTrail = 'arn:aws:cloudtrail:eu-west-1:881777829440:trail/quiroflow-management'
+  const sources = Object.fromEntries(writers.map((s) => [s.Sid, s.Condition.StringEquals['aws:SourceArn']]))
+  assert.deepEqual(sources, { CloudTrailAclCheck: [prodTrail, managementTrail], CloudTrailWrite: prodTrail, CloudTrailWriteManagement: managementTrail })
+  // Each trail writes under its own account's prefix only.
+  for (const [sid, account] of [['CloudTrailWrite', '353744712717'], ['CloudTrailWriteManagement', '881777829440']]) {
+    assert.match(JSON.stringify(writers.find((s) => s.Sid === sid).Resource), new RegExp(`/AWSLogs/${account}/\\*`))
+  }
+})
+
+test('the management account holds its audit trail and nothing else', () => {
+  t.management.hasResourceProperties('AWS::CloudTrail::Trail', {
+    TrailName: 'quiroflow-management',
+    S3BucketName: 'quiroflow-vault-trail-901869887818',
+    IsMultiRegionTrail: true,
+    EnableLogFileValidation: true,
+    IsLogging: true,
+    EventSelectors: [],
+  })
+  assert.equal(Object.keys(t.management.toJSON().Resources).length, 1)
+  // Not bootstrapped, so the template must not ask for a bootstrap version.
+  assert.equal(t.management.toJSON().Parameters?.BootstrapVersion, undefined)
 })
 
 test('GuardDuty runs its foundational detection only, and tells the alarm address', () => {

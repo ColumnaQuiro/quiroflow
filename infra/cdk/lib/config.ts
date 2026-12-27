@@ -7,6 +7,8 @@ export const ORG = {
   prodAccount: '353744712717',
   /** quiroflow-backups: the copy of backups and files that prod cannot delete. */
   backupsAccount: '901869887818',
+  /** The organization's management account: runs nothing, can enter the other two. */
+  managementAccount: '881777829440',
   /**
    * The only Region for regional resources. The org's SCP allows eu-west-1 and
    * eu-north-1; Supabase and Netlify's functions are in eu-west-1 today, so the
@@ -137,6 +139,7 @@ export const NAMES = {
   vaultStorageBucket: `quiroflow-vault-storage-${ORG.backupsAccount}`,
   vaultTrailBucket: `quiroflow-vault-trail-${ORG.backupsAccount}`,
   trail: 'quiroflow-prod',
+  managementTrail: 'quiroflow-management',
   replicationRole: 'quiroflow-prod-s3-replication',
   appMailRole: 'quiroflow-prod-app-mail',
   cronQueue: 'quiroflow-prod-cron',

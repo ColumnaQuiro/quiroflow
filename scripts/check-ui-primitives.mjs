@@ -194,13 +194,15 @@ const FIELD_DIRS = [
   'pages/settings/', 'components/settings/', 'pages/patients/', 'components/patients/', 'pages/billing/', 'components/billing/',
   'pages/automations/', 'components/automations/', 'pages/calendar.vue', 'components/calendar/',
   'components/exercises/', 'pages/growth/', 'components/growth/',
-  'pages/reports/', 'components/reports/',
+  'pages/reports/', 'components/reports/', 'components/import/',
+  'components/*.vue', // the files directly in it, not its other folders
 ]
 const NOT_TEXT = /\stype="(checkbox|radio|file|hidden|range|color)"/
 // UI_CONTROL_CLASS is the kit's look on a native control.
 const OTHER_LOOK = /\b(UI_CONTROL_CLASS|UI_CONTROL_SM_CLASS|UI_TEXTAREA_CLASS|BODY_TEXTAREA)\b|\s(border-0|border-none|bg-transparent)\b|"(border-0|border-none|bg-transparent)\b/
 const fields = []
-for (const file of FIELD_DIRS.flatMap((d) => walk(join(root, d)))) {
+const fieldFiles = (d) => (d.endsWith('/*.vue') ? readdirSync(join(root, dirname(d))).filter((f) => f.endsWith('.vue')).map((f) => join(root, dirname(d), f)) : walk(join(root, d)))
+for (const file of FIELD_DIRS.flatMap(fieldFiles)) {
   const source = readFileSync(file, 'utf8')
   if (source.includes('ui-primitives-ok-file:')) continue
   const lines = source.split('\n')

@@ -100,10 +100,9 @@ function guessMapping() {
   const guessed: Record<string, string> = {}
   for (const field of TARGET_FIELDS) {
     const match = headers.value.find((h) => !used.has(h) && field.guesses.some((g) => normalizeHeader(h).includes(g)))
-    if (match) {
-      guessed[field.key] = match
-      used.add(match)
-    }
+    // '' is «Not in the file»: with no value at all the dropdown shows blank.
+    guessed[field.key] = match ?? ''
+    if (match) used.add(match)
   }
   mapping.value = guessed
 }
@@ -689,7 +688,7 @@ const fieldId = useId()
         <p class="mt-1 text-sm text-ink-muted2">{{ t(`${rawRows.length} rows detected.`, `${rawRows.length} filas detectadas.`) }}</p>
       </div>
 
-      <div class="overflow-hidden rounded-card border border-line bg-surface">
+      <div class="overflow-x-auto rounded-card border border-line bg-surface">
         <table class="w-full text-sm">
           <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
             <tr>
@@ -704,14 +703,14 @@ const fieldId = useId()
                 <span v-if="field.required" class="text-danger-text">*</span>
               </td>
               <td class="px-3 py-2">
-                <select
+                <UiSelect
                   v-model="mapping[field.key]"
                   :data-cy="`import-map-${field.key}`"
-                  class="h-9 w-full rounded-ctl border border-line-control bg-surface px-2 text-sm touch:h-11 text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+                  class="w-full min-w-[186px]"
                 >
                   <option value="">{{ t('Not in the file', 'No está en el archivo') }}</option>
                   <option v-for="h in headers" :key="h" :value="h">{{ h }}</option>
-                </select>
+                </UiSelect>
               </td>
             </tr>
           </tbody>
@@ -721,35 +720,35 @@ const fieldId = useId()
 
       <div>
         <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-normal text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
-        <select :id="`${fieldId}-targetClinicId`"
+        <UiSelect :id="`${fieldId}-targetClinicId`"
           v-model="targetClinicId"
-          class="mt-1 w-full max-w-xs h-9 rounded-ctl border border-line-control bg-surface px-3 text-sm text-ink-900 touch:h-11 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full max-w-xs"
           @change="clinicManuallySet = true"
         >
           <option value="">{{ t('No primary clinic', 'Sin clínica principal') }}</option>
           <option v-for="c in store.clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        </UiSelect>
       </div>
 
       <div>
         <label :for="`${fieldId}-list`" class="block text-sm font-normal text-ink-700">{{ t('Add everyone in the file to a list', 'Añadir a todos los del archivo a una lista') }}</label>
-        <select :id="`${fieldId}-list`"
+        <UiSelect :id="`${fieldId}-list`"
           v-model="listChoice"
           data-cy="import-list"
-          class="mt-1 w-full max-w-xs h-9 rounded-ctl border border-line-control bg-surface px-3 text-sm text-ink-900 touch:h-11 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-1 w-full max-w-xs"
         >
           <option value="">{{ t('No list', 'Ninguna lista') }}</option>
           <option v-for="l in manageableLists" :key="l.id" :value="l.id">{{ l.name }}</option>
           <option :value="NEW_LIST">{{ t('New list…', 'Nueva lista…') }}</option>
-        </select>
-        <input
+        </UiSelect>
+        <UiInput
           v-if="listChoice === NEW_LIST"
           v-model="newListName"
           data-cy="import-new-list-name"
           maxlength="80"
           :aria-label="t('Name of the new list', 'Nombre de la nueva lista')"
           :placeholder="t('Name of the new list', 'Nombre de la nueva lista')"
-          class="mt-2 w-full max-w-xs h-9 rounded-ctl border border-line-control bg-surface px-3 text-sm text-ink-900 touch:h-11 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+          class="mt-2 w-full max-w-xs"
         />
         <p class="mt-1 text-xs text-ink-muted2">{{ t('Patients already here are matched, not duplicated, and go on the list too.', 'Los pacientes que ya existen se reconocen, no se duplican, y también entran en la lista.') }}</p>
       </div>

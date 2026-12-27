@@ -58,33 +58,33 @@ const fieldId = useId()
   <form v-else class="space-y-4" @submit.prevent="submit">
     <div>
       <label :for="`${fieldId}-baseUrl`" class="block text-sm font-normal text-ink-700">{{ t('PracticeHub URL', 'URL de PracticeHub') }}</label>
-      <input :id="`${fieldId}-baseUrl`"
+      <UiInput :id="`${fieldId}-baseUrl`"
         v-model="baseUrl"
         type="text"
         required
         placeholder="https://your-clinic.practicehub.io"
-        class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+        class="mt-1 w-full"
       />
     </div>
     <div>
       <label :for="`${fieldId}-apiKey`" class="block text-sm font-normal text-ink-700">{{ t('Legacy API key', 'Clave de la Legacy API') }}</label>
-      <input :id="`${fieldId}-apiKey`"
+      <UiInput :id="`${fieldId}-apiKey`"
         v-model="apiKey"
         type="password"
         autocomplete="off"
         required
         :placeholder="t('From PracticeHub → Developers → API Keys', 'Desde PracticeHub → Developers → API Keys')"
-        class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+        class="mt-1 w-full"
       />
       <p class="mt-1 text-xs text-ink-muted2">{{ t('Not saved: kept only until the page is reloaded. To save it for every step, use the Connection step.', 'No se guarda: se conserva solo hasta que se recargue la página. Para guardarla para todos los pasos, usa el paso Conexión.') }}</p>
     </div>
     <div>
       <label :for="`${fieldId}-email`" class="block text-sm font-normal text-ink-700">{{ t('Your email', 'Tu correo electrónico') }}</label>
-      <input :id="`${fieldId}-email`"
+      <UiInput :id="`${fieldId}-email`"
         v-model="email"
         type="email"
         required
-        class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand"
+        class="mt-1 w-full"
       />
       <p class="mt-1 text-xs text-ink-muted2">{{ t("Sent as PracticeHub's required app identifier.", 'Se envía como identificador de aplicación requerido por PracticeHub.') }}</p>
     </div>

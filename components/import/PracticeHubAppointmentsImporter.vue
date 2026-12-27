@@ -673,10 +673,10 @@ const fieldId = useId()
 
       <div>
         <label :for="`${fieldId}-targetClinicId`" class="block text-sm font-normal text-ink-700">{{ t('Import into clinic', 'Importar a la clínica') }}</label>
-        <select :id="`${fieldId}-targetClinicId`" v-model="targetClinicId" class="mt-1 w-full rounded-md border border-line-control bg-surface px-3 py-2 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
+        <UiSelect :id="`${fieldId}-targetClinicId`" v-model="targetClinicId" class="mt-1 w-full">
           <option value="" disabled>{{ t('Select a clinic', 'Selecciona una clínica') }}</option>
           <option v-for="c in store.clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        </UiSelect>
       </div>
 
       <div v-if="distinctPractitioners.length > 0" class="rounded-lg border border-line bg-surface p-4">
@@ -692,10 +692,10 @@ const fieldId = useId()
         <div class="mt-3 space-y-2">
           <div v-for="name in distinctPractitioners" :key="name" class="flex items-center justify-between gap-3">
             <span class="text-sm text-ink-700">{{ name }}</span>
-            <select v-model="practitionerMap[name]" :aria-label="t(`Team member for ${name}`, `Miembro del equipo para ${name}`)" class="w-56 rounded-md border border-line-control bg-surface px-2 py-1.5 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
+            <UiSelect v-model="practitionerMap[name]" :aria-label="t(`Team member for ${name}`, `Miembro del equipo para ${name}`)" size="sm" class="w-56">
               <option value="">{{ t('Name only, not linked', 'Solo el nombre, sin enlazar') }}</option>
               <option v-for="m in teamMembers" :key="m.id" :value="m.id">{{ m.full_name }}</option>
-            </select>
+            </UiSelect>
           </div>
         </div>
       </div>
@@ -705,11 +705,11 @@ const fieldId = useId()
         <div class="mt-3 space-y-2">
           <div v-for="name in distinctTypes" :key="name" class="flex items-center justify-between gap-3">
             <span class="text-sm text-ink-700">{{ name }}</span>
-            <select v-model="typeMap[name]" :aria-label="t(`Appointment type for ${name}`, `Tipo de cita para ${name}`)" class="w-56 rounded-md border border-line-control bg-surface px-2 py-1.5 text-sm text-ink-900 focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand">
+            <UiSelect v-model="typeMap[name]" :aria-label="t(`Appointment type for ${name}`, `Tipo de cita para ${name}`)" size="sm" class="w-56">
               <option value="">{{ t('No type', 'Sin tipo') }}</option>
               <option value="__create__">{{ t(`+ Create "${name}"`, `+ Crear "${name}"`) }}</option>
               <option v-for="t in appointmentTypes" :key="t.id" :value="t.id">{{ t.name }}</option>
-            </select>
+            </UiSelect>
           </div>
         </div>
       </div>

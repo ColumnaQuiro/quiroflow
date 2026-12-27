@@ -77,14 +77,14 @@ function locationTitle(l: PracticeHubLocationResult) {
             {{ visitsText(l.visits) }}<template v-if="l.rooms.length"> · {{ t('Rooms', 'Salas') }}: {{ l.rooms.join(', ') }}</template>
           </p>
         </div>
-        <select
+        <UiSelect
           v-model="choice[l.id]"
           :aria-label="t(`Clinic for ${locationTitle(l)}`, `Clínica de ${locationTitle(l)}`)"
-          class="h-9 max-w-[260px] rounded-ctl border border-line-control bg-surface px-3 text-[14px] font-normal text-ink-900 focus:border-brand focus:outline-none touch:h-11"
+          class="max-w-[260px]"
           :data-cy="`ph-location-clinic-${l.id}`"
         >
           <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
-        </select>
+        </UiSelect>
       </li>
     </ul>
   </section>

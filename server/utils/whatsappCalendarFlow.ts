@@ -8,24 +8,28 @@
 // 200 in a dropdown, a dropdown's label fixed and at most 20 characters, no
 // empty text anywhere.
 
-export const FLOW_VERSION = 1
+export const FLOW_VERSION = 2
 
 /** Meta takes 20 options in a list of buttons; more go in a dropdown. */
 export const MAX_RADIO_OPTIONS = 20
 export const MAX_DROPDOWN_OPTIONS = 200
 
-export type CalendarScreen = 'TYPE' | 'DAY_AFTER_TYPE' | 'DAY' | 'HOUR' | 'REVIEW' | 'NOTICE'
+export type CalendarScreen = 'TYPE' | 'DAY_AFTER_TYPE' | 'DAY' | 'HOUR' | 'REVIEW' | 'NOTICE' | 'NOTICE_AFTER'
 
-// Only forwards, and one way in to each entry screen: Meta refuses a flow
-// whose first screen is also reached from another, which is why the day is
-// drawn twice.
+// Only forwards, every screen joined to the rest, and no way in to one the
+// calendar can open on: Meta takes a first screen only if no other leads to
+// it, which is why the day and the notice are drawn twice. The phone refuses a
+// screen that is not listed here after the one it is on, so any that can end
+// in a notice (it lapsed, the visit has gone) says so. At most 10 in all.
 export const FLOW_ROUTES: Record<CalendarScreen, CalendarScreen[]> = {
-  TYPE: ['DAY_AFTER_TYPE'],
-  DAY_AFTER_TYPE: ['HOUR'],
-  DAY: ['HOUR'],
-  HOUR: ['REVIEW'],
-  REVIEW: [],
-  NOTICE: [],
+  TYPE: ['DAY_AFTER_TYPE', 'NOTICE_AFTER'],
+  DAY_AFTER_TYPE: ['HOUR', 'NOTICE_AFTER'],
+  DAY: ['HOUR', 'NOTICE_AFTER'],
+  HOUR: ['REVIEW', 'NOTICE_AFTER'],
+  REVIEW: ['NOTICE_AFTER'],
+  // Never taken, since its button closes the calendar: what joins it to the rest.
+  NOTICE: ['NOTICE_AFTER'],
+  NOTICE_AFTER: [],
 }
 
 const text = (example: string) => ({ type: 'string', __example__: example })
@@ -79,6 +83,33 @@ function dayScreen(id: 'DAY' | 'DAY_AFTER_TYPE', title: string) {
       },
       caption('write_us'),
       next('button', { step: 'day', day: '${form.day}', ...carry }),
+    ]),
+  }
+}
+
+function noticeScreen(id: 'NOTICE' | 'NOTICE_AFTER', title: string) {
+  return {
+    id,
+    title,
+    terminal: true,
+    data: {
+      heading: text('Ya has hecho 2 cambios'),
+      text: text('Para cambiarla otra vez, escríbenos por el chat y lo vemos contigo.'),
+      has_visit: flag(true),
+      visit_label: text('Tu cita sigue igual'),
+      when: text('martes, 5 de enero, 17:30'),
+      visit: text('Seguimiento con Marta Soler'),
+      button: text('Volver al chat'),
+    },
+    layout: layout([
+      heading('heading'),
+      body('text'),
+      caption('visit_label', 'has_visit'),
+      body('when', 'has_visit'),
+      body('visit', 'has_visit'),
+      // Closes the calendar. It still sends a message to the webhook,
+      // which this mark tells it to leave out (readCalendarReply).
+      { type: 'Footer', label: '${data.button}', 'on-click-action': { name: 'complete', payload: { calendar: 'closed' } } },
     ]),
   }
 }
@@ -182,30 +213,8 @@ export function calendarFlowJson(clinicName: string): Record<string, unknown> {
           next('button', { step: 'save', day: '${data.day}', time: '${data.time}', ...carry }),
         ]),
       },
-      {
-        id: 'NOTICE',
-        title,
-        terminal: true,
-        data: {
-          heading: text('Ya has hecho 2 cambios'),
-          text: text('Para cambiarla otra vez, escríbenos por el chat y lo vemos contigo.'),
-          has_visit: flag(true),
-          visit_label: text('Tu cita sigue igual'),
-          when: text('martes, 5 de enero, 17:30'),
-          visit: text('Seguimiento con Marta Soler'),
-          button: text('Volver al chat'),
-        },
-        layout: layout([
-          heading('heading'),
-          body('text'),
-          caption('visit_label', 'has_visit'),
-          body('when', 'has_visit'),
-          body('visit', 'has_visit'),
-          // Closes the calendar. It still sends a message to the webhook,
-          // which this mark tells it to leave out (readCalendarReply).
-          { type: 'Footer', label: '${data.button}', 'on-click-action': { name: 'complete', payload: { calendar: 'closed' } } },
-        ]),
-      },
+      noticeScreen('NOTICE', title),
+      noticeScreen('NOTICE_AFTER', title),
     ],
   }
 }

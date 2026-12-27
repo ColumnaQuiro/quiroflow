@@ -464,6 +464,12 @@ export interface FlowRequest {
 
 /** The screen that answers a request from the phone. */
 export async function answerCalendar(event: H3Event, service: Supa, accountId: string, request: FlowRequest, onBooked: (booking: CalendarBooking) => void): Promise<ScreenAnswer> {
+  const answer = await nextScreen(event, service, accountId, request, onBooked)
+  // The notice the calendar opens on is not one it can go to from another screen (FLOW_ROUTES).
+  return request.action === 'data_exchange' && answer.screen === 'NOTICE' ? { ...answer, screen: 'NOTICE_AFTER' } : answer
+}
+
+async function nextScreen(event: H3Event, service: Supa, accountId: string, request: FlowRequest, onBooked: (booking: CalendarBooking) => void): Promise<ScreenAnswer> {
   const token = request.flow_token ?? ''
   const [settings, { data: link }] = await Promise.all([
     loadCalendarSettings(service, accountId),
@@ -486,6 +492,7 @@ export async function answerCalendar(event: H3Event, service: Supa, accountId: s
     if (day) return day
     // Nothing with that person: the same screen, saying so.
     const again = await firstScreen(session)
+    if (again.screen !== 'TYPE') return notice(language, w.noTimesTitle, w.noTimesText)
     return { ...again, data: { ...again.data, error_message: `${w.noTimesTitle}. ${w.noTimesText}` } }
   }
 

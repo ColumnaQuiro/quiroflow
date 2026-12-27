@@ -38,7 +38,8 @@ describe('the screens given to Meta', () => {
   it('are the ones the routes name, each ending somewhere', () => {
     expect(flow.screens.map((s: any) => s.id).sort()).toEqual(Object.keys(FLOW_ROUTES).sort())
     for (const screen of flow.screens) {
-      expect(Boolean(screen.terminal)).toBe(FLOW_ROUTES[screen.id as keyof typeof FLOW_ROUTES].length === 0)
+      if (!FLOW_ROUTES[screen.id as keyof typeof FLOW_ROUTES].length) expect(screen.terminal).toBe(true)
+      if (JSON.stringify(screen.layout).includes('"name":"complete"')) expect(screen.terminal).toBe(true)
       expect(screen.title.length).toBeLessThanOrEqual(30)
       expect(screen.layout.children.at(-1).type).toBe('Footer')
     }
@@ -47,6 +48,25 @@ describe('the screens given to Meta', () => {
   it('open only on screens no other one leads to', () => {
     const reached = new Set(Object.values(FLOW_ROUTES).flat())
     for (const entry of ['TYPE', 'DAY', 'NOTICE'] as const) expect(reached.has(entry)).toBe(false)
+  })
+
+  // Meta, refusing it for a real clinic: "Following screens are not connected
+  // with the rest of the screens: [NOTICE]. All screens should be connected."
+  it('are all joined to each other, by no more routes than Meta takes', () => {
+    const routes = Object.entries(FLOW_ROUTES).flatMap(([from, to]) => to.map((next) => [from, next] as const))
+    expect(routes.length).toBeLessThanOrEqual(10)
+    const joined = new Set(['TYPE'])
+    for (let size = 0; size !== joined.size; ) {
+      size = joined.size
+      for (const [a, b] of routes) if (joined.has(a) || joined.has(b)) joined.add(a).add(b)
+    }
+    expect([...joined].sort()).toEqual(Object.keys(FLOW_ROUTES).sort())
+  })
+
+  it('can say no from any screen that asks the server something', () => {
+    for (const screen of flow.screens) {
+      if (JSON.stringify(screen.layout).includes('"name":"data_exchange"')) expect(FLOW_ROUTES[screen.id as keyof typeof FLOW_ROUTES]).toContain('NOTICE_AFTER')
+    }
   })
 
   it('declare everything they show, with an example of each', () => {

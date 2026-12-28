@@ -40,6 +40,9 @@ const birthDateCheck = computed(() => birthDateToCheck(dateOfBirth.value))
 const phoneCountry = ref('ES')
 const error = ref('')
 const saving = ref(false)
+const ownOf = ref<string | null>(null)
+const { set: setOwn } = useOwnPatient()
+const { showToast } = useToast()
 
 interface FieldConfig { visible: boolean; required: boolean }
 const fieldConfig = ref<Record<string, FieldConfig>>({})
@@ -97,6 +100,9 @@ async function save() {
     error.value = insertError.message
     return
   }
+  if (ownOf.value && (await setOwn(id, ownOf.value))) {
+    showToast(t('The patient was created, but not marked as own. Mark it on their record.', 'El paciente se ha creado, pero no como propio. Márcalo en su ficha.'), 'error')
+  }
   saving.value = false
   emit('created', { id, firstName: first, lastName: last })
 }
@@ -129,6 +135,7 @@ async function save() {
       <input v-model="dateOfBirth" type="date" :required="required('date_of_birth')" class="h-11 rounded-ctl border border-line-control bg-surface px-3 text-[15px] text-ink-900 focus:border-brand focus:outline-none" />
       <span v-if="birthDateCheck" class="text-[12px] text-warning-text" data-cy="new-patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</span>
     </label>
+    <PatientsOwnPatientField v-model="ownOf" :default-practitioner-id="practitionerId" />
     <p class="text-[12px] leading-snug text-ink-faint">{{ t('The rest of the record can be filled in later.', 'El resto de la ficha se puede completar después.') }}</p>
 
     <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>

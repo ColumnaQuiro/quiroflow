@@ -5,7 +5,7 @@
 //
 // Relative imports, not ~/: utils/ is auto-imported by mobile/ too.
 import { isReceipt } from './paymentReceipts'
-import { paymentRefundableCents } from './paymentRefund'
+import { paymentRefundableCents, refundedAgainstInvoiceCents } from './paymentRefund'
 import { owedByInvoice, type OwingBono } from './owing'
 import { bonoSessionOrdinal, pairBonoVisits, type LedgerPackageSession } from './ledgerBonoVisits'
 import { formatMoney } from './money'
@@ -23,7 +23,7 @@ export interface LedgerSourceInvoice {
   refunds_payment_id: string | null
   appointment_id?: string | null
 }
-export interface LedgerSourcePayment { id: string; invoice_id: string | null; amount_cents: number; method: string; paid_at: string; purpose?: string | null; package_purchase_id?: string | null; created_by?: string | null; stripe_payment_intent_id?: string | null; team_members?: { full_name: string | null } | null }
+export interface LedgerSourcePayment { id: string; invoice_id: string | null; amount_cents: number; method: string; paid_at: string; purpose?: string | null; package_purchase_id?: string | null; created_by?: string | null; stripe_payment_intent_id?: string | null; processor?: boolean; team_members?: { full_name: string | null } | null }
 // A visit drawn from a package. Carries no debit or credit -- the money was
 // already accounted for when the package was bought -- so it appears in the
 // ledger purely so a visit is not silently absent from a patient's history.
@@ -78,6 +78,8 @@ export interface LedgerRow {
   paymentAmountCorrectable?: boolean
   /** Recorded by hand and not a top-up: what change_payment_date() accepts (it re-checks the processor columns this row does not carry). */
   paymentDateChangeable?: boolean
+  /** Not processor-charged and with no refund against it: what payments_delete_guard lets go. */
+  paymentDeletable?: boolean
   isRefund?: boolean
   /** Deliberately moves no money -- renders an em dash in Debit and Credit. */
   noMoneyMoved?: boolean
@@ -131,6 +133,7 @@ export function buildLedgerRows(input: LedgerRowsInput, format: LedgerFormat): L
   const { t, date: formatDate, method: methodLabel } = format
   const money = ledgerMoney
   const owedOnReceipt = owedByInvoice(input.invoices, input.payments, input.bonos ?? [])
+  const byProcessor = (p: LedgerSourcePayment) => !!p.processor || !!p.stripe_payment_intent_id || !!input.gocardlessPaymentRefs?.[p.id]
   function invoiceRefFor(id: string | null) {
     if (!id) return null
     return input.invoices.find((i) => i.id === id)?.invoice_number ?? '(deleted invoice)'
@@ -259,9 +262,7 @@ export function buildLedgerRows(input: LedgerRowsInput, format: LedgerFormat): L
     // a 'credit' row spends a balance paid in (and refundable) elsewhere.
     // Summing every payment let a written-off receipt be refunded in cash --
     // money out of the till for a debt that was forgiven, not paid.
-    const alreadyRefunded = input.invoices
-      .filter((r) => r.is_refund && r.refunds_invoice_id === inv.id)
-      .reduce((sum, r) => sum + Math.abs(r.total_cents), 0)
+    const alreadyRefunded = refundedAgainstInvoiceCents(inv.id, input.invoices, input.payments)
     const receivedForInvoice = input.payments
       .filter((p) => p.invoice_id === inv.id && isReceipt(p.method))
       .reduce((sum, p) => sum + p.amount_cents, 0)
@@ -372,16 +373,17 @@ export function buildLedgerRows(input: LedgerRowsInput, format: LedgerFormat): L
     paymentInvoiceId: p.invoice_id,
     paymentRefundableCents: paymentRefundableCentsFor(p),
     paymentMethod: p.method,
-    // Not a Stripe charge (that was card, as a matter of fact) and not credit
-    // or a write-off (not money at all). The payments_method_change trigger
+    // Not a processor's charge (how it was paid is a fact) and not credit or a
+    // write-off (not money at all). The payments_method_change trigger
     // refuses the same three; this only keeps the button off rows it would
     // refuse.
-    paymentMethodChangeable: !p.stripe_payment_intent_id && p.method !== 'credit' && p.method !== 'write_off',
-    paymentAmountCorrectable: paymentAmountCorrectable(p, { creditPaymentIds, invoices: input.invoices }),
+    paymentMethodChangeable: !byProcessor(p) && p.method !== 'credit' && p.method !== 'write_off',
+    paymentAmountCorrectable: !byProcessor(p) && paymentAmountCorrectable(p, { creditPaymentIds, invoices: input.invoices }),
     // A processor dated a Stripe or GoCardless charge itself, and a top-up's
     // account_credits row keeps its own date: change_payment_date() refuses
     // those, so the action is not offered on them.
-    paymentDateChangeable: !p.stripe_payment_intent_id && !input.gocardlessPaymentRefs?.[p.id] && p.method !== 'credit' && !creditPaymentIds.has(p.id),
+    paymentDateChangeable: !byProcessor(p) && p.method !== 'credit' && !creditPaymentIds.has(p.id),
+    paymentDeletable: !byProcessor(p) && !input.invoices.some((i) => i.refunds_payment_id === p.id && i.status !== 'void'),
     date: p.paid_at,
     // Negative only for the payments row createRefund() inserts alongside a
     // refund invoice, so this money goes back out belongs in Debit like any

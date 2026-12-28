@@ -61,6 +61,9 @@ const formState = () =>
 const pristine = formState()
 const dirty = computed(() => formState() !== pristine || Object.values(attributeValues.value).some((v) => v !== null && v !== undefined && v !== ''))
 const discardOpen = ref(false)
+const ownOf = ref<string | null>(null)
+const { set: setOwn } = useOwnPatient()
+const { showToast } = useToast()
 function requestClose() {
   if (dirty.value) discardOpen.value = true
   else emit('close')
@@ -175,6 +178,11 @@ async function onSubmit() {
     saving.value = false
     error.value = `${t('The patient was not created. Nothing was saved, so you can try again.', 'No se ha creado el paciente. No se ha guardado nada, así que puedes volver a intentarlo.')} (${createError.message})`
     return
+  }
+
+  // Whose patient they are. The patient exists by now: a refusal here is said, not undone.
+  if (ownOf.value && (await setOwn(patientId, ownOf.value))) {
+    showToast(t('The patient was created, but not marked as own. Mark it on their record.', 'El paciente se ha creado, pero no como propio. Márcalo en su ficha.'), 'error')
   }
 
   // The thank-you automation is the REFERRER's, as on the record.
@@ -417,6 +425,8 @@ async function onSubmit() {
           </option>
         </UiSelect>
       </div>
+
+      <PatientsOwnPatientField v-model="ownOf" />
 
       <div>
         <label class="block text-sm font-normal text-ink-700" for="tags">{{ t('Tags', 'Etiquetas') }}</label>

@@ -38,6 +38,12 @@ const allGroups = computed(() => [
       { to: '/billing/third-parties', label: t('Third parties owed', 'Pendiente de terceros'), description: t('What insurers, mutuas and companies owe, aged, and the payments received from them.', 'Lo que deben aseguradoras, mutuas y empresas, por antigüedad, y los cobros recibidos.'), icon: ICONS.billing },
       { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: t('Every factura issued in the period, with its IVA', 'Todas las facturas emitidas en el periodo, con su IVA'), icon: ICONS.billing },
       { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga'), icon: ICONS.arrowDownTray },
+      { to: '/reports/my-month', label: t('My month', 'Mi mes'), description: t('What you did, what you collected and what you will be paid', 'Lo que has hecho, lo que has cobrado y lo que vas a cobrar'), icon: ICONS.billing },
+      { to: '/reports/collections', label: t('Collections', 'Cobros'), description: t('Each payment, its commission, the clinic’s part and its receipt', 'Cada cobro, su comisión, la parte del centro y su justificante'), icon: ICONS.billing },
+      { to: '/reports/accounts', label: t('Month accounts', 'Cuentas del mes'), description: t('What is left for the clinic and how much you can take out', 'Lo que queda para el centro y cuánto puedes retirar'), icon: ICONS.billing },
+      { to: '/reports/bono-reserve', label: t('Bono reserve', 'Reserva de bonos'), description: t('Money of bonos whose sessions are still to be done', 'El dinero de los bonos con sesiones por hacer'), icon: ICONS.ticket },
+      { to: '/reports/taxes', label: t('Taxes', 'Impuestos'), description: t('What you set aside each quarter and what was really paid', 'Lo que apartas cada trimestre y lo que se paga de verdad'), icon: ICONS.billing },
+      { to: '/reports/year', label: t('Year', 'Año'), description: t('The accounts of every month of the year', 'Las cuentas de todos los meses del año'), icon: ICONS.chartBar },
       { to: '/reports/commissions', label: t('Commissions', 'Comisiones'), description: t('What each person earned, from their pay plan', 'Lo que ha generado cada persona, según su retribución'), icon: ICONS.billing },
       { to: '/reports/profitability', label: t('Profitability by practitioner', 'Rentabilidad por profesional'), description: t('What each practitioner brings in, beside what they cost', 'Lo que aporta cada profesional, frente a lo que cuesta'), icon: ICONS.billing },
       { to: '/reports/income-performance', label: t('Income Performance', 'Rendimiento de ingresos'), description: t('Compare practitioners month over month', 'Compara profesionales mes a mes'), icon: ICONS.trendingUp },
@@ -84,6 +90,9 @@ const { reportsPractitionerId } = useOwnScope()
 const groups = computed(() =>
   allGroups.value.map((g) => ({ ...g, items: g.items.filter((i) => isRouteAllowed(store, i.to)) })).filter((g) => g.items.length > 0),
 )
+
+// Somebody who only comes for «Mi mes» has no pages of the clinic to look at.
+const hasPages = computed(() => isRouteAllowed(store, '/reports/pages/any'))
 
 // ---- Report pages -----------------------------------------------------------
 // The clinic's own dashboards, above the standard reports. Row-level security
@@ -169,7 +178,7 @@ async function createPage() {
     <UiPageHeader :title="t('Reports', 'Informes')">
       <!-- A plain text button: the page-with-a-plus icon alone was too faint
         to be found. -->
-      <UiBtn data-cy="report-page-new" class="outline-none focus-visible:shadow-focus" @click="openCreate()">
+      <UiBtn v-if="hasPages" data-cy="report-page-new" class="outline-none focus-visible:shadow-focus" @click="openCreate()">
         {{ t('New report page', 'Nueva página de informes') }}
       </UiBtn>
     </UiPageHeader>
@@ -181,7 +190,7 @@ async function createPage() {
         </p>
 
         <!-- The clinic's own pages first, then the standard reports. -->
-        <section aria-labelledby="reports-group-pages" class="flex flex-col gap-x-8 gap-y-1 border-t border-line-divider py-5 lg:flex-row lg:py-6" data-cy="report-pages">
+        <section v-if="hasPages" aria-labelledby="reports-group-pages" class="flex flex-col gap-x-8 gap-y-1 border-t border-line-divider py-5 lg:flex-row lg:py-6" data-cy="report-pages">
           <h2 id="reports-group-pages" class="px-3.5 text-[14px] font-medium text-ink-900 lg:w-[200px] lg:shrink-0 lg:px-0 lg:pt-3.5">{{ t('Your pages', 'Tus páginas') }}</h2>
           <div v-if="pagesLoading" class="grid min-w-0 flex-1 grid-cols-1 gap-x-4 sm:grid-cols-2">
             <UiSkeleton v-for="i in 2" :key="i" class="m-3.5 h-9 rounded-ctl" />

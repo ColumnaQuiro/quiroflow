@@ -12,7 +12,13 @@ function endedToday(): string {
 }
 
 function openVisit() {
-  cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'day') })
+  cy.visit('/calendar', {
+    onBeforeLoad: (win) => {
+      win.localStorage.setItem('quiroflow-calendar-view-mode', 'day')
+      // The visit's window, as the clinics see it; the suite pins the side panel.
+      win.localStorage.setItem('quiroflow-calendar-click-opens-panel', '0')
+    },
+  })
   cy.contains('[data-cy=appt-block]', 'Marca Amano', { timeout: 20000 }).click()
   cy.get('[data-cy=checkout-dialog-change-request]', { timeout: 15000 })
 }

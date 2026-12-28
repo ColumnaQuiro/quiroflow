@@ -1,3 +1,4 @@
+import { NO_COLLABORATORS, collaboratorSettings, type CollaboratorColumns, type CollaboratorSettings } from '~/utils/collaboratorSettings'
 import { defineStore } from 'pinia'
 import type { UiLanguage } from '../utils/uiLanguage'
 import type { AccountProduct } from '../utils/blindSpotPlan'
@@ -10,6 +11,7 @@ export interface TeamMember {
   role: 'owner' | 'practitioner' | 'front_desk'
   color: string
   is_owner: boolean
+  is_practitioner?: boolean
   theme_preference: 'light' | 'dark' | 'system'
   language_preference: UiLanguage
   photo_storage_path: string | null
@@ -96,6 +98,8 @@ export const useAccountStore = defineStore('account', {
     // through useClinicType(), which turns them into words and switches.
     clinicTypes: null as string[] | null,
     hiddenModules: [] as string[],
+    // Practitioners paid a commission (Ajustes › Cuentas y colaboradores).
+    collaborators: { ...NO_COLLABORATORS } as CollaboratorSettings,
     loaded: false,
     loading: false,
   }),
@@ -167,6 +171,10 @@ export const useAccountStore = defineStore('account', {
     },
   },
   actions: {
+    /** After its settings page saves one: the menus and screens follow without a reload. */
+    setCollaborators(account: CollaboratorColumns) {
+      this.collaborators = collaboratorSettings(account)
+    },
     load(): Promise<void> {
       const pending = inFlightLoads.get(this)
       if (pending) return pending
@@ -214,7 +222,7 @@ export const useAccountStore = defineStore('account', {
       const bootstrap = (boot ?? {}) as unknown as {
         two_factor?: 'ok' | 'verify' | 'enroll'
         team_member: TeamMember | null
-        account: { name: string; slug: string; whatsapp_confirmation_template_name: string | null; whatsapp_recall_template_name: string | null; scheduling_policy_fee_cents: number | null; default_phone_country: string | null; region?: string | null; require_two_factor?: boolean; product?: AccountProduct; clinic_types?: string[] | null; hidden_modules?: string[] | null } | null
+        account: { name: string; slug: string; whatsapp_confirmation_template_name: string | null; whatsapp_recall_template_name: string | null; scheduling_policy_fee_cents: number | null; default_phone_country: string | null; region?: string | null; require_two_factor?: boolean; product?: AccountProduct; clinic_types?: string[] | null; hidden_modules?: string[] | null } & CollaboratorColumns | null
         clinics: Clinic[]
         permissions: Record<string, PermissionValue>
         subscription: { status: string; trial_ends_at: string | null; growth_addon?: boolean; receptionist_addon?: boolean; blind_spot_addon?: boolean; plan_id?: string | null; comped?: boolean; has_stripe_subscription?: boolean } | null
@@ -275,6 +283,7 @@ export const useAccountStore = defineStore('account', {
       this.hasStripeSubscription = subscription?.has_stripe_subscription ?? false
       this.clinicTypes = account?.clinic_types ?? null
       this.hiddenModules = account?.hidden_modules ?? []
+      this.collaborators = collaboratorSettings(account)
       if (!this.currentClinicId && this.clinics.length > 0) {
         const stored = clinicCookie.value || (import.meta.server ? null : localStorage.getItem(CURRENT_CLINIC_STORAGE_KEY))
         this.currentClinicId = (stored && this.clinics.some((c) => c.id === stored)) ? stored : this.clinics[0].id
@@ -319,6 +328,7 @@ export const useAccountStore = defineStore('account', {
       this.hasStripeSubscription = false
       this.clinicTypes = null
       this.hiddenModules = []
+      this.collaborators = { ...NO_COLLABORATORS }
       this.loaded = false
       this.loading = false
     },

@@ -13,6 +13,7 @@ import { DEV_PORTAL_SLUGS } from '../../utils/devPortal'
 // authenticated sweeps are roughly equal in runtime. Nothing behaves
 // differently about them.
 export const SETTINGS_PAGES = [
+  '/settings/collaborators',
   '/settings',
   '/settings/activity',
   '/settings/app',
@@ -83,6 +84,7 @@ export const APP_PAGES = [
   '/billing',
   '/billing/new',
   '/billing/third-parties',
+  '/patients/own',
   '/reports',
   '/reports/appointment-distribution',
   '/reports/birthdays',
@@ -102,6 +104,11 @@ export const APP_PAGES = [
   '/reports/facturas',
   '/reports/referrals',
   '/reports/commissions',
+  '/reports/collections',
+  '/reports/accounts',
+  '/reports/bono-reserve',
+  '/reports/taxes',
+  '/reports/year',
   '/reports/profitability',
   '/reports/gestoria',
   '/reports/scheduled-reminders',
@@ -187,6 +194,8 @@ export const NOT_SWEPT_HERE: Record<string, string> = {
   '/settings/fiscal-data': 'redirects to /settings/invoicing; asserted in settings/billing-settings.cy.ts',
   '/settings/migrate-attachments': 'retired; redirects to /settings/import; asserted in settings/data-settings.cy.ts',
   '/settings/files': 'no longer a tab: its missing files are «Traer N» in /settings/import, which it redirects to; asserted in settings/data-settings.cy.ts',
+  '/reports/my-month': 'a collaborator on commission, never the owner; covered by dashboard/collaborator-accounts.cy.ts',
+  '/reports/receipts': 'a collaborator on commission, never the owner; covered by dashboard/collaborator-accounts.cy.ts',
   '/reports/custom': 'retired; redirects to /reports; asserted in dashboard/report-pages.cy.ts',
   '/reports/pages/[id]': 'one report page; covered by dashboard/report-pages.cy.ts',
   '/reports/no-access': 'where a report the role cannot open lands, read from ?report=; covered by dashboard/report-money-permission.cy.ts and settings/permissions-are-enforced.cy.ts',

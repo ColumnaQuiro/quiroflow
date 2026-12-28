@@ -143,6 +143,8 @@ describe('bonoVoidArgs', () => {
 describe('bonoVoidRefusal', () => {
   it('explains the refusals void_bono raises', () => {
     expect(bonoVoidRefusal('target_full')?.[0]).toMatch(/enough sessions/)
+    expect(bonoVoidRefusal('processor')?.[1]).toMatch(/Consérvalo/)
+    expect(bonoVoidRefusal('refunded')?.[1]).toMatch(/devuelto/)
     expect(bonoVoidRefusal('has_autopay')?.[1]).toMatch(/pago automático/)
   })
   it('leaves anything else to the database message', () => {

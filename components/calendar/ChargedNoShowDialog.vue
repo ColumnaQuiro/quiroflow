@@ -29,7 +29,7 @@ async function load() {
   loading.value = true
   const { data: receipts, error: e } = await supabase
     .from('invoices')
-    .select('id, total_cents, status, is_refund, invoice_line_items(price_cents, quantity, service_id, package_purchase_id), payments!payments_invoice_id_fkey(id, amount_cents, method, stripe_payment_intent_id, gocardless_payment_id)')
+    .select('id, total_cents, status, is_refund, invoice_line_items(price_cents, quantity, service_id, package_purchase_id), payments!payments_invoice_id_fkey(id, amount_cents, method, stripe_payment_intent_id, stripe_invoice_id, gocardless_payment_id)')
     .eq('appointment_id', props.appointmentId)
   if (e) {
     error.value = e.message
@@ -46,7 +46,7 @@ async function load() {
     // Credit and write-offs are not money: they come back on their own.
     const real = received.filter((p) => p.method !== 'credit' && p.method !== 'write_off')
     cents += Math.max(0, Math.min(real.reduce((sum, p) => sum + p.amount_cents, 0), received.reduce((sum, p) => sum + p.amount_cents, 0) - kept))
-    paid.push(...real.map((p) => ({ id: p.id, method: p.method, processor: !!p.stripe_payment_intent_id || !!p.gocardless_payment_id })))
+    paid.push(...real.map((p) => ({ id: p.id, method: p.method, processor: !!p.stripe_payment_intent_id || !!p.stripe_invoice_id || !!p.gocardless_payment_id })))
   }
   if (cents > 0 && paid.length) {
     const { data: facturas } = await supabase.from('facturas').select('number').in('payment_id', paid.map((p) => p.id)).is('annulled_at', null).neq('kind', 'rectificativa')

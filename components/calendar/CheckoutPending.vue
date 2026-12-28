@@ -208,7 +208,7 @@ const showNote = computed(() => shows('note') && !!props.stickyNote?.trim())
 
 <template>
   <div class="flex flex-col gap-2" data-cy="checkout-pending">
-    <h4 v-if="!parts" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Pending', 'Pendiente') }}</h4>
+    <h4 v-if="!parts" class="text-[13px] font-normal text-ink-muted">{{ t('Pending', 'Pendiente') }}</h4>
 
     <div v-for="doc in docs" :key="doc.id" class="flex flex-col gap-1.5 rounded-ctl border border-line bg-surface px-3 py-2.5" data-cy="checkout-pending-form">
       <div class="flex items-center gap-2">

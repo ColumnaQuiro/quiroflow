@@ -98,7 +98,7 @@ function metaFor(letter: Letter) {
 </script>
 
 <template>
-  <div class="rounded-card border border-line bg-surface shadow-card" data-cy="patient-letters" :data-ready="loading ? undefined : 'true'">
+  <div class="rounded-card border border-line bg-surface" data-cy="patient-letters" :data-ready="loading ? undefined : 'true'">
     <template v-if="!editing">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
         <p class="text-[13.5px] font-semibold text-ink-700">
@@ -109,7 +109,7 @@ function metaFor(letter: Letter) {
           <UiBtn size="sm" :disabled="drafting" :aria-expanded="showNewMenu" data-cy="letter-new" @click="showNewMenu = !showNewMenu">{{ drafting ? t('Preparing…', 'Preparando…') : t('New report', 'Nuevo informe') }}</UiBtn>
           <div v-if="showNewMenu" class="absolute right-0 z-10 mt-1 w-64 rounded-ctl border border-line bg-surface py-1 shadow-popover" data-cy="letter-new-menu">
             <template v-if="templates.length > 0">
-              <p class="px-3 pt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('From template', 'Desde plantilla') }}</p>
+              <p class="px-3 pt-1 text-[13px] font-normal text-ink-muted">{{ t('From template', 'Desde plantilla') }}</p>
               <button v-for="tpl in templates" :key="tpl.id" type="button" class="block w-full px-3 py-1.5 touch:py-3 text-left text-[13px] text-ink-600 hover:bg-surface-subtle" @click="newLetter(tpl.id)">
                 {{ tpl.name }}
               </button>

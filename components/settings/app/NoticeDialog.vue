@@ -157,7 +157,7 @@ async function send() {
 const clinicName = computed(() => store.accountName || t('Your clinic', 'Tu clínica'))
 const initials = computed(() => nameInitials(clinicName.value))
 const seg = 'inline-flex rounded-ctl bg-surface-subtle p-[3px]'
-const segBtn = (on: boolean) => ['h-8 rounded-[6px] px-3.5 text-[14px] touch:h-10', on ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-900']
+const segBtn = (on: boolean) => ['h-8 rounded-[6px] px-3.5 text-[14px] touch:h-10', on ? 'bg-surface text-ink-900' : 'text-ink-500 hover:text-ink-900']
 const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-ink-500'
 </script>
 
@@ -182,7 +182,7 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
         <div class="flex flex-col gap-1.5">
           <span :class="fieldLabel">{{ t('Preview', 'Vista previa') }}</span>
           <div class="rounded-card bg-surface-subtle p-4" aria-hidden="true">
-            <div class="flex gap-2.5 rounded-[12px] bg-surface p-3 shadow-card">
+            <div class="flex gap-2.5 rounded-[12px] bg-surface p-3">
               <span class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl bg-brand text-[15px] font-semibold text-brand-on">Q</span>
               <div class="flex min-w-0 flex-1 flex-col">
                 <div class="flex justify-between gap-2 text-[12px] text-ink-500"><span>QuiroFlow</span><span>{{ t('now', 'ahora') }}</span></div>
@@ -271,7 +271,7 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
               <p class="text-[13px] font-semibold text-ink-900">{{ t('Thursday, 10:30', 'Jueves, 10:30') }}</p>
               <p class="text-[11.5px] text-ink-500">{{ t('Adjustment', 'Ajuste') }}</p>
             </div>
-            <div v-if="shape === 'card'" class="mt-2.5 overflow-hidden rounded-[12px] bg-surface shadow-card">
+            <div v-if="shape === 'card'" class="mt-2.5 overflow-hidden rounded-[12px] bg-surface">
               <img v-if="imageUrl" :src="imageUrl" alt="" class="h-[90px] w-full object-cover" />
               <div class="p-3">
                 <p class="text-[13px] font-semibold text-ink-900">{{ title.trim() || t('Your title', 'Tu título') }}</p>

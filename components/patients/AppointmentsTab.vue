@@ -260,7 +260,7 @@ const stats = computed(() => [
   <div class="flex flex-col gap-4">
     <!-- The stat row that used to be Overview's KPI strip. -->
     <dl class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      <div v-for="stat in stats" :key="stat.key" class="rounded-card border border-line bg-surface p-4 shadow-card">
+      <div v-for="stat in stats" :key="stat.key" class="rounded-card border border-line bg-surface p-4">
         <dt class="text-[11.5px] text-ink-muted2">{{ stat.label }}</dt>
         <dd class="mt-1 tabular-nums text-[20px] font-semibold" :class="loading ? 'text-ink-faint' : stat.tone">
           {{ loading ? '—' : stat.value }}
@@ -276,7 +276,7 @@ const stats = computed(() => [
     ]" :key="group.key">
       <section
         v-if="loading || group.rows.length > 0 || group.key === 'past'"
-        class="rounded-card border border-line bg-surface shadow-card"
+        class="rounded-card border border-line bg-surface"
         :aria-labelledby="`appts-${group.key}-heading`"
       >
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-divider px-4 py-3">
@@ -357,7 +357,7 @@ const stats = computed(() => [
             <!-- Date block -->
             <div class="flex h-9 touch:h-11 w-9 touch:w-11 shrink-0 flex-col items-center justify-center rounded-ctl border border-line bg-surface-subtle2">
               <span class="tabular-nums text-[14px] font-normal leading-none text-ink-900">{{ dateBlock(appt.starts_at).day }}</span>
-              <span class="mt-0.5 text-[11px] uppercase leading-none text-ink-muted2">{{ dateBlock(appt.starts_at).month }}</span>
+              <span class="mt-0.5 text-[11px] leading-none text-ink-muted first-letter:uppercase">{{ dateBlock(appt.starts_at).month }}</span>
             </div>
 
             <div class="min-w-0 flex-1">

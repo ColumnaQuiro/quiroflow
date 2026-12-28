@@ -88,16 +88,16 @@ const DOT: Record<LeadTimelineKind, string> = {
             data-test="lead-stage"
             @click="emit('move')"
           >
-            <span class="max-sm:text-[11px] max-sm:font-medium max-sm:uppercase max-sm:tracking-[.07em] max-sm:text-ink-faint">{{ t('Stage', 'Etapa') }}<span class="sm:inline max-sm:hidden">:</span></span>
+            <span class="max-sm:text-[13px] max-sm:font-normal max-sm:text-ink-muted">{{ t('Stage', 'Etapa') }}<span class="sm:inline max-sm:hidden">:</span></span>
             <span class="max-sm:flex-1 max-sm:text-left max-sm:font-normal">{{ lead.stage }}</span>
             <svg width="10" height="10" viewBox="0 0 10 10" class="shrink-0 text-ink-faint" aria-hidden="true"><path d="M2 4l3 3 3-3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" /></svg>
           </button>
           <div class="flex flex-col">
-            <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Source', 'Origen') }}</span>
-            <span class="text-[11.5px] text-ink-700">{{ lead.source }}</span>
+            <span class="text-[13px] font-normal text-ink-muted">{{ t('Source', 'Origen') }}</span>
+            <span class="text-[13px] text-ink-700">{{ lead.source }}</span>
           </div>
           <div class="flex flex-col">
-            <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Estimated value', 'Valor estimado') }}</span>
+            <span class="text-[13px] font-normal text-ink-muted">{{ t('Estimated value', 'Valor estimado') }}</span>
             <form v-if="editingValue" class="flex items-center gap-1" data-test="lead-value-form" @submit.prevent="saveValue">
               <UiInput
                 v-model="valueDraft"
@@ -114,7 +114,7 @@ const DOT: Record<LeadTimelineKind, string> = {
             <button
               v-else
               type="button"
-              class="text-left tabular-nums text-[11.5px] text-ink-700 hover:text-brand-text hover:underline"
+              class="text-left tabular-nums text-[13px] text-ink-700 hover:text-brand-text hover:underline"
               :title="t('Change the estimated value', 'Cambiar el valor estimado')"
               data-test="lead-value"
               @click="startEditValue"
@@ -123,8 +123,8 @@ const DOT: Record<LeadTimelineKind, string> = {
             </button>
           </div>
           <div class="flex flex-col">
-            <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Owner', 'Responsable') }}</span>
-            <span class="text-[11.5px] text-ink-700">{{ lead.owner }}</span>
+            <span class="text-[13px] font-normal text-ink-muted">{{ t('Owner', 'Responsable') }}</span>
+            <span class="text-[13px] text-ink-700">{{ lead.owner }}</span>
           </div>
         </div>
       </div>
@@ -192,15 +192,15 @@ const DOT: Record<LeadTimelineKind, string> = {
 
         <div class="flex shrink-0 flex-col gap-4 border-t border-line px-6 py-4 sm:px-7 lg:w-[232px] lg:overflow-y-auto lg:border-l lg:border-t-0 lg:px-4">
           <section class="flex flex-col gap-1.5">
-            <h3 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Contact', 'Contacto') }}</h3>
-            <span v-for="line in lead.contact" :key="line" class="break-words text-[11.5px] text-ink-700">{{ line }}</span>
+            <h3 class="text-[13px] font-normal text-ink-muted">{{ t('Contact', 'Contacto') }}</h3>
+            <span v-for="line in lead.contact" :key="line" class="break-words text-[13px] text-ink-700">{{ line }}</span>
           </section>
 
           <section v-if="lead.attribution.length" class="flex flex-col gap-1.5 border-t border-line-divider pt-3.5">
-            <h3 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Attribution', 'Atribución') }}</h3>
+            <h3 class="text-[13px] font-normal text-ink-muted">{{ t('Attribution', 'Atribución') }}</h3>
             <div v-for="row in lead.attribution" :key="row.label" class="flex flex-col">
               <span class="text-[11px] text-ink-faint">{{ row.label }}</span>
-              <span class="text-[11.5px] text-ink-700">{{ row.value }}</span>
+              <span class="text-[13px] text-ink-700">{{ row.value }}</span>
             </div>
           </section>
 
@@ -209,8 +209,8 @@ const DOT: Record<LeadTimelineKind, string> = {
           that says "accepted" when nothing recorded it would be the worst
           possible placeholder on this particular rail. -->
           <section v-if="lead.consent?.length" class="flex flex-col gap-1.5 border-t border-line-divider pt-3.5">
-            <h3 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ t('Consent', 'Consentimiento') }}</h3>
-            <span v-for="line in lead.consent" :key="line" class="text-[11.5px] text-ink-700">{{ line }}</span>
+            <h3 class="text-[13px] font-normal text-ink-muted">{{ t('Consent', 'Consentimiento') }}</h3>
+            <span v-for="line in lead.consent" :key="line" class="text-[13px] text-ink-700">{{ line }}</span>
           </section>
         </div>
       </div>

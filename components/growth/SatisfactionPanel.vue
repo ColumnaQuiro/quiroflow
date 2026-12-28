@@ -90,7 +90,7 @@ async function resolve(s: Survey) {
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="satisfaction-panel" :data-ready="loading ? undefined : 'true'">
+  <section class="rounded-card border border-line bg-surface p-4" data-cy="satisfaction-panel" :data-ready="loading ? undefined : 'true'">
     <div class="flex flex-wrap items-center gap-3">
       <h2 class="text-[14px] font-semibold text-ink-900">{{ t('Satisfaction', 'Satisfacción') }}</h2>
       <span class="text-[12px] text-ink-muted">{{ t('"How did we do?" after the visit · last 30 days', '«¿Qué tal te hemos atendido?» tras la visita · últimos 30 días') }}</span>
@@ -109,16 +109,16 @@ async function resolve(s: Survey) {
     <template v-else>
       <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div class="rounded-ctl border border-line-row p-3">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Average', 'Nota media') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Average', 'Nota media') }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-cy="satisfaction-average">{{ average === null ? '—' : fmt(average) }}<span class="text-[12px] font-normal text-ink-muted">/5</span></p>
         </div>
         <div class="rounded-ctl border border-line-row p-3">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Answered', 'Responden') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Answered', 'Responden') }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-cy="satisfaction-answered">{{ responseShare === null ? '—' : `${responseShare} %` }}</p>
           <p class="text-[12px] text-ink-muted">{{ t(`${answered.length} of ${recent.length} asked`, `${answered.length} de ${recent.length} enviadas`) }}</p>
         </div>
         <div class="rounded-ctl border border-line-row p-3">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Spread', 'Reparto') }}</p>
+          <p class="text-[12.5px] font-normal text-ink-muted">{{ t('Spread', 'Reparto') }}</p>
           <div class="mt-1.5 space-y-1">
             <div v-for="b in spread" :key="b.n" class="grid grid-cols-[14px_1fr_24px] items-center gap-2 text-[11.5px] text-ink-700">
               <span>{{ b.n }}</span>

@@ -377,8 +377,8 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
 
     <template v-else-if="list.length">
       <div class="grid grid-cols-2 gap-3 md:grid-cols-5" data-pdf-block="kpis">
-        <div v-for="k in kpis" :key="k.key" class="rounded-card border border-line bg-surface p-3.5 shadow-card" data-pdf-kpi :data-cy="`posture-kpi-${k.key}`">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted" data-pdf-label>{{ k.label }}</p>
+        <div v-for="k in kpis" :key="k.key" class="rounded-card border border-line bg-surface p-3.5" data-pdf-kpi :data-cy="`posture-kpi-${k.key}`">
+          <p class="text-[13px] font-normal text-ink-muted" data-pdf-label>{{ k.label }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-pdf-value>{{ num(k.now) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">{{ k.unit }}</span></p>
           <p class="text-[12px] text-ink-muted" data-pdf-note>
             <template v-if="delta(k.then, k.now) !== null">{{ t(`${day(pair[0]!.taken_at)}: ${num(k.then)} ${k.unit}`, `${day(pair[0]!.taken_at)}: ${num(k.then)} ${k.unit}`) }} · <span :class="kpiClass(k)">{{ delta(k.then, k.now)! > 0 ? '+' : '' }}{{ num(delta(k.then, k.now)) }}</span></template>
@@ -533,7 +533,7 @@ const num = (n: number | null | undefined) => (n === null || n === undefined ? '
               data-cy="posture-trend-summary"
               :data-better="chart.summary.better === null ? 'same' : String(chart.summary.better)"
             >
-              <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
+              <p class="text-[13px] font-normal text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
               <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ chart.summary.delta > 0 ? '+' : chart.summary.delta < 0 ? '−' : '' }}{{ num(Math.abs(chart.summary.delta)) }}{{ unitOf(trendMetric.unit) }}</p>
               <p class="text-[13px] text-ink-700">
                 <template v-if="chart.summary.better === true">{{ chart.summary.share !== null ? t(`Closer to aligned: ${chart.summary.share}% of the way.`, `Más cerca de lo alineado: ${chart.summary.share} % del camino.`) : t('Closer to aligned.', 'Más cerca de lo alineado.') }}</template>

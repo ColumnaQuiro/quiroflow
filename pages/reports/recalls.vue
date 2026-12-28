@@ -133,7 +133,7 @@ const ruleName = (id: string) => rules.value.find((r) => r.id === id)?.name ?? '
 
 const when = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 const pdfRoot = ref<HTMLElement | null>(null)
-const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
+const th = 'px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
 </script>
 

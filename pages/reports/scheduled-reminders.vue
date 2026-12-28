@@ -186,7 +186,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         </div>
 
         <div v-if="failedMessages.length > 0" class="mt-4">
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Failed sends — bad number or no WhatsApp account', 'Envíos fallidos — número incorrecto o sin cuenta de WhatsApp') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Failed sends — bad number or no WhatsApp account', 'Envíos fallidos — número incorrecto o sin cuenta de WhatsApp') }}</p>
           <ul class="mt-2 divide-y divide-line-row text-[13px]">
             <li v-for="m in failedMessages" :key="m.id" class="flex items-baseline justify-between gap-3 py-1.5">
               <NuxtLink v-if="m.patient_id" :to="`/patients/${m.patient_id}`" class="text-ink-600 hover:text-brand-text">
@@ -216,7 +216,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         </template>
         <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
           <div class="rounded-ctl bg-success-bg p-3">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-success-text">{{ t(`Confirmed (${confirmed.length})`, `Confirmadas (${confirmed.length})`) }}</p>
+            <p class="text-[13px] font-normal text-success-text">{{ t(`Confirmed (${confirmed.length})`, `Confirmadas (${confirmed.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in confirmed" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
@@ -225,7 +225,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             </ul>
           </div>
           <div class="rounded-ctl bg-warning-bg p-3">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-warning-text">{{ t(`Pending (${pending.length})`, `Pendientes (${pending.length})`) }}</p>
+            <p class="text-[13px] font-normal text-warning-text">{{ t(`Pending (${pending.length})`, `Pendientes (${pending.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in pending" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>
@@ -234,7 +234,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             </ul>
           </div>
           <div class="rounded-ctl bg-info-bg p-3">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-info-text">{{ t(`Wants to reschedule (${rescheduleRequested.length})`, `Quiere reprogramar (${rescheduleRequested.length})`) }}</p>
+            <p class="text-[13px] font-normal text-info-text">{{ t(`Wants to reschedule (${rescheduleRequested.length})`, `Quiere reprogramar (${rescheduleRequested.length})`) }}</p>
             <ul class="mt-1 max-h-40 space-y-1 overflow-y-auto text-[13px]">
               <li v-for="a in rescheduleRequested" :key="a.id">
                 <NuxtLink :to="`/patients/${a.patient_id}`" class="text-ink-600 hover:text-brand-text"><span class="pii">{{ patientById.get(a.patient_id) }}</span></NuxtLink>

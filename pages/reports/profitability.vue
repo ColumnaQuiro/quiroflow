@@ -89,7 +89,7 @@ function costTitle(r: Pick<ProfitRow, 'costSource' | 'employmentType'>) {
   if (r.costSource === 'entered' && r.employmentType !== 'employee') return t('What their pay plan came to: what they invoice.', 'Lo que sale de su retribución: lo que facturan.')
   return ''
 }
-const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2'
+const th = 'whitespace-nowrap px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'whitespace-nowrap px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 </script>
 

@@ -99,7 +99,7 @@ async function remove() {
     </p>
     <div v-else class="overflow-x-auto">
       <table class="w-full min-w-[640px] text-[13px]">
-        <thead class="text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+        <thead class="text-left text-[12.5px] font-normal text-ink-muted">
           <tr class="border-b border-line">
             <th class="px-3 pb-2.5 font-medium">{{ t('Patient', 'Paciente') }}</th>
             <th class="px-3 pb-2.5 font-medium">{{ t('Their first visit', 'Su primera visita') }}</th>

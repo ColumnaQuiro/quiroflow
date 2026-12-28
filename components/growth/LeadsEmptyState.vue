@@ -47,8 +47,8 @@ const steps = [
         <UiBtn data-test="leads-empty-add" @click="emit('add')">{{ t('Add lead manually', 'Añadir lead a mano') }}</UiBtn>
       </div>
 
-      <div class="flex w-full flex-col gap-2.5 rounded-card border border-line bg-surface p-4 text-left shadow-card">
-        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+      <div class="flex w-full flex-col gap-2.5 rounded-card border border-line bg-surface p-4 text-left">
+        <span class="text-[13px] font-normal text-ink-muted">
           {{ t('Where leads come from', 'De dónde llegan los leads') }}
         </span>
         <ul class="flex flex-col gap-1.5">

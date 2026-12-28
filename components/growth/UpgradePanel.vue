@@ -46,7 +46,7 @@ const monthsCovered = computed(() => (pricing.value ? Math.floor(planPriceIn(CAR
 <template>
   <div class="mx-auto flex w-full max-w-[560px] flex-col gap-4 rounded-card border border-line bg-surface p-6 shadow-popover">
     <div class="flex flex-col gap-2">
-      <span class="self-start rounded-pill bg-brand px-[9px] py-[3px] text-[11px] font-semibold uppercase tracking-[.08em] text-brand-on">
+      <span class="self-start rounded-pill bg-brand px-[9px] py-[3px] text-[11px] font-semibold text-brand-on">
         {{ t('Growth tier', 'Plan Growth') }}
       </span>
       <h2 class="text-[19px] font-semibold tracking-tightTitle text-ink-900">
@@ -76,7 +76,7 @@ const monthsCovered = computed(() => (pricing.value ? Math.floor(planPriceIn(CAR
         class="flex flex-col gap-1.5 rounded-ctl border p-3"
         :class="option.featured ? 'border-brand-tintBorder bg-brand-tint' : 'border-line-control bg-surface'"
       >
-        <span class="text-[11px] font-medium uppercase tracking-[.07em]" :class="option.featured ? 'text-brand-text' : 'text-ink-muted'">
+        <span class="text-[13px] font-normal" :class="option.featured ? 'text-brand-text' : 'text-ink-muted'">
           {{ option.label }}
         </span>
         <div class="flex items-baseline gap-1.5">

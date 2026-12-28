@@ -26,10 +26,10 @@ const tab = '-mb-px flex h-[42px] touch:h-11 items-center gap-1.5 border-b-2 px-
     </NuxtLink>
   </nav>
   <nav v-else-if="can('inbox_access')" :aria-label="t('Conversations', 'Conversaciones')" class="flex gap-0.5 rounded-ctl bg-chip-bg p-[3px]" data-cy="inbox-team-switch">
-    <NuxtLink to="/inbox" :class="[seg, current === 'patients' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted hover:text-ink-700']" :aria-current="current === 'patients' ? 'page' : undefined">
+    <NuxtLink to="/inbox" :class="[seg, current === 'patients' ? 'bg-surface text-ink-900' : 'text-ink-muted hover:text-ink-700']" :aria-current="current === 'patients' ? 'page' : undefined">
       {{ t('Patients', 'Pacientes') }}
     </NuxtLink>
-    <NuxtLink to="/team-chat" data-cy="switch-to-team" :class="[seg, current === 'team' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted hover:text-ink-700']" :aria-current="current === 'team' ? 'page' : undefined">
+    <NuxtLink to="/team-chat" data-cy="switch-to-team" :class="[seg, current === 'team' ? 'bg-surface text-ink-900' : 'text-ink-muted hover:text-ink-700']" :aria-current="current === 'team' ? 'page' : undefined">
       {{ t('Team', 'Equipo') }}
       <span v-if="unreadTotal > 0 && current !== 'team'" class="rounded-pill bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal text-brand-on">{{ unreadTotal }}</span>
     </NuxtLink>

@@ -32,7 +32,7 @@ const initials = computed(() => nameInitials(props.teamMember?.full_name ?? ''))
 </script>
 
 <template>
-  <div class="h-fit rounded-card border border-line bg-surface px-5 pb-5 pt-4 shadow-card" data-cy="booking-summary">
+  <div class="h-fit rounded-card border border-line bg-surface px-5 pb-5 pt-4" data-cy="booking-summary">
     <h3 class="text-[15px] font-semibold text-ink-900">{{ say({ es: 'Resumen de la reserva', en: 'Booking summary', fr: 'Récapitulatif de la réservation' }) }}</h3>
     <div class="mt-1 divide-y divide-line-divider text-sm">
       <div v-if="clinic" class="flex gap-3 py-3">

@@ -83,7 +83,7 @@ function onSent() {
     <p v-else-if="!loading && rows.length === 0" class="py-3 text-[13px] text-ink-muted" data-cy="late-plans-empty">{{ t('No care plans behind schedule', 'Ningún plan de cuidados retrasado') }}</p>
     <div v-else class="overflow-x-auto">
       <table class="w-full min-w-[720px] text-[13px]">
-        <thead class="text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+        <thead class="text-left text-[12.5px] font-normal text-ink-muted">
           <tr class="border-b border-line">
             <th class="px-3 pb-2.5 font-medium">{{ t('Patient', 'Paciente') }}</th>
             <th class="w-[170px] px-3 pb-2.5 font-medium">{{ t('Progress', 'Progreso') }}</th>

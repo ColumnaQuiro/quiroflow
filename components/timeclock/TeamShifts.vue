@@ -211,7 +211,7 @@ const weekLabel = computed(() => {
 const memberName = (id: string) => members.value.find((m) => m.id === id)?.full_name ?? ''
 // Under the name: the role in words. Someone on the desk showed "front_desk".
 const roleOf = (m: Member) => (m.is_practitioner ? t('Practitioner', 'Profesional') : m.role === 'owner' ? t('Owner', 'Propietario') : m.role === 'front_desk' ? t('Front Desk', 'Recepción') : m.role)
-const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'border-t border-line-row px-2.5 py-2 align-top text-[12.5px] text-ink-900'
 </script>
 

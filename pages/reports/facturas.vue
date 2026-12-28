@@ -201,7 +201,7 @@ function downloadCsv() {
 }
 
 const pdfRoot = ref<HTMLElement | null>(null)
-const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const th = 'px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'px-3 py-2 text-[13px] text-ink-700 whitespace-nowrap'
 const KINDS = ['full', 'simplified', 'rectificativa'] as const
 </script>

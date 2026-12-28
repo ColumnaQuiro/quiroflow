@@ -24,7 +24,7 @@ const title = computed(() => (props.section === 'clinical' ? t('Clinic fields', 
   <section
     v-if="allowed && (loading || attributes.length > 0)"
     :aria-labelledby="`custom-fields-${section}-h`"
-    class="rounded-card border border-line bg-surface p-4 shadow-card"
+    class="rounded-card border border-line bg-surface p-4"
     :data-cy="`custom-fields-${section}`"
     :data-ready="loading ? undefined : 'true'"
   >

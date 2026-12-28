@@ -429,7 +429,7 @@ const fieldId = useId()
                 {{ t(p.label ?? '', p.labelEs ?? p.label ?? '') }}
               </button>
               <div class="mt-1 border-t border-line-divider pt-2">
-                <p class="px-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ t('Custom range', 'Periodo personalizado') }}</p>
+                <p class="px-2 text-[13px] font-normal text-ink-muted">{{ t('Custom range', 'Periodo personalizado') }}</p>
                 <div class="mt-1 flex items-center gap-1.5 px-2">
                   <UiInput v-model="customFrom" type="date" :max="customTo || undefined" size="sm" class="min-w-0 flex-1 !px-1.5 tabular-nums" />
                   <span class="shrink-0 text-ink-faint2">–</span>

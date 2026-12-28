@@ -270,7 +270,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
       <p class="text-center text-[15px] font-normal text-ink-muted">{{ clinicName }}</p>
 
       <!-- Hecho -->
-      <div v-if="result && (result.status === 'checked_in' || result.status === 'already')" class="mt-6 rounded-card border border-line bg-surface p-8 text-center shadow-card" data-cy="check-in-portal-done" :data-status="result.status">
+      <div v-if="result && (result.status === 'checked_in' || result.status === 'already')" class="mt-6 rounded-card border border-line bg-surface p-8 text-center" data-cy="check-in-portal-done" :data-status="result.status">
         <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-success-bg text-success-text">
           <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         </div>
@@ -291,7 +291,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
             v-for="o in result.options"
             :key="o.appointmentId"
             type="button"
-            class="flex min-h-[64px] items-center justify-between rounded-card border border-line-control bg-surface px-5 text-left shadow-card disabled:opacity-60"
+            class="flex min-h-[64px] items-center justify-between rounded-card border border-line-control bg-surface px-5 text-left disabled:opacity-60"
             :disabled="busy"
             data-cy="check-in-portal-option"
             @click="choose(o.appointmentId)"
@@ -304,7 +304,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
       </div>
 
       <!-- No encontrada -->
-      <div v-else-if="result?.status === 'not_found'" class="mt-6 rounded-card border border-line bg-surface p-8 text-center shadow-card" data-cy="check-in-portal-not-found">
+      <div v-else-if="result?.status === 'not_found'" class="mt-6 rounded-card border border-line bg-surface p-8 text-center" data-cy="check-in-portal-not-found">
         <h1 class="text-[24px] font-semibold leading-tight">{{ tx.notFoundTitle }}</h1>
         <p class="mt-2 whitespace-pre-line text-[16px] text-ink-muted" data-cy="check-in-portal-not-found-text">{{ custom('notFound') || tx.notFoundText }}</p>
         <button type="button" class="mt-7 h-14 w-full rounded-ctl bg-brand text-[18px] font-semibold text-brand-on" data-cy="check-in-portal-retry" @click="startOver">{{ tx.tryAgain }}</button>
@@ -356,7 +356,7 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
               <div class="flex h-16 w-[84px] items-center justify-center rounded-ctl border-[1.5px] bg-surface tabular-nums text-[30px] font-normal tracking-[.12em]" :class="part.trim().length === 2 ? 'border-brand' : 'border-line-control'">
                 {{ part.replace(/ /g, '·') }}
               </div>
-              <span class="text-[12.5px] font-medium uppercase tracking-[.06em] text-ink-faint">{{ [tx.day, tx.month, tx.year][i] }}</span>
+              <span class="text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ [tx.day, tx.month, tx.year][i] }}</span>
             </div>
             <span v-if="i < 2" class="pb-8 text-[28px] text-ink-faint">/</span>
           </template>
@@ -366,10 +366,10 @@ const KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9']
         <p v-else-if="busy" class="mt-4 text-center text-[15px] text-ink-muted">{{ tx.searching }}</p>
 
         <div class="mx-auto mt-6 grid max-w-[360px] grid-cols-3 gap-3">
-          <button v-for="k in KEYS" :key="k" type="button" class="h-[72px] rounded-card border border-line bg-surface text-[28px] font-semibold shadow-card active:bg-surface-subtle disabled:opacity-60" :disabled="busy" :data-cy="`check-in-portal-key-${k}`" @click="press(k)">{{ k }}</button>
+          <button v-for="k in KEYS" :key="k" type="button" class="h-[72px] rounded-card border border-line bg-surface text-[28px] font-semibold active:bg-surface-subtle disabled:opacity-60" :disabled="busy" :data-cy="`check-in-portal-key-${k}`" @click="press(k)">{{ k }}</button>
           <span />
-          <button type="button" class="h-[72px] rounded-card border border-line bg-surface text-[28px] font-semibold shadow-card active:bg-surface-subtle disabled:opacity-60" :disabled="busy" data-cy="check-in-portal-key-0" @click="press('0')">0</button>
-          <button type="button" class="flex h-[72px] items-center justify-center rounded-card border border-line bg-surface text-ink-700 shadow-card active:bg-surface-subtle disabled:opacity-60" :disabled="busy || !digits" :aria-label="tx.erase" data-cy="check-in-portal-erase" @click="erase">
+          <button type="button" class="h-[72px] rounded-card border border-line bg-surface text-[28px] font-semibold active:bg-surface-subtle disabled:opacity-60" :disabled="busy" data-cy="check-in-portal-key-0" @click="press('0')">0</button>
+          <button type="button" class="flex h-[72px] items-center justify-center rounded-card border border-line bg-surface text-ink-700 active:bg-surface-subtle disabled:opacity-60" :disabled="busy || !digits" :aria-label="tx.erase" data-cy="check-in-portal-erase" @click="erase">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1zM17 9l-6 6M11 9l6 6" /></svg>
           </button>
         </div>

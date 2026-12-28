@@ -121,7 +121,7 @@ function bookPlan() {
 </script>
 
 <template>
-  <div class="rounded-card border border-line bg-surface p-4 shadow-card">
+  <div class="rounded-card border border-line bg-surface p-4">
     <div v-if="loading" class="space-y-2">
       <UiSkeleton class="h-3.5 w-32 rounded-ctlSm" />
       <UiSkeleton class="h-3 w-40 rounded-ctlSm" />

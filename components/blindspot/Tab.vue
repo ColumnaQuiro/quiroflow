@@ -135,7 +135,7 @@ const newTestTo = computed(() => `/patients/blind-spot/${props.patientId}`)
   <div class="flex flex-col gap-4" data-cy="blind-spot-tab">
     <div class="flex flex-wrap items-end gap-3">
       <div v-if="sessions.length" class="flex flex-col gap-1">
-        <label for="bs-session" class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Test', 'Prueba') }}</label>
+        <label for="bs-session" class="text-[13px] font-normal text-ink-muted">{{ t('Test', 'Prueba') }}</label>
         <UiSelect id="bs-session" :model-value="selected?.id" class="min-w-[260px]" data-cy="blind-spot-session" @update:model-value="selectedId = String($event)">
           <option v-for="s in sessions" :key="s.id" :value="s.id">{{ sessionLabel(s) }}</option>
         </UiSelect>
@@ -168,31 +168,31 @@ const newTestTo = computed(() => `/patients/blind-spot/${props.patientId}`)
 
     <template v-else-if="selected">
       <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-        <div class="rounded-card border border-line bg-surface p-3.5 shadow-card" data-cy="blind-spot-kpi-left">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Area · left eye', 'Área · ojo izquierdo') }}</p>
+        <div class="rounded-card border border-line bg-surface p-3.5" data-cy="blind-spot-kpi-left">
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Area · left eye', 'Área · ojo izquierdo') }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ pair(selected.before?.left_area, selected.after.left_area) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">°²</span></p>
           <p v-if="change(selected.before?.left_area, selected.after.left_area) !== null" class="text-[12px] text-ink-muted">{{ change(selected.before?.left_area, selected.after.left_area)! > 0 ? '+' : '' }}{{ change(selected.before?.left_area, selected.after.left_area) }} % {{ t('after the adjustment', 'tras el ajuste') }}</p>
         </div>
-        <div class="rounded-card border border-line bg-surface p-3.5 shadow-card" data-cy="blind-spot-kpi-right">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Area · right eye', 'Área · ojo derecho') }}</p>
+        <div class="rounded-card border border-line bg-surface p-3.5" data-cy="blind-spot-kpi-right">
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Area · right eye', 'Área · ojo derecho') }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ pair(selected.before?.right_area, selected.after.right_area) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">°²</span></p>
           <p v-if="change(selected.before?.right_area, selected.after.right_area) !== null" class="text-[12px] text-ink-muted">{{ change(selected.before?.right_area, selected.after.right_area)! > 0 ? '+' : '' }}{{ change(selected.before?.right_area, selected.after.right_area) }} % {{ t('after the adjustment', 'tras el ajuste') }}</p>
         </div>
-        <div class="rounded-card border border-line bg-surface p-3.5 shadow-card" data-cy="blind-spot-kpi-asymmetry">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Difference between eyes', 'Diferencia entre ojos') }}</p>
+        <div class="rounded-card border border-line bg-surface p-3.5" data-cy="blind-spot-kpi-asymmetry">
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Difference between eyes', 'Diferencia entre ojos') }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">
             <template v-if="asymBefore">{{ asymBefore.percent }} % → </template>{{ asymAfter ? `${asymAfter.percent} %` : '—' }}
           </p>
           <p v-if="asymAfter?.larger" class="text-[12px] text-ink-muted">{{ asymAfter.larger === 'left' ? t('Left one larger', 'Mayor el izquierdo') : t('Right one larger', 'Mayor el derecho') }}</p>
         </div>
-        <div v-if="reliability" class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Reliability', 'Fiabilidad') }}</p>
+        <div v-if="reliability" class="rounded-card border border-line bg-surface p-3.5">
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Reliability', 'Fiabilidad') }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ reliability.ok }}/{{ reliability.of }}</p>
           <p class="text-[12px] text-ink-muted">{{ t(`checks with no false positive · ${selected.after.distance_cm} cm`, `controles sin falso positivo · ${selected.after.distance_cm} cm`) }}</p>
         </div>
       </div>
 
-      <section class="flex flex-col gap-3.5 rounded-card border border-line bg-surface p-4 shadow-card" aria-labelledby="bs-maps">
+      <section class="flex flex-col gap-3.5 rounded-card border border-line bg-surface p-4" aria-labelledby="bs-maps">
         <div class="flex flex-wrap items-center gap-3">
           <h2 id="bs-maps" class="flex-1 text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Blind spot maps', 'Mapas del punto ciego') }}</h2>
           <div v-if="selected.before" role="group" :aria-label="t('What to show', 'Qué mostrar')" class="inline-flex gap-0.5 rounded-ctl bg-chip-bg p-0.5">
@@ -202,7 +202,7 @@ const newTestTo = computed(() => `/patients/blind-spot/${props.patientId}`)
               type="button"
               :aria-pressed="view === opt[0]"
               class="h-8 rounded-ctlSm px-3 text-[13px]"
-              :class="view === opt[0] ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'text-ink-muted'"
+              :class="view === opt[0] ? 'bg-surface font-semibold text-ink-900' : 'text-ink-muted'"
               @click="view = opt[0]"
             >
               {{ opt[1] }}
@@ -228,7 +228,7 @@ const newTestTo = computed(() => `/patients/blind-spot/${props.patientId}`)
       </section>
 
       <div class="flex flex-wrap gap-4">
-        <section v-if="sessions.length > 1" class="flex min-w-0 flex-[2_1_480px] flex-col gap-2.5 rounded-card border border-line bg-surface p-4 shadow-card" aria-labelledby="bs-trend">
+        <section v-if="sessions.length > 1" class="flex min-w-0 flex-[2_1_480px] flex-col gap-2.5 rounded-card border border-line bg-surface p-4" aria-labelledby="bs-trend">
           <div class="flex flex-wrap items-baseline justify-between gap-2">
             <h2 id="bs-trend" class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Difference between eyes over time', 'Evolución de la diferencia entre ojos') }}</h2>
             <span class="text-[12.5px] text-ink-muted">{{ t('Each line joins before and after the adjustment', 'Cada línea une antes y después del ajuste') }}</span>
@@ -246,7 +246,7 @@ const newTestTo = computed(() => `/patients/blind-spot/${props.patientId}`)
             </template>
           </svg>
         </section>
-        <section v-if="noteText" class="flex min-w-0 flex-[1_1_280px] flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card" aria-labelledby="bs-note">
+        <section v-if="noteText" class="flex min-w-0 flex-[1_1_280px] flex-col gap-2 rounded-card border border-line bg-surface p-4" aria-labelledby="bs-note">
           <h2 id="bs-note" class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Note', 'Nota') }}</h2>
           <p class="whitespace-pre-line text-[13px] text-ink-700">{{ noteText }}</p>
         </section>

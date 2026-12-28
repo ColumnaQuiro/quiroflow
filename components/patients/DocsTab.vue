@@ -390,7 +390,7 @@ function metaFor(doc: Doc) {
 </script>
 
 <template>
-  <div class="rounded-card border border-line bg-surface shadow-card">
+  <div class="rounded-card border border-line bg-surface">
     <template v-if="!activeDoc">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
         <p class="text-[13.5px] font-semibold text-ink-700">
@@ -404,7 +404,7 @@ function metaFor(doc: Doc) {
               {{ t('Blank document', 'Documento en blanco') }}
             </button>
             <template v-if="templates.length > 0">
-              <p class="mt-1 border-t border-line-divider px-3 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('From template', 'Desde plantilla') }}</p>
+              <p class="mt-1 border-t border-line-divider px-3 pt-1.5 text-[13px] font-normal text-ink-muted">{{ t('From template', 'Desde plantilla') }}</p>
               <div v-if="offeredLanguages.length" class="flex flex-wrap gap-1 px-3 pb-1 pt-1.5" role="group" :aria-label="t('Language of the form', 'Idioma del formulario')" data-cy="doc-send-language">
                 <button
                   v-for="code in ['es', ...offeredLanguages]"

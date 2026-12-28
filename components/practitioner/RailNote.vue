@@ -50,7 +50,7 @@ const bodyId = useId()
   <section class="flex flex-col gap-2 border-t border-line pt-[18px]" :data-cy="cy">
     <div class="flex items-center">
       <button type="button" class="flex flex-1 items-center gap-1.5 text-left" :aria-expanded="!folded" :aria-controls="bodyId" @click="toggle">
-        <span class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">{{ label }}</span>
+        <span class="text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ label }}</span>
         <svg class="h-3 w-3 text-ink-muted2 transition-transform" :class="folded ? '-rotate-90' : ''" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 4.5l3 3 3-3" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <slot name="action" />

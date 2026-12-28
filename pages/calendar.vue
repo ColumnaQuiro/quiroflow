@@ -4431,7 +4431,7 @@ function showNowLineOn(day: Date) {
       <template v-if="phoneMenuOpen">
         <div class="fixed inset-0 z-30" @click="phoneMenuOpen = false" /> <!-- ui-primitives-ok: a menu under its button; this only catches the click outside -->
         <div class="absolute right-3 top-[calc(100%-4px)] z-40 w-60 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-popover" role="menu" data-cy="calendar-phone-menu">
-          <p class="px-3.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('View', 'Vista') }}</p>
+          <p class="px-3.5 pb-1 pt-2 text-[13px] font-normal text-ink-muted">{{ t('View', 'Vista') }}</p>
           <button
             v-for="v in ([['day', t('Day', 'Día')], ['workweek', t('Work week', 'Semana laboral')], ['week', t('Week', 'Semana')]] as const)"
             :key="v[0]"
@@ -4838,7 +4838,7 @@ function showNowLineOn(day: Date) {
                 <div class="sticky left-0 z-[25] w-[58px] shrink-0 border-r border-line bg-surface">
                   <!-- In the gutter, which stays put when the rooms scroll sideways. -->
                   <span v-if="showNowLine" class="pointer-events-none absolute left-1 z-10 -translate-y-1/2 rounded-ctlSm bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-brand-on" data-cy="now-label" :style="{ top: `${nowLinePx}px` }">{{ formatTime(now) }}</span>
-                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ clockLabel(slotLabel(gutterHoverMin)) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[11] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface" data-cy="hover-time-label" :style="{ top: `${gridYAt(dayTops, gutterHoverMin)}px` }">{{ clockLabel(slotLabel(gutterHoverMin)) }}</span>
                   <CalendarHourGutter :y-at="(m: number) => gridYAt(dayTops, m)" :hours="gridHours" :label="gutterLabel" :now-px="showNowLine ? nowLinePx : null" />
                 </div>
 
@@ -4863,7 +4863,7 @@ function showNowLineOn(day: Date) {
                     <span v-if="firstOfClinic(ci) && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
                   <div v-for="band in paintedBandsFor(anchorDate, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1" :style="paintedBandStyle(band, anchorDate, dayTops)">
-                    <button v-if="paintedBandLabelled(band, firstOfClinic(ci) ? 0 : ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[11.5px] font-semibold uppercase tracking-[.04em] text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
+                    <button v-if="paintedBandLabelled(band, firstOfClinic(ci) ? 0 : ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[13px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
                   </div>
                   <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t" :class="m % 30 === 0 ? 'border-cal-half' : 'border-cal-quarter'" :style="{ top: `${gridYAt(dayTops, m)}px` }" :data-slot="slotLabel(m)" />
                   <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-cal-hour" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
@@ -4909,7 +4909,7 @@ function showNowLineOn(day: Date) {
                       data-cy="class-block"
                       :data-session-id="appt._class.sessionId"
                       :data-starts-at="appt.starts_at"
-                      class="absolute flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-2.5 py-1 text-left text-[12px] leading-tight text-brand-on shadow-card"
+                      class="absolute flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-2.5 py-1 text-left text-[12px] leading-tight text-brand-on"
                       :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
                       @click.stop="classPanelId = appt._class.sessionId"
                     >
@@ -5090,7 +5090,7 @@ function showNowLineOn(day: Date) {
                 <div class="sticky top-0 z-30 border-b border-r border-line bg-surface" :style="{ height: `${weekHeaderPx}px` }"></div>
                 <div class="relative border-r border-line" :style="{ height: `${weekGridHeight}px` }">
                   <span v-if="showWeekNowLabel" class="pointer-events-none absolute left-1 z-20 -translate-y-1/2 rounded-ctlSm bg-brand px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-brand-on" data-cy="now-label" :style="{ top: `${nowLineWeekPx}px` }">{{ formatTime(now) }}</span>
-                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface shadow-card" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ clockLabel(slotLabel(gutterHoverMin)) }}</span>
+                  <span v-if="gutterHoverMin !== null" class="pointer-events-none absolute left-1 z-[21] -translate-y-1/2 rounded-ctlSm bg-ink-900 px-1.5 py-px tabular-nums text-[11px] font-normal leading-4 text-surface" data-cy="hover-time-label" :style="{ top: `${gridYAt(weekTops, gutterHoverMin)}px` }">{{ clockLabel(slotLabel(gutterHoverMin)) }}</span>
                   <CalendarHourGutter :y-at="(m: number) => gridYAt(weekTops, m)" :hours="gridHours" :label="gutterLabel" :now-px="showWeekNowLabel ? nowLineWeekPx : null" />
                 </div>
               </div>
@@ -5107,7 +5107,7 @@ function showNowLineOn(day: Date) {
                     data-cy="week-day-open"
                     @click="openDayView(day)"
                   >
-                    <span class="text-[11px] font-medium uppercase tracking-[.06em] text-ink-muted2">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
+                    <span class="text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ formatWeekdayDate(day).split(' ')[0] }}</span>
                     <span
                       class="tabular-nums text-[13.5px] font-semibold"
                       :class="isSameDay(day, new Date()) ? 'flex h-6 w-6 items-center justify-center rounded-full bg-brand-tint text-brand-text' : 'text-ink-900'"
@@ -5157,7 +5157,7 @@ function showNowLineOn(day: Date) {
                       <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
                     </div>
                     <div v-for="band in paintedBandsFor(day, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-1.5 pr-1 pt-0.5" :style="paintedBandStyle(band, day, weekTops)">
-                      <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-0.5 text-[10.5px] font-semibold uppercase tracking-[.04em] text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
+                      <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-0.5 text-[13px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
                     </div>
                     <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t" :class="m % 30 === 0 ? 'border-cal-half' : 'border-cal-quarter'" :style="{ top: `${gridYAt(weekTops, m)}px` }" :data-slot="slotLabel(m)" />
                     <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-cal-hour" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />

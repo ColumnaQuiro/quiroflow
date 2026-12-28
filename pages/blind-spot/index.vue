@@ -100,7 +100,7 @@ async function useWholeProduct() {
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-4 sm:px-6">
       <div class="mx-auto flex max-w-[1160px] flex-col gap-4">
-        <section v-if="picking" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card" aria-labelledby="bs-pick" data-cy="blind-spot-pick">
+        <section v-if="picking" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" aria-labelledby="bs-pick" data-cy="blind-spot-pick">
           <div class="flex flex-wrap items-center gap-2">
             <h2 id="bs-pick" class="flex-1 text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Who is the test for?', '¿Para quién es la prueba?') }}</h2>
             <UiBtn @click="adding = true">{{ t('New patient', 'Paciente nuevo') }}</UiBtn>
@@ -119,17 +119,17 @@ async function useWholeProduct() {
         </section>
 
         <div class="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-3">
-          <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-            <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Tests this month', 'Pruebas este mes') }}</p>
+          <div class="rounded-card border border-line bg-surface p-3.5">
+            <p class="text-[13px] font-normal text-ink-muted">{{ t('Tests this month', 'Pruebas este mes') }}</p>
             <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ monthCount }}</p>
           </div>
-          <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
-            <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Patients tested', 'Pacientes evaluados') }}</p>
+          <div class="rounded-card border border-line bg-surface p-3.5">
+            <p class="text-[13px] font-normal text-ink-muted">{{ t('Patients tested', 'Pacientes evaluados') }}</p>
             <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ patientsTested }}</p>
           </div>
         </div>
 
-        <section class="overflow-hidden rounded-card border border-line bg-surface shadow-card" aria-labelledby="bs-recent">
+        <section class="overflow-hidden rounded-card border border-line bg-surface" aria-labelledby="bs-recent">
           <div class="flex flex-wrap justify-between gap-2 border-b border-line-row px-4 py-3.5">
             <h2 id="bs-recent" class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Latest tests', 'Últimas pruebas') }}</h2>
             <span class="text-[12.5px] text-ink-muted">{{ t('Area in square degrees; after the adjustment when there was one', 'Área en grados²; tras el ajuste cuando lo hubo') }}</span>
@@ -139,7 +139,7 @@ async function useWholeProduct() {
           <div v-else class="overflow-x-auto">
             <table class="w-full min-w-[640px] border-collapse text-[13px]" data-cy="blind-spot-home-table">
               <thead>
-                <tr class="text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">
+                <tr class="text-left text-[12.5px] font-normal text-ink-muted">
                   <th class="px-4 py-2.5 font-normal">{{ t('Patient', 'Paciente') }}</th>
                   <th class="px-4 py-2.5 font-normal">{{ t('Date', 'Fecha') }}</th>
                   <th class="px-4 py-2.5 text-right font-normal">{{ t('L', 'OI') }}</th>
@@ -160,7 +160,7 @@ async function useWholeProduct() {
           </div>
         </section>
 
-        <section v-if="store.isOwner" class="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+        <section v-if="store.isOwner" class="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4">
           <div class="min-w-0 flex-1">
             <p class="font-normal text-ink-900">{{ t('Diary, patient records and invoicing?', '¿Agenda, fichas y facturación?') }}</p>
             <p class="text-[13px] text-ink-muted">{{ t('Move to the whole of QuiroFlow: your patients and their tests stay where they are.', 'Pasa a QuiroFlow completo: tus pacientes y sus pruebas siguen donde están.') }}</p>

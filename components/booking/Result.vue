@@ -9,7 +9,7 @@ withDefaults(defineProps<{ tone?: 'success' | 'danger' | 'neutral' | 'pending'; 
 </script>
 
 <template>
-  <div class="mx-auto w-full max-w-md rounded-card border border-line bg-surface px-6 py-8 text-center shadow-card">
+  <div class="mx-auto w-full max-w-md rounded-card border border-line bg-surface px-6 py-8 text-center">
     <div
       class="mx-auto flex h-12 w-12 items-center justify-center rounded-full"
       :class="{

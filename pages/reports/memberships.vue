@@ -121,7 +121,7 @@ function membershipStatusLabel(status: string) {
 
       <div class="mt-4 overflow-x-auto border-t border-line-divider" data-pdf-block="table" :data-pdf-title="t('Memberships', 'Membresías')">
         <table class="w-full min-w-[560px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-4 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-4 py-2">{{ t('Plan', 'Plan') }}</th>

@@ -899,7 +899,7 @@ defineExpose({
     <!-- Header: the hover card's facts, in the same order. -->
     <div class="shrink-0" :class="column ? '' : ['border-b border-line px-5 sm:px-6', embedded ? 'pb-3 pt-1' : 'pt-3']">
       <div v-if="!embedded" class="flex items-center justify-between">
-        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Appointment', 'Cita') }}</span>
+        <span class="text-[13px] font-normal text-ink-muted">{{ t('Appointment', 'Cita') }}</span>
         <UiIconBtn icon="close" size="md" class="-mr-2.5" :label="t('Close', 'Cerrar')" @click="emit('close')" />
       </div>
       <div v-if="!embedded" class="flex items-center gap-3">
@@ -1031,7 +1031,7 @@ defineExpose({
         <!-- Where it stands: status + confirmation + flow, one track. -->
         <section>
           <template v-if="!column">
-          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Where it stands', 'En qué punto está') }}</h3>
+          <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">{{ t('Where it stands', 'En qué punto está') }}</h3>
           <ol v-if="onTrack" class="grid gap-1.5" :style="{ gridTemplateColumns: `repeat(${trackSteps.length}, minmax(0, 1fr))` }" :aria-label="t('Appointment stage', 'Estado de la cita')" data-cy="stage-track">
             <li v-for="s in trackSteps" :key="s.key" class="flex min-w-0 flex-col gap-1" :data-state="s.state" :aria-current="s.state === 'current' ? 'step' : undefined">
               <span class="h-1.5 rounded-[3px]" :class="s.state === 'done' || s.state === 'current' ? 'bg-success-accent' : s.state === 'waiting' ? 'bg-warning-accent' : 'bg-line'" />
@@ -1092,7 +1092,7 @@ defineExpose({
         <!-- Money: this visit, and the patient's balance beside it. Embedded,
              the window's Cobro tab says it. -->
         <section v-if="!embedded">
-          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Money', 'Dinero') }}</h3>
+          <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">{{ t('Money', 'Dinero') }}</h3>
           <div class="overflow-hidden rounded-card border border-line">
             <div class="flex items-center gap-3 px-3.5 py-3" data-cy="visit-money">
               <div class="flex min-w-0 flex-1 flex-col">
@@ -1125,7 +1125,7 @@ defineExpose({
 
         <!-- Notes: editing lives here, not in the hover card. -->
         <section class="flex flex-col gap-3">
-          <h3 class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Notes', 'Notas') }}</h3>
+          <h3 class="text-[13px] font-normal text-ink-muted">{{ t('Notes', 'Notas') }}</h3>
           <label class="flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-600">
             <span>{{ t('Patient note · shows on every appointment', 'Nota del paciente · se ve en todas sus citas') }} <span v-if="unsavedNote === 'sticky'" class="font-normal text-danger-text" role="alert" data-cy="sticky-note-unsaved">· {{ t('not saved; click outside to try again', 'sin guardar; pulsa fuera para reintentar') }}</span><span v-else-if="savedNote === 'sticky'" class="font-normal text-success-text">· {{ t('saved', 'guardada') }}</span></span>
             <UiTextarea v-model="stickyNote" rows="2" data-cy="sticky-note" class="!border-warning-border !bg-warning-bg focus:!border-ink-500" @blur="saveSticky" @input="savedNote = null" />
@@ -1138,7 +1138,7 @@ defineExpose({
 
         <!-- Messages: facts the row already has. -->
         <section v-if="!column">
-          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Messages sent', 'Avisos enviados') }}</h3>
+          <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">{{ t('Messages sent', 'Avisos enviados') }}</h3>
           <div v-if="messages.length" class="flex flex-wrap gap-2" data-cy="messages-sent">
             <span v-for="m in messages" :key="m.label" class="inline-flex items-center gap-1.5 rounded-ctl border border-line bg-surface-subtle px-3 py-1.5 text-[12.5px] text-ink-700">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" class="text-success-accent" aria-hidden="true"><path d="M5 12l5 5 9-10" /></svg>
@@ -1152,7 +1152,7 @@ defineExpose({
              they were here. Only once they have arrived: the server refuses
              a visit that did not take place. -->
         <section v-if="hasArrived(stage) && !column">
-          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Documents', 'Documentos') }}</h3>
+          <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">{{ t('Documents', 'Documentos') }}</h3>
           <UiBtn :loading="certificateBusy" data-cy="attendance-certificate" @click="downloadCertificate">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6M9 14l2 2 4-4" /></svg>
             {{ certificateBusy ? t('Preparing…', 'Preparando…') : t('Certificate of attendance', 'Justificante de asistencia') }}
@@ -1161,7 +1161,7 @@ defineExpose({
 
         <!-- Embedded there are no tabs: the visit's history is the last section. -->
         <section v-if="embedded && !column" data-cy="appt-embedded-history">
-          <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('History', 'Historial') }}</h3>
+          <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">{{ t('History', 'Historial') }}</h3>
           <ol v-if="history.length" class="flex flex-col">
             <li v-for="(e, i) in history" :key="i" class="flex gap-3 border-b border-line-divider py-2 text-[12.5px] last:border-b-0">
               <span class="w-[104px] shrink-0 tabular-nums text-[11.5px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>

@@ -312,7 +312,7 @@ const pillOff = 'font-normal text-ink-600 hover:text-ink-900'
     <div class="overflow-x-auto">
       <table class="w-full min-w-[720px] text-[13px]">
         <thead>
-          <tr class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted">
+          <tr class="border-b border-line text-left text-[12.5px] font-normal text-ink-muted">
             <th class="w-8 py-2 pl-1"><input type="checkbox" class="h-[15px] w-[15px] accent-ink-900" :checked="pageAll" :aria-label="t('Select this page', 'Seleccionar esta página')" data-cy="overview-select-page" @change="togglePage" /></th>
             <th class="py-2 pr-3">{{ t('Patient', 'Paciente') }}</th>
             <th class="py-2 pr-3">{{ t('Type', 'Tipo') }}</th>

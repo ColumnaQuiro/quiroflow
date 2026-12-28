@@ -711,7 +711,7 @@ const fieldId = useId()
       <!-- In the flow, not `absolute`: the editor this sits in can be
            `overflow-hidden`, and a floating menu under the last row was
            clipped down to its top edge (doc-template-add-blocks.cy.ts). -->
-      <div v-if="showAddMenu" ref="addMenuEl" class="mt-1 w-64 rounded-ctl border border-line bg-surface py-1 shadow-sm" data-cy="doc-add-block-menu">
+      <div v-if="showAddMenu" ref="addMenuEl" class="mt-1 w-64 rounded-ctl border border-line bg-surface py-1 shadow-popover" data-cy="doc-add-block-menu">
         <button
           v-for="ft in FIELD_TYPES"
           :key="ft.type"

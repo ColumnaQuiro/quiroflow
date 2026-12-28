@@ -13,7 +13,7 @@ const TONE = {
 </script>
 
 <template>
-  <div class="rounded-card border shadow-card" :class="[TONE[tone], padded && 'p-[18px]']">
+  <div class="rounded-card border" :class="[TONE[tone], padded && 'p-[18px]']">
     <slot />
   </div>
 </template>

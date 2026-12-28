@@ -260,10 +260,10 @@ const OWED_SHOWN = 3
       <!-- 1. What do they owe right now -->
       <section
         aria-labelledby="money-owed"
-        class="rounded-card border p-4 shadow-card"
+        class="rounded-card border p-4"
         :class="outstandingCents > 0 ? 'border-danger-border bg-danger-bg' : 'border-line bg-surface'"
       >
-        <h3 id="money-owed" class="text-[11px] font-semibold uppercase tracking-[.07em]" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-muted2'">
+        <h3 id="money-owed" class="text-[13px] font-normal" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-muted2'">
           {{ t('Owed now', 'Debe ahora') }}
         </h3>
         <p class="mt-1 tabular-nums text-[24px] font-semibold" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-700'">
@@ -297,8 +297,8 @@ const OWED_SHOWN = 3
       </section>
 
       <!-- 2. What have they already got with us -->
-      <section aria-labelledby="money-account" class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <h3 id="money-account" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted2">
+      <section aria-labelledby="money-account" class="rounded-card border border-line bg-surface p-4">
+        <h3 id="money-account" class="text-[13px] font-normal text-ink-muted">
           {{ t('On account', 'En cuenta') }}
         </h3>
         <!-- Named, not just shown. "Available" is what this figure is called
@@ -366,8 +366,8 @@ const OWED_SHOWN = 3
       </section>
 
       <!-- 3. How do they pay -->
-      <section aria-labelledby="money-how" class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <h3 id="money-how" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted2">
+      <section aria-labelledby="money-how" class="rounded-card border border-line bg-surface p-4">
+        <h3 id="money-how" class="text-[13px] font-normal text-ink-muted">
           {{ t('How they pay', 'Cómo paga') }}
         </h3>
         <!-- Mono for the card's digits only: "No card on file" is prose. -->
@@ -417,7 +417,7 @@ const OWED_SHOWN = 3
     </div>
 
     <!-- The panels the cards above open. -->
-    <div v-if="activePanel && canTakePayments" ref="actionPanel" class="scroll-mt-4 rounded-card border border-line bg-surface p-4 shadow-card">
+    <div v-if="activePanel && canTakePayments" ref="actionPanel" class="scroll-mt-4 rounded-card border border-line bg-surface p-4">
       <div v-if="activePanel === 'product'" class="mt-4 border-t border-line-divider pt-4">
         <PatientsSellProduct :patient-id="patientId" @sold="onMoneyAdded" />
       </div>
@@ -468,7 +468,7 @@ const OWED_SHOWN = 3
     ledger. -->
     <div class="space-y-4">
       <!-- Packages / bonos -- always on screen, above the sub-nav. -->
-      <div class="rounded-card border border-line bg-surface p-4 shadow-card">
+      <div class="rounded-card border border-line bg-surface p-4">
         <div class="flex items-center justify-between gap-3">
           <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Bonos', 'Bonos') }}</p>
           <UiBtn v-if="canManagePackages && !packagesLoading" size="sm" data-cy="bonos-sell" @click="openSellBono">{{ t('Sell bono', 'Vender bono') }}</UiBtn>
@@ -609,7 +609,7 @@ const OWED_SHOWN = 3
       </div>
 
       <!-- Memberships -->
-      <div class="rounded-card border border-line bg-surface p-4 shadow-card">
+      <div class="rounded-card border border-line bg-surface p-4">
         <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Memberships', 'Membresías') }}</p>
         <div v-if="membershipsLoading" class="mt-3 space-y-3">
           <div v-for="i in 2" :key="i" class="rounded-ctl border border-line-divider p-3">
@@ -756,7 +756,7 @@ const OWED_SHOWN = 3
 
     <template v-if="subTab === 'ledger'">
     <!-- Account Ledger -->
-    <div v-if="ledgerLoading" class="rounded-card border border-line bg-surface shadow-card">
+    <div v-if="ledgerLoading" class="rounded-card border border-line bg-surface">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
         <UiSkeleton class="h-4 w-32 rounded" />
         <UiSkeleton class="h-4 w-4 rounded" />
@@ -772,7 +772,7 @@ const OWED_SHOWN = 3
     <!-- A failed load is shown as a failure, never as an empty ledger: see
          fetchLedger(). Retry rather than a reload, because the rest of the tab
          is fine and loadAll() is what has to run again. -->
-    <div v-else-if="ledgerError" class="rounded-card border border-line bg-surface shadow-card">
+    <div v-else-if="ledgerError" class="rounded-card border border-line bg-surface">
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
         <h3 class="text-[13px] font-semibold text-ink-700">{{ t('Account ledger', 'Libro de cuenta') }}</h3>
       </div>
@@ -831,7 +831,7 @@ const OWED_SHOWN = 3
       <!-- Facturas: what the patient has been given, as opposed to what they
       have been charged. Behind the sub-nav with the ledger, because both are
       history you go looking for rather than something you glance at. -->
-      <div v-show="subTab === 'documents'" class="rounded-card border border-line bg-surface p-4 shadow-card">
+      <div v-show="subTab === 'documents'" class="rounded-card border border-line bg-surface p-4">
         <PatientsFacturasPanel :patient-id="patientId" :facturas="facturas" :patient="facturaPatient" :addressees="addresseeById" :annul-question="facturaAnnulQuestion" :refund="refundFactura" @changed="onFacturasChanged" />
       </div>
     </div>

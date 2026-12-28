@@ -362,7 +362,7 @@ const fieldId = useId()
 
     <div class="flex-1 overflow-y-auto bg-surface-page p-4 sm:p-6">
       <div v-if="loading" class="mx-auto max-w-[720px] space-y-4">
-        <div class="space-y-3 rounded-card border border-line bg-surface p-6 shadow-card">
+        <div class="space-y-3 rounded-card border border-line bg-surface p-6">
           <UiSkeleton class="h-4 w-40 rounded-ctlSm" />
           <UiSkeleton class="h-3 w-56 rounded-ctlSm" />
           <UiSkeleton class="h-3 w-32 rounded-ctlSm" />
@@ -378,7 +378,7 @@ const fieldId = useId()
       </UiEmptyState>
 
       <div v-else-if="invoice" class="mx-auto max-w-[720px] space-y-4">
-        <div class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+        <div class="overflow-hidden rounded-card border border-line bg-surface">
           <div v-if="invoiceClinic" class="flex items-start gap-3 border-b border-line-divider px-4 py-4 sm:px-6">
             <img v-if="invoiceClinicLogoUrl" :src="invoiceClinicLogoUrl" class="h-12 w-12 shrink-0 rounded-ctlSm object-contain" alt="" />
             <div>
@@ -412,7 +412,7 @@ const fieldId = useId()
                  four-digit price ran straight into the total ("1274,00 €1274,00 €"). -->
             <table class="w-full text-[13px]">
               <thead>
-                <tr class="text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">
+                <tr class="text-left text-[12.5px] font-normal text-ink-muted">
                   <th class="py-[11px]">{{ t('Item', 'Concepto') }}</th>
                   <th class="py-[11px] pl-2 text-right sm:pl-4">{{ t('Qty', 'Cant.') }}</th>
                   <th class="py-[11px] pl-2 text-right sm:pl-4">{{ t('Price', 'Precio') }}</th>
@@ -486,7 +486,7 @@ const fieldId = useId()
           <NuxtLink v-if="whatsapp.needsSetup.value" to="/settings/messages?open=invoice" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Open WhatsApp settings', 'Abrir ajustes de WhatsApp') }}</NuxtLink>
         </p>
 
-        <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6 print:hidden">
+        <div class="rounded-card border border-line bg-surface p-4 sm:p-6 print:hidden">
           <h2 class="text-[14px] font-semibold tracking-tightTitle text-ink-900">{{ t('Payments', 'Pagos') }}</h2>
           <ul v-if="payments.length > 0" class="mt-3 space-y-1.5 text-[13px]">
             <li v-for="p in payments" :key="p.id" class="flex justify-between gap-3">

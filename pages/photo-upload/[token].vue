@@ -46,7 +46,7 @@ async function onFileChosen(event: Event) {
 
 <template>
   <div class="flex min-h-screen items-center justify-center bg-surface-page px-4">
-    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6 text-center shadow-card">
+    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6 text-center">
       <div v-if="phase === 'loading'" class="text-sm text-ink-faint">Cargando…</div>
 
       <div v-else-if="phase === 'invalid'" data-cy="photo-upload-invalid" class="text-sm text-danger-text">{{ error }}</div>

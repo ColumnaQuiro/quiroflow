@@ -13,7 +13,7 @@ const columns = [3, 4, 2, 3, 2, 4, 2]
         <UiSkeleton class="h-3 w-10 rounded-ctlSm" />
       </div>
       <div class="flex flex-col gap-2">
-        <div v-for="row in rows" :key="row" class="flex flex-col gap-1.5 rounded-card border border-line bg-surface p-2.5 shadow-card">
+        <div v-for="row in rows" :key="row" class="flex flex-col gap-1.5 rounded-card border border-line bg-surface p-2.5">
           <UiSkeleton class="h-3 w-4/5 rounded-ctlSm" />
           <UiSkeleton class="h-2.5 w-3/5 rounded-ctlSm" />
           <UiSkeleton class="h-2.5 w-2/5 rounded-ctlSm" />

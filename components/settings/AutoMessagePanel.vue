@@ -432,7 +432,7 @@ const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
     <figure v-if="sendsWhatsApp && (isAppointment ? enabled : true)" class="flex flex-col gap-2 border-t border-line-row pt-4" data-cy="whatsapp-preview">
       <figcaption :class="hint">{{ t(`What ${receiver} receives by WhatsApp`, `Lo que recibe ${receiver} por WhatsApp`) }}</figcaption>
       <div class="flex rounded-ctl bg-surface-page p-4">
-        <p class="max-w-[400px] whitespace-pre-line rounded-[4px_12px_12px_12px] bg-surface px-3 py-2.5 text-[13.5px] leading-snug text-ink-900 shadow-card">{{ whatsappPreview }}</p>
+        <p class="max-w-[400px] whitespace-pre-line rounded-[4px_12px_12px_12px] bg-surface px-3 py-2.5 text-[13.5px] leading-snug text-ink-900">{{ whatsappPreview }}</p>
       </div>
     </figure>
     <figure v-if="isAppointment && channels.includes('email')" class="flex flex-col gap-2 border-t border-line-row pt-4" data-cy="email-preview">

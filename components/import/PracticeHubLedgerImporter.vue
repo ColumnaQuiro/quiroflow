@@ -436,17 +436,17 @@ function retry() {
     <div v-else-if="stage === 'preview'" class="mt-4 space-y-4">
       <div class="grid gap-3 sm:grid-cols-3">
         <div class="rounded-ctl border border-line bg-surface p-3">
-          <p class="text-[12px] uppercase tracking-wide text-ink-faint">{{ t('Invoices to create', 'Facturas a crear') }}</p>
+          <p class="text-[13px] text-ink-muted">{{ t('Invoices to create', 'Facturas a crear') }}</p>
           <p class="mt-0.5 text-[20px] font-semibold text-ink-900">{{ invoicesToCreate.length }}</p>
           <p class="text-[12.5px] text-ink-muted2">{{ formatMoney(previewInvoicedCents) }}</p>
         </div>
         <div class="rounded-ctl border border-line bg-surface p-3">
-          <p class="text-[12px] uppercase tracking-wide text-ink-faint">{{ t('Payments to create', 'Pagos a crear') }}</p>
+          <p class="text-[13px] text-ink-muted">{{ t('Payments to create', 'Pagos a crear') }}</p>
           <p class="mt-0.5 text-[20px] font-semibold text-ink-900">{{ paymentsToCreate.length }}</p>
           <p class="text-[12.5px] text-ink-muted2">{{ formatMoney(previewPaidCents) }}</p>
         </div>
         <div class="rounded-ctl border border-line bg-surface p-3">
-          <p class="text-[12px] uppercase tracking-wide text-ink-faint">{{ t('Patients affected', 'Pacientes afectados') }}</p>
+          <p class="text-[13px] text-ink-muted">{{ t('Patients affected', 'Pacientes afectados') }}</p>
           <p class="mt-0.5 text-[20px] font-semibold text-ink-900">{{ previewPatients }}</p>
           <p class="text-[12.5px] text-ink-muted2">
             {{ t(`Paid minus invoiced: ${formatMoney(previewPaidCents - previewInvoicedCents)}`, `Pagado menos facturado: ${formatMoney(previewPaidCents - previewInvoicedCents)}`) }}

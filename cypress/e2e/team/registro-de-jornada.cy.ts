@@ -103,6 +103,81 @@ describe('Registro de jornada', () => {
     })
   })
 
+  // Yesterday clocked in and never out.
+  const leaveYesterdayOpen = (accountId: string, memberId: string) => {
+    const yesterday = madridDate(new Date(Date.now() - 24 * 3600_000))
+    return cy
+      .task('db:insertRows', { table: 'time_entries', rows: [{ account_id: accountId, team_member_id: memberId, work_date: yesterday, kind: 'in', at: `${yesterday}T07:00:00Z` }] })
+      .then(() => yesterday)
+  }
+  const openBell = () => {
+    cy.get('[data-cy=sidebar]', { timeout: 20000 }).should('have.attr', 'data-ready', 'true')
+    cy.get('[data-cy=top-bar-bell]').click()
+    cy.get('[data-cy=bell-panel]').should('be.visible')
+  }
+
+  it('asks on My Day about a forgotten clock-out, and the owner approves it from the bell', () => {
+    cy.viewport(1440, 900)
+    clinicWithFisio().then(({ account, fisio }) => {
+      leaveYesterdayOpen(account.accountId, fisio.id).then((yesterday) => {
+        cy.login(fisio.email, fisio.password)
+        cy.visit('/practitioner')
+        cy.get(`[data-cy=forgotten-out][data-date=${yesterday}]`, { timeout: 20000 }).should('contain', 'yesterday')
+        // It does not stand in the way of today.
+        cy.get('[data-cy=clock-in]').click()
+        cy.get('[data-cy=clock-card][data-state=working]')
+        cy.get('[data-cy=forgotten-out-time]').clear().type('17:05')
+        cy.get('[data-cy=forgotten-out-send]').click()
+        cy.get('[data-cy=forgotten-out-sent]').should('be.visible')
+        cy.get('[data-cy=forgotten-out]').should('not.exist')
+
+        cy.login(account.email, account.password)
+        cy.visit('/patients')
+        openBell()
+        cy.get('[data-cy=top-bar-bell] [data-cy=bell-count]').should('have.text', '1')
+        cy.get('[data-cy=bell-correction]').should('contain', 'Lucía Fisio').and('contain', '17:05')
+        cy.get('[data-cy=bell-correction-approve]').click()
+        cy.get('[data-cy=bell-correction]').should('not.exist')
+
+        cy.login(fisio.email, fisio.password)
+        cy.visit('/practitioner')
+        openBell()
+        cy.get('[data-cy=bell-tab-notices]').click()
+        cy.get('[data-cy=bell-notice]').should('contain', 'Your clocking correction is approved').and('contain', '17:05')
+      })
+    })
+  })
+
+  it('lets an owner propose a correction, which changes nothing until the person accepts it', () => {
+    cy.viewport(1440, 900)
+    clinicWithFisio().then(({ account, fisio }) => {
+      leaveYesterdayOpen(account.accountId, fisio.id).then((yesterday) => {
+        const entries = () => cy.task<{ kind: string }[]>('db:selectRows', { table: 'time_entries', columns: 'kind', match: { team_member_id: fisio.id } })
+        cy.login(account.email, account.password)
+        cy.visit('/jornada')
+        cy.get('[data-cy=team-month-row][data-member="Lucía Fisio"]', { timeout: 20000 }).click()
+        cy.get('[data-cy=team-month-correct-any]').click()
+        cy.get('[data-cy=correction-day]').type(yesterday)
+        cy.get('[data-cy=correction-target]').should('have.value', 'add:out')
+        cy.get('[data-cy=correction-time]').type('18:10')
+        cy.get('[data-cy=correction-reason]').type('Left at ten past six')
+        cy.get('[data-cy=correction-send]').click()
+        cy.get('[data-cy=team-correction-sent]').should('contain', 'Lucía Fisio')
+        // Not the owner's to accept.
+        cy.get('[data-cy=proposed-correction]').should('contain', '18:10')
+        cy.get('[data-cy=approve-correction]').should('not.exist')
+        entries().should('have.length', 1)
+
+        cy.login(fisio.email, fisio.password)
+        cy.visit('/jornada')
+        cy.get('[data-cy=pending-correction]', { timeout: 20000 }).should('contain', '18:10')
+        cy.get('[data-cy=approve-correction]').click()
+        cy.get('[data-cy=pending-correction]').should('not.exist')
+        entries().should('have.length', 2)
+      })
+    })
+  })
+
   it('exports only their own month to anyone but an owner', () => {
     clinicWithFisio().then(({ account, fisio }) => {
       const today = madridDate(new Date())

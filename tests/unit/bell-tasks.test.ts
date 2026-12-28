@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { claimTitle, groupOldTasks, groupTasks, isOldTask, kindOfTask, leaveDates, noticeTarget, noticeText, snoozeChoices, taskTarget, taskTitle, type BellNotice, type BellTask } from '../../utils/bellTasks'
+import { claimTitle, correctionDetail, correctionTitle, groupOldTasks, groupTasks, isOldTask, kindOfTask, leaveDates, noticeTarget, noticeText, snoozeChoices, taskTarget, taskTitle, type BellCorrection, type BellNotice, type BellTask } from '../../utils/bellTasks'
 
 const t = (en: string) => en
 const es = (_en: string, s: string) => s
@@ -109,5 +109,25 @@ describe('claimTitle', () => {
   })
   it('still says whose it is when the patient cannot be read', () => {
     expect(claimTitle(claim(), es)).toBe('Paciente propio de Nora Ríos')
+  })
+})
+
+describe('clocking corrections', () => {
+  const c: BellCorrection = { id: 'c', work_date: '2026-12-17', kind: 'out', at: '2026-12-17T16:05:00Z', reason: 'Olvidé fichar la salida', requested_at: '', proposed_by: null, person: { full_name: 'Marta Vidal' }, proposer: null, replaced: null }
+  it('says who asks, and what', () => {
+    expect(correctionTitle(c, es)).toBe('Marta Vidal pide corregir su fichaje')
+    expect(correctionDetail(c, 'Europe/Madrid', 'es-ES', es)).toBe('Salida el jueves 17 de diciembre a las 17:05 (sin fichar) · «Olvidé fichar la salida»')
+  })
+  it('says when an owner proposes it, and what it replaces', () => {
+    const p = { ...c, proposed_by: 'o', proposer: { full_name: 'Luis Soto' }, replaced: { at: '2026-12-17T18:00:00Z' } }
+    expect(correctionTitle(p, es)).toBe('Luis Soto propone corregir tu fichaje')
+    expect(correctionDetail(p, 'Europe/Madrid', 'es-ES', es)).toContain('(antes 19:00)')
+  })
+  it('tells whoever started it the answer, and leads to Mi jornada', () => {
+    const n = { id: 'n', kind: 'correction_decided', data: { approved: true, proposed: true, entry: 'out', work_date: '2026-12-17', at: '2026-12-17T16:05:00Z', time_zone: 'Europe/Madrid', by: 'Marta Vidal' }, patient_id: null, appointment_id: null, read_at: null, created_at: '', patients: null } as BellNotice
+    const say = (x: BellNotice) => noticeText(x, clock, es, () => '')
+    expect(say(n).title).toBe('Marta Vidal ha aceptado tu corrección')
+    expect(say({ ...n, data: { ...n.data, proposed: false, approved: false } }).title).toBe('No te han aprobado la corrección de fichaje')
+    expect(noticeTarget(n)).toEqual({ type: 'jornada' })
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { absenceTitle, kindLabel, noticeTarget, taskTarget, taskWhen, whenLabel, type BellAbsence, type BellNotice, type BellRow, type BellTarget, type BellTask } from '../../utils/bellTasks'
+import { absenceTitle, correctionDetail, correctionTitle, kindLabel, noticeTarget, taskTarget, taskWhen, whenLabel, type BellAbsence, type BellCorrection, type BellNotice, type BellRow, type BellTarget, type BellTask } from '../../utils/bellTasks'
 
 // The two lists behind the bell, the same in the web's side panel and on the
 // app's screen: "Por hacer" (what the bell counts) and "Avisos" (to read).
@@ -12,7 +12,8 @@ const props = withDefaults(defineProps<{ app?: boolean; privacy?: boolean }>(), 
 const emit = defineEmits<{ go: [target: BellTarget]; menu: [tasks: BellTask[], at: HTMLElement]; create: []; close: [] }>()
 const t = useT()
 const bell = useBell()
-const { tab, counts, loaded, failed, clock, rows, old, oldRows, absences, claims, recalls, noticeRows, nothingToDo, current, undo } = bell
+const { timeZone } = useAccountTimeZone()
+const { tab, counts, loaded, failed, clock, rows, old, oldRows, absences, corrections, claims, recalls, noticeRows, nothingToDo, current, undo } = bell
 
 const folded = (n: number) => t(`${n} tasks`, `${n} tareas`)
 
@@ -90,6 +91,13 @@ async function decide(a: BellAbsence, approve: boolean) {
   else showToast(approve ? t('Approved', 'Aprobado') : t('Not approved', 'Rechazado'))
 }
 
+async function decideCorrection(c: BellCorrection, approve: boolean) {
+  deciding.value = c.id
+  const ok = await bell.decideCorrection(c.id, approve)
+  deciding.value = null
+  if (ok) showToast(approve ? t('Approved', 'Aprobado') : t('Not approved', 'Rechazado'))
+}
+
 function openNotice(n: BellNotice) {
   if (!n.read_at) bell.readNotices([n.id])
   const target = noticeTarget(n)
@@ -162,6 +170,21 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
                 </div>
               </div>
               <span class="shrink-0 tabular-nums text-ink-muted" :class="metaSize">{{ whenLabel(a.requested_at, clock, t) }}</span>
+            </li>
+
+            <li v-for="c in corrections" :key="c.id" class="flex gap-3 border-b border-line-row" :class="pad" data-cy="bell-correction">
+              <BellIcon name="clocking" :size="18" :stroke="1.6" class="mt-px text-ink-muted" />
+              <div class="min-w-0 flex-1">
+                <button type="button" class="block w-full text-left" @click="emit('go', { type: 'jornada' })">
+                  <span class="block break-words text-ink-900" :class="titleSize">{{ correctionTitle(c, t) }}</span>
+                  <span class="mt-0.5 block break-words text-ink-muted" :class="metaSize">{{ correctionDetail(c, timeZone, clock.locale, t) }}</span>
+                </button>
+                <div class="mt-2.5 flex flex-wrap items-center gap-2">
+                  <UiBtn size="sm" :disabled="deciding === c.id" data-cy="bell-correction-approve" @click="decideCorrection(c, true)">{{ c.proposed_by ? t('Accept', 'Aceptar') : t('Approve', 'Aprobar') }}</UiBtn>
+                  <UiBtn size="sm" :disabled="deciding === c.id" data-cy="bell-correction-reject" @click="decideCorrection(c, false)">{{ t('Reject', 'Rechazar') }}</UiBtn>
+                </div>
+              </div>
+              <span class="shrink-0 tabular-nums text-ink-muted" :class="metaSize">{{ whenLabel(c.requested_at, clock, t) }}</span>
             </li>
 
             <li v-for="c in claims" :key="c.id" class="flex gap-3 border-b border-line-row" :class="pad" data-cy="bell-own-claim">

@@ -86,7 +86,7 @@ async function download(path: string, filename: string) {
         <p class="text-[14px] text-ink-muted">{{ t('Everyone’s holidays for the year, a file per person with their contract and documents, payslips they see in the app, and the month’s pack for the gestoría.', 'Las vacaciones de todo el equipo en el año, una ficha por persona con su contrato y sus documentos, nóminas que ven en la app y el resumen del mes para la gestoría.') }}</p>
       </div>
       <div v-else class="mx-auto max-w-[1100px]">
-        <StaffPeople v-if="tab === 'people'" :account-id="context.accountId" :time-zone="timeZone" :corrections-to="null" @open-leave="tab = 'leave'" />
+        <StaffPeople v-if="tab === 'people'" :account-id="context.accountId" :time-zone="timeZone" @open-leave="tab = 'leave'" />
         <template v-else-if="tab === 'gestoria'">
           <p v-if="shareNote" role="status" class="mb-3 rounded-card border border-line bg-surface px-3.5 py-2.5 text-[13px] text-ink-700" data-cy="staff-share-note">{{ shareNote }}</p>
           <StaffGestoriaPack :download="download" />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { workdaySummary, workdaysOf, formatWorked, workdayWeekStart, workdayMonthBounds, workdayClock } from '../../utils/workday'
+import { afterMidnight, forgottenDay, workdaySummary, workdaysOf, formatWorked, workdayWeekStart, workdayMonthBounds, workdayClock } from '../../utils/workday'
 
 // Registro de jornada: how a day's clock entries add up (utils/workday.ts),
 // the one reading My Day, My month, the team page and the export share.
@@ -73,5 +73,35 @@ describe('workday helpers', () => {
   it('reads the clock in the clinic time zone', () => {
     expect(workdayClock('2026-10-20T06:52:00Z', 'Europe/Madrid')).toBe('08:52')
     expect(workdayClock('2026-10-20T06:52:00Z', 'Atlantic/Canary')).toBe('07:52')
+  })
+})
+
+describe('forgottenDay', () => {
+  const at = (iso: string) => new Date(iso)
+  it('asks the next morning about a day left open, however late the last entry was', () => {
+    const open = [e('1', 'in', '07:00'), e('2', 'break_end', '16:30')]
+    expect(forgottenDay(open, '2026-10-21', at('2026-10-21T07:00:00Z'))?.date).toBe('2026-10-20')
+  })
+  it('does not ask the same day, nor of somebody still working past midnight', () => {
+    const open = [e('1', 'in', '16:00')]
+    expect(forgottenDay(open, '2026-10-20', at('2026-10-20T21:00:00Z'))).toBeNull()
+    expect(forgottenDay(open, '2026-10-21', at('2026-10-21T00:30:00Z'))).toBeNull()
+  })
+  it('still asks once today has been clocked, about the latest one', () => {
+    const entries = [e('1', 'in', '07:00', '2026-10-16'), e('2', 'in', '07:00', '2026-10-19'), e('3', 'in', '07:00', '2026-10-20')]
+    expect(forgottenDay(entries, '2026-10-20', at('2026-10-20T08:00:00Z'))?.date).toBe('2026-10-19')
+  })
+  it('has nothing to ask about a closed day', () => {
+    expect(forgottenDay([e('1', 'in', '07:00'), e('2', 'out', '15:00')], '2026-10-21', later)).toBeNull()
+  })
+})
+
+describe('afterMidnight', () => {
+  const firstIn = '2026-10-20T16:00:00Z'
+  it('puts a salida before the entrada on the next day, and nothing else', () => {
+    const one = Date.parse('2026-10-20T01:00:00Z')
+    expect(new Date(afterMidnight('out', one, firstIn)).toISOString()).toBe('2026-10-21T01:00:00.000Z')
+    expect(afterMidnight('in', one, firstIn)).toBe(one)
+    expect(afterMidnight('out', Date.parse('2026-10-20T20:00:00Z'), firstIn)).toBe(Date.parse('2026-10-20T20:00:00Z'))
   })
 })

@@ -68,7 +68,7 @@ async function load() {
     supabase.from('staff_absences').select('id, team_member_id, kind, starts_on, ends_on, half_day, status').eq('account_id', props.accountId).in('status', ['approved', 'pending']).lte('starts_on', `${y}-12-31`).gte('ends_on', `${y}-01-01`),
     supabase.from('staff_leave_allowances').select('team_member_id, days_per_year').eq('account_id', props.accountId),
     supabase.from('availability_blocks').select('starts_at, ends_at').eq('account_id', props.accountId).is('practitioner_id', null).is('room_id', null).gte('ends_at', `${y}-01-01`).lte('starts_at', `${y}-12-31T23:59:59`),
-    supabase.from('time_corrections').select('id', { count: 'exact', head: true }).eq('account_id', props.accountId).eq('status', 'pending'),
+    supabase.from('time_corrections').select('id', { count: 'exact', head: true }).eq('account_id', props.accountId).eq('status', 'pending').is('proposed_by', null),
     supabase.from('staff_contracts').select('id, team_member_id, employment_type, modality, starts_on, ends_on, weekly_hours, job_title, convenio, created_at').eq('account_id', props.accountId),
     supabase.from('team_members').select('id, full_name, deleted_at').eq('account_id', props.accountId).not('deleted_at', 'is', null).order('full_name'),
     supabase.from('staff_documents').select('team_member_id').eq('account_id', props.accountId).is('first_viewed_at', null).neq('category', 'sick_note').lt('uploaded_at', unopenedBefore),
@@ -186,12 +186,9 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
         <UiBtn v-if="pendingLeave" wrap data-cy="staff-waiting-leave" @click="emit('open-leave')">
           {{ pendingLeave === 1 ? t('1 leave request to decide', '1 solicitud de ausencia por decidir') : t(`${pendingLeave} leave requests to decide`, `${pendingLeave} solicitudes de ausencia por decidir`) }} →
         </UiBtn>
-        <UiBtn v-if="pendingCorrections && props.correctionsTo !== null" :to="props.correctionsTo ?? '/jornada'" data-cy="staff-waiting-corrections">
+        <UiBtn v-if="pendingCorrections" :to="props.correctionsTo ?? '/jornada'" data-cy="staff-waiting-corrections">
           {{ pendingCorrections === 1 ? t('1 clocking correction to review', '1 corrección de fichaje por revisar') : t(`${pendingCorrections} clocking corrections to review`, `${pendingCorrections} correcciones de fichaje por revisar`) }} →
         </UiBtn>
-        <span v-else-if="pendingCorrections" class="px-1 py-1.5 text-[13px] font-normal text-ink-700" data-cy="staff-waiting-corrections">
-          {{ pendingCorrections === 1 ? t('1 clocking correction to review, on the web', '1 corrección de fichaje por revisar, en la web') : t(`${pendingCorrections} clocking corrections to review, on the web`, `${pendingCorrections} correcciones de fichaje por revisar, en la web`) }}
-        </span>
         <UiBtn v-for="u in unopenedList" :key="u.id" wrap :to="`/personal/${u.id}?tab=documents`" data-cy="staff-waiting-documents">
           {{ u.count === 1 ? t(`${u.name}: 1 document unopened for a month`, `${u.name}: 1 documento sin abrir desde hace un mes`) : t(`${u.name}: ${u.count} documents unopened for a month`, `${u.name}: ${u.count} documentos sin abrir desde hace un mes`) }} →
         </UiBtn>

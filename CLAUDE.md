@@ -423,8 +423,10 @@ screen) replaced the "Tareas" list on Mi día (28 Dec 2026,
 `components/bell/BellLists.vue` from `composables/useBell.ts`. It has two lists,
 and something new goes in one of them, not in a counter of its own:
 
-- **Por hacer** is `staff_tasks`, plus leave waiting for an owner and patients
-  assigned on Recalls. It is what the number counts (`my_bell()`), so a task
+- **Por hacer** is `staff_tasks`, plus leave waiting for an owner, clocking
+  corrections waiting for whoever did not start them (`time_corrections`: a
+  person's request goes to an owner, an owner's proposal to the person) and
+  patients assigned on Recalls. It is what the number counts (`my_bell()`), so a task
   must be something a person can finish. What a task is called and where it
   leads comes from `utils/bellTasks.ts`; a new sort of task that its columns
   do not already tell needs a value in `staff_tasks.kind`.

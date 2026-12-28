@@ -313,6 +313,19 @@ describe('What a WhatsApp reply does to an appointment', () => {
     })
   })
 
+  it('takes the task away when the mark comes off', () => {
+    seed(null, (appointmentId) => {
+      deliverButton('Cambiar cita')
+      cy.task<{ open: number }>('db:appointmentTasks', { appointmentId }).its('open').should('eq', 1)
+      deliverButton('Confirmar')
+      statusOf(appointmentId).should('eq', 'confirmed')
+      cy.task<{ open: number; done: number }>('db:appointmentTasks', { appointmentId }).should((t) => {
+        expect(t.open).to.eq(0)
+        expect(t.done).to.eq(1)
+      })
+    })
+  })
+
   it('still lets the patient change their mind by tapping the other button', () => {
     seed('confirmed', (appointmentId) => {
       deliverButton('Cambiar cita')

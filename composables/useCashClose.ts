@@ -45,6 +45,8 @@ export function useCashClose(day?: Ref<Date | null>) {
   const unpaid = ref<CashCloseVisit[]>([])
   // Paid on arrival, still open: the close completes them (paidOpenForClose).
   const closesWithShift = ref<CashCloseVisit[]>([])
+  // The patient asked to change them: waiting for a date, not in the way.
+  const awaitingNewDate = ref<CashCloseVisit[]>([])
   /** Bono sessions drawn this shift: visits paid for, with no money today. null when unreadable. */
   const bonoSessions = ref<number | null>(null)
 
@@ -189,6 +191,7 @@ export function useCashClose(day?: Ref<Date | null>) {
     unpaid.value = lists.unpaid
     unprocessed.value = lists.unprocessed
     closesWithShift.value = lists.closesWithShift
+    awaitingNewDate.value = lists.awaitingNewDate
 
     movements.value = read.movements
     loading.value = false
@@ -344,6 +347,7 @@ export function useCashClose(day?: Ref<Date | null>) {
     unprocessed,
     unpaid,
     closesWithShift,
+    awaitingNewDate,
     bonoSessions,
     cashPaymentsCents,
     movements,

@@ -1,7 +1,8 @@
 import { ruleFiltersMatch, type AutomationFilters } from '~/server/utils/evaluateAutomationFilters'
 import { dispatchPatientRule } from '~/server/utils/automationEngine'
 import { mapWithConcurrency } from '~/server/utils/concurrency'
-import { atomOfRaisedEvent, isDateAtom, ruleAtom, timingMinutes, type TriggerAtom, type TriggerSubject } from '~/utils/automationTrigger'
+import { atomOfRaisedEvent, isDateAtom, isUpcomingVisitAtom, ruleAtom, timingMinutes, type TriggerAtom, type TriggerSubject } from '~/utils/automationTrigger'
+import { NOT_CHANGE_REQUESTED } from '~/utils/changeRequest'
 import { shiftDate } from '~/utils/automationTriggerMatch'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf, localDay, startOfLocalDate } from '~/utils/clinicClock'
 
@@ -154,6 +155,9 @@ export async function enrolAppointmentMoments(service: any, origin: string, chec
 /** The day-of message: the start's own day, at a time. */
 const isMorningOf = (a: TriggerAtom) => a.moment === 'start' && !!a.timing?.at && a.timing.amount === 0
 
+/** About a visit still to come: not for one the patient asked to change ("Quiere cambiar"). */
+const isReminder = (a: TriggerAtom) => isUpcomingVisitAtom(a) || isMorningOf(a)
+
 type Candidate = { id: string; patient_id: string | null }
 
 function statusesOf(rule: AtomRule): string[] {
@@ -179,6 +183,7 @@ async function windowCandidates(service: any, rule: AtomRule, now: Date): Promis
     .lt(column, to.toISOString())
   const statuses = statusesOf(rule)
   if (statuses.length) query = query.in('status', statuses)
+  if (isReminder(rule.atom)) query = query.or(NOT_CHANGE_REQUESTED)
   const { data } = await query
   return (data ?? []) as Candidate[]
 }
@@ -216,6 +221,7 @@ async function dayOfCandidates(service: any, rule: AtomRule, now: Date): Promise
       .lt('starts_at', end.toISOString())
     const statuses = statusesOf(rule)
     if (statuses.length) query = query.in('status', statuses)
+    if (isReminder(rule.atom)) query = query.or(NOT_CHANGE_REQUESTED)
     // Already told on its own day -- by this, an older rule, or kept quiet by an import.
     if (isMorningOf(rule.atom)) query = query.or(`same_day_info_sent_at.is.null,same_day_info_sent_at.lt.${start.toISOString()}`)
     const { data } = await query

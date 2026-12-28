@@ -62,6 +62,7 @@ const {
   unprocessed,
   unpaid,
   closesWithShift,
+  awaitingNewDate,
   bonoSessions,
   cashPaymentsCents,
   movementsInCents,
@@ -224,6 +225,10 @@ function printSummary() {
 
       <p v-if="closesWithShift.length > 0" class="mx-[22px] mt-3.5 text-[12px] text-ink-muted" data-cy="list-cash-closes-paid-open">
         {{ closesWithShift.length === 1 ? t('1 visit paid on arrival was not finished: closing the shift finishes it.', '1 visita cobrada al llegar no se ha terminado: al cerrar el turno se termina.') : t(`${closesWithShift.length} visits paid on arrival were not finished: closing the shift finishes them.`, `${closesWithShift.length} visitas cobradas al llegar no se han terminado: al cerrar el turno se terminan.`) }}
+      </p>
+
+      <p v-if="awaitingNewDate.length > 0" class="mx-[22px] mt-3.5 text-[12px] text-ink-muted" data-cy="list-cash-awaiting-date">
+        {{ awaitingNewDate.length === 1 ? t('1 visit wants to move and has no new date yet (does not stop the close).', '1 cita quiere cambiar y aún no tiene nueva fecha (no impide cerrar).') : t(`${awaitingNewDate.length} visits want to move and have no new date yet (do not stop the close).`, `${awaitingNewDate.length} citas quieren cambiar y aún no tienen nueva fecha (no impiden cerrar).`) }}
       </p>
 
       <div class="px-[22px] pt-3.5">

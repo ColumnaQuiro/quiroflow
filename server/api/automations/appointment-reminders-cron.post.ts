@@ -9,6 +9,7 @@ import {
   reminderCandidateRange,
   type ReminderCandidate,
 } from '~/utils/appointmentReminderDue'
+import { NOT_CHANGE_REQUESTED } from '~/utils/changeRequest'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 
 // Same reasoning and auth pattern as birthday-cron.post.ts: reminders have no
@@ -129,6 +130,9 @@ export default defineEventHandler(async (event) => {
           // without this a deleted appointment still got its reminder.
           .is('deleted_at', null)
           .is('reminder_claimed_at', null)
+          // "Quiere cambiar": they are not coming at this time. Left out
+          // rather than claimed, so taking the mark off lets it go out.
+          .or(NOT_CHANGE_REQUESTED)
           .gte('starts_at', range.from.toISOString())
           .lte('starts_at', range.to.toISOString()),
       )

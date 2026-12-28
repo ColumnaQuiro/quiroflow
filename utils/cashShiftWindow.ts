@@ -9,7 +9,7 @@
 // would have).
 //
 // No `~` imports: the staff app auto-imports this directory too.
-import { freeForClose, paidOpenForClose, unpaidForClose, unprocessedForClose } from './cashClose'
+import { awaitingNewDateForClose, freeForClose, paidOpenForClose, unpaidForClose, unprocessedForClose } from './cashClose'
 import { isReceipt } from './paymentReceipts'
 import { fullNameOf } from './people'
 import type { VisitPayment } from './visitPayment'
@@ -38,6 +38,9 @@ export interface CashShiftVisitRow {
   class_session_id: string | null
   deleted_at: string | null
   checked_in_at: string | null
+  confirmation_status: string | null
+  flow_with_practitioner_at: string | null
+  flow_checkout_at: string | null
   patient_id: string
   appointment_type_id: string | null
   appointment_types: { default_price_cents: number | null } | null
@@ -68,7 +71,7 @@ export async function readCashShiftWindow(supabase: any, accountId: string, w: C
     // touched is the likeliest to be forgotten (utils/cashClose).
     supabase
       .from('appointments')
-      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, checked_in_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
+      .select('id, starts_at, ends_at, status, class_session_id, deleted_at, checked_in_at, confirmation_status, flow_with_practitioner_at, flow_checkout_at, patient_id, appointment_type_id, appointment_types(default_price_cents), patients(first_name, last_name)')
       .eq('account_id', accountId)
       .in('status', ['booked', 'completed'])
       .is('deleted_at', null)
@@ -104,7 +107,8 @@ export interface CashCloseVisit {
 /**
  * The window's ended visits as the close lists them, each by start time:
  * still to process (they can hold the close), charged and still owed (they
- * do not), and paid on arrival but never finished (the close finishes them).
+ * do not), paid on arrival but never finished (the close finishes them), and
+ * waiting for a new date because the patient asked to change (they do not).
  */
 export function visitsForClose(visits: CashShiftVisitRow[], payments: Record<string, VisitPayment>, unknownPatient: string, now: Date = new Date()) {
   const toVisit = (a: CashShiftVisitRow): CashCloseVisit => ({
@@ -121,5 +125,6 @@ export function visitsForClose(visits: CashShiftVisitRow[], payments: Record<str
     unprocessed: pick(unprocessedForClose(visits.map((a) => ({ ...a, free: freeForClose(a) })), payments, now)),
     unpaid: pick(unpaidForClose(visits, payments)),
     closesWithShift: pick(paidOpenForClose(visits, payments)),
+    awaitingNewDate: pick(awaitingNewDateForClose(visits)),
   }
 }

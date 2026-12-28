@@ -18,7 +18,7 @@ import { appointmentReminderDecision, type ReminderCandidate } from './appointme
 export type AppointmentStage =
   | 'pending' // staff booking, confirmation sent, no answer yet
   | 'online' // booked by the patient online, not yet confirmed
-  | 'resched' // the patient asked to move it
+  | 'resched' // the patient asked to move it, by WhatsApp or at the desk (utils/changeRequest)
   | 'confirmed'
   | 'arrived' // in the building: checked in, or at the desk
   // With the practitioner ("En consulta"): an optional step after the
@@ -274,10 +274,12 @@ export function isProcessedVisit(stage: AppointmentStage, charged: boolean | nul
  * arrived), or closed with nothing charged for it. The
  * second is what the cash shift used to be the only place to find
  * ("completed with no charge recorded"). No-shows and cancellations need no
- * processing; a visit still running is not late yet.
+ * processing; a visit still running is not late yet. Nor does one the patient
+ * asked to change: nobody came, and it waits for a date, not for a charge (its
+ * task in Mi día keeps it in sight).
  */
 export function isUnprocessedVisit(stage: AppointmentStage, endsAt: string | Date, charged: boolean | null, now: Date = new Date(), free = false): boolean {
-  if (stage === 'noshow' || stage === 'cancelled') return false
+  if (stage === 'noshow' || stage === 'cancelled' || stage === 'resched') return false
   const end = typeof endsAt === 'string' ? new Date(endsAt) : endsAt
   if (end > now) return false
   return !isProcessedVisit(stage, charged, free)

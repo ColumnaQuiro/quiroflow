@@ -244,6 +244,26 @@ describe('Automatic confirmations and reminders', () => {
     })
   })
 
+  it('does not remind a visit marked to change, and does once the mark comes off', () => {
+    cy.seedStaffAccount({ comped: true }).then((account) => {
+      cy.task('db:setAutomaticMessages', { accountId: account.accountId, confirmation: false, reminder: true, reminderDaysBefore: 1 })
+      templates()
+      patient(account).then((p) =>
+        booking(account, p.id, { source: 'staff', startsAt: hours(5) }).then((appt) => {
+          cy.task('db:setConfirmationStatus', { appointmentId: appt.id, confirmationStatus: 'reschedule_requested' })
+          runCron()
+          state(appt.id).its('reminder_sent_at').should('eq', null)
+          sendsTo(p.phone).should('have.length', 0)
+
+          cy.task('db:setConfirmationStatus', { appointmentId: appt.id, confirmationStatus: null })
+          runCron()
+          state(appt.id).its('reminder_sent_at').should('not.eq', null)
+          sendsTo(p.phone).should('have.length', 1)
+        }),
+      )
+    })
+  })
+
   it('neither confirms nor reminds an appointment the clinic deleted', () => {
     cy.seedStaffAccount({ comped: true }).then((account) => {
       cy.task('db:setAutomaticMessages', { accountId: account.accountId, confirmation: true, reminder: true, reminderDaysBefore: 1 })

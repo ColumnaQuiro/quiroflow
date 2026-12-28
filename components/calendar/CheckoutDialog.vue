@@ -1158,6 +1158,9 @@ const citaPanel = ref<{
   stageTitle: string
   unconfirmed: boolean
   markConfirmed: () => void
+  changeRequested: boolean
+  canRequestChange: boolean
+  toggleChangeRequest: () => void
   canMarkDone: boolean
   markDone: () => Promise<void>
   undoable: { label: string } | null
@@ -1169,6 +1172,8 @@ const citaPanel = ref<{
   error: string
 } | null>(null)
 const canNoShow = computed(() => !!citaPanel.value?.canAct && !citaPanel.value.arrived && !charged.value)
+// The patient wants another time and has not picked it: marked and unmarked here.
+const canRequestChange = computed(() => !!citaPanel.value?.canRequestChange && !charged.value)
 const moreOpen = ref(false)
 // The header's "⋯": the visit closed another way, or a step undone. The
 // certificate and Delete have their own icons now.
@@ -1788,6 +1793,18 @@ watch(billingOpen, (isOpen) => {
           </UiIconBtn>
           <UiIconBtn v-if="canMove" size="md" :label="t('Move the appointment', 'Mover la cita')" data-cy="checkout-dialog-move" @click="emit('reschedule', a.id)">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M6 10.5h4M8.5 9l1.5 1.5L8.5 12" /></svg>
+          </UiIconBtn>
+          <UiIconBtn
+            v-if="canRequestChange"
+            size="md"
+            :active="citaPanel?.changeRequested"
+            :aria-pressed="!!citaPanel?.changeRequested"
+            :label="citaPanel?.changeRequested ? t('Remove “Wants to move”', 'Quitar «Quiere cambiar»') : t('Mark “Wants to move”', 'Marcar «Quiere cambiar»')"
+            :disabled="citaPanel?.busy"
+            data-cy="checkout-dialog-change-request"
+            @click="citaPanel?.toggleChangeRequest()"
+          >
+            <CalendarFlagIcon kind="resched" :size="16" />
           </UiIconBtn>
           <UiIconBtn v-if="canCancel" size="md" :label="t('Cancel the appointment…', 'Cancelar la cita…')" data-cy="checkout-dialog-cancel" @click="cancelling = true">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="11" rx="1.5" /><path d="M2 6.5h12M5 1.5v3M11 1.5v3M6.5 8.75l3 3M9.5 8.75l-3 3" /></svg>

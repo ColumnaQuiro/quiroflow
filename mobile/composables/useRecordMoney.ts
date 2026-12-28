@@ -1,4 +1,5 @@
 import { settleInvoiceIfCovered } from '../../utils/settleInvoice'
+import { receiptRefusal } from '../../utils/receiptNow'
 import { recordBonoSale } from '../../utils/bonoSale'
 import { owedByInvoice, type OwingBono } from '../../utils/owing'
 
@@ -76,6 +77,9 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
     const accountId = opts.accountId()
     const failed = (error: { message?: string } | null) => t('Could not write it off', 'No se ha podido condonar') + (error?.message ? `: ${error.message}` : '.')
     if (!accountId || receipt.dueCents <= 0) return failed(null)
+    // Paid on another screen since this one opened (utils/receiptNow).
+    const refusal = await receiptRefusal(supabase, receipt.id, receipt.dueCents, t)
+    if (refusal) return refusal
     const { error } = await supabase
       .from('payments')
       .insert({ account_id: accountId, patient_id: opts.patientId(), invoice_id: receipt.id, amount_cents: receipt.dueCents, method: 'write_off', purpose: 'visit' } as never)
@@ -92,6 +96,9 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
   async function payInvoice(invoiceId: string, amountCents: number, method: string, coveredCents = 0): Promise<string | null> {
     const accountId = opts.accountId()
     if (!accountId || amountCents <= 0) return refused(null)
+    // Paid on another screen since this one opened (utils/receiptNow).
+    const refusal = await receiptRefusal(supabase, invoiceId, amountCents, t)
+    if (refusal) return refusal
     const { data: payment, error } = await supabase
       .from('payments')
       .insert({ account_id: accountId, patient_id: opts.patientId(), invoice_id: invoiceId, amount_cents: amountCents, method, purpose: 'visit' } as never)

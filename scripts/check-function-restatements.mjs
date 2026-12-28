@@ -39,6 +39,17 @@ const REQUIRED = {
     // 20261211161402: what an integration attached through the API.
     "metadata = '{}'::jsonb",
   ],
+  merge_patients: [
+    // 20261106053857: who may act for whom in the app. 20261109181443: the
+    // types a patient has. Both were lost to a copy, and back since
+    // 20261228210000 with the rest of these.
+    'update patient_managers set manager_patient_id = p_survivor_id',
+    'update patient_type_members set patient_id = p_survivor_id',
+    'update whatsapp_calendar_links set sent_to_patient_id = p_survivor_id',
+    'retention_kept_until   = greatest(',
+    // 20261228131500: a practitioner's own patients.
+    'update patient_own_claims set patient_id = p_survivor_id',
+  ],
   webhook_public_fields: [
     // 20261211161402: webhooks carry the API's metadata.
     "'metadata'",
@@ -72,7 +83,10 @@ for (const [fn, markers] of Object.entries(REQUIRED)) {
     failures.push(`${fn}: no migration defines it`)
     continue
   }
-  const sql = readFileSync(join(dir, latest), 'utf8')
+  // What later migrations patched into it in place (pg_get_functiondef and
+  // replace) counts too: they run after it.
+  const patched = files.filter((f) => f > latest).map((f) => readFileSync(join(dir, f), 'utf8')).filter((s) => s.includes(`pg_get_functiondef('public.${fn}(`))
+  const sql = [readFileSync(join(dir, latest), 'utf8'), ...patched].join('\n')
   for (const m of markers) if (!sql.includes(m)) failures.push(`${fn}: ${latest} restates it without \`${m}\``)
 }
 

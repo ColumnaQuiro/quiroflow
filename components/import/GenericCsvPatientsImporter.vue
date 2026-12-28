@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import Papa from 'papaparse'
 import type { TablesInsert, TablesUpdate } from '~/types/database.types'
-import { firstFilledRow, headersMissing, importDate, importDateOrder, importErrorReason, skipBlankLeadingLines } from '~/utils/patientImportFile'
+import {
+  decodeImportText, firstFilledRow, guessImportColumns, headersMissing, importDate, importDateOrder, importErrorReason, importFirstWord,
+  normalizeImportHeader, patientWithEmail, skipBlankLeadingLines,
+} from '~/utils/patientImportFile'
 
 // The "Other system" patients importer -- unlike the PracticeHub CSV
 // importers, this one can't hardcode column names (row['First Name'] etc.)
@@ -18,8 +21,9 @@ import { firstFilledRow, headersMissing, importDate, importDateOrder, importErro
 // matched to someone already here, can be put on an existing list or a new
 // one -- a list of marketing contacts from elsewhere is the usual case. Rows
 // are matched rather than duplicated by record ID, DNI/NIE, email, and then
-// phone, the last only when one patient alone has that number and the first
-// name agrees (a family shares a phone far more often than an email).
+// phone. A family shares both an email and a phone, so those two count only
+// when the first name agrees too, and a phone only when one patient alone
+// has it.
 //
 // Marketing consent is set only on patients this import CREATES, and only
 // when the person importing declares it. A patient already here keeps their
@@ -53,7 +57,7 @@ const TARGET_FIELDS: TargetField[] = [
   { key: 'first_name', label: t('First name', 'Nombre'), required: true, guesses: ['first name', 'firstname', 'nombre', 'name'] },
   { key: 'last_name', label: t('Last name', 'Apellidos'), required: false, guesses: ['last name', 'lastname', 'surname', 'apellido'] },
   { key: 'email', label: t('Email', 'Correo electrónico'), required: false, guesses: ['email', 'e-mail', 'correo'] },
-  { key: 'phone', label: t('Phone', 'Teléfono'), required: false, guesses: ['phone', 'mobile', 'cell', 'telefono', 'teléfono', 'celular'] },
+  { key: 'phone', label: t('Phone', 'Teléfono'), required: false, guesses: ['phone', 'mobile', 'cell', 'telefono', 'celular', 'movil'] },
   { key: 'date_of_birth', label: t('Date of birth', 'Fecha de nacimiento'), required: false, guesses: ['birth', 'dob', 'nacimiento'] },
   { key: 'address', label: t('Street address', 'Dirección'), required: false, guesses: ['address', 'direccion', 'dirección', 'street'] },
   { key: 'postal_code', label: t('Postal code', 'Código postal'), required: false, guesses: ['postal', 'zip', 'postcode', 'codigo postal'] },
@@ -86,26 +90,6 @@ const mapping = ref<Record<string, string>>({})
 // Blank lines above the header (Quirocitas' list export starts with one),
 // skipped -- counted so a row number in an error is still the file's own.
 const leadingBlankRows = ref(0)
-
-function normalizeHeader(h: string): string {
-  return h
-    .trim()
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(new RegExp('[\\u0300-\\u036f]', 'g'), '')
-}
-
-function guessMapping() {
-  const used = new Set<string>()
-  const guessed: Record<string, string> = {}
-  for (const field of TARGET_FIELDS) {
-    const match = headers.value.find((h) => !used.has(h) && field.guesses.some((g) => normalizeHeader(h).includes(g)))
-    // '' is «Not in the file»: with no value at all the dropdown shows blank.
-    guessed[field.key] = match ?? ''
-    if (match) used.add(match)
-  }
-  mapping.value = guessed
-}
 
 // An Excel cell as the text a CSV would have had: dates as YYYY-MM-DD (read
 // from the UTC parts, which is how the library hands a date cell over), whole
@@ -160,11 +144,24 @@ async function handleFile(file: File) {
     fileError.value = t('Old .xls files cannot be read. Save it as .xlsx or CSV and try again.', 'Los archivos .xls antiguos no se pueden leer. Guárdalo como .xlsx o CSV y vuelve a intentarlo.')
     return
   } else {
-    const { text, skipped: blankLines } = skipBlankLeadingLines(await file.text())
+    const { text, skipped: blankLines } = skipBlankLeadingLines(decodeImportText(await file.arrayBuffer()))
     skipped = blankLines
     const parsed = Papa.parse<CsvRow>(text, { header: true, skipEmptyLines: true })
-    if (parsed.errors.length > 0) {
-      fileError.value = t(`Could not parse this file: ${parsed.errors[0].message}`, `No se pudo procesar este archivo: ${parsed.errors[0].message}`)
+    // A row with fewer cells is a row with its last ones empty, and a file of
+    // one column has no separator to find. One with more has a comma loose in
+    // it, and everything after that comma would land in the wrong column.
+    const tooLong = parsed.errors.find((e) => e.code === 'TooManyFields' && Array.from(parsed.data[e.row ?? 0]?.__parsed_extra ?? []).some((cell) => cell.trim()))
+    if (tooLong) {
+      const line = (tooLong.row ?? 0) + 2 + blankLines
+      fileError.value = t(
+        `Row ${line} has more cells than the file has columns. Check whether it has a comma where it should not, and drop the file here again.`,
+        `La fila ${line} tiene más datos que columnas el archivo. Mira si le sobra alguna coma y vuelve a soltar el archivo aquí.`,
+      )
+      return
+    }
+    const broken = parsed.errors.find((e) => e.type === 'Quotes')
+    if (broken) {
+      fileError.value = t(`Could not parse this file: ${broken.message}`, `No se pudo procesar este archivo: ${broken.message}`)
       return
     }
     rows = parsed.data
@@ -185,7 +182,7 @@ async function handleFile(file: File) {
   rawRows.value = rows
   headers.value = fields
   leadingBlankRows.value = skipped
-  guessMapping()
+  mapping.value = guessImportColumns(fields, TARGET_FIELDS)
   stage.value = 'mapping'
 }
 function onDrop(e: DragEvent) {
@@ -238,7 +235,7 @@ function rowConsent(row: CsvRow): string[] {
   const declared = [consentEmail.value ? 'email' : null, consentWhatsapp.value ? 'whatsapp' : null].filter((c): c is string => !!c)
   if (declared.length === 0) return []
   if (!mapping.value.marketing) return declared
-  const raw = normalizeHeader(mappedValue(row, 'marketing'))
+  const raw = normalizeImportHeader(mappedValue(row, 'marketing'))
   if (!raw) return []
   const named = [/mail|correo/.test(raw) ? 'email' : null, /whats|wa\b|movil|sms/.test(raw) ? 'whatsapp' : null].filter((c): c is string => !!c)
   if (named.length) return declared.filter((c) => named.includes(c))
@@ -328,7 +325,7 @@ async function computeDiff() {
   totalRows.value = rows.length
 
   const byRef = new Map<string, ExistingPatient>()
-  const byEmail = new Map<string, ExistingPatient>()
+  const byEmail = new Map<string, ExistingPatient[]>()
   const byNationalId = new Map<string, ExistingPatient>()
   const byId = new Map<string, ExistingPatient>()
   const PAGE_SIZE = 1000
@@ -342,7 +339,7 @@ async function computeDiff() {
       const row = p as ExistingPatient
       byId.set(row.id, row)
       if (row.external_reference) byRef.set(row.external_reference, row)
-      if (row.email) byEmail.set(row.email.toLowerCase(), row)
+      if (row.email) byEmail.set(row.email.toLowerCase(), [...(byEmail.get(row.email.toLowerCase()) ?? []), row])
       const nid = normalizeNationalId(row.national_id)
       if (nid) byNationalId.set(nid, row)
     }
@@ -372,7 +369,7 @@ async function computeDiff() {
   const findByPhone = (phone: string, firstName: string) => {
     const key = phoneKey(phone)
     const patient = key ? byPhone.get(key) : null
-    return patient && firstWord(patient.first_name) === firstWord(firstName) ? patient : undefined
+    return patient && importFirstWord(patient.first_name) === importFirstWord(firstName) ? patient : undefined
   }
 
   skippedDuplicate.value = 0
@@ -401,7 +398,7 @@ async function computeDiff() {
     const strongMatch =
       (externalRef && byRef.get(externalRef))
       || (nationalId && byNationalId.get(nationalId))
-      || (email && byEmail.get(email.toLowerCase()))
+      || patientWithEmail(byEmail.get(email.toLowerCase()), firstName)
       || undefined
     const existing = strongMatch || (phone ? findByPhone(phone, firstName) : undefined)
 
@@ -483,10 +480,6 @@ function phoneKey(value: string | null | undefined): string {
   const digits = (value ?? '').replace(/\D/g, '')
   return digits.length >= 9 ? digits.slice(-9) : ''
 }
-function firstWord(value: string | null | undefined): string {
-  return normalizeHeader(value ?? '').split(/\s+/)[0] ?? ''
-}
-
 async function confirmMapping() {
   await computeDiff()
   stage.value = 'preview'

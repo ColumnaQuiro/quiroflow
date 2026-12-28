@@ -91,6 +91,13 @@ async function remove() {
     await useStaffFetch(`/api/patients/${props.patientId}`, { method: 'DELETE' })
   } catch (e: any) {
     deleting.value = false
+    // patients_held_are_not_deleted: an owner is keeping this record on purpose.
+    const held = /being kept until (\d{4}-\d{2}-\d{2})/.exec(e?.data?.statusMessage ?? '')?.[1]
+    if (held) {
+      const until = new Date(`${held}T12:00:00`).toLocaleDateString(t('en-GB', 'es-ES'))
+      error.value = t(`This record is being kept until ${until}, so it cannot be deleted before then.`, `Esta ficha se conserva hasta el ${until}, así que no se puede eliminar antes.`)
+      return
+    }
     error.value = `${t('The patient was not deleted. Nothing was removed.', 'No se ha eliminado el paciente. No se ha borrado nada.')} (${e?.data?.statusMessage ?? e?.message ?? ''})`
     return
   }

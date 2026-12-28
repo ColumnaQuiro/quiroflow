@@ -2,6 +2,7 @@
 import { formatMoney } from '~/utils/money'
 import type { Tables } from '~/types/database.types'
 import { invoiceDueCents, settleInvoiceIfCovered } from '~/utils/settleInvoice'
+import { creditTheExcess, paymentRowsOf, splitAtDue } from '~/utils/paymentExcess'
 import { openWhenReady } from '~/utils/openWhenReady'
 import { practiceHubInvoicePdfReferenceForInvoice } from '~/utils/practicehubWebPages'
 
@@ -148,6 +149,8 @@ function statusLabel(status: string) {
   return label ? t(label[0], label[1]) : status
 }
 
+// What the last payment left over (PatientsExcessCreditNotice).
+const excessCents = ref(0)
 async function recordPayment() {
   error.value = ''
   const amountCents = Math.round((parseFloat(paymentAmount.value) || 0) * 100)
@@ -160,23 +163,23 @@ async function recordPayment() {
     error.value = t('Amount exceeds available credit.', 'El importe supera el crédito disponible.')
     return
   }
+  // More than is due stays as the patient's credit: utils/paymentExcess.
+  excessCents.value = 0
+  const dueCents = balanceDueCents.value
+  const split = splitAtDue([{ method: paymentMethod.value, cents: amountCents }], dueCents)
+  if (split.creditOver) {
+    error.value = t(`Credit can only pay the ${formatMoney(dueCents)} still owed on this receipt.`, `El saldo a favor solo puede pagar los ${formatMoney(dueCents)} pendientes de este recibo.`)
+    return
+  }
   savingPayment.value = true
 
-  const { data: payment, error: paymentError } = await supabase
+  const { data: inserted, error: paymentError } = await supabase
     .from('payments')
-    .insert({
-      account_id: store.accountId!,
-      patient_id: invoice.value!.patient_id,
-      invoice_id: invoiceId,
-      amount_cents: amountCents,
-      method: paymentMethod.value,
-      purpose: 'visit',
-    })
-    .select('id')
-    .single()
+    .insert(paymentRowsOf(split, { accountId: store.accountId!, patientId: invoice.value!.patient_id, invoiceId }))
+    .select('id, amount_cents, method, invoice_id')
   // Refused (RLS wants payments_allocate): say so, and never go on to draw
   // credit down for a payment that does not exist.
-  if (paymentError || !payment) {
+  if (paymentError || !inserted?.length) {
     error.value = t('The payment could not be recorded', 'No se pudo registrar el pago') + (paymentError?.message ? `: ${paymentError.message}` : '.')
     savingPayment.value = false
     return
@@ -184,15 +187,17 @@ async function recordPayment() {
 
   // No factura for a credit payment: that money was documented when it was
   // paid in, and issuing a second one would double it in the series.
-  if (paymentMethod.value !== 'credit') {
+  for (const p of paymentMethod.value === 'credit' ? [] : inserted) {
     await issueFactura({
       accountId: store.accountId!,
       patientId: invoice.value!.patient_id,
-      paymentId: payment.id,
-      amountCents,
-      purpose: 'visit',
+      paymentId: p.id,
+      amountCents: p.amount_cents,
+      purpose: p.invoice_id ? 'visit' : 'on_account',
     })
   }
+  const excessProblem = await creditTheExcess(supabase, inserted, { accountId: store.accountId!, patientId: invoice.value!.patient_id, teamMemberId: store.teamMember?.id ?? null })
+  if (excessProblem) error.value = t('The payment was recorded but the credit could not be added', 'El pago se registró, pero no se pudo añadir el crédito') + `: ${excessProblem}`
   // Only the part drawn from the ledger gets a row: the rest was paid ahead
   // and has no row to take it off -- see utils/owing ledgerDrawCents.
   const fromLedgerCents = paymentMethod.value === 'credit' ? ledgerDrawCents(amountCents, creditLedgerCents.value) : 0
@@ -216,6 +221,7 @@ async function recordPayment() {
 
   savingPayment.value = false
   await Promise.all([load(), refreshCreditSummary()])
+  if (!excessProblem) excessCents.value = split.accountCents
 }
 
 // Footer quick action from the design spec -- settles the remaining balance
@@ -518,6 +524,7 @@ const fieldId = useId()
               {{ savingPayment ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}
             </UiBtn>
           </form>
+          <PatientsExcessCreditNotice v-if="excessCents > 0" class="mt-4 border-t border-line-divider pt-4" :patient-id="invoice.patient_id" :cents="excessCents" @used="refreshCreditSummary()" @close="excessCents = 0" />
           <p v-if="error" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ error }}</p>
         </div>
       </div>

@@ -181,6 +181,8 @@ interface FinancialState {
   // Bonos whose date has come with sessions still on them: never offered, but
   // the checkout says so, with the way to extend one (20261214161824).
   expiredPackages: Ref<ActivePackage[]>
+  // The patient's own bonos still owed, whether or not sessions are left.
+  owingPackages: Ref<(ActivePackage & { owedCents: number })[]>
   // Tracks whether a load has ever completed (or is in flight) for this id --
   // every call site (patient detail page, its sidebar, the Billing tab, the
   // calendar's appointment modal/hover card, mobile) used to trigger its own
@@ -219,6 +221,7 @@ function stateFor(id: string | null | undefined): FinancialState {
       activeMembership: ref(null),
       activePackages: ref([]),
       expiredPackages: ref([]),
+      owingPackages: ref([]),
       loaded: false,
       inFlight: null,
       loadError: ref(false),
@@ -367,6 +370,10 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
         dueCents: bonoDueCents(owedCents, installmentPlanOf(p)),
       }
     })
+
+    // Bonos with something still to pay, oldest first, used up or not: the
+    // sessions may be gone and the money still owed.
+    state.owingPackages.value = ownPackages.filter((p) => !p.is_closed && p.owedCents > 0).sort((a, b) => (a.purchased_at ?? '').localeCompare(b.purchased_at ?? ''))
 
     const paidCents = countablePayments.reduce((sum, p) => sum + p.amount_cents, 0)
     state.lifetimeCents.value = paidCents
@@ -569,6 +576,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     spendableCreditCents: computed(() => stateFor(id.value).spendableCreditCents.value),
     activeMembership: computed(() => stateFor(id.value).activeMembership.value),
     activePackages: computed(() => stateFor(id.value).activePackages.value),
+    owingPackages: computed(() => stateFor(id.value).owingPackages.value),
     expiredPackages: computed(() => stateFor(id.value).expiredPackages.value),
     loadError: computed(() => stateFor(id.value).loadError.value),
     refresh,

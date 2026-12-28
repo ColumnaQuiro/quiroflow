@@ -42,7 +42,7 @@ const pending = computed(() => rows.value.filter((r) => r.status === 'pending'))
 const approved = computed(() => rows.value.filter((r) => r.status === 'approved').sort((a, b) => (b.decided_at ?? '').localeCompare(a.decided_at ?? '')))
 const showAll = ref(false)
 const shown = computed(() => (showAll.value ? approved.value : approved.value.slice(0, 5)))
-const nameOf = (id: string) => all.value.find((m) => m.id === id)?.full_name ?? ''
+const memberName = (id: string) => all.value.find((m) => m.id === id)?.full_name ?? ''
 
 const changing = ref<Row | null>(null)
 const busy = ref(false)

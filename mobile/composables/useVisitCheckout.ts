@@ -431,7 +431,41 @@ export function useVisitCheckout(opts: {
   })
 
   /** Does what is chosen. True when it went through. */
+  // As the web's VisitCheckout: a clinic with collaborators can charge the
+  // visit apart and leave the bono whole; and the proof of the payment.
+  const store = useAccountStore()
+  const sellUsesSession = ref(true)
+  const apartOffered = computed(() => store.collaborators.enabled && canTakeMoney.value)
+  const sellApart = computed(() => apartOffered.value && !sellUsesSession.value)
+  watch(sellId, (id) => { if (!id) sellUsesSession.value = true })
+  const receipt = useCheckoutReceipt({
+    patientId: () => opts.appointment()?.patient_id,
+    methods: () => {
+      if (checkoutChoice.value === 'sell') return sellTemplate.value && (sellAmountCents.value > 0 || sellApart.value) ? [sellMethod.value] : []
+      if (checkoutChoice.value !== 'money') return []
+      return splitting.value ? split.value.rows.filter((r) => r.cents > 0).map((r) => r.method) : restCents.value > 0 ? [checkoutMethod.value] : []
+    },
+  })
   async function processCheckout(): Promise<boolean> {
+    if (saving.value || processing.value || !canProcess.value) return false
+    if (!(await receipt.before())) return false
+    const ok = await chargeChosen()
+    await receipt.after()
+    return ok
+  }
+  // The visit in money, then the bono, whole. In that order: money taken for
+  // the bono first would sit on the balance and be spent on the visit.
+  async function chargeApart(): Promise<boolean> {
+    const sale = { packageId: sellTemplate.value!.id, installments: 1, amountCents: sellAmountCents.value, priceCents: sellSpecialCents.value, method: sellMethod.value }
+    checkoutMethod.value = sellMethod.value
+    splitParts.value = []
+    if (!(await chargeMoney())) return false
+    const sold = await charging.sellNextBono(sale)
+    if (sold) sellId.value = ''
+    else error.value = t(`The visit is charged, but the bono was not sold: sell it from the patient's record. ${error.value}`, `La visita está cobrada, pero el bono no se ha vendido: véndelo desde la ficha del paciente. ${error.value}`)
+    return !!sold && !error.value
+  }
+  async function chargeChosen(): Promise<boolean> {
     if (saving.value || processing.value) return false
     // Nothing picked: without this the press fell through to charging in money.
     if (!canProcess.value) return false
@@ -441,6 +475,7 @@ export function useVisitCheckout(opts: {
     try {
       if (checkoutChoice.value === 'sell') {
         if (!sellTemplate.value) return false
+        if (sellApart.value) return await chargeApart()
         const sold = await charging.sellBonoForVisit({ packageId: sellTemplate.value.id, installments: 1, amountCents: sellAmountCents.value, priceCents: sellSpecialCents.value, method: sellMethod.value })
         // Sold but its session not taken (the payment failed): the next press
         // takes the new bono's session, not a second sale.
@@ -454,6 +489,12 @@ export function useVisitCheckout(opts: {
         await charging.usePackageSession(checkoutPackage.value)
         return !error.value
       }
+      return await chargeMoney()
+    } finally {
+      processing.value = false
+    }
+  }
+  async function chargeMoney(): Promise<boolean> {
       // Raise the receipt if the visit has none, put the services picked on
       // it, then pay what is due. A free visit's receipt is raised settled
       // (and the visit completed); the services make it owed again until the
@@ -484,9 +525,6 @@ export function useVisitCheckout(opts: {
       await charging.recordPayment()
       if (!error.value) splitParts.value = []
       return !error.value
-    } finally {
-      processing.value = false
-    }
   }
 
   /**
@@ -585,6 +623,9 @@ export function useVisitCheckout(opts: {
     canProcess,
     summary,
     checkoutLabel,
+    sellUsesSession,
+    apartOffered,
+    receipt,
     processCheckout,
   }
 }

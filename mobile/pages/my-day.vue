@@ -59,6 +59,8 @@ interface Task {
   patient_id: string | null
   patients: { first_name: string; last_name: string | null } | null
   automation_rules: { name: string } | null
+  /** «Paciente propio de Nora»: answered with its two buttons, not ticked off. */
+  own_patient_claim: boolean
 }
 interface BirthdayPatient { id: string; first_name: string; last_name: string | null; date_of_birth: string | null }
 
@@ -158,7 +160,7 @@ async function load({ silent = false } = {}) {
   // Open ones, and today's finished ones so a tick does not make a task vanish.
   const tasksQ = supabase
     .from('staff_tasks')
-    .select('id, title, done_at, patient_id, patients(first_name, last_name), automation_rules(name)')
+    .select('id, title, done_at, patient_id, own_patient_claim, patients(first_name, last_name), automation_rules(name)')
     .or(`done_at.is.null,done_at.gte.${startIso}`)
     .order('created_at')
     .limit(100)
@@ -715,7 +717,9 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
           <ul v-if="showTasks">
             <li v-for="task in tasks" :key="task.id" class="flex items-start gap-1 border-b border-line-row py-1" data-test="myday-task">
               <button
+                v-if="!task.own_patient_claim || task.done_at"
                 type="button"
+                :disabled="task.own_patient_claim"
                 class="-ml-3 flex h-11 w-11 shrink-0 items-center justify-center"
                 :title="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
                 :aria-label="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
@@ -731,6 +735,7 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
                   <NuxtLink v-if="task.patient_id && task.patients" :to="`/patients/${task.patient_id}`" class="text-ink-700 underline decoration-line-control underline-offset-[3px]">{{ shown(fullNameOf(task.patients)) }}</NuxtLink>
                   <span v-if="task.automation_rules"> · {{ t('Automation', 'Automatización') }} «{{ task.automation_rules.name }}»</span>
                 </p>
+                <PatientsOwnClaimActions v-if="task.own_patient_claim && task.patient_id && !task.done_at" class="mt-2" size="md" :patient-id="task.patient_id" @decided="task.done_at = new Date().toISOString()" />
               </div>
             </li>
           </ul>

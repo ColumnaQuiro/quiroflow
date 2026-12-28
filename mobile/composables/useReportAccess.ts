@@ -11,7 +11,7 @@ import type { useAccountStore } from '../../stores/account'
 export function useReportAccess() {
   const { context, loading } = usePractitionerContext()
 
-  const asStore = computed(() => (context.value ? ({ isOwner: context.value.isOwner, permissions: context.value.permissions } as unknown as ReturnType<typeof useAccountStore>) : null))
+  const asStore = computed(() => (context.value ? ({ isOwner: context.value.isOwner, permissions: context.value.permissions, collaborators: context.value.collaborators, teamMember: { is_practitioner: context.value.isPractitioner } } as unknown as ReturnType<typeof useAccountStore>) : null))
 
   /** Whether this person may open the report at a web path (/reports/...). */
   function canOpen(path: string): boolean {

@@ -48,7 +48,12 @@ describe('Commissions report', () => {
 
           // 35 % of payments, 10 € a visit -- 12 € once they reach 3 visits.
           cy.get('@row').find('[data-cy=commissions-edit]').click()
+          // Only what a person is paid for is on screen; the rest is added.
+          cy.get('[data-cy=pay-add-concept]').click()
+          cy.get('[data-cy=pay-add-payments]').click()
           cy.get('[data-cy=pay-payments-pct]').type('35')
+          cy.get('[data-cy=pay-add-concept]').click()
+          cy.get('[data-cy=pay-add-visit]').click()
           cy.get('[data-cy=pay-visit]').type('10')
           cy.get('[data-cy=pay-tier-add]').click()
           cy.get('[data-cy=pay-tier-from]').type('3')

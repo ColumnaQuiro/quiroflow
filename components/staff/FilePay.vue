@@ -90,6 +90,6 @@ const monthLabel = computed(() => {
     </section>
     <NuxtLink to="/reports/commissions" class="self-start text-[12.5px] font-normal text-brand-text hover:underline">{{ t('Everyone’s commissions →', 'Comisiones de todo el equipo →') }}</NuxtLink>
 
-    <ReportsPayPlanEditor v-if="editing" :team-member-id="memberId" :name="name" :plan="plan" @close="editing = false" @saved="editing = false; load()" />
+    <ReportsPayPlanEditor v-if="editing" :team-member-id="memberId" :name="name" :plan="plan" :month="month" @close="editing = false" @saved="editing = false; load()" />
   </div>
 </template>

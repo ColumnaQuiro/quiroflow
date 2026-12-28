@@ -114,7 +114,7 @@ export function useSidebarNavItems() {
       label: t('Money', 'Dinero'),
       items: [
         { label: t('Billing', 'Facturación'), to: '/billing', perm: () => can('billing_access'), icon: 'M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21zM9.5 8h5M9.5 11.5h5M9.5 15h3' },
-        { label: t('Reports', 'Informes'), to: '/reports', perm: () => can('reports_access'), icon: 'M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12zM15 3.3a5.7 5.7 0 0 1 5.7 5.7H15z' },
+        { label: t('Reports', 'Informes'), to: '/reports', perm: () => isRouteAllowed(store, '/reports'), icon: 'M12 3.5a8.5 8.5 0 1 0 8.5 8.5H12zM15 3.3a5.7 5.7 0 0 1 5.7 5.7H15z' },
       ],
     },
     {

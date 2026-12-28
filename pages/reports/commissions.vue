@@ -49,7 +49,9 @@ async function load() {
   }
   loading.value = false
 }
-onMounted(load)
+// A clinic with collaborators has its own (components/collab/Commissions.vue).
+const store = useAccountStore()
+onMounted(() => { if (!store.collaborators.enabled) load() })
 watch(month, load)
 
 // Everyone with a plan, and every practitioner without one (to set it up).
@@ -96,7 +98,8 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 </script>
 
 <template>
-  <div class="flex h-full flex-col">
+  <CollabCommissions v-if="store.collaborators.enabled" />
+  <div v-else class="flex h-full flex-col">
     <UiPageHeader :title="t('Commissions', 'Comisiones')">
       <div class="flex items-center gap-3">
         <ReportsBackLink />
@@ -167,6 +170,6 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
       </p>
     </div>
 
-    <ReportsPayPlanEditor v-if="editing" :team-member-id="editing.id" :name="editing.name" :plan="editing.plan" @close="editing = null" @saved="editing = null; load()" />
+    <ReportsPayPlanEditor v-if="editing" :team-member-id="editing.id" :name="editing.name" :plan="editing.plan" :month="month" @close="editing = null" @saved="editing = null; load()" />
   </div>
 </template>

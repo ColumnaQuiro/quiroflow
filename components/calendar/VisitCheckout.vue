@@ -377,10 +377,29 @@ watch(sellInstallments, prefillSale)
 // decides to buy the next one. Offered when this visit drew from a bono and
 // none of theirs has a session left; the bono is sold as it would be on the
 // record, and its first session is the next visit's (sellNextBono).
+// Or the visit was charged apart and the bono's own payment then failed.
+const apartPending = ref(false)
 const nextBonoOffered = computed(
-  () => ready.value && !offered.value && canSellBono.value && !!packageCoverage.value && activePackages.value.length === 0,
+  () => ready.value && !offered.value && canSellBono.value && (apartPending.value || (!!packageCoverage.value && activePackages.value.length === 0)),
 )
 const nextBonoOpen = ref(false)
+
+// A clinic with collaborators can charge the visit apart and leave the bono
+// whole; anywhere else the visit is its first session, as it always was.
+const sellUsesSession = ref(true)
+const apartOffered = computed(() => store.collaborators.enabled && canTakeMoney.value && moneyCents.value > 0)
+const sellApart = computed(() => apartOffered.value && !sellUsesSession.value)
+watch(sellId, (id) => { if (!id) sellUsesSession.value = true })
+
+// The proof of a Bizum, card or bank transfer.
+const receipt = useCheckoutReceipt({
+  patientId: () => props.patientId,
+  methods: () => {
+    if (choice.value === 'sell' || nextBonoOpen.value) return sellTemplate.value && (sellAmountCents.value > 0 || sellApart.value) ? [sellMethod.value] : []
+    if (choice.value !== 'money') return []
+    return splitting.value ? split.value.rows.filter((r) => r.cents > 0).map((r) => r.method) : restCents.value > 0 ? [method.value] : []
+  },
+})
 const nextBonoSold = ref<string | null>(null)
 function openNextBono() {
   nextBonoOpen.value = true
@@ -388,8 +407,11 @@ function openNextBono() {
 }
 async function sellNext() {
   if (!sellTemplate.value || saving.value) return
+  if (!(await receipt.before())) return
   const sold = await sellNextBono({ packageId: sellTemplate.value.id, installments: sellInstallments.value, amountCents: sellAmountCents.value, priceCents: sellSpecialPriceCents.value, method: sellMethod.value })
   if (!sold) return
+  await receipt.after()
+  apartPending.value = false
   nextBonoSold.value = sold.package_name
   nextBonoOpen.value = false
   sellId.value = ''
@@ -403,7 +425,9 @@ const buttonLabel = computed(() => {
   if (choice.value === '') return activePackages.value.length > 1 ? t('Process · choose a bono', 'Procesar · elige un bono') : t('Process · choose how it is paid', 'Procesar · elige cómo se paga')
   if (choice.value === 'sell') {
     return sellTemplate.value
-      ? t(`Process · sell ${sellTemplate.value.name}, use 1 session`, `Procesar · vender ${sellTemplate.value.name} y usar 1 sesión`)
+      ? sellApart.value
+        ? t(`Process · charge ${formatMoney(moneyCents.value + sellAmountCents.value)}`, `Procesar · cobrar ${formatMoney(moneyCents.value + sellAmountCents.value)}`)
+        : t(`Process · sell ${sellTemplate.value.name}, use 1 session`, `Procesar · vender ${sellTemplate.value.name} y usar 1 sesión`)
       : t('Process · choose a bono', 'Procesar · elige un bono')
   }
   if (moneyCents.value === 0) return t('Process · add a service', 'Procesar · añade un servicio')
@@ -430,7 +454,10 @@ async function process(): Promise<boolean> {
   // is what lets the receipt be raised (useVisitCharging ensureInvoice).
   if (appointmentIsUpcoming.value) chargeAhead.value = true
   try {
+    if (!(await receipt.before())) return false
     await charge()
+    // A receipt that did not reach its payment is said, not a failed charge.
+    await receipt.after()
   } finally {
     processing.value = false
   }
@@ -485,9 +512,28 @@ const freeToClose = computed(
 // not close (or only book) as if nothing were left to charge.
 const blocked = computed(() => offered.value && choice.value === 'money' && !splitOk.value)
 defineExpose({ ready, process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value), blocked })
+// The visit in money, then the bono, whole. In that order: money taken for
+// the bono first would sit on the balance and be spent on the visit.
+async function chargeApart() {
+  const sale = { packageId: sellTemplate.value!.id, installments: sellInstallments.value, amountCents: sellAmountCents.value, priceCents: sellSpecialPriceCents.value, method: sellMethod.value }
+  method.value = sellMethod.value === 'credit' ? method.value : sellMethod.value
+  splitParts.value = []
+  await chargeMoney()
+  if (error.value || !invoice.value || balanceDueCents.value > 0) return
+  apartPending.value = true
+  const sold = await sellNextBono(sale)
+  if (!sold) {
+    nextBonoOpen.value = true
+    return
+  }
+  apartPending.value = false
+  nextBonoSold.value = sold.package_name
+  sellId.value = ''
+}
 async function charge() {
   if (choice.value === 'sell') {
     if (!sellTemplate.value) return
+    if (sellApart.value) return chargeApart()
     const sold = await sellBonoForVisit({ packageId: sellTemplate.value.id, installments: sellInstallments.value, amountCents: sellAmountCents.value, priceCents: sellSpecialPriceCents.value, method: sellMethod.value })
     // Sold but its session not taken (the payment failed): the bono is on the
     // list now, so the next press takes its session -- not a second sale.
@@ -499,6 +545,9 @@ async function charge() {
     await usePackageSession(selectedPackage.value)
     return
   }
+  await chargeMoney()
+}
+async function chargeMoney() {
   // Raise the receipt if the visit has none, put the services picked on it,
   // then pay what is due on it in full by the method chosen: the tab's
   // "Charge", "Add a service" and "Process", in one press. A free visit's
@@ -696,7 +745,7 @@ async function charge() {
           </span>
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="text-[14px] font-normal text-ink-900">{{ activePackages.length > 0 ? t('Sell a new bono', 'Vender un bono nuevo') : t('Sell a bono', 'Vender un bono') }}</span>
-            <span class="text-[12.5px] text-ink-muted">{{ t('This visit is its first session', 'Esta visita es su primera sesión') }}</span>
+            <span class="text-[12.5px] text-ink-muted">{{ sellApart ? t('This visit is charged apart', 'Esta visita se cobra aparte') : t('This visit is its first session', 'Esta visita es su primera sesión') }}</span>
           </span>
         </button>
         <CalendarBonoSaleFields
@@ -718,9 +767,20 @@ async function charge() {
           :spendable-credit-cents="spendableCreditCents"
           :disabled="saving || processing"
         />
+        <CollabBonoApartSwitch
+          v-if="choice === 'sell' && sellTemplate && apartOffered"
+          v-model="sellUsesSession"
+          class="px-3.5 pb-3 pl-[2.85rem]"
+          :visit-name="appointmentTypeName || t('Visit', 'Visita')"
+          :visit-cents="moneyCents"
+          :bono-name="sellTemplate.name"
+          :bono-cents="sellAmountCents"
+          :disabled="saving || processing"
+        />
       </div>
     </div>
 
+    <CollabReceiptPicker v-if="receipt.offered.value" class="mt-3" :file="receipt.file.value" :progress="receipt.progress.value" :error="receipt.error.value" :disabled="saving || processing" @choose="receipt.choose" />
     <div class="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
       <UiBtn v-if="!external" variant="primary" size="lg" wrap :loading="saving || processing" data-cy="checkout-process" :disabled="choice === '' || (choice === 'sell' && !sellTemplate) || (choice === 'money' && !canTakeMoney)" @click="process">
         {{ buttonLabel }}
@@ -756,7 +816,7 @@ async function charge() {
     </p>
     <div v-else class="rounded-ctl border border-line-control px-3.5 py-3">
       <div class="flex flex-wrap items-center gap-3">
-        <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ t('No bono sessions left after this visit.', 'Después de esta visita no le quedan sesiones de bono.') }}</span>
+        <span class="min-w-0 flex-1 text-[13px] text-ink-700">{{ apartPending ? t('The visit is charged. The bono is not sold yet.', 'La visita está cobrada. El bono todavía no se ha vendido.') : t('No bono sessions left after this visit.', 'Después de esta visita no le quedan sesiones de bono.') }}</span>
         <UiBtn v-if="!nextBonoOpen" variant="primary" data-cy="next-bono-open" class="shrink-0" @click="openNextBono">
           {{ t('Sell a new bono', 'Vender bono nuevo') }}
         </UiBtn>
@@ -780,6 +840,7 @@ async function charge() {
           :spendable-credit-cents="spendableCreditCents"
           :disabled="saving"
         />
+        <CollabReceiptPicker v-if="receipt.offered.value" class="mt-3" :file="receipt.file.value" :progress="receipt.progress.value" :error="receipt.error.value" :disabled="saving" @choose="receipt.choose" />
         <div class="mt-3 flex flex-wrap items-center gap-2">
           <UiBtn variant="primary" size="lg" wrap :loading="saving" data-cy="next-bono-sell" :disabled="!sellTemplate" @click="sellNext">
             {{ saving ? t('Selling…', 'Vendiendo…') : sellTemplate ? t(`Sell ${sellTemplate.name}`, `Vender ${sellTemplate.name}`) : t('Choose a bono', 'Elige un bono') }}

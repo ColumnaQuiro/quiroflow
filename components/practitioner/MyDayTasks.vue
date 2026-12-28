@@ -15,6 +15,7 @@ interface TaskRow {
   patient_id: string | null
   lead_id: string | null
   role_id: string | null
+  own_patient_claim: boolean
   patients: { first_name: string; last_name: string | null } | null
   leads: { full_name: string } | null
   automation_rules: { name: string } | null
@@ -60,7 +61,7 @@ async function load() {
   startOfToday.setHours(0, 0, 0, 0)
   const { data } = await supabase
     .from('staff_tasks')
-    .select('id, title, due_at, done_at, created_at, patient_id, lead_id, role_id, patients(first_name, last_name), leads(full_name), automation_rules(name), account_roles(name)')
+    .select('id, title, due_at, done_at, created_at, patient_id, lead_id, role_id, own_patient_claim, patients(first_name, last_name), leads(full_name), automation_rules(name), account_roles(name)')
     .or(`done_at.is.null,done_at.gte.${startOfToday.toISOString()}`)
     .order('created_at', { ascending: false })
     .limit(100)
@@ -107,6 +108,13 @@ const hiddenSummary = computed(() => {
     .map(([title, n]) => (n > 1 ? `${n} × «${title}»` : `«${title}»`))
     .join(', ')
 })
+
+// «Paciente propio de Nora»: answered with its own two buttons, not ticked off.
+const asksOwner = (task: TaskRow) => task.own_patient_claim && !!task.patient_id && !task.done_at
+function answered(task: TaskRow) {
+  task.done_at = new Date().toISOString()
+  tickedHere.value.add(task.id)
+}
 
 async function toggle(task: TaskRow) {
   const next = task.done_at ? null : new Date().toISOString()
@@ -158,8 +166,11 @@ function formatDue(iso: string) {
     </div>
     <ul>
       <li v-for="task in visible" :key="task.id" class="flex items-start gap-2.5 border-b border-line-row py-2.5 last:border-b-0" data-cy="my-day-task">
+        <span v-if="asksOwner(task)" class="h-4 w-4 shrink-0" aria-hidden="true" />
         <button
+          v-else
           type="button"
+          :disabled="task.own_patient_claim"
           data-cy="my-day-task-toggle"
           class="relative mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
           :class="task.done_at ? 'bg-surface-subtle2 text-ink-900' : 'border-[1.5px] border-line-control hover:border-ink-muted2'"
@@ -183,6 +194,7 @@ function formatDue(iso: string) {
             <span v-if="task.account_roles">· {{ task.account_roles.name }}</span>
             <span v-if="task.due_at && !task.done_at">· {{ t('Due', 'Para') }} {{ formatDue(task.due_at) }}</span>
           </p>
+          <PatientsOwnClaimActions v-if="asksOwner(task)" class="mt-2" :patient-id="task.patient_id!" @decided="answered(task)" />
         </div>
       </li>
     </ul>

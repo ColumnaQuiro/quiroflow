@@ -2040,6 +2040,10 @@ export type Database = {
           gocardless_environment: string | null
           gocardless_organisation_id: string | null
           gocardless_verification_status: string | null
+          google_ads_account_name: string | null
+          google_ads_currency: string | null
+          google_ads_customer_id: string | null
+          google_ads_login_customer_id: string | null
           google_business_account: string | null
           google_business_location: string | null
           google_business_location_title: string | null
@@ -2209,6 +2213,10 @@ export type Database = {
           gocardless_environment?: string | null
           gocardless_organisation_id?: string | null
           gocardless_verification_status?: string | null
+          google_ads_account_name?: string | null
+          google_ads_currency?: string | null
+          google_ads_customer_id?: string | null
+          google_ads_login_customer_id?: string | null
           google_business_account?: string | null
           google_business_location?: string | null
           google_business_location_title?: string | null
@@ -2379,6 +2387,10 @@ export type Database = {
           gocardless_environment?: string | null
           gocardless_organisation_id?: string | null
           gocardless_verification_status?: string | null
+          google_ads_account_name?: string | null
+          google_ads_currency?: string | null
+          google_ads_customer_id?: string | null
+          google_ads_login_customer_id?: string | null
           google_business_account?: string | null
           google_business_location?: string | null
           google_business_location_title?: string | null
@@ -4449,6 +4461,7 @@ export type Database = {
           account_id: string
           amount_cents: number
           channel: string
+          conversions: number | null
           created_at: string
           id: string
           period_month: string
@@ -4459,6 +4472,7 @@ export type Database = {
           account_id: string
           amount_cents: number
           channel: string
+          conversions?: number | null
           created_at?: string
           id?: string
           period_month: string
@@ -4469,6 +4483,7 @@ export type Database = {
           account_id?: string
           amount_cents?: number
           channel?: string
+          conversions?: number | null
           created_at?: string
           id?: string
           period_month?: string

@@ -22,6 +22,7 @@ import { expect } from 'vitest'
 import { automationTasks } from '../../../cypress/support/tasks/automations'
 import { dbTasks } from '../../../cypress/support/tasks/db'
 import { gocardlessTasks } from '../../../cypress/support/tasks/gocardless'
+import { googleAdsTasks } from '../../../cypress/support/tasks/googleAds'
 import { oauthTasks } from '../../../cypress/support/tasks/oauth'
 import { pdfTasks } from '../../../cypress/support/tasks/pdf'
 import { routeTasks } from '../../../cypress/support/tasks/routes'
@@ -37,7 +38,7 @@ if (!['127.0.0.1', 'localhost'].includes(new URL(SUPABASE_URL).hostname)) {
   throw new Error(`The API tests only run against a local Supabase, not ${new URL(SUPABASE_URL).hostname}`)
 }
 
-const tasks: Record<string, Callback> = { ...dbTasks, ...routeTasks, ...pdfTasks, ...automationTasks, ...gocardlessTasks, ...oauthTasks } as any
+const tasks: Record<string, Callback> = { ...dbTasks, ...routeTasks, ...pdfTasks, ...automationTasks, ...gocardlessTasks, ...googleAdsTasks, ...oauthTasks } as any
 
 // --- The queue --------------------------------------------------------------
 

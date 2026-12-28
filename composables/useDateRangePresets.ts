@@ -44,8 +44,10 @@ export function computePresetRange(preset: DateRangePreset): DateRange {
   const to = new Date()
   const from = new Date()
   if (preset.months) {
-    from.setMonth(from.getMonth() - (preset.months - 1))
+    // The 1st before the month: 31 January less eleven months is 31 February,
+    // which is 3 March, and «Últimos 12 meses» lost a month of figures.
     from.setDate(1)
+    from.setMonth(from.getMonth() - (preset.months - 1))
   } else if (preset.days) {
     from.setDate(from.getDate() - preset.days)
   }

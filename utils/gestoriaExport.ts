@@ -1,4 +1,5 @@
 import { exemptionClause } from './facturaTax'
+import { isReceipt } from './paymentReceipts'
 
 // The quarter (or month) for the gestoría: the libro registro de facturas
 // expedidas, the IVA summary by rate, and the money in by payment method --
@@ -115,11 +116,11 @@ export function ivaSummaryRows(facturas: GestoriaFactura[]): Record<string, stri
 
 export interface GestoriaPayment { paid_at: string; amount_cents: number; method: string; factura_number: string | null }
 
-/** Money in by payment method (cash and card are different books). Spending credit is not money. */
+/** Money in by payment method (cash and card are different books). Spending credit and writing a debt off are not money (isReceipt). */
 export function paymentsByMethod(payments: GestoriaPayment[]): { method: string; count: number; cents: number }[] {
   const by = new Map<string, { method: string; count: number; cents: number }>()
   for (const p of payments) {
-    if (p.method === 'credit') continue
+    if (!isReceipt(p.method)) continue
     const row = by.get(p.method) ?? { method: p.method, count: 0, cents: 0 }
     row.count++
     row.cents += p.amount_cents

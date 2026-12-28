@@ -4863,7 +4863,7 @@ function showNowLineOn(day: Date) {
                     <span v-if="firstOfClinic(ci) && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
                   </div>
                   <div v-for="band in paintedBandsFor(anchorDate, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1" :style="paintedBandStyle(band, anchorDate, dayTops)">
-                    <button v-if="paintedBandLabelled(band, firstOfClinic(ci) ? 0 : ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[13px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
+                    <button v-if="paintedBandLabelled(band, firstOfClinic(ci) ? 0 : ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[11px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
                   </div>
                   <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t" :class="m % 30 === 0 ? 'border-cal-half' : 'border-cal-quarter'" :style="{ top: `${gridYAt(dayTops, m)}px` }" :data-slot="slotLabel(m)" />
                   <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-cal-hour" :style="{ top: `${gridYAt(dayTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />
@@ -5157,7 +5157,7 @@ function showNowLineOn(day: Date) {
                       <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
                     </div>
                     <div v-for="band in paintedBandsFor(day, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-1.5 pr-1 pt-0.5" :style="paintedBandStyle(band, day, weekTops)">
-                      <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-0.5 text-[13px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
+                      <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-0.5 text-[11px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
                     </div>
                     <div v-for="m in slotMarks" :key="`slot-${m}`" class="pointer-events-none absolute left-0 right-0 border-t" :class="m % 30 === 0 ? 'border-cal-half' : 'border-cal-quarter'" :style="{ top: `${gridYAt(weekTops, m)}px` }" :data-slot="slotLabel(m)" />
                     <div v-for="h in hourMarks" :key="h" class="pointer-events-none absolute left-0 right-0 border-t border-cal-hour" :style="{ top: `${gridYAt(weekTops, (h - startHour) * 60)}px` }" :data-slot="hourLabel(h)" />

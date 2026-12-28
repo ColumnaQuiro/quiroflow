@@ -158,7 +158,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         </div>
         <nav :aria-label="t('All sections', 'Todas las secciones')" class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-4 pb-4">
           <template v-for="group in moreGroups" :key="group.id">
-            <h3 class="mt-1 flex h-[26px] items-center gap-[7px] px-0.5 text-[13px] font-normal" :class="group.tier ? 'text-brand-text' : 'text-ink-faint'">
+            <h3 class="mt-1 flex h-[26px] items-center gap-[7px] px-0.5 text-[13px] font-normal" :class="group.tier ? 'text-brand-text' : 'text-ink-muted'">
               {{ group.label }}
               <span v-if="group.tier" class="rounded-pill bg-brand px-1.5 py-px text-[11px] font-semibold leading-none text-surface">{{ group.tier }}</span>
             </h3>

@@ -263,7 +263,7 @@ const OWED_SHOWN = 3
         class="rounded-card border p-4"
         :class="outstandingCents > 0 ? 'border-danger-border bg-danger-bg' : 'border-line bg-surface'"
       >
-        <h3 id="money-owed" class="text-[13px] font-normal" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-muted2'">
+        <h3 id="money-owed" class="text-[13px] font-normal" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-muted'">
           {{ t('Owed now', 'Debe ahora') }}
         </h3>
         <p class="mt-1 tabular-nums text-[24px] font-semibold" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-700'">

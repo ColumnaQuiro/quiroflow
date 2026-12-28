@@ -920,7 +920,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
           <template v-else-if="tab === 'queue'">
             <div
               v-if="loading || filtered.length > 0"
-              class="hidden h-9 items-center gap-3 border-b border-line px-1 text-[13px] font-normal text-ink-muted xl:grid"
+              class="hidden h-9 items-center gap-3 border-b border-line px-1 text-[12.5px] font-normal text-ink-muted xl:grid"
               :class="QUEUE_COLUMNS"
             >
               <label class="flex h-9 w-9 items-center justify-center"><input type="checkbox" :checked="allVisibleSelected" :aria-label="t('Select all', 'Seleccionar todos')" class="h-[15px] w-[15px] accent-ink-900" @change="toggleSelectAll" /></label>

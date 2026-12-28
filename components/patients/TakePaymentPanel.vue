@@ -12,9 +12,9 @@ import { creditTheExcess, paymentRowsOf, splitAtDue } from '../../utils/paymentE
 // receipt and what is still open on it, which is less than its total once part
 // of it has been paid -- or on the first unpaid receipt. `taken` once the money
 // is recorded; `keepOpen` when the credit could not be drawn down, so its
-// message stays on screen; `excessCents` when more was paid than the receipt
-// owed, now the patient's credit (PatientsExcessCreditNotice). The tab reloads
-// either way.
+// message stays on screen, or when more was paid than the receipt owed: the
+// rest is now the patient's credit, and PatientsExcessCreditNotice says so in
+// place of the form. The tab reloads either way.
 const props = defineProps<{
   patientId: string
   /** Every receipt, for what a payment settles. */
@@ -28,7 +28,7 @@ const props = defineProps<{
   creditLedgerCents: number
   target?: { invoiceId: string; amountCents: number } | null
 }>()
-const emit = defineEmits<{ taken: [keepOpen: boolean, excessCents: number] }>()
+const emit = defineEmits<{ taken: [keepOpen: boolean] }>()
 
 const t = useT()
 const supabase = useSupabaseClient()
@@ -71,6 +71,8 @@ onMounted(async () => {
 // What the receipt takes and what is left over, said before it is recorded.
 const dueCents = computed(() => props.owedOnReceipt.get(invoiceId.value) ?? props.invoices.find((i) => i.id === invoiceId.value)?.total_cents ?? 0)
 const split = computed(() => splitAtDue(rows.value.map((r) => ({ method: r.method, cents: centsOf(r) })), dueCents.value))
+
+const leftOverCents = ref(0)
 
 async function takePayment() {
   const invoice = props.invoices.find((i) => i.id === invoiceId.value)
@@ -168,7 +170,8 @@ async function takePayment() {
   taking.value = false
   if (creditRowError) error.value = t('The payment was recorded but the credit could not be drawn down', 'El pago se registró, pero no se pudo descontar el crédito') + `: ${creditRowError.message}`
   if (excessProblem) error.value = t('The payment was recorded but the credit could not be added', 'El pago se registró, pero no se pudo añadir el crédito') + `: ${excessProblem}`
-  emit('taken', !!creditRowError || !!excessProblem, excessProblem ? 0 : taken.accountCents)
+  else leftOverCents.value = taken.accountCents
+  emit('taken', !!creditRowError || taken.accountCents > 0)
 }
 
 // Ties each visible <label> to the field under it (for/id).
@@ -177,7 +180,8 @@ const fieldId = useId()
 
 <template>
   <div>
-    <form v-if="unpaidInvoices.length > 0" class="space-y-2" @submit.prevent="takePayment">
+    <PatientsExcessCreditNotice v-if="leftOverCents > 0" :patient-id="patientId" :cents="leftOverCents" @close="emit('taken', false)" />
+    <form v-else-if="unpaidInvoices.length > 0" class="space-y-2" @submit.prevent="takePayment">
       <div>
         <label :for="`${fieldId}-paymentInvoiceId`" class="block text-[11px] text-ink-muted">{{ t('Receipt', 'Recibo') }}</label>
         <UiSelect :id="`${fieldId}-paymentInvoiceId`" v-model="invoiceId" size="sm" class="mt-0.5">

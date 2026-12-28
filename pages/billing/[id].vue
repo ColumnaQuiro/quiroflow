@@ -524,7 +524,7 @@ const fieldId = useId()
               {{ savingPayment ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}
             </UiBtn>
           </form>
-          <PatientsExcessCreditNotice v-if="excessCents > 0" class="mt-4" :patient-id="invoice.patient_id" :cents="excessCents" @used="refreshCreditSummary()" @close="excessCents = 0" />
+          <PatientsExcessCreditNotice v-if="excessCents > 0" class="mt-4 border-t border-line-divider pt-4" :patient-id="invoice.patient_id" :cents="excessCents" @used="refreshCreditSummary()" @close="excessCents = 0" />
           <p v-if="error" role="alert" class="mt-2 text-[12.5px] text-danger-text">{{ error }}</p>
         </div>
       </div>

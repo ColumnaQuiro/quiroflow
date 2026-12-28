@@ -188,12 +188,9 @@ function openTakePayment(target?: { invoiceId: string; amountCents: number }) {
   if (target) nextTick(() => actionPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
 }
 const actionPanel = ref<HTMLElement | null>(null)
-// More was paid than the receipt owed: PatientsExcessCreditNotice, until closed.
-const excessCents = ref(0)
-async function onPaymentTaken(keepOpen: boolean, excess: number) {
+async function onPaymentTaken(keepOpen: boolean) {
   if (!keepOpen) activePanel.value = null
   await Promise.all([loadAll(), loadFacturas()]) // its factura too, for «Corregir importe»
-  excessCents.value = excess
 }
 
 const showCardModal = ref(false)
@@ -453,8 +450,6 @@ const OWED_SHOWN = 3
         />
       </div>
     </div>
-
-    <PatientsExcessCreditNotice v-if="excessCents > 0" :patient-id="patientId" :cents="excessCents" @used="loadAll" @close="excessCents = 0" />
 
     <!-- Insurers, mutuas and companies this patient is covered by, and what
     they owe for the patient's visits. Never part of "Owed now" above. -->

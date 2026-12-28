@@ -52,7 +52,7 @@ async function putOn(id: string) {
 </script>
 
 <template>
-  <div role="status" class="flex items-start gap-3 rounded-card border border-line bg-surface p-4" data-cy="excess-credit">
+  <div role="status" class="flex items-start gap-3 text-left" data-cy="excess-credit">
     <div class="min-w-0 flex-1">
       <p class="text-[13.5px] text-ink-900">{{ t(`${formatMoney(cents)} was left over and is now the patient’s credit.`, `Han sobrado ${formatMoney(cents)} y han quedado como saldo a favor.`) }}</p>
       <div v-for="p in bonos" :key="p.id" class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5">

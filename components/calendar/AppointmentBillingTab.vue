@@ -518,7 +518,7 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
       :can-start="!appointmentIsUpcoming && !packageCoverage"
       @changed="afterThirdPartyChange"
     />
-    <PatientsExcessCreditNotice v-if="excessCents > 0" :patient-id="patientId" :cents="excessCents" @used="refreshSummary" @close="excessCents = 0" />
+    <PatientsExcessCreditNotice v-if="excessCents > 0" class="rounded-card border border-line bg-surface p-3" :patient-id="patientId" :cents="excessCents" @used="refreshSummary" @close="excessCents = 0" />
     <p v-if="error" role="alert" class="rounded-ctl bg-danger-bg px-3 py-2 text-danger-text">{{ error }}</p>
   </div>
 </template>

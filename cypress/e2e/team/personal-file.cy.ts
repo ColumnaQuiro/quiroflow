@@ -92,6 +92,8 @@ describe('Personal: a person’s file', () => {
       cy.get('[data-cy=file-pay][data-ready=true]', { timeout: 20000 })
       cy.get('[data-cy=file-pay-empty]').should('exist')
       cy.get('[data-cy=file-pay-edit]').click()
+      cy.get('[data-cy=pay-add-concept]').click()
+      cy.get('[data-cy=pay-add-base]').click()
       cy.get('[data-cy=pay-base]').type('1200')
       cy.get('[data-cy=pay-save]').click()
       cy.get('[data-cy=file-pay-total]', { timeout: 15000 }).should('contain', '1200')

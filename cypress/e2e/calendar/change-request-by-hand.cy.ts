@@ -37,7 +37,9 @@ describe('Marking a visit "Quiere cambiar" by hand', () => {
           status().should('eq', 'reschedule_requested')
           cy.task<{ open: number }>('db:appointmentTasks', { appointmentId: appt.id }).its('open').should('eq', 1)
 
-          cy.visit('/calendar')
+          // The week view, where the cash icon opens the week's closes: the
+          // calendar would otherwise come back in the day view set above.
+          cy.visit('/calendar', { onBeforeLoad: (win) => win.localStorage.setItem('quiroflow-calendar-view-mode', 'week') })
           openCashShift()
           cy.get('[data-cy=shift-awaiting-date]').should('contain', '1 visit wants to move')
           cy.get('[data-cy=shift-unprocessed]').should('not.exist')

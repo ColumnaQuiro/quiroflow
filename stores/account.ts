@@ -101,6 +101,8 @@ export const useAccountStore = defineStore('account', {
     // Practitioners paid a commission (Ajustes › Cuentas y colaboradores).
     collaborators: { ...NO_COLLABORATORS } as CollaboratorSettings,
     loaded: false,
+    /** The last read did not answer (utils/accountBootstrap.ts): not the same as having no clinic. */
+    loadFailed: false,
     loading: false,
   }),
   getters: {
@@ -218,7 +220,11 @@ export const useAccountStore = defineStore('account', {
       // Billing tab all sat idle until it finished, then started at once.
       // get_my_bootstrap resolves the team member from auth.uid() server-side
       // and returns all five together.
-      const { data: boot } = await supabase.rpc('get_my_bootstrap')
+      const { boot, failed } = await readBootstrap(() => supabase.rpc('get_my_bootstrap'))
+      // Whatever was loaded before stays; the middleware shows the error page
+      // when there was nothing.
+      this.loadFailed = failed
+      if (failed) return
       const bootstrap = (boot ?? {}) as unknown as {
         two_factor?: 'ok' | 'verify' | 'enroll'
         team_member: TeamMember | null

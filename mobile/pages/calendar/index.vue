@@ -1172,22 +1172,12 @@ function columnPractitioner(c: Column) {
   if (c.practitionerId || who.value === UNASSIGNED_PRACTITIONER || openRoom.value) return c.practitionerId
   return amPractitioner.value ? context.value!.teamMemberId : null
 }
-// A free time pressed in Help (pages/help.vue): that day, with the visit's
-// sheet open on whose, of what type and where. The page is kept alive, so
-// each tap arrives as a new query.
-watch(
-  () => route.query.new,
-  (at) => {
-    const q = route.query
-    if (typeof at !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(at) || readOnly.value) return
-    const [date, time] = at.split('T') as [string, string]
-    const one = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
-    day.value = date
-    newVisit.value = { preferredStart: new Date(wallClockToUtc(date, time, tz.value)).toISOString(), practitionerId: one(q.for) ?? null, date, clinicId: one(q.clinic), typeId: one(q.type) }
-    void navigateTo({ path: '/calendar', query: {} }, { replace: true })
-  },
-  { immediate: true },
-)
+// A free time pressed in Help (pages/help.vue): that day, with the visit's sheet.
+useNewVisitLink(() => true, (link) => {
+  if (!link || readOnly.value) return
+  day.value = link.date
+  newVisit.value = { ...link, preferredStart: new Date(wallClockToUtc(link.date, link.time, tz.value)).toISOString(), practitionerId: link.practitionerId ?? null }
+})
 function startNew() {
   newVisit.value = { preferredStart: null, practitionerId: scopePractitioner.value }
 }

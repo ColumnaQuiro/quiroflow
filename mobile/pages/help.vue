@@ -36,7 +36,7 @@ function list() {
 }
 function go(to: HelpGo) {
   if (to.type === 'screen') return navigateTo(to.path)
-  return navigateTo({ path: '/calendar', query: { new: `${to.date}T${to.time}`, for: to.practitionerId ?? undefined, type: to.typeId, clinic: to.clinicId } })
+  return navigateTo({ path: '/calendar', query: { new: '1', at: `${to.date}T${to.time}`, practitioner: to.practitionerId ?? undefined, type: to.typeId, clinic: to.clinicId } })
 }
 </script>
 

@@ -1523,35 +1523,20 @@ onMounted(async () => {
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
   else if (rangeKey() !== early) await loadRange()
   if (typeof route.query.appointment === 'string' && route.query.appointment) await openFromLink(route.query.appointment)
-  // ?new=1: "+ Nuevo › Nueva cita" from another screen (AppNewMenu). Opens the
-  // same panel as the toolbar's button, then drops the query so a reload or
-  // Back does not open it again.
-  if (route.query.new === '1') await openNewFromLink()
+  await takeNewVisitLink()
 })
-watch(() => route.query.new, (v) => {
-  if (mounted && v === '1') void openNewFromLink()
-})
-// With `at=2030-03-05T12:00` (a free time pressed in the help panel), the panel
-// opens then, with whose, of what type and where already filled in.
-async function openNewFromLink() {
-  const one = (v: unknown) => (typeof v === 'string' && v ? v : undefined)
-  const { at: when, practitioner, type, clinic } = route.query
-  await navigateTo({ query: { ...route.query, new: undefined, at: undefined, practitioner: undefined, type: undefined, clinic: undefined } }, { replace: true })
-  if (readOnly.value) return
-  const [, date, time] = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})$/.exec(one(when) ?? '') ?? []
-  if (!date || !time) return openCreateModal()
-  const at = one(clinic)
-  const shown = allClinicsOn.value && !!at && shownClinicIds.value.includes(at)
-  if (at && at !== store.currentClinicId && !shown && store.clinics.some((c) => c.id === at)) {
+const { take: takeNewVisitLink } = useNewVisitLink(() => mounted, async (link) => {
+  if (!link) return openCreateModal()
+  const { date, time, practitionerId: who, clinicId: at } = link
+  if (at && at !== store.currentClinicId && !shownClinicIds.value.includes(at) && store.clinics.some((c) => c.id === at)) {
     store.setCurrentClinic(at)
     await nextTick()
   }
-  const who = one(practitioner)
-  if (who && practitionerFilter.value !== ALL_PRACTITIONERS && practitionerFilter.value !== who && clinicTeamMembers.value.some((m) => m.id === who)) practitionerFilter.value = who
+  if (who && ![ALL_PRACTITIONERS, who].includes(practitionerFilter.value) && clinicTeamMembers.value.some((m) => m.id === who)) practitionerFilter.value = who
   if (viewMode.value === 'month') viewMode.value = 'day'
   anchorDate.value = new Date(`${date}T12:00:00`)
-  openCreateAt(anchorDate.value, time, null, { practitionerId: who, appointmentTypeId: one(type), clinicId: at })
-}
+  openCreateAt(anchorDate.value, time, null, { practitionerId: who, appointmentTypeId: link.typeId, clinicId: at })
+})
 function rangeKey() {
   // The types on duty are part of what a practitioner's tab asks for.
   return `${viewMode.value}|${toDateKey(anchorDate.value)}|${practitionerFilter.value}|${shownClinicIds.value.join(',')}|${openRoom.on.value ? [...openRoom.dutyTypeIds.value].join(',') : ''}`

@@ -24,7 +24,7 @@ const memberName = computed(() => props.teamMembers.find((m) => m.id === practit
 
 <template>
   <header class="shrink-0 border-b border-line bg-surface">
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-7 lg:h-16 lg:py-0">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-7 lg:min-h-16 lg:py-2">
       <h1 class="text-[20px] font-semibold tracking-[-.015em] text-ink-900">{{ t('My Day', 'Mi Día') }}</h1>
       <div v-if="!visitOpen" class="flex items-center gap-0.5">
         <UiIconBtn icon="chevron-left" size="md" :label="t('Previous day', 'Día anterior')" data-cy="myday-prev" @click="emit('prev')" />
@@ -57,8 +57,8 @@ const memberName = computed(() => props.teamMembers.find((m) => m.id === practit
         <slot />
       </div>
     </div>
-    <!-- A forgotten clock-out is asked about on a line of its own: inside the
-    fixed-height row it hung over the day's list, which took its clicks. -->
+    <!-- A forgotten clock-out is asked about on a line of its own: inside a row of
+    fixed height it hung over the day's list, which took its clicks. -->
     <div id="myday-clock-ask" class="px-4 pb-3 empty:hidden sm:px-7" />
   </header>
 </template>

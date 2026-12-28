@@ -15,6 +15,10 @@
 -- Backwards compatible: the functions the released app calls keep their
 -- signatures, and it never writes proposed_by.
 
+-- compat-ok: time_corrections already had two foreign keys to team_members
+-- (team_member_id, decided_by), so nothing can embed that pair unnamed today;
+-- the embeds the check lists are of other tables.
+
 alter table public.time_corrections add column proposed_by uuid references public.team_members(id);
 create index time_corrections_proposed_by_idx on public.time_corrections (proposed_by) where proposed_by is not null;
 

@@ -304,7 +304,9 @@ select public.require_two_factor_on('public.my_new_table');
 enables RLS on a table without it. Security-definer RPCs bypass RLS, so the
 restrictive policies do not reach them; `get_my_bootstrap` checks
 `mfa_satisfied()` itself, and a new definer RPC that returns clinic data
-should too.
+should too. The staff ones that existed by 28 Dec 2026 were given it in
+`20261228220000`, so one restated from an older file loses it: keep the
+`if not public.mfa_satisfied()` at the top of its body.
 
 The app side reads `get_my_two_factor_gate()` **before** anything else
 (`middleware/account.global.ts`, and `useIdentity` on mobile). Order

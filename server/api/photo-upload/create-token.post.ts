@@ -9,6 +9,17 @@ export default defineEventHandler(async (event) => {
 
   const { supabase, teamMember } = await requireTeamMember(event)
 
+  // The token opens that patient's upload page to whoever holds it, and the
+  // insert below runs as the service role: the patient has to be this clinic's.
+  const { data: patient, error: patientError } = await supabase
+    .from('patients')
+    .select('id')
+    .eq('id', body.patientId)
+    .eq('account_id', teamMember.account_id)
+    .maybeSingle()
+  if (patientError) throw createError({ statusCode: 500, statusMessage: patientError.message })
+  if (!patient) throw createError({ statusCode: 404, statusMessage: 'Patient not found' })
+
   const { data, error } = await supabase
     .from('photo_upload_tokens')
     .insert({ account_id: teamMember.account_id, patient_id: body.patientId })

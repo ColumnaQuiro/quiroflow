@@ -22,7 +22,7 @@ export interface MoneyPayment {
   package_purchase_id: string | null
   purpose?: string | null
   stripe_payment_intent_id?: string | null
-  /** Charged through Stripe or GoCardless, on a payment from another record. */
+  /** Charged through Stripe or GoCardless, whatever the reference it left. */
   processor?: boolean
 }
 
@@ -125,6 +125,7 @@ export function facturaAnnulQuestionOf(f: FacturaRow, ledger: MoneyLedger): Fact
 export function paymentAmountCorrectable(p: Omit<MoneyPayment, 'paid_at' | 'package_purchase_id'> & { package_purchase_id?: string | null }, ledger: { creditPaymentIds: ReadonlySet<string>; invoices: { refunds_payment_id: string | null }[] }): boolean {
   return (
     (!!p.invoice_id || !!p.package_purchase_id) &&
+    !p.processor &&
     !p.stripe_payment_intent_id &&
     p.method !== 'credit' &&
     p.method !== 'write_off' &&

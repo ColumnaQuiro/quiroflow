@@ -101,7 +101,7 @@ export interface PaymentScheduleRow {
   status: string
 }
 export interface StripeEventRow { id: string; payment_schedule_id: string; period_start: string; amount_cents: number; status: string }
-export interface LedgerPaymentRow { id: string; invoice_id: string | null; amount_cents: number; method: string; paid_at: string; package_purchase_id: string | null; external_reference: string | null; purpose: string | null; created_by: string | null; stripe_payment_intent_id: string | null; team_members: { full_name: string | null } | null }
+export interface LedgerPaymentRow { id: string; invoice_id: string | null; amount_cents: number; method: string; paid_at: string; package_purchase_id: string | null; external_reference: string | null; purpose: string | null; created_by: string | null; stripe_payment_intent_id: string | null; processor?: boolean; team_members: { full_name: string | null } | null }
 // A payment linked to one of this patient's own bonos but taken
 // on ANOTHER patient's record -- see fetchLedger(). Not part of this
 // patient's ledger, only of what the bono has been paid.

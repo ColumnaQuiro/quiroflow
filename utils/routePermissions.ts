@@ -19,6 +19,11 @@ function restrictedTo(store: Store, key: string) {
   return !store.isOwner && store.permissions[key] === true
 }
 
+export const COLLAB_OWNER_REPORTS = ['/reports/collections', '/reports/accounts', '/reports/bono-reserve', '/reports/taxes', '/reports/year']
+function seesOwnMonth(s: Store) {
+  return !s.isOwner && !!s.collaborators?.enabled && s.collaborators.seeSummary && !!s.teamMember?.is_practitioner
+}
+
 export const CLINIC_WIDE_REPORTS = ['/reports/communications', '/reports/scheduled-reminders', '/reports/debtors', '/reports/memberships', '/reports/data-exports', '/reports/recalls', '/reports/facturas', '/reports/bonos', '/reports/stock', '/reports/clinical-content']
 
 interface Rule {
@@ -54,6 +59,8 @@ const rules: Rule[] = [
   // off for everyone. accounts.clinic_types / hidden_modules are not in
   // accounts_settings_permission, so the database agrees.
   { test: (p) => p === '/settings/clinic-type', check: (s) => s.isOwner },
+  // Owners only: what collaborators are paid and see is the owner's to set.
+  { test: (p) => p === '/settings/collaborators', check: (s) => s.isOwner },
   // Owners only, for the same kind of reason: who opened which patient's
   // record, and every version of a clinical note, are questions for the
   // clinic as data controller. The database refuses anyone else too
@@ -114,6 +121,8 @@ const rules: Rule[] = [
   // Import does, so it needs what that page needs besides seeing patients.
   { test: (p) => p === '/patients/import', check: (s) => scopeNotNone(s, 'patients_scope') && can(s, 'data_admin') },
   { test: (p) => p.startsWith('/patients/posture/'), check: (s) => scopeNotNone(s, 'patients_scope') && clinicModuleOn(s.hiddenModules, 'posture') },
+  // Owners only: saying a patient is a practitioner's own changes what they are paid.
+  { test: (p) => p === '/patients/own', check: (s) => s.isOwner },
   { test: (p) => p.startsWith('/patients'), check: (s) => scopeNotNone(s, 'patients_scope') },
   // The sidebar already hides this link without inbox_access, but hiding a
   // link is not a guard: /inbox was still reachable by typing the URL, by a
@@ -134,6 +143,12 @@ const rules: Rule[] = [
   // so they are not offered at all rather than shown whole.
   // What each person earns: between the clinic and them, so owners only (pay_plans' RLS agrees).
   { test: (p) => p === '/reports/commissions', check: (s) => s.isOwner },
+  // The accounts with collaborators (Settings › Cuentas y colaboradores).
+  { test: (p) => COLLAB_OWNER_REPORTS.includes(p), check: (s) => s.isOwner && !!s.collaborators?.enabled },
+  // «Mi mes»: a practitioner's own, whatever their role says about reports.
+  { test: (p) => p === '/reports/my-month' || p === '/reports/receipts', check: seesOwnMonth },
+  // The list itself, for whoever only has that one on it.
+  { test: (p) => p === '/reports' || p === '/reports/', check: (s) => can(s, 'reports_access') || seesOwnMonth(s) },
   // What each practitioner costs against what they bring in: owners only, as pay is.
   { test: (p) => p === '/reports/profitability', check: (s) => s.isOwner },
   // Owners only: the team's leave, hours, contracts and pay are between the

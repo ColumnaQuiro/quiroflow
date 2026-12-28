@@ -396,6 +396,7 @@ const H3 = 'text-[14px] font-medium text-ink-900'
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.3" /><path d="M3 13.5c.6-2.4 2.6-3.8 5-3.8s4.4 1.4 5 3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
           <span class="text-ink-900"><span class="sr-only">{{ t('Practitioner', 'Profesional') }}: </span>{{ practitionerName }}</span>
         </li>
+        <li v-if="store.collaborators.enabled"><PatientsOwnPatientRow :patient-id="patient.id" :practitioner-id="patient.default_practitioner_id" :can-edit="canEdit" /></li>
         <li v-if="showClinic" class="flex items-center gap-2.5">
           <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><path d="M2.5 13.5h11M3.5 13.5V4.2l4.5-1.7 4.5 1.7v9.3M6.5 13.5v-3h3v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
           <span class="text-ink-900"><span class="sr-only">{{ t('Clinic', 'Clínica') }}: </span>{{ clinicName }}</span>

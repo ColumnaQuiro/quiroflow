@@ -1228,6 +1228,7 @@ const tableMinWidth = computed(() => `${40 + 44 + 220 + columns.value.reduce((su
         :active-segment-id="view === 'patients' ? activeSegment?.id ?? null : null"
         :overview="view === 'patients' ? null : view"
         :can-import="canImport"
+        :own-link="store.isOwner && store.collaborators.enabled"
         @status="setStatusView"
         @open-list="openListById"
         @open-segment="segmentFromRow"

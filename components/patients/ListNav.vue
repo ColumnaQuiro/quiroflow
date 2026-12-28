@@ -27,6 +27,8 @@ defineProps<{
   activeSegmentId: string | null
   overview: 'lists' | 'segments' | null
   canImport: boolean
+  /** Pacientes propios: owners of a clinic with collaborators. */
+  ownLink?: boolean
 }>()
 const emit = defineEmits<{
   status: [view: StatusView]
@@ -89,6 +91,8 @@ const itemClass = (on: boolean) =>
       <span class="min-w-0 flex-1 truncate">{{ s.label }}</span>
       <span class="tabular-nums text-[12px] font-normal text-ink-faint">{{ statusCounts[s.value] ?? '' }}</span>
     </button>
+
+    <NuxtLink v-if="ownLink" to="/patients/own" :class="itemClass(false)" data-cy="nav-own-patients">{{ t('Own', 'Propios') }}</NuxtLink>
 
     <template
       v-for="group in ([

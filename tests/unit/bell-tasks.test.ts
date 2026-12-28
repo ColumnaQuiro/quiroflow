@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupOldTasks, groupTasks, isOldTask, kindOfTask, leaveDates, noticeTarget, noticeText, snoozeChoices, taskTarget, taskTitle, type BellNotice, type BellTask } from '../../utils/bellTasks'
+import { claimTitle, groupOldTasks, groupTasks, isOldTask, kindOfTask, leaveDates, noticeTarget, noticeText, snoozeChoices, taskTarget, taskTitle, type BellNotice, type BellTask } from '../../utils/bellTasks'
 
 const t = (en: string) => en
 const es = (_en: string, s: string) => s
@@ -11,7 +11,7 @@ const name = (id: string) => people[id] ?? ''
 function task(over: Partial<BellTask>): BellTask {
   return {
     id: 'x', title: 'Llamar', due_at: null, done_at: null, created_at: new Date(NOW).toISOString(), snoozed_until: null, created_by: null, kind: null,
-    conversation_key: null, patient_id: null, lead_id: null, role_id: null, rule_id: null, appointment_id: null, receptionist_handover: false,
+    conversation_key: null, patient_id: null, lead_id: null, role_id: null, rule_id: null, appointment_id: null, receptionist_handover: false, own_patient_claim: false,
     patients: null, leads: null, automation_rules: null, ...over,
   } as BellTask
 }
@@ -98,5 +98,16 @@ describe('notices', () => {
     expect(noticeTarget(notice({ kind: 'absence_decided' }))).toEqual({ type: 'jornada' })
     expect(noticeTarget(notice({ kind: 'mention', data: { key: 'lead:2' } }))).toEqual({ type: 'chat', key: 'lead:2' })
     expect(noticeTarget(notice({ kind: 'patient_action', data: { what: 'waitlist' }, patient_id: 'p' }))).toEqual({ type: 'waitlist' })
+  })
+})
+
+describe('claimTitle', () => {
+  const claim = (over: Partial<BellTask> = {}) => task({ own_patient_claim: true, title: 'Paciente propio de Nora Ríos', ...over })
+  it('names the colleague and the patient on one line', () => {
+    expect(claimTitle(claim({ patients: { first_name: 'Clara', last_name: 'Montes' } }), es)).toBe('Paciente propio de Nora Ríos: Clara Montes')
+    expect(claimTitle(claim({ patients: { first_name: 'Clara', last_name: 'Montes' } }), (en) => en)).toBe('Nora Ríos’s own patient: Clara Montes')
+  })
+  it('still says whose it is when the patient cannot be read', () => {
+    expect(claimTitle(claim(), es)).toBe('Paciente propio de Nora Ríos')
   })
 })

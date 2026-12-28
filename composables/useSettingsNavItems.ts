@@ -48,6 +48,7 @@ export function useSettingsNavItems() {
         { label: t('Clinic type', 'Tipo de clínica'), to: '/settings/clinic-type', ownerOnly: true },
         { label: t('Team', 'Equipo'), to: '/settings/team', perm: 'team_admin' },
         { label: t('Roles & Permissions', 'Roles y permisos'), to: '/settings/roles', perm: 'roles_admin' },
+        { label: t('Accounts and collaborators', 'Cuentas y colaboradores'), to: '/settings/collaborators', ownerOnly: true },
       ],
     },
     {

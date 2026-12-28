@@ -21,16 +21,22 @@ function fakeSupabase(tables: Tables) {
         asked.push(table)
         const q: Query = { table, filters: [] }
         const builder: Record<string, unknown> = {}
-        for (const m of ['select', 'is', 'eq', 'neq', 'gte', 'lt', 'in', 'order', 'range']) {
+        for (const m of ['select', 'is', 'eq', 'neq', 'gte', 'gt', 'lt', 'in', 'order', 'range']) {
           builder[m] = (...args: unknown[]) => {
             q.filters.push(`${m}:${String(args[0])}`)
             return builder
           }
         }
-        builder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) => {
+        const settle = () => {
           const answer = tables[table]
-          const r = typeof answer === 'function' ? answer(q) : answer ?? { data: [], error: null }
-          return Promise.resolve(r).then(resolve, reject)
+          return typeof answer === 'function' ? answer(q) : answer ?? { data: [], error: null }
+        }
+        builder.maybeSingle = async () => {
+          const r = settle()
+          return { data: Array.isArray(r.data) ? r.data[0] ?? null : r.data, error: r.error }
+        }
+        builder.then = (resolve: (r: Result) => unknown, reject: (e: unknown) => unknown) => {
+          return Promise.resolve(settle()).then(resolve, reject)
         }
         return builder
       },
@@ -70,7 +76,8 @@ describe('loadPayMonth', () => {
     const r = await loadPayMonth(client, '2026-11', 'Europe/Madrid')
     expect(r.members.map((m) => m.id)).toEqual([A])
     expect(r.plans.get(A)?.payments_pct).toBe(10)
-    expect(r.facts.get(A)).toEqual({ paymentsCents: 5000, visits: 2, sessionValueCents: 6450, newPatients: 1, salesCents: 10000 })
+    expect(r.facts.get(A)).toEqual({ paymentsCents: 5000, visits: 2, sessionValueCents: 6450, newPatients: 1, salesCents: 10000,
+      sessions: [{ id: 'visit-1', cents: 2450, own: false }, { id: 'visit-2', cents: 4000, own: false }] })
     expect(r.unattributedCents).toBe(2000)
   })
 
@@ -104,5 +111,27 @@ describe('loadPayMonth', () => {
   it('throws when the payments cannot be read', async () => {
     const { client } = fakeSupabase({ ...month(), payments: { data: null, error: new Error('payments down') } })
     await expect(loadPayMonth(client, '2026-11', 'Europe/Madrid')).rejects.toThrow('payments down')
+  })
+
+  it('marks a visit as their own patient only with the practitioner it is approved for', async () => {
+    const own = (memberId: string): Tables => ({ ...month(), patient_own_claims: { data: [{ patient_id: 'patient-1', team_member_id: memberId }], error: null } })
+    const mine = await loadPayMonth(fakeSupabase(own(A)).client, '2026-11', 'Europe/Madrid')
+    expect(mine.facts.get(A)?.sessions?.map((x) => x.own)).toEqual([true, false])
+    const theirs = await loadPayMonth(fakeSupabase(own('member-b')).client, '2026-11', 'Europe/Madrid')
+    expect(theirs.facts.get(A)?.sessions?.map((x) => x.own)).toEqual([false, false])
+  })
+
+  it('gives a closed month back as it was closed, whatever has changed since', async () => {
+    const facts = { paymentsCents: 1, visits: 1, sessionValueCents: 5000, newPatients: 0, salesCents: 0 }
+    const { client } = fakeSupabase({ ...month(), month_closings: { data: [{ snapshot: { plans: { [A]: { ...plan, payments_pct: 40 } }, facts: { [A]: facts }, unattributedCents: 7 } }], error: null } })
+    const r = await loadPayMonth(client, '2026-11', 'Europe/Madrid')
+    expect(r.plans.get(A)?.payments_pct).toBe(40)
+    expect(r.facts.get(A)).toEqual(facts)
+    expect(r.unattributedCents).toBe(7)
+  })
+
+  it('throws when it cannot tell whether the month is closed', async () => {
+    const { client } = fakeSupabase({ ...month(), month_closings: { data: null, error: new Error('closing down') } })
+    await expect(loadPayMonth(client, '2026-11', 'Europe/Madrid')).rejects.toThrow('closing down')
   })
 })

@@ -1,3 +1,5 @@
+import { NO_COLLABORATORS } from '../../utils/collaboratorSettings'
+
 // The app's stand-in for the web's account store (stores/account.ts), which
 // this bundle cannot use: it does not register Pinia (see
 // usePractitionerContext.ts). Shared staff components read a handful of the
@@ -27,6 +29,8 @@ export function useAccountStore() {
     // The clinic's kind and the modules it switched off: useClinicType().
     clinicTypes: computed(() => context.value?.clinicTypes ?? null),
     hiddenModules: computed(() => context.value?.hiddenModules ?? []),
+    // Practitioners paid a commission: the pay plan editor, «Paciente propio», proofs of payment.
+    collaborators: computed(() => context.value?.collaborators ?? NO_COLLABORATORS),
     // Which clinics issue facturas (utils/facturaRegion.ts): the patient's money.
     region,
     // No exports on a trial that never paid: useExportsBlocked().

@@ -106,10 +106,10 @@ const periodPhrase = computed(() => {
   return t('last month', 'el mes pasado')
 })
 const previousPhrase = computed(() => {
-  if (period.value === 'week') return t('last week', 'la semana pasada')
+  if (period.value === 'week') return t('this point last week', 'la semana pasada a estas alturas')
   if (period.value === 'last7') return t('the 7 days before', 'los 7 días anteriores')
   if (period.value === 'last30') return t('the 30 days before', 'los 30 días anteriores')
-  if (period.value === 'month') return t('last month', 'el mes pasado')
+  if (period.value === 'month') return t('this point last month', 'el mes pasado a estas alturas')
   return t('the month before', 'el mes anterior')
 })
 const chartTitle = computed(() => {
@@ -123,7 +123,7 @@ const practitionerOptions = computed(() => [{ value: '', label: t('All practitio
 const practitionerNames = computed(() => new Map(practitioners.value.map((p) => [p.id, p.name])))
 
 const selectedPractitioner = computed(() => practitionerFilter.value || undefined)
-const panel = usePanelFigures(range, selectedPractitioner)
+const panel = usePanelFigures(range, selectedPractitioner, period)
 const { figures, loading: figuresLoading, failed: figuresFailed } = panel
 
 onMounted(() => {

@@ -191,7 +191,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
         </ReportsStat>
       </div>
 
-      <ReportsModule class="mt-4" :title="t('By rule', 'Por regla')" :description="t(`September's manual recall booked 16 of 100. Patients contacted under ${RECALL_WINDOW_DAYS} days ago can still book.`, `El recall manual de septiembre reservó 16 de cada 100. Los contactados hace menos de ${RECALL_WINDOW_DAYS} días aún pueden reservar.`)" :loading="loading" skeleton="list" :rows="4">
+      <ReportsModule class="mt-4" :title="t('By rule', 'Por regla')" :description="t(`Patients contacted under ${RECALL_WINDOW_DAYS} days ago can still book.`, `Los contactados hace menos de ${RECALL_WINDOW_DAYS} días aún pueden reservar.`)" :loading="loading" skeleton="list" :rows="4">
         <p v-if="!report.byRule.length" class="mt-2 text-[13px] text-ink-muted" data-cy="recalls-empty">{{ t('No recall messages in this period.', 'No hay mensajes de recuperación en este periodo.') }}</p>
         <div v-else class="mt-2 overflow-x-auto">
           <table class="w-full min-w-[640px]" data-cy="recalls-by-rule">

@@ -7,6 +7,7 @@ import { growthChannelOf } from './growthDashboard'
 import { LEAD_FUNNEL_STAGES, leadReach, type LeadFunnelStage } from './leadReach'
 import { averageVisitValueCents } from './visitValue'
 import { regionalLocale } from './uiLanguage'
+import { shiftPeriodEnd } from './periodShift'
 import type { SplitKey } from './reportBlocks'
 
 // Every metric a report page can show, and how each is computed.
@@ -1681,10 +1682,10 @@ function clampShift(d: Date, months: number) {
  */
 export function comparisonRange(from: Date, to: Date, compare: 'none' | 'previous_period' | 'previous_year'): { from: Date; to: Date } | null {
   if (compare === 'none') return null
-  if (compare === 'previous_year') return { from: clampShift(from, -12), to: clampShift(to, -12) }
+  if (compare === 'previous_year') return { from: clampShift(from, -12), to: from.getDate() === 1 ? shiftPeriodEnd(to, -12) : clampShift(to, -12) }
   if (from.getDate() === 1) {
     const months = (to.getFullYear() - from.getFullYear()) * 12 + (to.getMonth() - from.getMonth()) + 1
-    return { from: clampShift(from, -months), to: clampShift(to, -months) }
+    return { from: clampShift(from, -months), to: shiftPeriodEnd(to, -months) }
   }
   const length = to.getTime() - from.getTime()
   const end = new Date(from.getTime() - 1)

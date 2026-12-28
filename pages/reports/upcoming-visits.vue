@@ -36,14 +36,18 @@ async function load() {
   loading.value = true
   const prevStart = addMonths(rangeStart.value, -1)
 
+  // Every page of them: one read stops at 1,000 rows, and a busy clinic's
+  // month was shown as exactly that many. An eliminated visit is not one.
   let current_ = supabase
     .from('appointments')
     .select('starts_at, status')
+    .is('deleted_at', null)
     .gte('starts_at', rangeStart.value.toISOString())
     .lt('starts_at', rangeEnd.value.toISOString())
   let previous = supabase
     .from('appointments')
     .select('*', { count: 'exact', head: true })
+    .is('deleted_at', null)
     .gte('starts_at', prevStart.toISOString())
     .lt('starts_at', rangeStart.value.toISOString())
   // reports_own_only: this report has no practitioner picker to pin, so the
@@ -52,10 +56,21 @@ async function load() {
     current_ = current_.eq('practitioner_id', reportsPractitionerId.value)
     previous = previous.eq('practitioner_id', reportsPractitionerId.value)
   }
-  const [{ data: current }, { count: prevCount }] = await Promise.all([current_, previous])
+  const byStart = current_.order('starts_at').order('id')
+  let current: AppointmentRow[]
+  let prevCount: number | null
+  try {
+    ;[current, { count: prevCount }] = await Promise.all([fetchAllRows<AppointmentRow>((from, to) => byStart.range(from, to)), previous])
+  } catch (e) {
+    if (mine !== run) return
+    console.error('upcoming visits: could not be read', e)
+    useToast().showToast(t('The visits could not be loaded. Try again.', 'No se han podido cargar las visitas. Vuelve a intentarlo.'), 'error')
+    loading.value = false
+    return
+  }
   if (mine !== run) return
 
-  rows.value = current ?? []
+  rows.value = current
   prevMonthCount.value = prevCount ?? 0
   loading.value = false
 }

@@ -24,6 +24,8 @@ export function useThisWeekAppointments() {
       let query = supabase
         .from('appointments')
         .select('id, starts_at, status, appointment_types(name)')
+        // Eliminada: the row is still there, the visit is not.
+        .is('deleted_at', null)
         .gte('starts_at', fromDate.toISOString())
         .lte('starts_at', toDate.toISOString())
       if (practitionerId) query = query.eq('practitioner_id', practitionerId)

@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 import { isReceipt } from '../utils/paymentReceipts'
 import { practitionerForPayment } from '../utils/incomeAttribution'
 import { fetchAllRows } from './useFetchAllRows'
+import { previousSoFar } from '../utils/periodShift'
 import { rangeBounds, type DateRange } from './useDateRangePresets'
 
 // Every figure on the Panel for one period and (optionally) one practitioner:
@@ -14,8 +15,8 @@ import { rangeBounds, type DateRange } from './useDateRangePresets'
 //     cancelled and no-show do not count, and "upcoming" is booked and later
 //     than now;
 //   - collected is receipts only (utils/paymentReceipts), not voided, and the
-//     delta compares the same length of time just before the period -- up to
-//     now, not to the end of a week or month that has not happened yet;
+//     delta compares the same part of the period before (previousSoFar) -- up
+//     to now, not to the end of a week or month that has not happened yet;
 //   - pending is what is still unpaid on the invoices raised in the period,
 //     per invoice against its own payments (see IncomeMiniWidget for why);
 //   - whose money a payment is follows utils/incomeAttribution: the visit's
@@ -78,7 +79,7 @@ function isoDay(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function usePanelFigures(range: Ref<DateRange>, practitionerId: Ref<string | undefined>) {
+export function usePanelFigures(range: Ref<DateRange>, practitionerId: Ref<string | undefined>, period?: Ref<string>) {
   const supabase = useSupabaseClient()
   const figures = ref<PanelFigures | null>(null)
   const loading = ref(true)
@@ -104,13 +105,11 @@ export function usePanelFigures(range: Ref<DateRange>, practitionerId: Ref<strin
   async function read(): Promise<PanelFigures> {
     const now = new Date()
     const { from, to } = rangeBounds(range.value)
-    // The period so far, and the same length of time just before it.
-    const soFar = Math.min(to.getTime(), now.getTime())
-    const prevFrom = new Date(from.getTime() - Math.max(0, soFar - from.getTime()))
+    const previous = previousSoFar(from, new Date(Math.min(to.getTime(), now.getTime())), period?.value)
     const who = practitionerId.value || null
 
     const appointmentsQuery = () => {
-      let query = supabase.from('appointments').select('id, starts_at, status, practitioner_id').gte('starts_at', from.toISOString()).lte('starts_at', to.toISOString())
+      let query = supabase.from('appointments').select('id, starts_at, status, practitioner_id').is('deleted_at', null).gte('starts_at', from.toISOString()).lte('starts_at', to.toISOString())
       if (who) query = query.eq('practitioner_id', who)
       return query
     }
@@ -126,7 +125,7 @@ export function usePanelFigures(range: Ref<DateRange>, practitionerId: Ref<strin
           supabase
             .from('payments')
             .select('amount_cents, method, paid_at, patient_id, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id)), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)')
-            .gte('paid_at', prevFrom.toISOString())
+            .gte('paid_at', previous.from.toISOString())
             .lte('paid_at', to.toISOString())
             .range(f, t) as unknown as PromiseLike<{ data: PaymentRow[] | null; error: unknown }>,
       ),
@@ -183,7 +182,7 @@ export function usePanelFigures(range: Ref<DateRange>, practitionerId: Ref<strin
       if (new Date(p.paid_at) >= from) {
         collectedCents += p.amount_cents
         rowFor(ownerOf(p)).collectedCents += p.amount_cents
-      } else {
+      } else if (new Date(p.paid_at) < previous.to) {
         previousCents += p.amount_cents
       }
     }

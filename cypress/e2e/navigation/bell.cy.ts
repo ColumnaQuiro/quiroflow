@@ -10,7 +10,7 @@ interface TaskRow { id: string; title: string; done_at: string | null; done_by: 
 const rowsOf = (accountId: string) =>
   cy.task<TaskRow[]>('db:selectRows', { table: 'staff_tasks', columns: 'id, title, done_at, done_by, deleted_at, deleted_by, snoozed_until, team_member_id, role_id, created_by, patient_id', match: { account_id: accountId } })
 const insert = (table: string, rows: Record<string, unknown>[]) => cy.task<{ id: string }[]>('db:insertRows', { table, rows })
-const saved = (alias: string) => cy.wait(alias).its('response.statusCode').should('be.lessThan', 300)
+const saved = (alias: `@${string}`) => cy.wait(alias).its('response.statusCode').should('be.lessThan', 300)
 
 function colleague(account: Account, fullName: string, roleName = 'Front Desk') {
   const email = `bell-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`

@@ -342,7 +342,7 @@
       "Card",
       "Cash",
       "Credit on account",
-      "TIME PATIENT RECEIPT FOR PRACTITIONER METHOD AMOUNT",
+      "Time Patient Receipt For Practitioner Method Amount",
       "[08:05 Carla Jiménez 10 R-00009 Visit Beatriz Ferrando Card 44,00 € ; 08:30 Leo Díaz 1 R-00001 Visit Olga Owner Cash 89,00 € ; 09:05 Carla Hernández 21 R-00280 Visit Olga Owner Credit on account 15,00 € ; 09:30 Lucía García 27 — Bono Natacha Ruiz Bizum 380,00 € ; 10:05 Sara Díaz 5 — On account Olga Owner Bank transfer 125,00 € ; 10:30 Emma López 6 — — Natacha Ruiz Card 150,00 €]"
     ],
     "charts": []
@@ -365,7 +365,7 @@
       "Bank transfer",
       "Cash",
       "Credit on account",
-      "TIME PATIENT RECEIPT FOR PRACTITIONER METHOD AMOUNT",
+      "Time Patient Receipt For Practitioner Method Amount",
       "[08:30 Leo Díaz 1 R-00001 Visit Olga Owner Cash 89,00 € ; 09:05 Carla Hernández 21 R-00280 Visit Olga Owner Credit on account 15,00 € ; 10:05 Sara Díaz 5 — On account Olga Owner Bank transfer 125,00 €]"
     ],
     "charts": []
@@ -387,7 +387,7 @@
       "Bank transfer",
       "Card",
       "Cash",
-      "TIME PATIENT RECEIPT FOR PRACTITIONER METHOD AMOUNT",
+      "Time Patient Receipt For Practitioner Method Amount",
       "[04:17 Mario Gómez 53 R-00054 Visit Beatriz Ferrando Bank transfer 60,00 € ; 06:33 David Álvarez 46 R-00212 Visit Olga Owner Card 22,00 € ; 11:41 Hugo Ruiz 25 R-00167 Visit Olga Owner Cash 134,00 €]"
     ],
     "charts": []
@@ -400,7 +400,7 @@
       "134,00 €",
       "Cash",
       "134,00 €",
-      "TIME PATIENT RECEIPT FOR PRACTITIONER METHOD AMOUNT",
+      "Time Patient Receipt For Practitioner Method Amount",
       "[11:41 Hugo Ruiz 25 R-00167 Visit Olga Owner Cash 134,00 €]"
     ],
     "charts": []
@@ -905,7 +905,7 @@
       "Includes any Stripe autopay charge that failed.",
       "830,00 €",
       "Total outstanding across 5 purchase(s)",
-      "PATIENT PACKAGE PURCHASED AMOUNT OWED STATUS",
+      "Patient Package Purchased Amount owed Status",
       "[David González 23 Bono 10 19/03/2026 190,00 € no receipt ; Elena Gómez 40 Bono 12 sesiones 24/05/2026 220,00 € no receipt ; Elena Gómez 40 Bono 5 06/06/2026 100,00 € no receipt ; Elena Navarro 35 Bono 5 17/02/2026 100,00 € no receipt ; Noa López 32 Bono 12 sesiones 20/03/2026 220,00 € no receipt]"
     ],
     "charts": []
@@ -919,7 +919,7 @@
       "Revenue this month (paid)",
       "5",
       "Failed payments (all time)",
-      "PATIENT PLAN STATUS STARTED LAST PAYMENT",
+      "Patient Plan Status Started Last payment",
       "[Elena Navarro 35 Familiar active 08/09/2025 2026-06-01 paid ; Emma López 6 Familiar active 09/07/2025 2026-06-01 paid ; Javier Díaz 19 Familiar active 08/06/2025 2026-06-01 paid ; Mateo Alonso 28 Mensual active 25/09/2025 2026-06-01 paid ; Noa Muñoz 37 Mensual active 13/07/2025 2026-06-01 paid ; Álvaro Martínez 34 Familiar cancelled 25/01/2026 2026-06-01 paid]"
     ],
     "charts": []

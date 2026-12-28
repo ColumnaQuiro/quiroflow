@@ -487,10 +487,9 @@ function hideBanner() {
 
     <div class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-3 sm:px-6 lg:px-10 lg:pt-8">
       <div class="mx-auto flex max-w-[1160px] flex-col">
-        <!-- Two tabs, and the one thing to do here: a purple «Nueva …»
-        (canvas «Automatizaciones · propuesta», row 1, 19 Dec 2026). -->
-        <div class="flex items-end gap-7 border-b border-line">
-          <nav v-glide role="tablist" class="flex gap-7">
+        <!-- Two tabs, and the one thing to do here: a purple «Nueva …» (just «Nueva» on a phone). -->
+        <div class="flex items-end gap-4 border-b border-line sm:gap-7">
+          <nav v-glide role="tablist" class="flex gap-4 sm:gap-7">
             <button
               v-for="x in [
                 { key: 'automations', label: t('Automations', 'Automatizaciones'), n: viewCounts.automations, tip: t('They start on their own every time something happens: an appointment, a birthday, a lead', 'Se lanzan solas cada vez que pasa algo: una cita, un cumpleaños, un lead') },
@@ -510,23 +509,24 @@ function hideBanner() {
           <div class="ml-auto pb-2">
             <UiBtn
               v-if="view === 'sends'"
-              variant="primary" to="/automations/new?kind=broadcast"
+              variant="primary" to="/automations/new?kind=broadcast" :aria-label="t('New campaign', 'Nueva campaña')"
               data-test="new-send"
             >
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" class="h-3.5 w-3.5"><path d="M8 3v10M3 8h10" /></svg>
-              {{ t('New campaign', 'Nueva campaña') }}
+              <span class="max-sm:hidden">{{ t('New campaign', 'Nueva campaña') }}</span><span class="sm:hidden" aria-hidden="true">{{ t('New', 'Nueva') }}</span>
             </UiBtn>
             <div v-else ref="newRoot" class="relative" @keydown.esc="newOpen = false">
               <UiBtn
                 variant="primary"
                 aria-haspopup="menu"
                 :aria-expanded="newOpen"
+                :aria-label="t('New automation', 'Nueva automatización')"
                 :disabled="!hydrated"
                 data-test="new-automation"
                 @click="newOpen = !newOpen"
               >
                 <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" class="h-3.5 w-3.5"><path d="M8 3v10M3 8h10" /></svg>
-                {{ t('New automation', 'Nueva automatización') }}
+                <span class="max-sm:hidden">{{ t('New automation', 'Nueva automatización') }}</span><span class="sm:hidden" aria-hidden="true">{{ t('New', 'Nueva') }}</span>
               </UiBtn>
               <div v-if="newOpen" role="menu" :aria-label="t('New automation', 'Nueva automatización')" class="absolute right-0 top-[calc(100%+6px)] z-30 w-[300px] rounded-card border border-line bg-surface p-1.5 shadow-popover">
                 <button type="button" role="menuitem" class="flex w-full gap-3 rounded-ctl px-3 py-2.5 text-left outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle" data-test="new-blank" @click="newOpen = false; newDialogOpen = true">

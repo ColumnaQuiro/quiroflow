@@ -452,8 +452,8 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                   >{{ m.label }}</button>
                 </span>
               </div>
-              <label v-if="taxMode === 'exempt'" :class="[row, 'border-b']">
-                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <label v-if="taxMode === 'exempt'" :class="[row, 'flex-wrap gap-y-2 border-b']">
+                <span class="flex min-w-[200px] flex-1 flex-col gap-0.5">
                   <span class="text-[14.5px] text-ink-900">{{ t('Reason for the exemption', 'Motivo de la exención') }}</span>
                   <span :class="hint">{{ t('Health care by a registered professional is exempt.', 'La asistencia de un profesional sanitario colegiado está exenta.') }}</span>
                 </span>

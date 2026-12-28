@@ -1523,13 +1523,19 @@ onMounted(async () => {
   if (store.currentClinicId !== clinicAtStart) await onClinicChanged()
   else if (rangeKey() !== early) await loadRange()
   if (typeof route.query.appointment === 'string' && route.query.appointment) await openFromLink(route.query.appointment)
-  // ?new=1: "+ Nuevo › Nueva cita" from another screen (AppNewMenu). Opens the
-  // same panel as the toolbar's button, then drops the query so a reload or
-  // Back does not open it again.
-  if (route.query.new === '1') {
-    await navigateTo({ query: { ...route.query, new: undefined } }, { replace: true })
-    if (!readOnly.value) openCreateModal()
+  await takeNewVisitLink()
+})
+const { take: takeNewVisitLink } = useNewVisitLink(() => mounted, async (link) => {
+  if (!link) return openCreateModal()
+  const { date, time, practitionerId: who, clinicId: at } = link
+  if (at && at !== store.currentClinicId && !shownClinicIds.value.includes(at) && store.clinics.some((c) => c.id === at)) {
+    store.setCurrentClinic(at)
+    await nextTick()
   }
+  if (who && ![ALL_PRACTITIONERS, who].includes(practitionerFilter.value) && clinicTeamMembers.value.some((m) => m.id === who)) practitionerFilter.value = who
+  if (viewMode.value === 'month') viewMode.value = 'day'
+  anchorDate.value = new Date(`${date}T12:00:00`)
+  openCreateAt(anchorDate.value, time, null, { practitionerId: who, appointmentTypeId: link.typeId, clinicId: at })
 })
 function rangeKey() {
   // The types on duty are part of what a practitioner's tab asks for.

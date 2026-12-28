@@ -69,6 +69,19 @@ export const NEWS_AREAS: Record<NewsArea, NewsText> = {
 // Any order: sorted newest first below.
 const ENTRIES: NewsEntry[] = [
   {
+    id: 'help-assistant',
+    date: '2026-12-28',
+    kind: 'new',
+    area: 'app',
+    featured: true,
+    title: ['Help in every screen', 'Ayuda en todas las pantallas'],
+    body: [
+      'Ask how to do something and it explains it step by step, points at the button on the screen, and shows free times you can press to book. Attach a screenshot if something looks wrong, or pass it to the QuiroFlow team and read the answer right there.',
+      'Pregunta cómo se hace algo y te lo explica paso a paso, te señala el botón en la pantalla y te enseña los huecos libres para reservar con un toque. Adjunta una captura si algo no cuadra, o pásaselo al equipo de QuiroFlow y lee la respuesta ahí mismo.',
+    ],
+    where: { label: ['Speech bubble in the top bar; in the app, on My Day', 'Icono de conversación en la barra de arriba; en la app, en Mi día'], to: '/calendar' },
+  },
+  {
     id: 'cleaner-navigation',
     date: '2026-12-05',
     kind: 'improvement',

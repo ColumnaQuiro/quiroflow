@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // What the agenda uses now and then, in one menu (lujo y simplicidad, 7 Dec
 // 2026): filter, privacy, every clinic at once, sharing the day, the cash,
-// blocking time on a phone, and the calendar's settings.
+// blocking time on a phone, help, and the calendar's settings.
 defineProps<{
   privacy: boolean
   /** Every clinic's day side by side; null when there is only one to see. */
@@ -58,6 +58,10 @@ const check = { width: 16, height: 16, viewBox: '0 0 16 16', fill: 'none', strok
           <svg v-bind="stroke"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
           {{ t('Block time', 'Bloquear tiempo') }}
         </button>
+        <NuxtLink to="/help?from=/calendar" role="menuitem" :class="item" data-cy="agenda-help" @click="open = false">
+          <HelpIcon name="chat" :size="20" class="text-ink-700" />
+          {{ t('Help', 'Ayuda') }}
+        </NuxtLink>
         <button type="button" role="menuitem" class="border-t border-line-divider" :class="item" data-cy="agenda-settings" @click="pick(() => emit('settings'))">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="shrink-0 text-ink-700" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" /></svg>
           {{ t('Calendar settings', 'Ajustes del calendario') }}

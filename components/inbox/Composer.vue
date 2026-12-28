@@ -126,6 +126,7 @@ const LIMITS: Record<string, { max: number; name: string }> = {
   whatsapp: { max: 4096, name: 'WhatsApp' },
   instagram: { max: 1000, name: 'Instagram' },
   messenger: { max: 2000, name: 'Messenger' },
+  support: { max: 5000, name: 'QuiroFlow' },
 }
 const limit = computed(() => LIMITS[props.channel] ?? LIMITS.whatsapp!)
 const length = computed(() => [...text.value.trim()].length)

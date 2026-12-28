@@ -1130,7 +1130,7 @@ function localDateKey(d: Date) {
 const canChange = (a: Appointment) => !readOnly.value && a.status === 'booked' && !a._class
 
 // -- Sheets --------------------------------------------------------------------
-const newVisit = ref<{ preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null; clinicId?: string } | null>(null)
+const newVisit = ref<{ preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null; clinicId?: string; typeId?: string } | null>(null)
 // `roomId`: where it was dropped, on the room columns; absent, it keeps its room.
 const moveFor = ref<{ a: Appointment; preferredStart: string | null; practitionerId: string | null; date?: string; roomId?: string | null } | null>(null)
 const cancelFor = ref<Appointment | null>(null)
@@ -1172,6 +1172,12 @@ function columnPractitioner(c: Column) {
   if (c.practitionerId || who.value === UNASSIGNED_PRACTITIONER || openRoom.value) return c.practitionerId
   return amPractitioner.value ? context.value!.teamMemberId : null
 }
+// A free time pressed in Help (pages/help.vue): that day, with the visit's sheet.
+useNewVisitLink(() => true, (link) => {
+  if (!link || readOnly.value) return
+  day.value = link.date
+  newVisit.value = { ...link, preferredStart: new Date(wallClockToUtc(link.date, link.time, tz.value)).toISOString(), practitionerId: link.practitionerId ?? null }
+})
 function startNew() {
   newVisit.value = { preferredStart: null, practitionerId: scopePractitioner.value }
 }
@@ -1713,6 +1719,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       :room-id="newVisit.roomId ?? null"
       :room-name="roomName(newVisit.roomId)"
       :clinic-id="newVisit.clinicId"
+      :type-id="newVisit.typeId"
       :can-block="!wide"
       @booked="(b) => afterBooked(b, t('Visit booked.', 'Cita reservada.'))"
       @block="blockInstead"

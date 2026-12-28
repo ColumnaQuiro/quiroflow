@@ -26,6 +26,8 @@ onMounted(startInboxBadge)
 // And the bell's: tasks to do and notices (pages/bell.vue).
 const { start: startBell } = useBell()
 onMounted(startBell)
+const { start: startHelp } = useHelp()
+onMounted(startHelp)
 // The home-screen widget, whichever screen the app opens on, and again each
 // time it comes back to the foreground (useStaffHomeWidget throttles).
 // Privacy mode, switched on any screen, rewrites it at once.

@@ -195,7 +195,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
       <ReportsModule v-if="!reportsPractitionerId" class="mt-4" :title="t('By practitioner', 'Por profesional')" :loading="loading" skeleton="list">
         <div class="mt-2 overflow-x-auto">
           <table class="w-full min-w-[520px] text-[13px]" data-cy="flow-by-practitioner">
-            <thead class="text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+            <thead class="text-left text-[12.5px] font-normal text-ink-muted">
               <tr>
                 <th class="py-2 pr-3">{{ t('Practitioner', 'Profesional') }}</th>
                 <th class="py-2 pr-3 text-right">{{ t('Visits', 'Visitas') }}</th>

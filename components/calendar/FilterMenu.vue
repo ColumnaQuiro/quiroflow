@@ -96,7 +96,7 @@ function pick(key: StageFilter | null) {
         <span class="tabular-nums text-[12.5px]" :class="!active ? '' : 'text-ink-muted'" data-cy="day-counts-total">{{ total }}</span>
       </button>
       <template v-for="group in [{ key: 'before', label: t('Before the visit', 'Antes de la visita'), rows: before }, { key: 'during', label: t('On the day', 'El día de la visita'), rows: during }]" :key="group.key">
-        <div v-if="group.rows.length" class="px-2.5 pb-1 pt-2.5 text-[11px] font-medium uppercase tracking-[.06em] text-ink-muted">{{ group.label }}</div>
+        <div v-if="group.rows.length" class="px-2.5 pb-1 pt-2.5 text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ group.label }}</div>
         <button
           v-for="i in group.rows"
           :key="i.key"

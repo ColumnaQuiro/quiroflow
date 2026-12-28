@@ -31,7 +31,7 @@ const yearlyCents = computed(() => props.annualPriceCents * MONTHS_PER_YEAR)
 <template>
   <div
     class="flex flex-col rounded-card border p-[18px]"
-    :class="current ? 'border-brand shadow-[0_0_0_3px_rgb(var(--color-brand)/0.10)]' : 'border-line bg-surface shadow-card'"
+    :class="current ? 'border-brand shadow-[0_0_0_3px_rgb(var(--color-brand)/0.10)]' : 'border-line bg-surface'"
   >
     <div class="flex items-center gap-2.5">
       <h3 class="text-[16px] font-semibold text-ink-900">{{ name }}</h3>

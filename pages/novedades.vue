@@ -150,14 +150,14 @@ function kindLabel(kind: NewsKind) {
 
           <section v-for="w in weeks" :key="w.start" class="flex flex-col gap-3" data-cy="news-week">
             <div class="flex items-center gap-2.5">
-              <h2 class="text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-500">{{ weekLabel(w.start) }}</h2>
+              <h2 class="text-[13px] font-normal text-ink-500 first-letter:uppercase">{{ weekLabel(w.start) }}</h2>
               <span class="tabular-nums text-[11px] text-ink-muted">{{ weekRange(w.start) }}</span>
               <span class="h-px flex-1 bg-line" />
               <span class="text-[12px] text-ink-muted">{{ t(`${w.total} changes`, `${w.total} cambios`) }}</span>
             </div>
 
             <div v-if="w.featured.length" class="grid gap-3 sm:grid-cols-2">
-              <article v-for="e in w.featured" :key="e.id" class="flex scroll-mt-4 flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card" :id="`news-${e.id}`" :data-cy="`news-entry-${e.id}`">
+              <article v-for="e in w.featured" :key="e.id" class="flex scroll-mt-4 flex-col gap-2 rounded-card border border-line bg-surface p-4" :id="`news-${e.id}`" :data-cy="`news-entry-${e.id}`">
                 <div class="flex items-center gap-2">
                   <span v-if="unreadIds.has(e.id)" class="h-1.5 w-1.5 rounded-full bg-brand" :title="t('Unread', 'Sin leer')" />
                   <UiPill :tone="KIND_TONE[e.kind]" dot>{{ kindLabel(e.kind) }}</UiPill>
@@ -171,7 +171,7 @@ function kindLabel(kind: NewsKind) {
               </article>
             </div>
 
-            <div v-if="w.rows.length || w.fixes.length" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+            <div v-if="w.rows.length || w.fixes.length" class="overflow-hidden rounded-card border border-line bg-surface">
               <div v-for="e in w.rows" :key="e.id" class="grid grid-cols-[88px_minmax(0,1fr)] gap-x-3 gap-y-1 border-b border-line-divider px-4 py-3 sm:grid-cols-[96px_minmax(0,1fr)_120px_52px]" :id="`news-${e.id}`" :data-cy="`news-entry-${e.id}`">
                 <div class="self-start pt-px">
                   <UiPill :tone="KIND_TONE[e.kind]" dot>{{ kindLabel(e.kind) }}</UiPill>
@@ -229,8 +229,8 @@ function kindLabel(kind: NewsKind) {
         </div>
 
         <aside class="flex w-full flex-col gap-3 lg:max-w-[260px] lg:flex-[1_1_232px]">
-          <div class="rounded-card border border-line bg-surface px-4 py-3.5 shadow-card">
-            <h2 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.07em] text-ink-faint">{{ t('By area', 'Por área') }}</h2>
+          <div class="rounded-card border border-line bg-surface px-4 py-3.5">
+            <h2 class="mb-1.5 text-[13px] font-normal text-ink-muted">{{ t('By area', 'Por área') }}</h2>
             <button
               v-for="[key, n] in areaCounts"
               :key="key"

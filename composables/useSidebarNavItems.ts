@@ -123,7 +123,7 @@ export function useSidebarNavItems() {
       // The one group carrying a tier badge: everything under it is part of the
       // paid Growth tier. (Automations, which is in every plan, moved up to
       // Patients.)
-      tier: 'GROWTH',
+      tier: 'Growth',
       qualified: true,
       // No "Conversations" here any more. It was a second link to /inbox
       // (?ai=handling) that could never show as the page you were on, and did

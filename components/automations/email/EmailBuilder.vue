@@ -334,7 +334,7 @@ async function openSave() {
             <button v-for="x in [{ key: 'blocks', label: t('Blocks', 'Bloques') }, { key: 'templates', label: t('Templates', 'Plantillas') }, { key: 'brand', label: t('Branding', 'Marca') }]" :key="x.key" type="button" role="tab" :aria-selected="railTab === x.key" class="-mb-px h-10 border-b-2 px-2 text-[13px] font-normal touch:h-11" :class="railTab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'" :data-test="`email-tab-${x.key}`" @click="railTab = x.key as 'blocks'">{{ x.label }}</button>
           </nav>
           <div v-if="railTab === 'blocks'" class="min-h-0 flex-1 overflow-y-auto p-3">
-            <p class="mb-2 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Add', 'Añadir') }}</p>
+            <p class="mb-2 text-[13px] font-normal text-ink-muted">{{ t('Add', 'Añadir') }}</p>
             <div class="grid grid-cols-2 gap-1.5 xl:grid-cols-3">
               <button
                 v-for="type in EMAIL_BLOCK_TYPES"
@@ -348,7 +348,7 @@ async function openSave() {
                 {{ t(...BLOCK_LABEL[type]) }}
               </button>
             </div>
-            <p class="mb-2 mt-5 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('In this email', 'En este email') }}</p>
+            <p class="mb-2 mt-5 text-[13px] font-normal text-ink-muted">{{ t('In this email', 'En este email') }}</p>
             <ol class="flex flex-col gap-0.5" data-test="email-block-list">
               <li
                 v-for="(block, i) in design.blocks"
@@ -399,7 +399,7 @@ async function openSave() {
               :srcdoc="initialHtml"
               sandbox="allow-same-origin"
               class="block origin-top-left border-0 bg-surface"
-              :class="device === 'mobile' ? 'rounded-[22px] shadow-popover' : 'rounded-card shadow-card'"
+              :class="device === 'mobile' ? 'rounded-[22px] shadow-popover' : 'rounded-card'"
               :style="{ width: `${frameWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})` }"
               :title="t('Email preview', 'Vista previa del email')"
               data-test="email-builder-canvas"

@@ -141,7 +141,7 @@ async function setExempt(memberId: string, value: boolean) {
 }
 
 const selectedRow = computed(() => rows.value.find((r) => r.member.id === selected.value) ?? null)
-const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
 </script>
 

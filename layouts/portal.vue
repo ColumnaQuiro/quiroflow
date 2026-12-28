@@ -123,8 +123,8 @@ const clinicInitials = computed(() =>
       </nav>
 
       <div ref="switcherRoot" class="relative border-t border-line p-3">
-        <div v-if="switcherOpen" class="absolute inset-x-3 bottom-full mb-1 rounded-card border border-line bg-surface p-1.5 shadow-card" data-cy="family-switcher">
-          <p class="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Whose account', 'Ver la cuenta de') }}</p>
+        <div v-if="switcherOpen" class="absolute inset-x-3 bottom-full mb-1 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="family-switcher">
+          <p class="px-2.5 pb-1 pt-1.5 text-[13px] font-normal text-ink-muted">{{ t('Whose account', 'Ver la cuenta de') }}</p>
           <PatientFamilyList @select="choose" />
         </div>
         <component
@@ -182,7 +182,7 @@ const clinicInitials = computed(() =>
             >{{ initials || '·' }}</span>
             {{ family.active.value?.firstName }}
           </button>
-          <div v-if="switcherOpen" class="absolute right-0 top-full z-40 mt-1.5 w-72 rounded-card border border-line bg-surface p-1.5 shadow-card" data-cy="family-switcher-phone">
+          <div v-if="switcherOpen" class="absolute right-0 top-full z-40 mt-1.5 w-72 rounded-card border border-line bg-surface p-1.5 shadow-popover" data-cy="family-switcher-phone">
             <PatientFamilyList @select="choose" />
           </div>
         </span>

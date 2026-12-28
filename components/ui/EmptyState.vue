@@ -38,7 +38,7 @@ const isSoon = computed(() => props.tone === 'soon')
     have rendered and did not. -->
     <div
       class="flex w-full max-w-[540px] flex-col items-center gap-5 rounded-card border px-6 py-10 text-center"
-      :class="isSoon ? 'border-line-divider bg-surface-subtle' : 'border-line bg-surface shadow-card'"
+      :class="isSoon ? 'border-line-divider bg-surface-subtle' : 'border-line bg-surface'"
     >
       <div
         class="flex h-12 w-12 items-center justify-center rounded-card border"
@@ -59,7 +59,7 @@ const isSoon = computed(() => props.tone === 'soon')
       <div class="flex flex-col items-center gap-2">
         <span
           v-if="eyebrow"
-          class="rounded-pill px-2 py-px text-[11px] font-medium uppercase tracking-[.06em]"
+          class="rounded-pill px-2 py-px text-[11px] font-medium"
           :class="isSoon ? 'bg-chip-bg text-ink-muted' : 'bg-brand-tint text-brand-text'"
           data-test="empty-state-eyebrow"
         >{{ eyebrow }}</span>

@@ -127,7 +127,7 @@ const unclosedNames = computed(() => {
       <div class="px-[22px] pt-1.5">
         <table class="w-full border-collapse text-[12.5px]" data-cy="list-week-closes">
           <thead>
-            <tr class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">
+            <tr class="text-[12.5px] font-normal text-ink-muted">
               <th class="border-b border-line-divider py-[7px] text-left font-normal">{{ t('Day', 'Día') }}</th>
               <th class="border-b border-line-divider py-[7px] text-right font-normal">{{ t('Collected', 'Cobrado') }}</th>
               <th class="border-b border-line-divider py-[7px] text-right font-normal">{{ t('Difference', 'Descuadre') }}</th>
@@ -156,7 +156,7 @@ const unclosedNames = computed(() => {
       </div>
 
       <div class="mx-[22px] mt-4 flex flex-col gap-[7px] rounded-card border border-line p-3 text-[13px]" data-cy="list-week-by-method">
-        <span class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('By method · week', 'Por método · semana') }}</span>
+        <span class="text-[13px] font-normal text-ink-muted">{{ t('By method · week', 'Por método · semana') }}</span>
         <div v-for="m in byMethod" :key="m.method" class="flex items-center">
           <span class="grow text-ink-900">{{ labelFor(m.method) }}</span><span class="tabular-nums text-ink-900">{{ formatMoney(m.cents) }}</span>
         </div>

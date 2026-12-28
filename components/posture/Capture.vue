@@ -488,7 +488,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
             </div>
           </div>
           <aside class="flex flex-col gap-1.5 rounded-card border border-line bg-surface p-4" data-cy="posture-live">
-            <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ label(step) }} · {{ t('live', 'al momento') }}</p>
+            <p class="text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ label(step) }} · {{ t('live', 'al momento') }}</p>
             <template v-if="sideLive">
               <div :class="row"><span>{{ t('Ear ahead of the vertical', 'Oreja por delante de la vertical') }}</span><span class="tabular-nums" data-cy="posture-live-ear">{{ fmt(sideLive.earForward, 'cm') }}</span></div>
               <div :class="row"><span>{{ t('Shoulder', 'Hombro') }}</span><span class="tabular-nums">{{ fmt(sideLive.shoulderForward, 'cm') }}</span></div>
@@ -497,7 +497,7 @@ const row = 'flex justify-between gap-3 border-b border-line-row py-2 text-[13.5
               <div :class="row"><span>{{ t('Ear–shoulder angle', 'Ángulo oreja–hombro') }}</span><span class="tabular-nums" data-cy="posture-live-angle">{{ fmt(sideLive.headAngle, '°') }}</span></div>
               <div :class="row"><span>{{ t('Height the posture takes', 'Altura que resta la postura') }}</span><span class="tabular-nums" data-cy="posture-live-height-loss">{{ fmt(sideLive.heightLoss, 'cm') }}</span></div>
               <div class="mt-2 rounded-ctl bg-warning-bg p-3">
-                <p class="text-[11px] font-medium uppercase tracking-[.05em] text-warning-text">{{ t('Effective head weight', 'Peso efectivo de la cabeza') }}</p>
+                <p class="text-[13px] font-normal text-warning-text">{{ t('Effective head weight', 'Peso efectivo de la cabeza') }}</p>
                 <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900" data-cy="posture-live-weight">{{ fmt(sideLive.headWeight, 'kg') }}</p>
                 <p class="text-[12px] text-ink-muted" data-cy="posture-live-neck-load">{{ t(`Estimated from the angle · upright ≈ 5 kg · ${fmt(sideLive.neckLoad, 'kg')} more on the neck`, `Estimado por el ángulo · erguida ≈ 5 kg · ${fmt(sideLive.neckLoad, 'kg')} más sobre el cuello`) }}</p>
               </div>

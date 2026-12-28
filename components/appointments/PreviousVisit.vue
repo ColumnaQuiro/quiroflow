@@ -94,7 +94,7 @@ const heading = computed(() => {
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface-subtle2 shadow-card" :class="collapsible ? 'px-4 py-2.5' : 'p-4'" data-cy="previous-visit" :data-open="open">
+  <section class="rounded-card border border-line bg-surface-subtle2" :class="collapsible ? 'px-4 py-2.5' : 'p-4'" data-cy="previous-visit" :data-open="open">
     <button
       v-if="collapsible"
       type="button"
@@ -119,14 +119,14 @@ const heading = computed(() => {
         <p v-if="!collapsible" class="mt-0.5 text-[12px] text-ink-muted">{{ heading }}</p>
         <div v-if="summary" class="mt-3 rounded-ctl border border-line bg-surface px-3 py-2" data-cy="previous-visit-listing">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Listing', 'Listado') }}</span>
+            <span class="text-[13px] font-normal text-ink-muted">{{ t('Listing', 'Listado') }}</span>
             <UiBtn v-if="editable" variant="link" size="sm" data-cy="previous-visit-use-listing" @click="emit('useListings', { ...found.listings! })">{{ t('Use today', 'Usar hoy') }}</UiBtn>
           </div>
           <p class="mt-1 text-[13px] font-normal text-ink-900">{{ summary }}</p>
         </div>
         <div v-for="p in parts" :key="p.key" :class="collapsible ? 'mt-3 pb-1' : 'mt-3'" data-cy="previous-visit-section">
           <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ LABEL[p.key] }}</span>
+            <span class="text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ LABEL[p.key] }}</span>
             <UiBtn v-if="editable" variant="link" size="sm" :data-cy="`previous-visit-bring-${p.key}`" @click="emit('bring', p.key, p.text)">{{ t('Bring over', 'Traer') }}</UiBtn>
           </div>
           <p class="mt-1 whitespace-pre-line text-[13px] leading-snug text-ink-700">{{ p.text }}</p>

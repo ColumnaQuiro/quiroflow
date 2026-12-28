@@ -58,7 +58,7 @@ function pick(id: string) {
         :aria-label="t('Search time zones', 'Buscar zona horaria')"
         :placeholder="t('Search a city, country or zone', 'Busca una ciudad, país o zona')"
       />
-      <span class="px-2 pt-1.5 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">
+      <span class="px-2 pt-1.5 text-[13px] font-normal text-ink-muted">
         {{ query.trim() ? t('Results', 'Resultados') : t('Frequent · or search them all', 'Frecuentes · o busca entre todas') }}
       </span>
       <div :id="listId" role="listbox" :aria-label="t('Time zones', 'Zonas horarias')" class="flex max-h-64 flex-col overflow-y-auto">

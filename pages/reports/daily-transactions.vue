@@ -279,19 +279,19 @@ const pdfRoot = ref<HTMLElement | null>(null)
             type="button"
             :aria-pressed="methodFilter === row.method"
             :data-cy="`daily-method-tile-${row.method}`"
-            class="rounded-card border bg-surface p-4 text-left shadow-card transition-colors hover:border-line-control"
+            class="rounded-card border bg-surface p-4 text-left transition-colors hover:border-line-control"
             :class="methodFilter === row.method ? 'border-brand ring-1 ring-brand' : 'border-line'"
             :title="t('Show only these payments', 'Ver solo estos pagos')"
             @click="toggleMethod(row.method)"
           >
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ labelForMethod(row.method) }}</p>
+            <p class="text-[13px] font-normal text-ink-muted">{{ labelForMethod(row.method) }}</p>
             <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ formatMoney(row.cents) }}</p>
           </button>
           <!-- Deliberately outside "Net collected": this money was collected
           on whatever day the patient paid it in, and counting it again here
           would make the day's takings disagree with the drawer. -->
-          <div v-if="creditAppliedCents > 0" class="rounded-card border border-dashed border-line-control bg-surface p-4 shadow-card">
-            <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Credit applied', 'Crédito aplicado') }}</p>
+          <div v-if="creditAppliedCents > 0" class="rounded-card border border-dashed border-line-control bg-surface p-4">
+            <p class="text-[13px] font-normal text-ink-muted">{{ t('Credit applied', 'Crédito aplicado') }}</p>
             <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-muted2">{{ formatMoney(creditAppliedCents) }}</p>
             <p class="mt-1 text-[11px] text-ink-faint2">{{ t('Not money in today', 'No es dinero que entra hoy') }}</p>
           </div>
@@ -309,7 +309,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             :aria-checked="methodFilter === m"
             :data-cy="`daily-method-${m || 'all'}`"
             class="rounded-[7px] px-3 py-1 text-[13px] font-normal transition-colors touch:py-2"
-            :class="methodFilter === m ? 'bg-surface text-ink-900 shadow-sm' : 'text-ink-muted2 hover:text-ink-700'"
+            :class="methodFilter === m ? 'bg-surface text-ink-900' : 'text-ink-muted2 hover:text-ink-700'"
             @click="methodFilter = m"
           >
             {{ m ? labelForMethod(m) : t('All', 'Todos') }}
@@ -322,7 +322,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
 
       <div class="mt-4 overflow-x-auto border-t border-line-divider" data-pdf-block="table" :data-pdf-title="t('Transactions', 'Transacciones')">
         <table class="w-full min-w-[720px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-4 py-2">{{ t('Time', 'Hora') }}</th>
               <th class="px-4 py-2">{{ t('Patient', 'Paciente') }}</th>

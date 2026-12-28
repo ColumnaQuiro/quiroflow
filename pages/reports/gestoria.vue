@@ -90,7 +90,7 @@ async function download(part: number | null = null) {
 }
 // Nothing to hand over: no facturas and no visits in the period.
 const nothingToDownload = computed(() => !preview.value?.count && !preview.value?.visits.attended)
-const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const th = 'px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 </script>
 

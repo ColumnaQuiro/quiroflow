@@ -730,7 +730,7 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
             <!-- QuiroFlow's own account: the clinics it sends for ------------------------->
             <section v-if="settings.isPlatform" aria-labelledby="h-plat" class="overflow-hidden rounded-card border-[1.5px] border-dashed border-line-controlHover" data-cy="verifactu-delegations">
               <div class="px-[18px] pb-3 pt-4">
-                <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Only QuiroFlow sees this', 'Solo lo ve QuiroFlow') }}</span>
+                <span class="text-[13px] font-normal text-ink-muted">{{ t('Only QuiroFlow sees this', 'Solo lo ve QuiroFlow') }}</span>
                 <h2 id="h-plat" class="mt-1 text-[16px] font-semibold text-ink-900">{{ t(`Clinics QuiroFlow sends for · ${delegations.length}`, `Clínicas por las que envía QuiroFlow · ${delegations.length}`) }}</h2>
                 <p class="mt-1 text-[13px] text-ink-muted">
                   {{ t('Confirm a clinic once its IZ860 has been accepted in the AEAT’s office, or its signed document has been checked. Its records then go with this account’s certificate.', 'Confirma una clínica cuando su IZ860 se haya aceptado en la sede de la AEAT, o se haya revisado su documento firmado. Sus registros se envían entonces con el certificado de esta cuenta.') }}

@@ -24,8 +24,10 @@ describe('Calendar headers', () => {
       cy.get('[data-cy=grid-scroller]').then(($sc) => {
         const box = $sc[0].getBoundingClientRect()
         cy.get('[data-cy=week-day-open]').first().should(($h) => expect($h[0].getBoundingClientRect().top - box.top).to.be.lessThan(40))
-        // The hour labels, pinned to the left edge.
-        cy.contains('[data-cy=grid-scroller] span', /^12:00$/).should(($l) => expect($l[0].getBoundingClientRect().left - box.left).to.be.lessThan(10))
+        // The hour labels, pinned to the left edge. Whichever comes first, not
+        // a named hour: a label steps aside for the "now" tag, so looking for
+        // 12:00 failed whenever this ran within a few minutes of noon.
+        cy.get('[data-cy=grid-scroller] [data-cy=hour-label]').first().should(($l) => expect($l[0].getBoundingClientRect().left - box.left).to.be.lessThan(10))
       })
     })
   })

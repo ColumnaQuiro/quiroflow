@@ -1375,7 +1375,7 @@ watch(billingOpen, (isOpen) => {
 
       <!-- The history line: what happened, where it stands, what is to come. -->
       <div class="relative flex min-h-[46px] shrink-0 items-center gap-2 border-b border-line bg-surface-subtle px-5 py-1.5 md:px-6" data-cy="checkout-dialog-history-line">
-        <span class="hidden shrink-0 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint sm:inline">{{ t('History', 'Historial') }}</span>
+        <span class="hidden shrink-0 text-[13px] font-normal text-ink-muted sm:inline">{{ t('History', 'Historial') }}</span>
         <ol class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap py-0.5" :aria-label="t('Where the visit stands', 'En qué punto está la cita')" data-cy="stage-track">
           <template v-for="e in historyPast" :key="`h-${e.at}-${e.text}`">
             <li class="flex items-center gap-1.5 text-[12px] text-ink-muted">
@@ -1442,7 +1442,7 @@ watch(billingOpen, (isOpen) => {
         </span>
         <UiBtn v-if="citaPanel?.unconfirmed" size="sm" :disabled="citaPanel.busy" class="shrink-0" data-cy="mark-confirmed" @click="citaPanel.markConfirmed()">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</UiBtn>
         <div v-if="histOpen" class="absolute right-4 top-full z-20 mt-1.5 flex max-h-[360px] w-[min(400px,calc(100vw-40px))] flex-col gap-1 overflow-y-auto rounded-card border border-line bg-surface p-3 shadow-popover md:right-6" role="dialog" :aria-label="t('History of the appointment', 'Historial de la cita')" data-cy="checkout-dialog-history">
-          <span class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('History of the appointment · who and when', 'Historial de la cita · quién y cuándo') }}</span>
+          <span class="mb-1 text-[13px] font-normal text-ink-muted">{{ t('History of the appointment · who and when', 'Historial de la cita · quién y cuándo') }}</span>
           <ol class="flex flex-col">
             <li v-for="(e, i) in historyAll" :key="i" class="grid grid-cols-[96px_minmax(0,1fr)] gap-2.5 border-b border-line-divider py-1.5 text-[12.5px] last:border-b-0">
               <span class="tabular-nums text-[11.5px] text-ink-muted">{{ formatShortDate(e.at) }} {{ formatTime(e.at) }}</span>
@@ -1653,7 +1653,7 @@ watch(billingOpen, (isOpen) => {
           </div>
           <template v-else-if="weekStart">
             <div class="flex items-center gap-1">
-              <span class="min-w-0 flex-1 truncate text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-cy="checkout-week-label">{{ weekLabel }}</span>
+              <span class="min-w-0 flex-1 truncate text-[13px] font-normal text-ink-muted first-letter:uppercase" data-cy="checkout-week-label">{{ weekLabel }}</span>
               <UiIconBtn icon="chevron-left" size="md" :label="t('Previous week', 'Semana anterior')" :disabled="!canGoBack" data-cy="checkout-week-prev" @click="moveWeek(-1)" />
               <UiIconBtn icon="chevron-right" size="md" :label="t('Next week', 'Semana siguiente')" data-cy="checkout-week-next" @click="moveWeek(1)" />
             </div>
@@ -1730,7 +1730,7 @@ watch(billingOpen, (isOpen) => {
           <p v-if="booked.length === 1" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`Booked ${whenLabel(booked[0]!)}`, `Reservada ${whenLabel(booked[0]!)}`) }}</p>
           <p v-else-if="booked.length" class="rounded-ctl border border-success-border bg-success-bg px-3 py-2 text-[13px] font-semibold text-success-text" data-cy="checkout-dialog-booked">{{ t(`${booked.length} visits booked`, `${booked.length} citas reservadas`) }}</p>
 
-          <h4 class="mt-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h4>
+          <h4 class="mt-1 text-[13px] font-normal text-ink-muted">{{ t('Their upcoming visits', 'Sus próximas citas') }}</h4>
           <ul v-if="futures.length || picked.length" class="flex flex-col gap-1.5" data-cy="checkout-dialog-futures">
             <!-- Each in its type's colour, as the patient record's Citas tab marks them. -->
             <li v-for="f in futures" :key="f.id" class="relative flex items-center gap-2 rounded-ctl border border-line bg-surface py-1.5 pl-4 pr-2.5" data-cy="checkout-dialog-future">

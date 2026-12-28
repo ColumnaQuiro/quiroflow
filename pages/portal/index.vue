@@ -53,8 +53,8 @@ function longWhen(appt: { starts_at: string; clinic_id?: string | null }) {
       <PatientPageHead :title="actingForOther ? t(`${patient.first_name}'s account`, `Cuenta de ${patient.first_name}`) : t(`Hi, ${patient.first_name}`, `Hola, ${patient.first_name}`)" />
 
       <!-- The next visit is the headline, not a row in a list. -->
-      <section class="rounded-card border border-line bg-surface p-5 shadow-card">
-        <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Your next visit', 'Tu próxima cita') }}</p>
+      <section class="rounded-card border border-line bg-surface p-5">
+        <p class="text-[13px] font-normal text-ink-muted">{{ t('Your next visit', 'Tu próxima cita') }}</p>
         <div v-if="apptLoading" class="mt-2"><UiSkeleton class="h-6 w-56 rounded-ctlSm" /></div>
         <template v-else-if="next">
           <p class="mt-1.5 text-[19px] font-semibold tracking-tightTitle text-ink-900 first-letter:uppercase">{{ longWhen(next) }}</p>
@@ -101,13 +101,13 @@ function longWhen(appt: { starts_at: string; clinic_id?: string | null }) {
            patient holding a bono while owing an instalment needs to see
            both. Same reasoning as UiBalancePill's. -->
       <div class="mt-4 grid grid-cols-2 gap-3">
-        <NuxtLink to="/portal/billing" class="rounded-card border border-line bg-surface p-4 shadow-card hover:border-line-controlHover">
-          <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Sessions left', 'Sesiones restantes') }}</p>
+        <NuxtLink to="/portal/billing" class="rounded-card border border-line bg-surface p-4 hover:border-line-controlHover">
+          <p class="text-[13px] font-normal text-ink-muted">{{ t('Sessions left', 'Sesiones restantes') }}</p>
           <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-12 rounded-ctlSm" /></p>
           <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle text-ink-900">{{ sessionsLeft }}</p>
         </NuxtLink>
-        <NuxtLink to="/portal/billing" class="rounded-card border border-line bg-surface p-4 shadow-card hover:border-line-controlHover">
-          <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">
+        <NuxtLink to="/portal/billing" class="rounded-card border border-line bg-surface p-4 hover:border-line-controlHover">
+          <p class="text-[13px] font-normal text-ink-muted">
             {{ amountDueCents > 0 ? t('You owe', 'Pendiente de pago') : t('Your credit', 'Saldo a favor') }}
           </p>
           <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-20 rounded-ctlSm" /></p>
@@ -120,7 +120,7 @@ function longWhen(appt: { starts_at: string; clinic_id?: string | null }) {
       <div v-if="canSeeClinical" class="mt-4 grid gap-3 sm:grid-cols-2">
         <NuxtLink
           to="/portal/messages"
-          class="flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 shadow-card hover:border-line-controlHover"
+          class="flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 hover:border-line-controlHover"
         >
           <span class="text-[13.5px] font-normal text-ink-900">{{ t('Message the clinic', 'Escribir a la clínica') }}</span>
           <span class="text-[13px] text-ink-faint">&rarr;</span>
@@ -130,7 +130,7 @@ function longWhen(appt: { starts_at: string; clinic_id?: string | null }) {
         <NuxtLink
           v-if="appFeatures.exercises"
           to="/portal/exercises"
-          class="flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 shadow-card hover:border-line-controlHover"
+          class="flex items-center justify-between rounded-card border border-line bg-surface px-4 py-3.5 hover:border-line-controlHover"
           data-cy="portal-home-exercises"
         >
           <span class="text-[13.5px] font-normal text-ink-900">{{ t('Your exercises', 'Tus ejercicios') }}</span>

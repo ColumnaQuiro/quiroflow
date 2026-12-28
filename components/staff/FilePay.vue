@@ -81,10 +81,10 @@ const monthLabel = computed(() => {
         </li>
       </ul>
       <dl class="grid grid-cols-2 gap-3 border-t border-line-row pt-3 sm:grid-cols-4">
-        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Visits', 'Visitas') }}</dt><dd class="tabular-nums text-[14px] text-ink-900" data-cy="file-pay-visits">{{ facts.visits }}</dd></div>
-        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('New', 'Nuevos') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ facts.newPatients }}</dd></div>
-        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Payments', 'Cobros') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ formatMoney(facts.paymentsCents) }}</dd></div>
-        <div><dt class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Sales', 'Ventas') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ formatMoney(facts.salesCents) }}</dd></div>
+        <div><dt class="text-[13px] font-normal text-ink-muted">{{ t('Visits', 'Visitas') }}</dt><dd class="tabular-nums text-[14px] text-ink-900" data-cy="file-pay-visits">{{ facts.visits }}</dd></div>
+        <div><dt class="text-[13px] font-normal text-ink-muted">{{ t('New', 'Nuevos') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ facts.newPatients }}</dd></div>
+        <div><dt class="text-[13px] font-normal text-ink-muted">{{ t('Payments', 'Cobros') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ formatMoney(facts.paymentsCents) }}</dd></div>
+        <div><dt class="text-[13px] font-normal text-ink-muted">{{ t('Sales', 'Ventas') }}</dt><dd class="tabular-nums text-[14px] text-ink-900">{{ formatMoney(facts.salesCents) }}</dd></div>
       </dl>
       <p v-if="!selfEmployed" class="text-[12px] text-ink-muted">{{ t('What the plan comes to, before tax and Social Security: the gestoría works out the payslip.', 'Lo que sale del plan, antes de impuestos y Seguridad Social: la nómina la calcula la gestoría.') }}</p>
     </section>

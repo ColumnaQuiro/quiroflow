@@ -485,7 +485,7 @@ const row = 'flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-2 border-t b
 const rowLabel = 'flex items-center gap-1 text-[14.5px] text-ink-900 sm:w-[260px] sm:shrink-0'
 const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
 const segBtn = 'h-[30px] rounded-[7px] px-3.5 text-[14px] touch:h-11'
-const segOn = 'bg-surface font-medium text-ink-900 shadow-card'
+const segOn = 'bg-surface font-medium text-ink-900'
 </script>
 
 <template>

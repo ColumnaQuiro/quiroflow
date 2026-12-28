@@ -120,7 +120,7 @@ async function deleteNote() {
 <template>
   <div class="space-y-3" data-cy="note-history">
     <div v-if="loading" class="space-y-3">
-      <div v-for="i in 3" :key="i" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+      <div v-for="i in 3" :key="i" class="overflow-hidden rounded-card border border-line bg-surface">
         <div class="space-y-1.5 border-b border-line-divider bg-surface-subtle px-4 py-3">
           <UiSkeleton class="h-3.5 w-24 rounded-ctlSm" />
           <UiSkeleton class="h-3 w-40 rounded-ctlSm" />
@@ -131,7 +131,7 @@ async function deleteNote() {
         </div>
       </div>
     </div>
-    <div v-else-if="notes.length === 0" class="rounded-card border border-line bg-surface p-8 text-center text-[13px] text-ink-faint shadow-card">
+    <div v-else-if="notes.length === 0" class="rounded-card border border-line bg-surface p-8 text-center text-[13px] text-ink-faint">
       {{ t('No visit notes yet. Each note belongs to a visit and is written from its appointment.', 'Aún no hay notas de visita. Cada nota pertenece a una cita y se escribe desde ella.') }}
     </div>
 
@@ -142,7 +142,7 @@ async function deleteNote() {
     <article
       v-for="(note, index) in notes"
       :key="note.id"
-      class="overflow-hidden rounded-card border bg-surface shadow-card"
+      class="overflow-hidden rounded-card border bg-surface"
       :class="editingId === note.id || templateEditId === note.id ? 'border-brand-tintBorder' : 'border-line'"
       data-cy="note-history-item"
     >

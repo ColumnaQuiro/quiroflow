@@ -49,6 +49,7 @@ node scripts/check-local-dates.mjs || { echo "preflight: check-local-dates faile
 node scripts/check-vue-size.mjs || { echo "preflight: check-vue-size failed" >&2; exit 1; }
 node scripts/check-screen-queries.mjs || { echo "preflight: check-screen-queries failed" >&2; exit 1; }
 node scripts/check-browser-locale.mjs || { echo "preflight: check-browser-locale failed" >&2; exit 1; }
+node scripts/check-quiet-style.mjs || { echo "preflight: check-quiet-style failed" >&2; exit 1; }
 
 # --- The slow ones, in parallel. ---------------------------------------------
 cache_dir=node_modules/.cache/quiroflow-preflight

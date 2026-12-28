@@ -24,7 +24,7 @@ const line = computed(() => {
 
 <template>
   <section class="flex flex-col gap-3" data-cy="myday-summary">
-    <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">{{ t('The day', 'El día') }}</h3>
+    <h3 class="text-[13px] font-normal text-ink-muted">{{ t('The day', 'El día') }}</h3>
     <p class="text-[14px] text-ink-muted2">
       <span class="text-[26px] font-medium tabular-nums text-ink-900" data-cy="myday-summary-done">{{ done }}</span>
       {{ t(`of ${total} done`, `de ${total} hechas`) }}

@@ -1612,7 +1612,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                     :aria-checked="ty.id === appointmentTypeId"
                     class="flex gap-3 rounded-card border bg-surface px-4 py-3 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1"
                     :class="[
-                      ty.id === appointmentTypeId ? 'border-brand bg-brand-tint ring-1 ring-inset ring-brand' : 'border-line shadow-card hover:border-brand',
+                      ty.id === appointmentTypeId ? 'border-brand bg-brand-tint ring-1 ring-inset ring-brand' : 'border-line hover:border-brand',
                       ty.online_description ? 'items-start' : 'items-center',
                     ]"
                     :disabled="!hydrated"
@@ -1638,7 +1638,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
               <div v-if="showPractitionerCards">
                 <p class="text-sm font-normal text-ink-700">{{ say({ es: 'Profesional', en: 'Practitioner', fr: 'Praticien' }) }}</p>
                 <p v-if="!appointmentTypeId" class="mt-0.5 text-sm text-ink-muted">{{ say({ es: 'Elija primero el servicio.', en: 'Choose the service first.', fr: 'Choisissez d’abord la prestation.' }) }}</p>
-                <div class="mt-2 divide-y divide-line-divider overflow-hidden rounded-card border border-line bg-surface shadow-card" :class="{ 'opacity-50': !appointmentTypeId }">
+                <div class="mt-2 divide-y divide-line-divider overflow-hidden rounded-card border border-line bg-surface" :class="{ 'opacity-50': !appointmentTypeId }">
                   <button
                     type="button"
                     class="flex w-full items-center gap-4 px-4 py-4 text-left transition hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none sm:px-5"
@@ -1739,7 +1739,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
               v-for="session in classInfo?.sessions ?? []"
               :key="session.id"
               type="button"
-              class="flex items-center gap-3 rounded-card border p-3.5 text-left shadow-card focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+              class="flex items-center gap-3 rounded-card border p-3.5 text-left focus-visible:border-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
               :class="session.places_left > 0 ? 'border-line bg-surface hover:border-brand' : waitlistFor?.id === session.id ? 'border-brand bg-surface-subtle' : 'border-line bg-surface-subtle hover:border-warning-border'"
               data-cy="class-session-option"
               :data-places-left="session.places_left"
@@ -1758,7 +1758,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                   : say({ es: 'Completa · lista de espera', en: 'Full · waitlist', fr: 'Complet · liste d’attente' })
               }}</UiPill>
             </button>
-            <div v-if="waitlistFor" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="class-waitlist-join">
+            <div v-if="waitlistFor" class="rounded-card border border-line bg-surface p-4" data-cy="class-waitlist-join">
               <template v-if="waitlistPosition === null">
                 <p class="text-base font-semibold text-ink-900">{{ say({ es: 'La sesión está completa', en: 'The session is full', fr: 'La séance est complète' }) }}</p>
                 <p class="mt-1 text-sm text-ink-muted">{{ say({ es: 'Apúntese a la lista de espera y, si se libera una plaza, la clínica podrá ofrecérsela.', en: 'Join the waitlist and, if a place comes free, the clinic can offer it to you.', fr: 'Inscrivez-vous sur la liste d’attente et, si une place se libère, le cabinet pourra vous la proposer.' }) }}</p>
@@ -1786,14 +1786,14 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
             </div>
           </div>
           <div v-else class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div class="grid min-w-0 overflow-hidden rounded-card border border-line bg-surface shadow-card sm:grid-cols-[17.5rem_minmax(0,1fr)]">
+            <div class="grid min-w-0 overflow-hidden rounded-card border border-line bg-surface sm:grid-cols-[17.5rem_minmax(0,1fr)]">
               <div class="border-b border-line-divider p-4 sm:border-b-0 sm:border-r sm:p-5" data-cy="booking-calendar">
                 <div class="flex items-center justify-between">
                   <UiIconBtn icon="chevron-left" size="md" :label="say({ es: 'Mes anterior', en: 'Previous month', fr: 'Mois précédent' })" :disabled="!hydrated" @click="prevMonth" />
                   <span class="text-[15px] font-medium text-ink-900 first-letter:uppercase">{{ monthLabel }}</span>
                   <UiIconBtn icon="chevron-right" size="md" :label="say({ es: 'Mes siguiente', en: 'Next month', fr: 'Mois suivant' })" :disabled="!hydrated" @click="nextMonth" />
                 </div>
-                <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint" aria-hidden="true">
+                <div class="mt-3 grid grid-cols-7 gap-1 text-center text-[11px] font-normal text-ink-muted" aria-hidden="true">
                   <span v-for="(l, i) in WEEKDAY_LABELS[lang]" :key="i">{{ l }}</span>
                 </div>
                 <div class="mt-1 grid grid-cols-7 gap-1">
@@ -1880,7 +1880,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
           <BookingStepHeader :title="stepTitle" :step="3" :labels="stepLabels" :back="say({ es: 'Cambiar fecha y hora', en: 'Change date and time', fr: 'Changer la date et l’heure' })" @back="backToDatetime" />
 
           <div class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <form class="min-w-0 rounded-card border border-line bg-surface p-4 shadow-card sm:p-6" @submit.prevent="submitBooking">
+            <form class="min-w-0 rounded-card border border-line bg-surface p-4 sm:p-6" @submit.prevent="submitBooking">
               <div class="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label :for="`${fieldId}-firstName`" :class="LABEL_CLASS">{{ say(FIELD.firstName) }} *</label>

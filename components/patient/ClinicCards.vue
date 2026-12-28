@@ -23,8 +23,8 @@ function openDirections(url: string) {
   spaced like every other card -- side by side from tablet width, as the
   portal laid them out. -->
   <div v-if="clinics.length" class="grid gap-3 sm:grid-cols-2">
-    <section v-for="c in clinics" :key="c.id" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-clinic">
-      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('Your clinic', 'Tu clínica') }}</p>
+    <section v-for="c in clinics" :key="c.id" class="rounded-card border border-line bg-surface p-4" data-cy="patient-clinic">
+      <p class="text-[13px] font-normal text-ink-muted">{{ t('Your clinic', 'Tu clínica') }}</p>
       <p class="mt-1 text-[14.5px] font-normal text-ink-900">{{ c.name }}</p>
       <p v-if="c.address" class="mt-0.5 text-[12.5px] text-ink-muted">{{ c.address }}</p>
       <div class="mt-2.5 flex flex-wrap gap-2">

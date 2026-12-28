@@ -740,7 +740,7 @@ const fieldId = useId()
 
       <div class="overflow-hidden rounded-lg border border-line bg-surface">
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-3 py-2">{{ t('Date', 'Fecha') }}</th>
               <th class="px-3 py-2">{{ t('Practitioner', 'Profesional') }}</th>
@@ -761,11 +761,11 @@ const fieldId = useId()
       </div>
 
       <div v-if="toUpdate.length > 0" class="overflow-hidden rounded-lg border border-line bg-surface">
-        <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+        <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
           {{ t('Sample of changes to existing appointments', 'Muestra de cambios en citas existentes') }}
         </div>
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-3 py-2">{{ t('Appointment', 'Cita') }}</th>
               <th class="px-3 py-2">{{ t('Field', 'Campo') }}</th>
@@ -790,12 +790,12 @@ const fieldId = useId()
       </div>
 
       <div v-if="kept.length > 0" class="overflow-hidden rounded-lg border border-line bg-surface">
-        <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+        <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
           {{ t('QuiroFlow version kept: PracticeHub differs, nothing is changed', 'Se conserva la versión de QuiroFlow: PracticeHub difiere, no se cambia nada') }}
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-sm">
-            <thead class="border-b border-line bg-surface-subtle text-left text-xs font-medium uppercase tracking-wide text-ink-muted2">
+            <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
               <tr>
                 <th class="px-3 py-2">{{ t('PracticeHub id', 'Id de PracticeHub') }}</th>
                 <th class="px-3 py-2">{{ t('In QuiroFlow', 'En QuiroFlow') }}</th>
@@ -816,11 +816,11 @@ const fieldId = useId()
       </div>
 
       <div v-if="held.length > 0" class="overflow-hidden rounded-lg border border-line bg-surface">
-        <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+        <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
           {{ t('Held for review: not imported and not changed', 'Apartadas para revisar: ni se importan ni se cambian') }}
         </div>
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-3 py-2">{{ t('Date', 'Fecha') }}</th>
               <th class="px-3 py-2">{{ t('PracticeHub id', 'Id de PracticeHub') }}</th>

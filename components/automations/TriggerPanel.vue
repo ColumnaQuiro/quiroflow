@@ -441,7 +441,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
       <template v-if="isSegment">
         <!-- The total first: it is what every choice below changes. -->
         <div class="flex flex-col gap-1.5 rounded-card border border-brand-tintBorder bg-brand-tint px-3.5 py-3" data-test="segment-count">
-          <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Patients it reaches', 'Pacientes afectados') }}</span>
+          <span class="text-[13px] font-normal text-ink-muted">{{ t('Patients it reaches', 'Pacientes afectados') }}</span>
           <div class="flex items-baseline gap-2">
             <strong class="tabular-nums text-[26px] text-brand-text">{{ previewing && !preview ? '…' : (preview?.count ?? '—') }}</strong>
             <span class="text-[12.5px] text-ink-700">{{ t('today. It updates with every change.', 'hoy. Se recalcula con cada cambio.') }}</span>

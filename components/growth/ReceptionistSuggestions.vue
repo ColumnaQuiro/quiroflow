@@ -113,7 +113,7 @@ const ranLabel = computed(() => {
 })
 
 const conversationHref = (key: string) => ({ path: '/inbox', query: { open: key } })
-const sectionLabel = 'text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-faint'
+const sectionLabel = 'text-[13px] font-normal text-ink-muted'
 </script>
 
 <template>
@@ -139,7 +139,7 @@ const sectionLabel = 'text-[10.5px] font-medium uppercase tracking-[.07em] text-
       :data-kind="item.kind"
     >
       <div class="flex flex-wrap items-center gap-2">
-        <span class="rounded-pill px-2 py-0.5 text-[10px] font-medium uppercase tracking-[.07em]" :class="KIND_CHIP[item.kind]">{{ KIND_LABEL[item.kind] }}</span>
+        <span class="rounded-pill px-2 py-0.5 text-[10px] font-medium" :class="KIND_CHIP[item.kind]">{{ KIND_LABEL[item.kind] }}</span>
         <h3 class="text-[12.5px] font-semibold text-ink-900" data-test="suggestion-title">{{ item.title }}</h3>
         <span class="text-[11px] text-ink-faint">
           {{ item.times === 1 ? t('1 conversation this week', '1 conversación esta semana') : t(`${item.times} conversations this week`, `${item.times} conversaciones esta semana`) }}

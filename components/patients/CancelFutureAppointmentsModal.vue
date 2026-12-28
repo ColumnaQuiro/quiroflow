@@ -297,7 +297,7 @@ async function confirm() {
               :key="o.key"
               type="button"
               class="h-8 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-11"
-              :class="prepaidChoice === o.key ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted hover:text-ink-700'"
+              :class="prepaidChoice === o.key ? 'bg-surface text-ink-900' : 'text-ink-muted hover:text-ink-700'"
               :aria-pressed="prepaidChoice === o.key"
               :data-cy="`cancel-future-prepaid-${o.key}`"
               @click="prepaidChoice = o.key"

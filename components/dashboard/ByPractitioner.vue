@@ -27,7 +27,7 @@ const named = computed(() =>
       <h2 class="text-[14px] font-semibold text-ink-900">{{ t('By practitioner', 'Por profesional') }}</h2>
       <p class="text-[12.5px] text-ink-muted2">{{ periodPhrase }}</p>
     </div>
-    <div class="flex items-center gap-3.5 border-b border-line-row pb-2.5 text-[11px] uppercase tracking-[.08em] text-ink-faint">
+    <div class="flex items-center gap-3.5 border-b border-line-row pb-2.5 text-[13px] text-ink-muted">
       <span class="flex-1">{{ t('Practitioner', 'Profesional') }}</span>
       <span class="w-[54px] text-right">{{ t('Visits', 'Visitas') }}</span>
       <span class="w-[88px] text-right">{{ t('Collected', 'Cobrado') }}</span>

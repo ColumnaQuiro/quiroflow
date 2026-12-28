@@ -535,7 +535,7 @@ async function charge() {
 
 <template>
   <section v-if="offered" data-cy="visit-checkout">
-    <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">
+    <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">
       {{ t('Charge this visit', 'Cobro de esta visita') }}<span v-if="dueCents > 0" class="tabular-nums font-normal normal-case tracking-normal"> · {{ formatMoney(dueCents) }}</span>
     </h3>
     <div role="radiogroup" :aria-label="t('How this visit is paid', 'Cómo se paga esta visita')" class="flex flex-col gap-2">
@@ -750,7 +750,7 @@ async function charge() {
     <p v-if="error" role="alert" class="mt-2 text-[13px] text-danger-text" data-cy="checkout-error">{{ error }}</p>
   </section>
   <section v-else-if="nextBonoOffered || nextBonoSold" data-cy="next-bono">
-    <h3 class="mb-2.5 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted">{{ t('Bono used up', 'Bono terminado') }}</h3>
+    <h3 class="mb-2.5 text-[13px] font-normal text-ink-muted">{{ t('Bono used up', 'Bono terminado') }}</h3>
     <p v-if="nextBonoSold" class="rounded-ctl border border-success-border bg-success-bg px-3.5 py-2.5 text-[13px] font-semibold text-success-text" data-cy="next-bono-sold">
       {{ t(`${nextBonoSold} sold. Its first session is the next visit.`, `${nextBonoSold} vendido. Su primera sesión será la próxima visita.`) }}
     </p>

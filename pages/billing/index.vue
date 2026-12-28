@@ -438,7 +438,7 @@ const emptyState = computed(() => {
           <table class="w-full min-w-[640px] border-collapse text-[13px]">
             <caption class="sr-only">{{ t('Receipts', 'Recibos') }}</caption>
             <thead>
-              <tr class="border-b border-line-divider text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">
+              <tr class="border-b border-line-divider text-left text-[12.5px] font-normal text-ink-muted">
                 <th v-if="canRemind" scope="col" class="w-8 pb-2.5 pl-1 pr-2 font-medium">
                   <input
                     v-if="!loading && invoices.length"

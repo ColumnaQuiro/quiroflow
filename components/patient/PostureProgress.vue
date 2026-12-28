@@ -202,8 +202,8 @@ const showAll = ref(false)
       {{ t('When your clinic shares a posture assessment with you, you will see it here, and how it changes over time.', 'Cuando tu clínica comparta contigo una valoración de postura, la verás aquí, y cómo cambia con el tiempo.') }}
     </p>
     <template v-else>
-      <section v-if="sent.length" class="flex flex-col gap-2 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-sent">
-        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('From your clinic', 'De tu clínica') }}</p>
+      <section v-if="sent.length" class="flex flex-col gap-2 rounded-card border border-line bg-surface p-4" data-cy="patient-posture-sent">
+        <p class="text-[13px] font-normal text-ink-muted">{{ t('From your clinic', 'De tu clínica') }}</p>
         <button
           v-for="c in sent"
           :key="c.id"
@@ -227,7 +227,7 @@ const showAll = ref(false)
           : t(`${list.length} posture assessments, ${longDay(first!.takenAt)} to ${longDay(latest!.takenAt)}`, `${list.length} valoraciones de postura, del ${longDay(first!.takenAt)} al ${longDay(latest!.takenAt)}`) }}
       </p>
 
-      <section v-if="metric && latestValue" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-evolution">
+      <section v-if="metric && latestValue" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4" data-cy="patient-posture-evolution">
         <div class="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" :aria-label="t('Measurement', 'Medida')">
           <button
             v-for="m in metrics"
@@ -275,8 +275,8 @@ const showAll = ref(false)
         <p class="text-[12px] font-normal text-success-text">{{ t(`Green line: ${word(metric.words.ideal)}. The closer, the better.`, `Línea verde: ${word(metric.words.ideal)}. Cuanto más cerca, mejor.`) }}</p>
       </section>
 
-      <section v-if="views.length" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-photos">
-        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ pair.length > 1 ? t('Before and now', 'Antes y ahora') : t('Your photos', 'Tus fotos') }}</p>
+      <section v-if="views.length" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-4" data-cy="patient-posture-photos">
+        <p class="text-[13px] font-normal text-ink-muted">{{ pair.length > 1 ? t('Before and now', 'Antes y ahora') : t('Your photos', 'Tus fotos') }}</p>
         <!-- With only two there is nothing to choose. -->
         <div v-if="!opened && list.length > 2" class="grid grid-cols-2 gap-2.5">
           <label class="flex min-w-0 flex-col gap-1 text-[12px] text-ink-muted">
@@ -304,8 +304,8 @@ const showAll = ref(false)
         <p v-if="ghost" class="text-[12px] text-ink-muted">{{ t(`Dashed white line: your posture on ${longDay(before!.takenAt)}, over the later photo.`, `Línea blanca discontinua: tu postura del ${longDay(before!.takenAt)}, sobre la foto posterior.`) }}</p>
       </section>
 
-      <section v-if="compared" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-posture-comparison">
-        <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('What has changed', 'Qué ha cambiado') }}</p>
+      <section v-if="compared" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" data-cy="patient-posture-comparison">
+        <p class="text-[13px] font-normal text-ink-muted">{{ t('What has changed', 'Qué ha cambiado') }}</p>
         <PostureCompare :before="compared[0]!" :after="compared[1]!" :before-at="before!.takenAt" :after-at="after!.takenAt" audience="patient" />
         <UiBtn size="lg" :loading="comparing" data-cy="patient-posture-comparison-report" @click="openComparison">
           {{ comparing ? t('Preparing…', 'Preparando…') : t('Download the comparison (PDF)', 'Descargar la comparativa (PDF)') }}
@@ -313,7 +313,7 @@ const showAll = ref(false)
         <p v-if="compareError" role="alert" class="text-[12.5px] text-danger-text" data-cy="patient-posture-comparison-error">{{ compareError }}</p>
       </section>
 
-      <section v-if="latest" class="flex items-center gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+      <section v-if="latest" class="flex items-center gap-3 rounded-card border border-line bg-surface p-4">
         <div class="min-w-0 flex-1">
           <p class="text-[14.5px] font-semibold text-ink-900">{{ t('Your posture report', 'Tu informe postural') }}</p>
           <p class="text-[12.5px] text-ink-muted">{{ t(`Assessment of ${longDay(latest!.takenAt)} · PDF`, `Valoración del ${longDay(latest!.takenAt)} · PDF`) }}</p>
@@ -324,8 +324,8 @@ const showAll = ref(false)
       </section>
       <p v-if="reportError" role="alert" class="-mt-1 text-[12.5px] text-danger-text" data-cy="patient-posture-report-error">{{ reportError }}</p>
 
-      <section v-if="list.length > 1" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
-        <p class="px-4 pb-1.5 pt-3.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t('All your assessments', 'Todas tus valoraciones') }}</p>
+      <section v-if="list.length > 1" class="overflow-hidden rounded-card border border-line bg-surface">
+        <p class="px-4 pb-1.5 pt-3.5 text-[13px] font-normal text-ink-muted">{{ t('All your assessments', 'Todas tus valoraciones') }}</p>
         <ul class="divide-y divide-line-divider">
           <li v-for="a in showAll ? history : history.slice(0, 4)" :key="a.id" class="flex items-center gap-3 px-4 py-2">
             <span class="flex-1 text-[13.5px] text-ink-900">{{ longDay(a.takenAt) }}</span>

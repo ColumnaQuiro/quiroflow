@@ -110,7 +110,7 @@ function pct(n: number, total: number) {
         <div v-else class="-mx-1 overflow-x-auto">
           <table class="w-full min-w-[560px] text-[12px]" data-test="report-weeks">
             <thead>
-              <tr class="text-left text-[11px] font-medium uppercase tracking-[.05em] text-ink-faint">
+              <tr class="text-left text-[12.5px] font-normal text-ink-muted">
                 <th class="px-1 py-1.5 font-normal">{{ t('Week of', 'Semana del') }}</th>
                 <th class="px-1 py-1.5 text-right font-normal">{{ t('Replies', 'Respuestas') }}</th>
                 <th class="px-1 py-1.5 text-right font-normal">{{ t('Chats', 'Conversaciones') }}</th>
@@ -168,7 +168,7 @@ function pct(n: number, total: number) {
         <div class="-mx-1 overflow-x-auto border-t border-line-divider pt-2.5">
           <table class="w-full min-w-[480px] text-[12px]" data-test="report-came-back">
             <thead>
-              <tr class="text-left text-[11px] font-medium uppercase tracking-[.05em] text-ink-faint">
+              <tr class="text-left text-[12.5px] font-normal text-ink-muted">
                 <th class="px-1 py-1.5 font-normal">{{ t('Cancelled by', 'Canceló') }}</th>
                 <th class="px-1 py-1.5 text-right font-normal">{{ t('Visits', 'Citas') }}</th>
                 <th class="px-1 py-1.5 text-right font-normal">{{ t('Came back', 'Volvieron') }}</th>

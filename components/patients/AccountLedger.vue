@@ -294,7 +294,7 @@ async function downloadStatement() {
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface shadow-card" :aria-label="t('Account ledger', 'Libro de cuenta')">
+  <section class="rounded-card border border-line bg-surface" :aria-label="t('Account ledger', 'Libro de cuenta')">
     <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-5 pb-3 pt-4">
       <div class="flex flex-wrap items-center gap-x-5 gap-y-2">
         <p class="text-[15px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Account ledger', 'Libro de cuenta') }}</p>
@@ -304,7 +304,7 @@ async function downloadStatement() {
             :key="v.key"
             type="button"
             class="inline-flex h-7 items-center gap-1.5 rounded-ctlSm px-3 text-[12.5px] font-normal outline-none focus-visible:shadow-focus touch:h-9"
-            :class="view === v.key ? 'bg-surface text-ink-700 shadow-card ring-1 ring-line' : 'text-ink-muted hover:text-ink-700'"
+            :class="view === v.key ? 'bg-surface text-ink-700 ring-1 ring-line' : 'text-ink-muted hover:text-ink-700'"
             :aria-pressed="view === v.key"
             :data-cy="`ledger-view-${v.key}`"
             @click="view = v.key"

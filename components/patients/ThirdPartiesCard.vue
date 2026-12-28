@@ -158,9 +158,9 @@ const label = 'block text-[12px] font-normal text-ink-700'
 </script>
 
 <template>
-  <section v-if="visible" aria-labelledby="third-parties-h" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-third-parties">
+  <section v-if="visible" aria-labelledby="third-parties-h" class="rounded-card border border-line bg-surface p-4" data-cy="patient-third-parties">
     <div class="flex items-center justify-between gap-2">
-      <h3 id="third-parties-h" class="text-[11px] font-semibold uppercase tracking-[.07em] text-ink-muted2">{{ t('Third parties', 'Terceros') }}</h3>
+      <h3 id="third-parties-h" class="text-[13px] font-normal text-ink-muted">{{ t('Third parties', 'Terceros') }}</h3>
       <UiBtn v-if="canEdit && !draft && activeThirdParties.length" size="sm" data-cy="patient-tp-add" @click="edit(null)">{{ t('Add cover', 'Añadir cobertura') }}</UiBtn>
     </div>
 

@@ -78,7 +78,7 @@ async function confirm() {
 
 <template>
   <div class="flex min-h-screen items-center justify-center bg-surface-page px-4">
-    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6 text-center shadow-card" data-cy="unsubscribe-card">
+    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6 text-center" data-cy="unsubscribe-card">
       <div v-if="phase === 'loading'" class="text-sm text-ink-faint">{{ copy.loading }}</div>
 
       <p v-else-if="phase === 'invalid'" class="text-sm text-danger-text" data-cy="unsubscribe-invalid">{{ copy.invalid }}</p>

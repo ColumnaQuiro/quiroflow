@@ -98,13 +98,13 @@ function bar(r: CompareRow) {
       class="rounded-ctl border p-3.5"
       :class="tone === 'better' ? 'border-success-border bg-success-bg' : tone === 'worse' ? 'border-warning-border bg-warning-bg' : 'border-line bg-surface-subtle'"
     >
-      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-700">{{ t(`Compared: ${shortDay(beforeAt)} and ${shortDay(afterAt)}`, `Comparadas: ${shortDay(beforeAt)} y ${shortDay(afterAt)}`) }}</p>
+      <p class="text-[13px] font-normal text-ink-700">{{ t(`Compared: ${shortDay(beforeAt)} and ${shortDay(afterAt)}`, `Comparadas: ${shortDay(beforeAt)} y ${shortDay(afterAt)}`) }}</p>
       <p class="mt-1 text-[17px] font-semibold text-ink-900" data-cy="posture-comparison-headline">{{ headline }}</p>
       <p v-if="sentence" class="mt-1 text-[13px] leading-relaxed text-ink-700" data-cy="posture-comparison-sentence">{{ sentence }}</p>
     </div>
 
     <div v-for="g in groups" :key="g.key" class="flex flex-col">
-      <p v-if="g.title" class="pb-1 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ g.title }}</p>
+      <p v-if="g.title" class="pb-1 text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ g.title }}</p>
       <ul class="flex flex-col divide-y divide-line-divider">
         <li v-for="r in g.rows" :key="r.key" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5" :data-cy="`posture-comparison-row-${r.key}`" :data-verdict="r.verdict">
           <p class="w-full min-w-0 text-[13.5px] font-normal text-ink-900 sm:w-auto sm:flex-1">{{ label(r) }}</p>

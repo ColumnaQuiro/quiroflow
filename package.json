@@ -16,6 +16,7 @@
     "e2e:timings": "./scripts/with-node.sh node scripts/e2e-timings.mjs",
     "check:theme-tokens": "./scripts/with-node.sh node scripts/check-theme-tokens.mjs",
     "check:ui-primitives": "./scripts/with-node.sh node scripts/check-ui-primitives.mjs",
+    "check:quiet-style": "./scripts/with-node.sh node scripts/check-quiet-style.mjs",
     "check:rls-initplan": "./scripts/with-node.sh node scripts/check-rls-initplan.mjs",
     "check:rls-two-factor": "./scripts/with-node.sh node scripts/check-rls-two-factor.mjs",
     "check:local-formatters": "./scripts/with-node.sh node scripts/check-local-formatters.mjs",

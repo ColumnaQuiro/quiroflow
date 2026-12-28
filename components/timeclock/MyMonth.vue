@@ -155,7 +155,7 @@ async function send() {
 
 const statusLabel = (s: string) => (s === 'pending' ? t('Pending', 'Pendiente') : s === 'approved' ? t('Approved', 'Aprobada') : t('Rejected', 'Rechazada'))
 const statusTone = (s: string) => (s === 'approved' ? 'success' : s === 'rejected' ? 'danger' : 'warning')
-const label = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const label = 'text-[13px] font-normal text-ink-muted'
 </script>
 
 <template>

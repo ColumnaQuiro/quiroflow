@@ -204,8 +204,8 @@ const CHIPS = computed<{ key: ListWeekFilter; n: number; label: string }[]>(() =
     <div class="min-h-0 flex-1 overflow-auto border-t border-line">
       <div role="table" :aria-label="t('Pending visits of the week', 'Visitas pendientes de la semana')" class="min-w-[680px]">
         <div role="row" class="sticky top-0 z-[2] grid h-[30px] grid-cols-[62px_minmax(0,1.6fr)_130px_minmax(0,0.8fr)_150px] items-center gap-3 border-b border-line bg-surface-subtle px-4 md:px-5">
-          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('What is missing', 'Qué falta'), t('Amount', 'Importe')]" :key="h" role="columnheader" class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ h }}</span>
-          <span role="columnheader" class="text-right text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Action', 'Acción') }}</span>
+          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('What is missing', 'Qué falta'), t('Amount', 'Importe')]" :key="h" role="columnheader" class="text-[13px] font-normal text-ink-muted">{{ h }}</span>
+          <span role="columnheader" class="text-right text-[13px] font-normal text-ink-muted">{{ t('Action', 'Acción') }}</span>
         </div>
 
         <template v-if="loading">

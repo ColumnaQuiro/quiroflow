@@ -93,12 +93,12 @@ const t = useT()
       </template>
     </UiEmptyState>
 
-    <div v-else class="overflow-hidden rounded-card border border-line bg-surface shadow-card" :aria-busy="!loaded">
+    <div v-else class="overflow-hidden rounded-card border border-line bg-surface" :aria-busy="!loaded">
       <div class="overflow-x-auto">
         <table class="w-full min-w-[640px] border-collapse text-[13px]">
           <caption class="sr-only">{{ kind === 'list' ? t('Lists', 'Listas') : t('Segments', 'Segmentos') }}</caption>
           <thead>
-            <tr class="border-b border-line-row bg-surface-subtle2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+            <tr class="border-b border-line-row bg-surface-subtle2 text-[12.5px] font-normal text-ink-muted">
               <th scope="col" class="px-5 py-2.5 text-left">{{ t('Name', 'Nombre') }}</th>
               <th scope="col" class="w-[110px] px-3 py-2.5 text-right">{{ t('Patients', 'Pacientes') }}</th>
               <th v-if="kind === 'list'" scope="col" class="w-[190px] px-3 py-2.5 text-left">{{ t('Accept marketing', 'Aceptan publicidad') }}</th>

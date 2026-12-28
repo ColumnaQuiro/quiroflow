@@ -276,7 +276,7 @@ const inboxLink = computed(() => {
         {{ t('Paused: people already inside wait at their current step, and nothing is sent to them until you resume it.', 'En pausa: quienes ya están dentro esperan en su paso actual y no se les envía nada hasta que la reanudes.') }}
       </p>
       <p v-if="error" class="text-[13px] text-danger-text">{{ error }}</p>
-      <section v-else class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+      <section v-else class="overflow-hidden rounded-card border border-line bg-surface">
         <div v-if="loading && runs.length === 0" class="flex animate-pulse flex-col gap-2 p-4" aria-hidden="true">
           <div v-for="i in 4" :key="i" class="h-10 rounded-ctl bg-surface-subtle" />
         </div>
@@ -288,7 +288,7 @@ const inboxLink = computed(() => {
         <div v-else class="overflow-x-auto">
           <table class="w-full text-[13px]">
             <thead>
-              <tr class="border-b border-line-divider text-left text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">
+              <tr class="border-b border-line-divider text-left text-[12.5px] font-normal text-ink-muted">
                 <th class="px-4 py-2.5">{{ t('Person', 'Persona') }}</th>
                 <th class="px-2 py-2.5">{{ t('Where they are', 'Dónde está') }}</th>
                 <th class="hidden px-2 py-2.5 md:table-cell">{{ t('Since', 'Desde') }}</th>
@@ -370,13 +370,13 @@ const inboxLink = computed(() => {
 
         <aside class="flex min-h-0 flex-col overflow-y-auto border-l border-line bg-surface" data-test="journey-step">
           <div v-if="pickedStep === 'trigger'" class="flex flex-col gap-1 border-b border-line-divider px-5 py-4">
-            <span class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Trigger', 'Disparador') }}</span>
+            <span class="text-[13px] font-normal text-ink-muted">{{ t('Trigger', 'Disparador') }}</span>
             <strong class="text-[15px] text-ink-900">{{ t(`Entered ${when(detail.run.startedAt)}`, `Entró el ${when(detail.run.startedAt)}`) }}</strong>
           </div>
           <div v-else-if="picked" class="flex flex-col gap-3 border-b border-line-divider px-5 py-4">
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
-                <span class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Step', 'Paso') }}</span>
+                <span class="text-[13px] font-normal text-ink-muted">{{ t('Step', 'Paso') }}</span>
                 <strong class="block text-[15px] leading-snug text-ink-900">{{ picked.step ? stepTitle(t, picked.step, b.lookup.value) : '—' }}</strong>
               </div>
               <UiPill v-if="picked.j" :tone="STATE_TONE[picked.j.state]" data-test="journey-step-state">{{ STATE_LABEL[picked.j.state] }}</UiPill>
@@ -419,7 +419,7 @@ const inboxLink = computed(() => {
           </div>
 
           <details class="px-5 py-4" open>
-            <summary class="cursor-pointer text-[12.5px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('Whole journey', 'Todo el recorrido') }}</summary>
+            <summary class="cursor-pointer text-[13px] font-normal text-ink-muted">{{ t('Whole journey', 'Todo el recorrido') }}</summary>
             <ol class="mt-3 flex flex-col gap-2" data-test="run-events">
               <li v-for="e in detail.events" :key="e.id" class="text-[12.5px] leading-snug" :class="e.outcome === 'failed' ? 'text-danger-text' : 'text-ink-700'" :data-test="`run-event-${e.outcome}`">
                 <strong>{{ when(e.at) }}</strong> ·

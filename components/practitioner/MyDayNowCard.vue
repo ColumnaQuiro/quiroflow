@@ -91,7 +91,7 @@ const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 
   <section class="flex gap-7 rounded-[14px] bg-surface-subtle px-6 py-6 sm:px-8 sm:py-7" :aria-label="t('Now', 'Ahora')" data-cy="myday-next-up">
     <div class="flex min-w-0 flex-1 flex-col gap-5">
       <div class="flex flex-col gap-2">
-        <p class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2" data-cy="myday-now-kicker">{{ kicker }}</p>
+        <p class="text-[13px] font-normal text-ink-muted first-letter:uppercase" data-cy="myday-now-kicker">{{ kicker }}</p>
         <h2 class="break-words text-[26px] font-medium leading-tight tracking-[-.02em] text-ink-900 sm:text-[30px]" :class="{ 'blur-sm select-none': privacyMode }" data-cy="myday-now-name">{{ fullNameOf(visit.patients) }}</h2>
         <p class="text-[14px] text-ink-600 tabular-nums">{{ meta }}</p>
       </div>
@@ -139,7 +139,7 @@ const roomQueue = computed(() => (props.marksArrival && props.waiting.length >= 
     </div>
 
     <div v-if="roomQueue.length" class="hidden w-[220px] shrink-0 flex-col gap-2.5 border-l border-line pl-6 sm:flex" data-cy="myday-in-room">
-      <p class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">{{ t('In the room', 'En sala') }} · <span class="tabular-nums">{{ roomQueue.length }}</span></p>
+      <p class="text-[13px] font-normal text-ink-muted">{{ t('In the room', 'En sala') }} · <span class="tabular-nums">{{ roomQueue.length }}</span></p>
       <ul class="flex flex-col">
         <li v-for="w in roomQueue" :key="w.id">
           <button

@@ -81,8 +81,8 @@ async function confirmRemove() {
         <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" @click="emit('close')" />
       </div>
       <div class="flex gap-1 rounded-ctl bg-surface-subtle p-1 text-[12.5px]">
-        <button type="button" class="h-8 flex-1 rounded-ctlSm touch:h-10" :class="tab === 'reports' ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'text-ink-muted2'" data-cy="report-add-tab-reports" @click="tab = 'reports'">{{ t('From reports', 'De los informes') }}</button>
-        <button type="button" class="h-8 flex-1 rounded-ctlSm touch:h-10" :class="tab === 'saved' ? 'bg-surface font-semibold text-ink-900 shadow-card' : 'text-ink-muted2'" data-cy="report-add-tab-saved" @click="tab = 'saved'">
+        <button type="button" class="h-8 flex-1 rounded-ctlSm touch:h-10" :class="tab === 'reports' ? 'bg-surface font-semibold text-ink-900' : 'text-ink-muted2'" data-cy="report-add-tab-reports" @click="tab = 'reports'">{{ t('From reports', 'De los informes') }}</button>
+        <button type="button" class="h-8 flex-1 rounded-ctlSm touch:h-10" :class="tab === 'saved' ? 'bg-surface font-semibold text-ink-900' : 'text-ink-muted2'" data-cy="report-add-tab-saved" @click="tab = 'saved'">
           {{ t('Saved', 'Guardados') }}<template v-if="!savedLoading"> · {{ savedBlocks.length }}</template>
         </button>
         <button type="button" class="h-8 flex-1 rounded-ctlSm text-ink-muted2 hover:text-ink-900 touch:h-10" data-cy="report-add-new" @click="emit('build')">{{ t('New report', 'Nuevo informe') }}</button>
@@ -93,7 +93,7 @@ async function confirmRemove() {
     <div class="flex-1 space-y-4 overflow-y-auto p-4">
       <template v-if="tab === 'reports'">
         <div v-for="g in library" :key="g.report" class="space-y-0.5">
-          <p class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ g.report }}</p>
+          <p class="mb-1 text-[12.5px] font-normal text-ink-muted">{{ g.report }}</p>
           <div v-for="b in g.blocks" :key="b.title" class="flex items-center gap-2.5 rounded-ctlSm px-2 py-1.5 hover:bg-surface-subtle">
             <span class="w-14 shrink-0 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-center text-[11px] font-normal text-chip-text">{{ t(...KIND[b.config.chart]!) }}</span>
             <span class="min-w-0 flex-1 truncate text-[13px] text-ink-800">{{ b.title }}</span>

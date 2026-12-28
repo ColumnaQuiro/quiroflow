@@ -32,7 +32,7 @@ const today = new Date()
       <UiIconBtn icon="chevron-right" :label="t('Next month', 'Mes siguiente')" @click="shift(1)" />
     </div>
     <div class="mt-2 grid grid-cols-7 gap-y-1 text-center">
-      <span v-for="d in weekdays" :key="d" class="text-[11px] font-medium uppercase text-ink-faint">{{ d }}</span>
+      <span v-for="d in weekdays" :key="d" class="text-[11px] font-normal text-ink-muted first-letter:uppercase">{{ d }}</span>
       <template v-for="(cell, i) in cells" :key="i">
         <button
           v-if="cell"

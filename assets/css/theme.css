@@ -488,3 +488,9 @@ select:not([multiple]):not([size]):not(.appearance-none) {
     display: none;
   }
 }
+
+/* The browser sets table headers in bold; here they are quiet grey labels
+   (DESIGN.md, Label), so a header takes the weight of its row. */
+th {
+  font-weight: inherit;
+}

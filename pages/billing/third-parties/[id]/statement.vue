@@ -79,7 +79,7 @@ useHead({ title: computed(() => `${t('Statement', 'Liquidación')} · ${thirdPar
           <p v-if="clinic?.address" class="whitespace-pre-line">{{ clinic.address }}</p>
         </div>
         <div class="text-right">
-          <p class="text-[12px] uppercase tracking-wide text-gray-500">{{ t('To', 'Para') }}</p>
+          <p class="text-[13px] text-gray-500">{{ t('To', 'Para') }}</p>
           <p class="text-[16px] font-semibold" data-cy="tp-statement-name">{{ thirdParty?.name }}</p>
           <p v-if="thirdParty?.tax_id">{{ thirdParty.tax_id }}</p>
           <p v-if="thirdParty?.address" class="whitespace-pre-line">{{ thirdParty.address }}</p>

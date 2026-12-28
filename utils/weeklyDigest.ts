@@ -122,7 +122,7 @@ export function digestEmailHtml(d: DigestEmail): string {
       <p style="margin:0;color:#4F46E5;font-size:13px;font-weight:600">${esc(d.clinicName)}</p>
       <h1 style="margin:6px 0 2px;font-size:22px;color:#15171E">Tu semana</h1>
       <p style="margin:0 0 16px;color:#6B7183;font-size:13.5px">${esc(d.weekLabel)} · comparado con la semana anterior</p>
-      <h2 style="margin:16px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Dinero</h2>
+      <h2 style="margin:16px 0 4px;font-size:13px;color:#6B7183">Dinero</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
         ${row('Cobrado', formatMoney(w.collectedCents, { currency: d.currency }), digestChange(w.collectedCents, b.collectedCents, { money: true, currency: d.currency }), '/reports/daily-transactions')}
         ${methods}
@@ -130,7 +130,7 @@ export function digestEmailHtml(d: DigestEmail): string {
         ${row('Facturado', formatMoney(w.invoicedCents, { currency: d.currency }), digestChange(w.invoicedCents, b.invoicedCents, { money: true, currency: d.currency }), '/reports/income')}
         ${row('Pendiente de cobro hoy', formatMoney(d.owedCents, { currency: d.currency }), '', '/reports/debtors')}
       </table>
-      <h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Pacientes</h2>
+      <h2 style="margin:20px 0 4px;font-size:13px;color:#6B7183">Pacientes</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
         ${row('Visitas realizadas', String(w.completed), digestChange(w.completed, b.completed), '/reports/statistics')}
         ${row('No vinieron', `${w.noShows}${rate !== null ? ` (${rate} %)` : ''}`, digestChange(w.noShows, b.noShows) + (before !== null && rate !== null ? ` · antes ${before} %` : ''))}
@@ -138,19 +138,19 @@ export function digestEmailHtml(d: DigestEmail): string {
         ${row('Pacientes nuevos', String(w.newPatients), digestChange(w.newPatients, b.newPatients), '/reports/retention')}
         ${row('Citas reservadas para esta semana', String(d.nextWeekBooked), '', '/calendar')}
       </table>
-      ${d.goals?.items.length ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Objetivos de ${esc(d.goals.monthLabel)}</h2>
+      ${d.goals?.items.length ? `<h2 style="margin:20px 0 4px;font-size:13px;color:#6B7183">Objetivos de ${esc(d.goals.monthLabel)}</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
         ${d.goals.items.map((g) => row(GOAL_LABELS[g.metric][1], `${goalValue(g.metric, g.actual, d.currency)} / ${goalValue(g.metric, g.target, d.currency)}`, GOAL_PACE_ES[goalPace(g, d.goals!.elapsed)], '/dashboard')).join('')}
       </table>` : ''}
-      ${d.lowStock?.length ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Stock bajo</h2>
+      ${d.lowStock?.length ? `<h2 style="margin:20px 0 4px;font-size:13px;color:#6B7183">Stock bajo</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
         ${d.lowStock.map((p) => row(p.name, p.units === 0 ? 'Agotado' : `Quedan ${p.units}`, '', '/settings/products')).join('')}
       </table>` : ''}
-      ${d.pastRetention ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Privacidad</h2>
+      ${d.pastRetention ? `<h2 style="margin:20px 0 4px;font-size:13px;color:#6B7183">Privacidad</h2>
       <table role="presentation" style="width:100%;border-collapse:collapse">
         ${row(d.pastRetention === 1 ? '1 historia ha pasado su plazo de conservación' : `${d.pastRetention} historias han pasado su plazo de conservación`, 'Revisar', '', '/settings/privacy')}
       </table>` : ''}
-      ${d.receptionistSuggestions?.length ? `<h2 style="margin:20px 0 4px;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:#6B7183">Recepcionista IA</h2>
+      ${d.receptionistSuggestions?.length ? `<h2 style="margin:20px 0 4px;font-size:13px;color:#6B7183">Recepcionista IA</h2>
       <p style="margin:0 0 4px;color:#3A3F52;font-size:13.5px">${d.receptionistSuggestions.length === 1 ? '1 mejora espera' : `${d.receptionistSuggestions.length} mejoras esperan`} tu visto bueno: cosas que no supo contestar esta semana y tu equipo sí.</p>
       <table role="presentation" style="width:100%;border-collapse:collapse">
         ${d.receptionistSuggestions.slice(0, 5).map((s) => row(s.title, SUGGESTION_KIND_ES[s.kind] ?? '', '', '/growth/receptionist?tab=knowledge')).join('')}

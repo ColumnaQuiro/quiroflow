@@ -153,7 +153,7 @@ export function useAccountLedger(props: AccountLedgerSource, act: AccountLedgerA
         key: 'remove',
         danger: true,
         hint: t('Refunds nothing. The receipt reopens if it is no longer fully paid.', 'No reembolsa nada. El recibo se reabre si deja de estar pagado.'),
-        actions: props.canDeletePayments
+        actions: props.canDeletePayments && row.paymentDeletable
           ? [{ key: 'remove', label: t('Remove payment', 'Eliminar pago'), icon: 'trash', tone: 'danger', run: () => act.deletePayment({ paymentId, invoiceId: row.paymentInvoiceId ?? null, amountCents: row.paymentAmountCents ?? 0 }) }]
           : [],
       })

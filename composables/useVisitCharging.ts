@@ -342,13 +342,19 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       return null
     }
 
-    await supabase.from('invoice_line_items').insert({
+    const { error: lineError } = await supabase.from('invoice_line_items').insert({
       account_id: accountId(),
       invoice_id: newInvoice.id,
       description,
       quantity: 1,
       price_cents: priceCents,
     })
+    // A receipt that owes money and does not say what for: taken back.
+    if (lineError) {
+      await supabase.from('invoices').delete().eq('id', newInvoice.id)
+      error.value = lineError.message
+      return null
+    }
 
     return newInvoice
   }
@@ -448,7 +454,11 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       paidCents: paidCents.value,
       coveredByBono: !!packageCoverage.value,
     })
-    await supabase.from('invoices').update({ total_cents: totalCents, status }).eq('id', invoice.value.id)
+    const { error: totalError } = await supabase.from('invoices').update({ total_cents: totalCents, status }).eq('id', invoice.value.id)
+    if (totalError) {
+      error.value = t('The receipt’s total could not be updated. Reload and check it before charging.', 'No se ha podido actualizar el total del recibo. Recarga y compruébalo antes de cobrar.') + ` (${totalError.message})`
+      return
+    }
     invoice.value.total_cents = totalCents
     invoice.value.status = status
     openPaymentRows()
@@ -583,7 +593,12 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   }
 
   async function removeLineItem(item: VisitLineItem) {
-    await supabase.from('invoice_line_items').delete().eq('id', item.id)
+    // Row-level security refuses a delete by matching nothing, not by erroring.
+    const { data: removed, error: removeError } = await supabase.from('invoice_line_items').delete().eq('id', item.id).select('id')
+    if (removeError || !removed?.length) {
+      error.value = t(`${item.description} could not be removed from the receipt.`, `No se ha podido quitar ${item.description} del recibo.`) + (removeError ? ` (${removeError.message})` : '')
+      return
+    }
     lineItems.value = lineItems.value.filter((l) => l.id !== item.id)
     await recalcInvoiceTotal()
   }
@@ -774,7 +789,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     // off the owner's bono. used_at is the appointment's own time, so a session
     // logged late still lands on the day of the visit.
     const { data: appt } = await supabase.from('appointments').select('starts_at').eq('id', appointmentId()).maybeSingle()
-    await supabase.from('package_sessions').insert({
+    const { error: sessionError } = await supabase.from('package_sessions').insert({
       account_id: accountId(),
       patient_id: patientId(),
       package_purchase_id: bono.id,
@@ -782,6 +797,24 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       amount_cents: perSessionCents,
       used_at: appt?.starts_at ?? new Date().toISOString(),
     })
+    if (sessionError) {
+      // One session per visit is a unique index: another screen recorded it
+      // between the check above and here. The count goes back and nothing is
+      // charged, or the bono loses a session and the visit is billed twice.
+      await supabase
+        .from('package_purchases')
+        .update({ sessions_used: bono.sessions_used })
+        .eq('id', bono.id)
+        .eq('sessions_used', bono.sessions_used + 1)
+      saving.value = false
+      await loadInvoice()
+      await refreshSummary()
+      error.value = t(
+        `The session could not be recorded, so none was used. Try again. (${sessionError.message})`,
+        `No se pudo registrar la sesión, así que no se ha usado ninguna. Inténtalo de nuevo. (${sessionError.message})`,
+      )
+      return
+    }
 
     // The visit's charge, at the bono's per-session rate rather than the
     // appointment type's walk-in price -- that rate is what the patient actually

@@ -59,6 +59,7 @@ describe('correcting an amount', () => {
     expect(paymentAmountCorrectable(pay(), ledger())).toBe(true)
     expect(paymentAmountCorrectable(pay({ package_purchase_id: null }), ledger())).toBe(false)
     expect(paymentAmountCorrectable(pay({ stripe_payment_intent_id: 'pi' }), ledger())).toBe(false)
+    expect(paymentAmountCorrectable(pay({ processor: true }), ledger())).toBe(false)
     expect(paymentAmountCorrectable(pay(), ledger({ creditPaymentIds: new Set(['p1']) }))).toBe(false)
     expect(paymentAmountCorrectable(pay(), ledger(refundOf(100)))).toBe(false)
   })

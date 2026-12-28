@@ -78,12 +78,24 @@ export function isLoosePayment(p: RefundablePayment, creditPaymentIds: ReadonlyS
  * (written before refunds carried one) falls back to its total.
  */
 export function refundedAgainstPaymentCents(paymentId: string, invoices: RefundInvoice[], payments: LedgerPayment[]): number {
-  return invoices
-    .filter((r) => r.is_refund && r.refunds_payment_id === paymentId)
-    .reduce((sum, r) => {
-      const paidOut = -payments.filter((q) => q.invoice_id === r.id).reduce((s, q) => s + q.amount_cents, 0)
-      return sum + (paidOut > 0 ? paidOut : Math.abs(r.total_cents))
-    }, 0)
+  return paidOutCents(invoices.filter((r) => r.is_refund && r.refunds_payment_id === paymentId), payments)
+}
+
+/**
+ * What has already gone back out against one receipt, whichever of its payments
+ * it was. Read off the refund payments for the same reason: the refund of bono
+ * or on-account money has a total of 0, and counting totals left the receipt
+ * offering that money a second time.
+ */
+export function refundedAgainstInvoiceCents(invoiceId: string, invoices: Pick<RefundInvoice, 'id' | 'total_cents' | 'is_refund' | 'refunds_invoice_id'>[], payments: Pick<LedgerPayment, 'invoice_id' | 'amount_cents'>[]): number {
+  return paidOutCents(invoices.filter((r) => r.is_refund && r.refunds_invoice_id === invoiceId), payments)
+}
+
+function paidOutCents(refunds: Pick<RefundInvoice, 'id' | 'total_cents'>[], payments: Pick<LedgerPayment, 'invoice_id' | 'amount_cents'>[]): number {
+  return refunds.reduce((sum, r) => {
+    const paidOut = -payments.filter((q) => q.invoice_id === r.id).reduce((s, q) => s + q.amount_cents, 0)
+    return sum + (paidOut > 0 ? paidOut : Math.abs(r.total_cents))
+  }, 0)
 }
 
 /**
@@ -119,11 +131,8 @@ export function paymentRefundableCents(
   const receivedForInvoice = payments
     .filter((q) => q.invoice_id === p.invoice_id && isReceipt(q.method))
     .reduce((sum, q) => sum + q.amount_cents, 0)
-  const refundedAgainstInvoice = invoices
-    .filter((r) => r.is_refund && r.refunds_invoice_id === p.invoice_id)
-    .reduce((sum, r) => sum + Math.abs(r.total_cents), 0)
 
-  return Math.max(0, Math.min(paymentRoom, receivedForInvoice - refundedAgainstInvoice))
+  return Math.max(0, Math.min(paymentRoom, receivedForInvoice - refundedAgainstInvoiceCents(p.invoice_id, invoices, payments)))
 }
 
 /**

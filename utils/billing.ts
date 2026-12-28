@@ -547,6 +547,7 @@ const READ_ONLY_ALLOWED_PATHS = [
   /^\/api\/patient-invoices\/pdf-link(\?|$)/,
   /^\/api\/automations\/segment-preview(\?|$)/,
   /^\/api\/support\//,
+  /^\/api\/help\//,
   /^\/api\/team-messages\//,
 ]
 

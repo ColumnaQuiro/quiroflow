@@ -148,7 +148,8 @@ function keyOf(m: { patient_id: string | null; phone_number: string | null; exte
 
 // Channels where the person is an id rather than a phone number: no
 // templates, no files, and "no patient linked" says nothing useful.
-const ID_CHANNELS = new Set(['instagram', 'messenger', 'webchat'])
+const ID_CHANNELS = new Set(['instagram', 'messenger', 'webchat', 'support'])
+const { supportName } = useSupportContacts()
 function channelName(channel: string) {
   return inboxChannelName(channel, t, CHANNEL_LABEL)
 }
@@ -162,6 +163,7 @@ function toConversation(r: InboxRow): Conversation {
     name:
       (r.patient_id && fullNameOf(r)) ||
       r.phone_number ||
+      supportName(r.external_contact_id) ||
       // An Instagram account with no patient: there is no number to show, and
       // "Unknown" read as if the message had come from nowhere.
       (r.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido')),
@@ -1448,9 +1450,9 @@ const within24h = computed(() => {
   // Unknown until the thread has loaded -- no "more than 24h" warning, no
   // template prompt, for a conversation that has not arrived yet.
   if (!threadReady.value) return true
-  // Neither has a window: the app's thread is ours, and a website visitor
-  // reads the answer whenever they next open the chat.
-  if (replyChannel.value === 'in_app' || replyChannel.value === 'webchat') return true
+  // None has a window: the app's thread and the help one are ours, and a
+  // website visitor reads the answer whenever they next open the chat.
+  if (replyChannel.value === 'in_app' || replyChannel.value === 'webchat' || replyChannel.value === 'support') return true
   // Whichever channel the reply goes out on -- not always WhatsApp. An
   // Instagram thread's inbound messages carry channel 'instagram', so looking
   // only at WhatsApp ones found nothing and every Instagram conversation read

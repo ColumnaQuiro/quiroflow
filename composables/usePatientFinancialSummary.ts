@@ -6,7 +6,7 @@ import { bonoOwedCents } from '../utils/bonoOwed'
 import { bonoRemainingValueCents } from '../utils/visitCharging'
 import { bonoIsExpired, bonoLocalToday } from '../utils/bonoExpiry'
 import { bonoDueCents, installmentPlanOf } from '../utils/bonoInstallments'
-import { balanceCreditCentsOf, outstandingCentsOf, sharedBonoBalanceCentsOf, spendableCreditOf } from '../utils/owing'
+import { balanceCreditCentsOf, outstandingCentsOf, owedByInvoice, sharedBonoBalanceCentsOf, spendableCreditOf } from '../utils/owing'
 import type { SharedBonoDrawRow } from '../utils/owing'
 
 // What patient_ledger (20261111192200) answers: the rows the six selects
@@ -139,6 +139,13 @@ interface ActivePackage {
   expires_at?: string | null
 }
 
+/** A receipt not marked paid, with what is really owed on it (utils/owing owedByInvoice): 0 when money on account covers it. */
+export interface UnpaidReceipt {
+  invoice_number: string
+  created_at: string
+  owedCents: number
+}
+
 interface FinancialState {
   loading: Ref<boolean>
   balanceCents: Ref<number>
@@ -149,6 +156,9 @@ interface FinancialState {
   // row (a family bono) or on no invoice at all (a bono sale, every imported
   // PracticeHub payment).
   outstandingCents: Ref<number>
+  // The receipts behind outstandingCents, oldest first; their owedCents add up
+  // to it. Null until a load has succeeded.
+  unpaidReceipts: Ref<UnpaidReceipt[] | null>
   creditLedgerCents: Ref<number>
   // Everything the patient has ever actually paid. Already summed here to
   // get balanceCents -- exposed because the Money tab's "Lifetime" figure is
@@ -211,6 +221,7 @@ function stateFor(id: string | null | undefined): FinancialState {
       loading: ref(true),
       balanceCents: ref(0),
       outstandingCents: ref(0),
+      unpaidReceipts: ref(null),
       creditLedgerCents: ref(0),
       lifetimeCents: ref(0),
       bonoValueCents: ref(0),
@@ -420,6 +431,11 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     // it is not money arriving. Handing it the filtered list instead would
     // report a part-credit-settled invoice as wholly unpaid.
     state.outstandingCents.value = outstandingCentsOf(invoices ?? [], payments ?? [], packages ?? [])
+    const owedOnReceipt = owedByInvoice(invoices, payments, packages)
+    state.unpaidReceipts.value = invoices
+      .filter((i) => owedOnReceipt.has(i.id))
+      .map((i) => ({ invoice_number: i.invoice_number, created_at: i.created_at, owedCents: owedOnReceipt.get(i.id) ?? 0 }))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at))
 
     state.activeMembership.value = memberships?.[0] ?? null
     // Packages are pure session-count tracking (name, sessions left) -- the
@@ -533,6 +549,15 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
   function refresh(): Promise<void> {
     return start(false).then(() => {})
   }
+  // These figures are kept for the session. Told which receipts are unpaid by a
+  // newer read, this reads them again only when the two disagree: somebody
+  // charged this patient elsewhere since. While they agree it asks for nothing.
+  function refreshIfStale(unpaidNumbers: string[]) {
+    const { loading, unpaidReceipts } = stateFor(id.value)
+    if (loading.value || !unpaidReceipts.value) return
+    const known = unpaidReceipts.value.map((r) => r.invoice_number)
+    if (known.sort().join('|') !== [...unpaidNumbers].sort().join('|')) void refresh()
+  }
   // The same forced reload, asking for the Billing tab's rows as well and
   // handing the whole ledger back: the tab fills its cards from the response
   // that has just refreshed these figures, rather than fetching invoices,
@@ -562,6 +587,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     loading: computed(() => stateFor(id.value).loading.value),
     balanceCents: computed(() => stateFor(id.value).balanceCents.value),
     outstandingCents: computed(() => stateFor(id.value).outstandingCents.value),
+    unpaidReceipts: computed(() => stateFor(id.value).unpaidReceipts.value),
     creditLedgerCents: computed(() => stateFor(id.value).creditLedgerCents.value),
     lifetimeCents: computed(() => stateFor(id.value).lifetimeCents.value),
     bonoValueCents: computed(() => stateFor(id.value).bonoValueCents.value),
@@ -572,6 +598,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
     expiredPackages: computed(() => stateFor(id.value).expiredPackages.value),
     loadError: computed(() => stateFor(id.value).loadError.value),
     refresh,
+    refreshIfStale,
     refreshWithDetail,
   }
 }

@@ -110,6 +110,8 @@ interface OverviewData {
   family_managers: unknown[]
 }
 const overview = ref<OverviewData | null>(null)
+// The same money the page hands down as the balance (one shared copy).
+const { unpaidReceipts, loadError: moneyFailed, refreshIfStale } = usePatientFinancialSummary(() => props.patient.id)
 // The last read failed: a retry is offered where each answer would be,
 // instead of answers a failed read would give ("no plan").
 const failed = ref(false)
@@ -122,7 +124,10 @@ async function load() {
   const { data, error } = await supabase.rpc('patient_overview' as never, { p_patient_id: props.patient.id, p_now: new Date().toISOString() } as never)
   if (mine !== run) return
   failed.value = !!error || !data
-  if (!failed.value) overview.value = data as unknown as OverviewData
+  if (!failed.value) {
+    overview.value = data as unknown as OverviewData
+    refreshIfStale((overview.value.unpaid_invoices ?? []).map((i) => i.invoice_number))
+  }
   loading.value = false
   emit('loaded', overview.value as unknown as Record<string, unknown> | null, overviewFailed.value)
 }
@@ -140,6 +145,20 @@ watch(() => props.patient.id, () => { loading.value = true; overview.value = nul
 watch(usePatientRecordRefresh().tick, () => load())
 defineExpose({ reload: load })
 
+// What they owe and since when. From the money the balance above is read from,
+// not from the summary: every payment, credit, write-off, void and refund
+// reads that again, and the summary is read once. Taken from the summary, the
+// notice went on asking to collect a receipt that had just been paid. The
+// summary answers only when the money could not be read at all.
+const unpaid = computed<{ cents: number; since: string } | null>(() => {
+  if (unpaidReceipts.value) {
+    const oldest = unpaidReceipts.value.find((r) => r.owedCents > 0)
+    return oldest ? { cents: props.outstandingCents, since: oldest.created_at } : null
+  }
+  const rows = moneyFailed.value ? overview.value?.unpaid_invoices ?? [] : []
+  return rows.length ? { cents: rows.reduce((s, i) => s + i.total_cents, 0), since: rows[0].created_at } : null
+})
+
 // -- Avisos ----------------------------------------------------------------
 // Red first and in red, then what would make the desk act differently. Each
 // line is a fact with, where there is one, the thing to do about it.
@@ -150,12 +169,12 @@ const notices = computed<Notice[]>(() => {
   if (p.red_flags?.trim()) out.push({ key: 'red', label: t('Red flag', 'Señal roja'), tone: 'danger', text: p.red_flags.trim(), cy: 'record-red-flags' })
   if (p.yellow_flags?.trim()) out.push({ key: 'yellow', label: t('Yellow flag', 'Señal amarilla'), tone: 'warning', text: p.yellow_flags.trim(), cy: 'record-yellow-flags' })
   const o = overview.value
-  if (o?.unpaid_invoices?.length) {
-    const owed = o.unpaid_invoices.reduce((s, i) => s + i.total_cents, 0)
+  if (unpaid.value) {
+    const { cents, since } = unpaid.value
     out.push({
       key: 'unpaid',
       tone: 'danger',
-      text: t(`${formatMoney(owed)} unpaid since ${formatLongDate(o.unpaid_invoices[0].created_at)}`, `${formatMoney(owed)} sin pagar desde el ${formatLongDate(o.unpaid_invoices[0].created_at)}`),
+      text: t(`${formatMoney(cents)} unpaid since ${formatLongDate(since)}`, `${formatMoney(cents)} sin pagar desde el ${formatLongDate(since)}`),
       action: props.canEdit && can('billing_history_view') ? { label: t('Collect', 'Cobrar'), go: () => emit('charge') } : undefined,
       cy: 'record-unpaid',
     })

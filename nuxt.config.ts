@@ -582,6 +582,14 @@ export default defineNuxtConfig({
     // of 0. Blank leaves Reputation's "coming soon" card in place.
     googleBusinessClientId: '',
     googleBusinessClientSecret: '',
+    // Google Ads (server/utils/googleAds.ts), for reading a clinic's spend and
+    // conversions into Growth. An OAuth web client with the redirect URI
+    // https://app.quiroflow.com/api/google-ads/callback, in a Google Cloud
+    // project with the Google Ads API enabled and at least Explorer access;
+    // see docs/google-ads-connection.md. Blank leaves the row out of
+    // Settings > Integrations.
+    googleAdsClientId: '',
+    googleAdsClientSecret: '',
     // Blank in production, where each API is called on its own host. Set,
     // every Google host is reached as <this>/<host>/<path> instead, which is
     // how a test points them all at one local stub.

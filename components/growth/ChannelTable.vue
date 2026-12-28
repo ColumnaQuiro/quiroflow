@@ -1,16 +1,21 @@
 <script setup lang="ts">
 import type { GrowthChannelRow } from '~/utils/growthDashboard'
 
-defineProps<{ rows: GrowthChannelRow[]; totals: GrowthChannelRow }>()
+const props = defineProps<{ rows: GrowthChannelRow[]; totals: GrowthChannelRow }>()
 const emit = defineEmits<{ saveSpend: [channel: string, amountCents: number | null] }>()
 
 const t = useT()
+
+// Only for a clinic with an ad account connected: for anyone else it would be
+// a column of dashes. It is the platform's own count and rarely matches
+// Booked, which is the clinic's; the heading says whose it is.
+const showAdConversions = computed(() => props.rows.some((row) => row.adConversions !== null))
 const { showToast } = useToast()
 
-// Spend is the one column on this table the clinic owns rather than reads.
-// Nothing in QuiroFlow can know what was paid inside Google Ads or Meta, so
-// until an importer exists this cell is where the three cost figures come
-// from -- and typing in the row you are already reading beats a separate
+// Spend is the one column on this table the clinic can type. Google Ads and
+// Meta fill it in once connected (Settings › Integrations); for any other
+// channel, or without a connection, this cell is where the three cost figures
+// come from -- and typing in the row you are already reading beats a separate
 // settings screen that has to be found first.
 const editing = ref<string | null>(null)
 const draft = ref('')
@@ -78,6 +83,7 @@ function percent(value: number | null) {
           <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
             <th class="pb-2 pr-2.5 text-left font-medium">{{ t('Channel', 'Canal') }}</th>
             <th class="px-2.5 pb-2 text-right font-medium">{{ t('Spend', 'Gasto') }}</th>
+            <th v-if="showAdConversions" class="px-2.5 pb-2 text-right font-medium" data-test="ad-conversions-heading" :title="t('As Google and Meta count them (for Meta, leads). Your own bookings are under Booked.', 'Las que cuentan Google y Meta (en Meta, los leads). Tus reservas reales están en Reservas.')">{{ t('Ad conversions', 'Conv. anuncios') }}</th>
             <th class="px-2.5 pb-2 text-right font-medium">{{ t('Leads', 'Leads') }}</th>
             <th class="px-2.5 pb-2 text-right font-medium">{{ t('Booked', 'Reservas') }}</th>
             <th class="px-2.5 pb-2 text-right font-medium">{{ t('Show rate', 'Asistencia') }}</th>
@@ -112,6 +118,7 @@ function percent(value: number | null) {
                 @click="startEditing(row)"
               >{{ money(row.spend) }}</button>
             </td>
+            <td v-if="showAdConversions" class="px-2.5 py-2.5 text-right" :class="row.adConversions === null ? 'text-ink-faint' : ''" :data-test="`ad-conversions-${row.channel}`">{{ money(row.adConversions) }}</td>
             <td class="px-2.5 py-2.5 text-right">{{ row.leads }}</td>
             <td class="px-2.5 py-2.5 text-right">{{ row.booked }}</td>
             <td class="px-2.5 py-2.5 text-right" :class="row.showRate === null ? 'text-ink-faint' : ''">{{ percent(row.showRate) }}</td>
@@ -120,6 +127,7 @@ function percent(value: number | null) {
           <tr class="font-medium text-ink-900">
             <td class="py-2.5 pr-2.5">{{ totals.label }}</td>
             <td class="px-2.5 py-2.5 text-right">{{ money(totals.spend) }}</td>
+            <td v-if="showAdConversions" class="px-2.5 py-2.5 text-right">{{ money(totals.adConversions) }}</td>
             <td class="px-2.5 py-2.5 text-right">{{ totals.leads }}</td>
             <td class="px-2.5 py-2.5 text-right">{{ totals.booked }}</td>
             <td class="px-2.5 py-2.5 text-right">{{ percent(totals.showRate) }}</td>

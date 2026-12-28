@@ -67,8 +67,8 @@ interface Status {
 type Group = 'messaging' | 'payments' | 'growth'
 
 /** The connections whose settings open in a side panel of this page. */
-type PanelKey = 'leadAds' | 'metaAds' | 'metaConversions'
-const PANELS: PanelKey[] = ['leadAds', 'metaAds', 'metaConversions']
+type PanelKey = 'leadAds' | 'metaAds' | 'metaConversions' | 'googleAds'
+const PANELS: PanelKey[] = ['leadAds', 'metaAds', 'metaConversions', 'googleAds']
 
 interface Integration {
   key: string
@@ -129,7 +129,7 @@ function openPanel(key: PanelKey) {
 }
 function closePanel() {
   panel.value = null
-  if (route.query.open) router.replace({ query: { ...route.query, open: undefined } })
+  if (route.query.open) router.replace({ query: { ...route.query, open: undefined, google: undefined } })
 }
 onMounted(() => {
   const asked = String(route.query.open ?? '') as PanelKey
@@ -185,6 +185,35 @@ function instagramStatus(s: InstagramConnection): Status {
     }
   }
   return { connected: true, account, who }
+}
+
+interface GoogleAdsStatus {
+  configured: boolean
+  authorised: boolean
+  customerId: string | null
+  name: string | null
+  currency: string | null
+  clinicCurrency: string
+  problem: string | null
+}
+
+/** The Google Ads row of a clinic that has given Google's permission. */
+function googleAdsStatus(s: GoogleAdsStatus): Status {
+  const open = (label: string) => ({ label, action: () => openPanel('googleAds') })
+  if (!s.customerId) {
+    return {
+      connected: true,
+      pill: { tone: 'warning', label: t('No account chosen', 'Falta elegir la cuenta') },
+      attention: t('Google is connected but no ad account has been chosen, so nothing is being read.', 'Google está conectado, pero no se ha elegido ninguna cuenta publicitaria, así que no se lee nada.'),
+      fix: open(t('Choose account', 'Elegir cuenta')),
+    }
+  }
+  const account = s.name ?? t('Ad account connected', 'Cuenta publicitaria conectada')
+  if (s.currency && s.currency !== s.clinicCurrency) {
+    return { connected: true, account, attention: t(`This ad account bills in ${s.currency}, so its spend cannot be read in.`, `Esta cuenta publicitaria factura en ${s.currency}, así que su gasto no se puede leer.`), fix: open(t('Open', 'Abrir')) }
+  }
+  if (s.problem) return { connected: true, account, attention: t('Google Ads could not be read.', 'No se ha podido leer Google Ads.'), fix: open(t('See why', 'Ver por qué')) }
+  return { connected: true, account }
 }
 
 interface WhatsAppConnectionStatus {
@@ -427,6 +456,27 @@ const integrations = computed<Integration[]>(() => [
     },
   },
   {
+    key: 'googleAds',
+    group: 'growth',
+    name: 'Google Ads',
+    description: t('What your campaigns cost and the conversions Google counts, in Growth.', 'Lo que cuestan tus campañas y las conversiones que cuenta Google, en Crecimiento.'),
+    brand: 'googleAds',
+    perm: 'communication_config',
+    connect: { label: t('Connect', 'Conectar'), action: () => openPanel('googleAds') },
+    // Read into the Growth dashboard: without Growth there is nowhere for it to go.
+    offered: store.hasGrowthAddon,
+    menu: () => [{ label: t('Ad account', 'Cuenta publicitaria'), action: () => openPanel('googleAds'), cy: 'googleAds-settings' }],
+    async load() {
+      const s = await useStaffFetch<GoogleAdsStatus>('/api/google-ads')
+      if (!s.authorised) return { connected: false, offered: s.configured && store.hasGrowthAddon }
+      return { ...googleAdsStatus(s), checking: Boolean(s.customerId) }
+    },
+    live: async () => {
+      const s = await useStaffFetch<GoogleAdsStatus>('/api/google-ads', { query: { live: '1' } })
+      return s.authorised ? googleAdsStatus(s) : { connected: false, offered: s.configured && store.hasGrowthAddon }
+    },
+  },
+  {
     key: 'googleBusiness',
     group: 'growth',
     name: 'Google Business Profile',
@@ -651,6 +701,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
     <SettingsInstagramConnection ref="instagram" :handle="instagramRow?.status?.who ?? null" @changed="load" />
     <SettingsLeadAdsPanel v-if="panel === 'leadAds'" @close="closePanel" @changed="load" />
     <SettingsMetaAdsPanel v-if="panel === 'metaAds'" @close="closePanel" @changed="load" />
+    <SettingsGoogleAdsPanel v-if="panel === 'googleAds'" :outcome="String(route.query.google ?? '')" @close="closePanel" @changed="load" />
     <SettingsMetaConversionsPanel v-if="panel === 'metaConversions'" @close="closePanel" @changed="load" />
   </div>
 </template>

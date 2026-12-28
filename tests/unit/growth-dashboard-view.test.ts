@@ -73,4 +73,12 @@ describe('growthDashboardView', () => {
     expect(spent.kpis.map((k) => k.key)).toEqual(['leads', 'cpl', 'cpnp', 'revenue', 'roas'])
     expect(spent.kpis.find((k) => k.key === 'roas')!.value).toBe('0.5×')
   })
+
+  it('shows the ad platform\'s conversions apart from the clinic\'s bookings', () => {
+    const google = { channel: 'Google Ads', spendCents: 15_857, adConversions: 2.5, leads: 3, booked: 1, showRate: null, costPerNewPatientCents: null }
+    const view = growthDashboardView(payload({ channels: [google, payload().channels[0]!] }), es, 'es')
+    expect(view.channels[0]).toMatchObject({ adConversions: '2,5', booked: 1 })
+    // Nobody asked an ad platform about it: a gap, not a zero.
+    expect(view.channels[1]!.adConversions).toBeNull()
+  })
 })

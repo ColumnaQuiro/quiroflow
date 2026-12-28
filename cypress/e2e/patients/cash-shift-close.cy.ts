@@ -73,6 +73,7 @@ describe('Closing the cash', () => {
       cy.get('[data-cy=shift-counted]').type('25')
       cy.get('[data-cy=shift-difference]').should('contain', 'Missing').and('contain', '5,00 €')
       cy.get('[data-cy=shift-close]').click()
+      cy.get('[data-cy=shift-closed-at]').should('be.visible')
 
       cy.task<{ closed_at: string | null; counted_cash_cents: number | null; expected_cash_cents: number | null }[]>('db:selectRows', {
         table: 'cash_shifts',

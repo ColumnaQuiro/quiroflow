@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { pdfFitOnPage, pdfRowHeight } from '~/server/utils/pdfTable'
 import type { Database } from '~/types/database.types'
 
 // Reuses the exact query shape components/patients/AppointmentsTab.vue already
@@ -85,15 +86,13 @@ export async function generateAppointmentHistoryPdf(data: AppointmentHistoryData
     y += 20
     doc.font('Helvetica').fillColor('#333').fontSize(8.5)
     for (const row of data.rows) {
-      if (y > 740) {
-        doc.addPage()
-        y = 50
-      }
+      const rowHeight = pdfRowHeight(doc, [{ text: row.typeName ?? 'N/A', width: 140 }, { text: row.practitionerName ?? 'N/A', width: 110 }], 16)
+      y = pdfFitOnPage(doc, y, rowHeight)
       doc.text(new Date(row.startsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }), col.date, y, { width: 140 })
       doc.text(row.typeName ?? 'N/A', col.type, y, { width: 140 })
       doc.text(row.practitionerName ?? 'N/A', col.practitioner, y, { width: 110 })
       doc.text(STATUS_LABEL[row.status] ?? row.status, col.status, y, { width: 75, align: 'right' })
-      y += 16
+      y += rowHeight
     }
 
     if (data.rows.length === 0) {

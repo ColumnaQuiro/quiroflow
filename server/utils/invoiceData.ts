@@ -1,6 +1,7 @@
 import { VERIFACTU_QR_LABEL, VERIFACTU_QR_LEGEND } from '../../utils/verifactuQr'
 import { exemptionClause, facturaTaxFor } from '../../utils/facturaTax'
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { pdfFitOnPage, pdfRowHeight } from './pdfTable'
 import { invoiceDueCents } from '../../utils/settleInvoice'
 import { accountRegion, currencyForRegion, formatMoney, type AccountRegion, type MoneyCurrency } from '../../utils/money'
 import { regionalLocale } from '../../utils/uiLanguage'
@@ -424,12 +425,16 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
     let y = tableTop + 20
     doc.font('Helvetica').fillColor('#333')
     for (const item of data.lineItems) {
+      const rowHeight = pdfRowHeight(doc, [{ text: item.description, width: 280 }], 18)
+      y = pdfFitOnPage(doc, y, rowHeight)
       doc.text(item.description, col.desc, y, { width: 280 })
       doc.text(String(item.quantity), col.qty, y, { width: 40, align: 'right' })
       doc.text(money(item.price_cents), col.price, y, { width: 60, align: 'right' })
       doc.text(money(item.price_cents * item.quantity), col.total, y, { width: 75, align: 'right' })
-      y += 18
+      y += rowHeight
     }
+    // The totals and what follows them stay together.
+    y = pdfFitOnPage(doc, y, 150)
 
     doc
       .moveTo(50, y + 4)

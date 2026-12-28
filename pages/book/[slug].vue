@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
+import { emailLooksWrong } from '~/utils/emailAddress'
 import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours } from '~/utils/businessHours'
 import { bookingPractitionerUnasked, bookingSlotsForDay, bookingWindowsFor, calendarDateKey, clinicHourOf, clinicTimeLabel, spreadDaySlots, type OnlineBookingWindows, type BookingBusyRange } from '~/utils/bookingSlots'
@@ -655,6 +656,10 @@ async function joinWaitlist() {
     waitlistError.value = say({ es: 'Indique su nombre, correo y un móvil válido.', en: 'Please enter your name, email and a valid mobile number.', fr: 'Veuillez indiquer votre nom, votre e-mail et un numéro de portable valide.' })
     return
   }
+  if (emailLooksWrong(email.value)) {
+    waitlistError.value = say({ es: 'Ese correo no parece correcto. Revíselo, por favor.', en: 'That email does not look right. Please check it.', fr: 'Cette adresse e-mail ne semble pas correcte. Veuillez la vérifier.' })
+    return
+  }
   joiningWaitlist.value = true
   // Through the server, which limits how often one address can do it.
   try {
@@ -1064,6 +1069,11 @@ async function submitBooking() {
   // how anyone should find out they mistyped their own number.
   phoneChecked.value = true
   if (!looksLikePhoneNumber(phoneNumber.value, dialCode.value)) return
+  // "maria@gmail" passes the browser's own check, and the confirmation is lost.
+  if (emailLooksWrong(email.value)) {
+    submitError.value = say({ es: 'Ese correo no parece correcto. Revíselo, por favor.', en: 'That email does not look right. Please check it.', fr: 'Cette adresse e-mail ne semble pas correcte. Veuillez la vérifier.' })
+    return
+  }
   submitting.value = true
   // Through our own server rather than straight to the RPC, so the clinic's
   // alert has gone out before this returns -- see book.post.ts.

@@ -2080,10 +2080,10 @@ async function selectRows(opts: { table: string; columns: string; match: Record<
 
 /** A US clinic with a number to text from, and one patient who has agreed to texts (or not). */
 async function setSmsClinic(opts: { accountId: string; phoneNumber: string; status?: string; patientId?: string; consent?: boolean }) {
-  unwrap(await admin.from('accounts').update({ region: 'us' } as never).eq('id', opts.accountId))
-  unwrap(await admin.from('sms_connections' as never).upsert({ account_id: opts.accountId, phone_number: opts.phoneNumber, status: opts.status ?? 'active' } as never))
+  unwrap(await admin.from('accounts').update({ region: 'us' } as never).eq('id', opts.accountId).select('id'))
+  unwrap(await admin.from('sms_connections' as never).upsert({ account_id: opts.accountId, phone_number: opts.phoneNumber, status: opts.status ?? 'active' } as never).select('account_id'))
   if (opts.patientId) {
-    unwrap(await admin.from('patients').update({ sms_consent_at: opts.consent === false ? null : new Date().toISOString(), sms_consent_source: opts.consent === false ? null : 'desk' } as never).eq('id', opts.patientId))
+    unwrap(await admin.from('patients').update({ sms_consent_at: opts.consent === false ? null : new Date().toISOString(), sms_consent_source: opts.consent === false ? null : 'desk' } as never).eq('id', opts.patientId).select('id'))
   }
   return null
 }

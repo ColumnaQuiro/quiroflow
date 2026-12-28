@@ -311,12 +311,19 @@ const whatsappPreview = computed(() => {
 // The text itself (utils/smsText.ts), with a visit tomorrow at 10:30. It is
 // the wording the phone companies approved with the number, so it is shown
 // and not edited.
+const supabase = useSupabaseClient()
+const smsClinic = ref<{ name: string; phone: string | null } | null>(null)
+onMounted(async () => {
+  if (!props.sms || !store.accountId) return
+  const { data } = await supabase.from('clinics').select('name, phone').eq('account_id', store.accountId).is('archived_at', null).order('created_at').limit(1).maybeSingle()
+  smsClinic.value = data
+})
 const smsPreview = computed(() => {
-  const clinic = store.clinics.find((c) => c.id === store.currentClinicId) ?? store.clinics[0]
+  const clinic = smsClinic.value
   const at = new Date()
   at.setUTCDate(at.getUTCDate() + 1)
   at.setUTCHours(10, 30, 0, 0)
-  return appointmentSms(key.value === 'confirmation' ? 'confirmation' : 'reminder', { clinicName: clinic?.name ?? store.accountName ?? '', clinicPhone: clinic?.phone ?? null, startsAt: at.toISOString(), timeZone: 'UTC' })
+  return appointmentSms(key.value === 'confirmation' ? 'confirmation' : 'reminder', { clinicName: clinic?.name || store.accountName, clinicPhone: clinic?.phone ?? null, startsAt: at.toISOString(), timeZone: 'UTC' })
 })
 const receiver = computed(() => (isAlert.value ? t('the team', 'el equipo') : 'Lucía'))
 

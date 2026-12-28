@@ -101,6 +101,7 @@ async function loadOpenShift() {
     .eq('account_id', context.value!.accountId)
     .is('closed_at', null)
     .order('opened_at', { ascending: false })
+    .order('id') // two screens opening the day at once leave two: always the same one
     .limit(1)
     .maybeSingle()
   if (error) throw error

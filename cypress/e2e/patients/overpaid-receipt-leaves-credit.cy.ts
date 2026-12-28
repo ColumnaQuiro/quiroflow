@@ -55,4 +55,19 @@ describe('Paying more than a receipt owes', () => {
       creditLeft(patient.id).should('eq', 37200)
     })
   })
+
+  it('does the same on the receipt’s own page', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Olga', lastName: 'Overpaid' }).then((patient) => {
+        cy.task<{ id: string }>('db:createInvoice', { accountId: account.accountId, patientId: patient.id, totalCents: 6000 }).then((invoice) => {
+          cy.login(account.email, account.password)
+          cy.visit(`/billing/${invoice.id}`)
+          cy.contains('button', 'Record payment').parents('form').find('input[type="number"]').clear().type('100')
+          cy.contains('button', 'Record payment').click()
+          cy.get('[data-cy=excess-credit]').should('contain', '40,00 €')
+          creditLeft(patient.id).should('eq', 4000)
+        })
+      })
+    })
+  })
 })

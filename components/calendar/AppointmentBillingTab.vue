@@ -70,7 +70,7 @@ const {
   usePackageSession,
   recordPayment,
   excessCents,
-  refreshSummary,
+  refresh: refreshSummary,
   afterThirdPartyChange,
 } = useVisitCharging({
   appointmentId: () => props.appointmentId,

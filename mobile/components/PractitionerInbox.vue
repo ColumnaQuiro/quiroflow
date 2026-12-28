@@ -178,6 +178,7 @@ async function load(opts: { silent?: boolean } = {}) {
   if (selectedKey.value) await loadThreadFor(selectedKey.value)
 }
 
+const { supportName } = useSupportContacts()
 interface LeadSummary { key: string; leadId: string; name: string; channel: string; unread: boolean; lastMessageAt: string; lastDirection?: string; lastMediaType?: string | null; preview: string; previewWasNotSent?: boolean; phone: string | null; patientId: string | null; aiState?: string | null; takenOverBy?: string | null; hasDraft?: boolean }
 function summaryConversation(o: { key: string; patientId: string | null; phone: string | null; externalId: string | null; leadId: string | null; name: string; channel: string; direction: string; status: string; body: string | null; template: string | null; media: string | null; at: string }): Conversation {
   return {
@@ -211,7 +212,7 @@ function summaryConversation(o: { key: string; patientId: string | null; phone: 
 const SUMMARY_COLUMNS = 'conversation_key, patient_id, phone_number, external_contact_id, first_name, last_name, last_channel, last_direction, last_status, last_body, last_template_name, last_media_type, last_at'
 type SummaryRow = { conversation_key: string; patient_id: string | null; phone_number: string | null; external_contact_id: string | null; first_name: string | null; last_name: string | null; last_channel: string | null; last_direction: string | null; last_status: string | null; last_body: string | null; last_template_name: string | null; last_media_type: string | null; last_at: string }
 function fromSummaryRow(row: SummaryRow): Conversation {
-  const name = row.first_name ? fullNameOf(row) : row.phone_number || (row.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido'))
+  const name = row.first_name ? fullNameOf(row) : row.phone_number || supportName(row.external_contact_id) || (row.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido'))
   return summaryConversation({ key: row.conversation_key, patientId: row.patient_id, phone: row.phone_number, externalId: row.external_contact_id, leadId: null, name, channel: row.last_channel ?? 'whatsapp', direction: row.last_direction ?? 'inbound', status: row.last_status ?? 'sent', body: row.last_body, template: row.last_template_name, media: row.last_media_type, at: row.last_at })
 }
 /** Adds conversations to the summaries, keeping one per key. */
@@ -474,6 +475,7 @@ const conversations = computed<Conversation[]>(() => {
       name:
         (last.patient_id && patientNames.value[last.patient_id]) ||
         (leadIdOfKey(key) && leadNames.value[leadIdOfKey(key)!]) ||
+        supportName(last.external_contact_id) ||
         sum?.name ||
         msgs.find((m) => m.phone_number)?.phone_number ||
         (last.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido')),
@@ -486,7 +488,7 @@ const conversations = computed<Conversation[]>(() => {
   for (const sum of summaries.value) {
     if (drawn.has(sum.key)) continue
     const at = sum.lastMessage.created_at
-    list.push({ ...sum, unread: markedUnread(sum.key) || (sum.lastMessage.direction === 'inbound' && (!readTimestamps.value[sum.key] || readTimestamps.value[sum.key] < at)) })
+    list.push({ ...sum, name: supportName(sum.externalContactId) ?? sum.name, unread: markedUnread(sum.key) || (sum.lastMessage.direction === 'inbound' && (!readTimestamps.value[sum.key] || readTimestamps.value[sum.key] < at)) })
     drawn.add(sum.key)
   }
   // Snoozes: what they last wrote is what brings one back early (the view
@@ -2330,7 +2332,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[12.5px] text-ink-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <span class="inline-flex shrink-0 items-center gap-1.5">
           <span class="h-2 w-2 rounded-full" :class="headerChannel === 'whatsapp' ? 'bg-[#25D366]' : headerChannel === 'instagram' ? 'bg-[#D6249F]' : headerChannel === 'messenger' ? 'bg-[#0866FF]' : 'bg-brand'" aria-hidden="true" />
-          {{ headerChannel === 'whatsapp' ? 'WhatsApp' : headerChannel === 'instagram' ? 'Instagram' : headerChannel === 'messenger' ? 'Messenger' : headerChannel === 'webchat' ? t('Website chat', 'Chat de la web') : headerChannel === 'sms' ? 'SMS' : t('In-app', 'App') }}
+          {{ headerChannel === 'whatsapp' ? 'WhatsApp' : headerChannel === 'instagram' ? 'Instagram' : headerChannel === 'messenger' ? 'Messenger' : headerChannel === 'webchat' ? t('Website chat', 'Chat de la web') : headerChannel === 'sms' ? 'SMS' : headerChannel === 'support' ? t('QuiroFlow help', 'Ayuda de QuiroFlow') : t('In-app', 'App') }}
         </span>
         <template v-if="selected.patientId && nextVisitLoaded">
           <span aria-hidden="true">·</span>

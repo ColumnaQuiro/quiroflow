@@ -200,6 +200,19 @@ export async function clinicMcpHandle(
   }
 }
 
+/**
+ * One of the tools, for the in-app help assistant (server/utils/helpAssistant.ts):
+ * its result, or what to tell the model when the question was wrong.
+ */
+export async function clinicReadTool(name: 'get_clinic_overview' | 'find_free_slots', args: Record<string, unknown>, context: ClinicMcpContext): Promise<{ result: unknown } | { error: string }> {
+  try {
+    return { result: await callTool(name, args, context) }
+  } catch (error) {
+    if (error instanceof ToolError) return { error: error.message }
+    throw error
+  }
+}
+
 async function callTool(name: string, args: Record<string, unknown>, context: ClinicMcpContext) {
   const timezone = await clinicTimezone(context)
   switch (name) {

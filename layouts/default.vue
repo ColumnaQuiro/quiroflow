@@ -60,8 +60,13 @@ useShortcuts({
 useGoShortcuts(() => ({ d: '/dashboard', m: '/practitioner', c: '/calendar', p: '/patients', i: '/inbox', b: '/billing', r: '/reports' }))
 
 // Tasks and notices behind the bell: counted from here for every screen.
-const { open: bellOpen, start: startBell } = useBell()
+const { open: bellOpen, start: startBell, hide: hideBell } = useBell()
 onMounted(startBell)
+// The help assistant, in the same place: one of the two at a time.
+const { open: helpOpen, guide: helpGuideOn, start: startHelp, hide: hideHelp } = useHelp()
+onMounted(startHelp)
+watch(helpOpen, (on) => on && hideBell())
+watch(bellOpen, (on) => on && hideHelp())
 const { privacy } = useAppPrivacy()
 
 // Team messages and alerts: one subscription for the whole staff app, so an
@@ -225,7 +230,7 @@ watch(supabaseFailure, (f) => {
         vertical space on every screen. -->
         <!-- As PracticeHub's (5 Dec 2026, canvas WpY2444XemkX7Rz3JaokXj): the
         screen's name on the left, and on the right plain icons -- "+" to
-        create, the magnifier for the search (⌘K), the bell -- then the
+        create, the magnifier for the search (⌘K), help, the bell -- then the
         account. The search used to be a 256px field here, and "+ Nuevo" a
         filled button; Novedades moved into the account menu. -->
         <div class="relative flex h-12 shrink-0 items-center gap-1 border-b border-line bg-surface pl-4 pr-3 lg:pl-5">
@@ -255,7 +260,9 @@ watch(supabaseFailure, (f) => {
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M15 15l4.5 4.5" /></svg>
             </button>
-            <!-- Tasks and notices (28 Dec 2026): the panel beside the page. -->
+            <!-- The help assistant and, beside it, tasks and notices (28 Dec
+            2026): each opens a panel beside the page. -->
+            <HelpButton />
             <BellButton />
             <!-- Privacy and appearance are in the account menu. The crossed-out
             eye is back here only while names are hidden, so it can be seen
@@ -286,6 +293,8 @@ watch(supabaseFailure, (f) => {
             <slot />
           </main>
           <LazyBellSidePanel v-if="bellOpen" />
+          <LazyHelpSidePanel v-if="helpOpen" />
+          <LazyHelpGuideOverlay v-if="helpGuideOn && !helpGuideOn.done" />
         </div>
         <AppBottomNav />
       </div>

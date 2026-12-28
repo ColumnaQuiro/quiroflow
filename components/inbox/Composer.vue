@@ -128,6 +128,7 @@ const LIMITS: Record<string, { max: number; name: string }> = {
   messenger: { max: 2000, name: 'Messenger' },
   // Six or seven texts' worth, each of them charged (server/api/sms/send.post.ts).
   sms: { max: 1000, name: 'SMS' },
+  support: { max: 5000, name: 'QuiroFlow' },
 }
 const limit = computed(() => LIMITS[props.channel] ?? LIMITS.whatsapp!)
 const length = computed(() => [...text.value.trim()].length)

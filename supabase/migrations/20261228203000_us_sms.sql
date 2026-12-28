@@ -13,7 +13,7 @@
 -- written. `wamid` holds Twilio's MessageSid.
 alter table public.whatsapp_messages drop constraint if exists whatsapp_messages_channel_check;
 alter table public.whatsapp_messages add constraint whatsapp_messages_channel_check
-  check (channel in ('whatsapp', 'instagram', 'messenger', 'webchat', 'sms'));
+  check (channel in ('whatsapp', 'instagram', 'messenger', 'webchat', 'support', 'sms'));
 
 -- How many texts the network charges for this one: 160 characters each, or 70
 -- with an accent or an emoji in it.

@@ -31,6 +31,7 @@ const CHANNEL_NAMES: Record<string, [string, string]> = {
   messenger: ['Messenger', 'Messenger'],
   webchat: ['Website chat', 'Chat de la web'],
   in_app: ['App', 'App'],
+  support: ['QuiroFlow help', 'Ayuda de QuiroFlow'],
 }
 
 /** The channel's name; one not listed here falls back to `others` (the Growth inbox's labels), then to its own key. */

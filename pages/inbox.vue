@@ -148,7 +148,8 @@ function keyOf(m: { patient_id: string | null; phone_number: string | null; exte
 
 // Channels where the person is an id rather than a phone number: no
 // templates, no files, and "no patient linked" says nothing useful.
-const ID_CHANNELS = new Set(['instagram', 'messenger', 'webchat'])
+const ID_CHANNELS = new Set(['instagram', 'messenger', 'webchat', 'support'])
+const { supportName } = useSupportContacts()
 function channelName(channel: string) {
   return inboxChannelName(channel, t, CHANNEL_LABEL)
 }
@@ -162,6 +163,7 @@ function toConversation(r: InboxRow): Conversation {
     name:
       (r.patient_id && fullNameOf(r)) ||
       r.phone_number ||
+      supportName(r.external_contact_id) ||
       // An Instagram account with no patient: there is no number to show, and
       // "Unknown" read as if the message had come from nowhere.
       (r.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido')),

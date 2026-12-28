@@ -9,12 +9,13 @@ const props = defineProps<{ note: InboxNote; team: { id: string; full_name: stri
 const emit = defineEmits<{ delete: [] }>()
 const t = useT()
 // No author: written by the AI receptionist when it hands a conversation to a
-// person (server/utils/receptionistSend.ts). An author no longer on the team
-// is still a colleague.
+// person (server/utils/receptionistSend.ts), or what a clinic had already
+// asked the help assistant (server/utils/supportThreads.ts). An author no
+// longer on the team is still a colleague.
 const author = computed(() =>
   props.note.author_id
     ? props.team.find((m) => m.id === props.note.author_id)?.full_name ?? t('A colleague', 'Un compañero')
-    : t('AI receptionist', 'Recepcionista IA'),
+    : props.note.conversation_key.startsWith('support:') ? t('Help assistant', 'Asistente de ayuda') : t('AI receptionist', 'Recepcionista IA'),
 )
 const parts = computed(() => mentionParts(props.note.body, props.team.map((m) => m.full_name)))
 const time = computed(() => new Date(props.note.created_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { ...clockHourOptions(), minute: '2-digit' }))

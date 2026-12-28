@@ -65,6 +65,8 @@ export function inboxTextSendRequest(channel: string, target: InboxSendTarget, t
     return { url, body: { leadId: target.leadId ?? undefined, recipientId: target.leadId ? undefined : target.externalContactId, text } }
   }
   if (channel === 'sms') return { url: '/api/sms/send', body: { ...phoneRecipient(target), text } }
+  // A clinic that asked the QuiroFlow team for help: its own thread.
+  if (channel === 'support') return { url: '/api/support/reply', body: { recipientId: target.externalContactId, text } }
   return { url: '/api/whatsapp/inbox-send', body: { ...phoneRecipient(target), text, replyToMessageId } }
 }
 

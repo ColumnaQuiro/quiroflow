@@ -24,6 +24,10 @@ describe('inboxTextSendRequest', () => {
     expect(sent(inboxTextSendRequest('messenger', instagramSender, 'Hola')).url).toBe('/api/messenger/send')
     expect(sent(inboxTextSendRequest('webchat', instagramSender, 'Hola')).url).toBe('/api/webchat/send')
   })
+  it('answers a clinic that asked for help in its own thread', () => {
+    const clinic = { patientId: null, phoneNumber: null, externalContactId: 'support:t1' }
+    expect(sent(inboxTextSendRequest('support', clinic, 'Hola'))).toEqual({ url: '/api/support/reply', body: { recipientId: 'support:t1', text: 'Hola' } })
+  })
   it('sends in-app messages to the patient only', () => {
     expect(sent(inboxTextSendRequest('in_app', patient, 'Hola'))).toEqual({ url: '/api/patient-messages/send', body: { patientId: 'p1', text: 'Hola' } })
     expect(() => inboxTextSendRequest('in_app', unknownNumber, 'Hola')).toThrow('In-app messages require a linked patient')

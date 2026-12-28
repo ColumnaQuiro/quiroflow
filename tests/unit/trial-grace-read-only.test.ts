@@ -54,7 +54,7 @@ describe('read-only', () => {
     expect(readOnlyAllowsRequest('HEAD', '/api/anything')).toBe(true)
     expect(readOnlyAllowsRequest('POST', '/api/patients/abc/gdpr-export')).toBe(true)
     expect(readOnlyAllowsRequest('POST', '/api/patient-invoices/pdf-link')).toBe(true)
-    expect(readOnlyAllowsRequest('POST', '/api/support/message')).toBe(true)
+    expect(readOnlyAllowsRequest('POST', '/api/help/team')).toBe(true)
     expect(readOnlyAllowsRequest('POST', '/api/team-messages/send')).toBe(true)
     expect(readOnlyAllowsRequest('POST', '/api/appointments/prepaid-visit')).toBe(false)
     expect(readOnlyAllowsRequest('DELETE', '/api/patients/abc')).toBe(false)

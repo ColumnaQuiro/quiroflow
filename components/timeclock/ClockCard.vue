@@ -18,7 +18,9 @@ import { addDaysToDate, clinicDateOf } from '../../utils/clinicClock'
 // `inline`: the web My Day's page header. The clock is still one tap away, but
 // it no longer takes a band of the screen above the patient -- in the middle
 // of a day the practitioner opens My Day for the visit, not for the clock.
-const props = defineProps<{ accountId: string; teamMemberId: string; timeZone: string; monthTo: string; compact?: boolean; inline?: boolean }>()
+// `askTo`: where, with `inline`, the question about a forgotten clock-out goes
+// when the header has a line of its own for it.
+const props = defineProps<{ accountId: string; teamMemberId: string; timeZone: string; monthTo: string; compact?: boolean; inline?: boolean; askTo?: string }>()
 const t = useT()
 const supabase = useSupabaseClient()
 
@@ -127,8 +129,10 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
     </template>
     <UiBtn variant="ghost" :to="monthTo" data-cy="clock-month">{{ t('My month', 'Mi mes') }}</UiBtn>
     <p v-if="error" role="alert" class="w-full text-[12px] text-ink-900">{{ error }}</p>
-    <TimeclockForgottenOut v-if="leftOpen" class="w-full px-2 pb-1" :account-id="accountId" :team-member-id="teamMemberId" :time-zone="timeZone" :day="leftOpen" @sent="answered" />
-    <p v-else-if="sent" role="status" class="w-full px-2 pb-1 text-[13px] text-ink-700" data-cy="forgotten-out-sent">{{ sent }}</p>
+    <Teleport defer :to="askTo ?? 'body'" :disabled="!askTo">
+      <TimeclockForgottenOut v-if="leftOpen" class="w-full" :class="askTo ? '' : 'px-2 pb-1'" :account-id="accountId" :team-member-id="teamMemberId" :time-zone="timeZone" :day="leftOpen" @sent="answered" />
+      <p v-else-if="sent" role="status" class="w-full text-[13px] text-ink-700" :class="askTo ? '' : 'px-2 pb-1'" data-cy="forgotten-out-sent">{{ sent }}</p>
+    </Teleport>
   </section>
   <section
     v-else-if="exempt === false && asBar"

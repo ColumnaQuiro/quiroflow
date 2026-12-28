@@ -478,6 +478,14 @@ async function onChargedNoShow() {
   emit('changed')
   await maybeApplyMissedFee()
 }
+// Undo «No vino» marked by mistake: the visit is open again. Money already
+// raised for missing it is the desk's to take back, and the question says so.
+const canUndoNoShow = computed(() => props.appointment.status === 'no_show' && !readOnly.value)
+const undoNoShowOpen = ref(false)
+async function undoNoShow() {
+  if (await update({ status: 'booked' })) missedFee.value = null
+  undoNoShowOpen.value = false
+}
 async function undoVisit() {
   busy.value = true
   error.value = ''
@@ -884,6 +892,10 @@ defineExpose({
   undo,
   canUndoVisit,
   undoVisitLabel: computed(() => (props.view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita'))),
+  canUndoNoShow,
+  askUndoNoShow: () => {
+    undoNoShowOpen.value = true
+  },
   askUndoVisit: () => {
     undoVisitOpen.value = true
   },
@@ -1054,7 +1066,7 @@ defineExpose({
           <p v-else class="text-[14px] font-normal text-ink-700" data-cy="stage-off-track">{{ stageLine(appointment, stage).title }}</p>
           <p v-if="onTrack && stageLine(appointment, stage).sub" class="mt-2 text-[12.5px] text-ink-muted">{{ stageLine(appointment, stage).title }} · {{ stageLine(appointment, stage).sub }}</p>
 
-          <div v-if="!readOnly && (next || undoable || canUndoVisit || canRequestChange || isUnconfirmedStage(stage))" class="mt-3 flex flex-wrap items-center gap-2">
+          <div v-if="!readOnly && (next || undoable || canUndoVisit || canUndoNoShow || canRequestChange || isUnconfirmedStage(stage))" class="mt-3 flex flex-wrap items-center gap-2">
             <UiBtn v-if="next && !isPhone" :variant="checkoutOffered ? 'secondary' : 'primary'" data-cy="advance-stage" :data-next="next" :disabled="busy" @click="advance">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               {{ nextLabel }}
@@ -1066,6 +1078,7 @@ defineExpose({
             <UiBtn v-if="undoable" variant="ghost" data-cy="undo-stage" :disabled="busy" @click="undo">{{ undoable.label }}</UiBtn>
             <UiBtn v-if="canUndoVisit" data-cy="undo-visit" :disabled="busy" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</UiBtn>
             <UiBtn v-if="canUndoVisit" data-cy="charged-no-show" :disabled="busy" @click="chargedNoShowOpen = true">{{ t('No-show', 'No vino') }}</UiBtn>
+            <UiBtn v-if="canUndoNoShow" data-cy="undo-no-show" :disabled="busy" @click="undoNoShowOpen = true">{{ t('Undo no-show', 'Deshacer «No vino»') }}</UiBtn>
           </div>
           </template>
 
@@ -1290,6 +1303,8 @@ defineExpose({
     @done="onChargedNoShow"
     @close="chargedNoShowOpen = false"
   />
+
+  <CalendarUndoNoShowDialog v-if="undoNoShowOpen" :busy="busy" @confirm="undoNoShow" @cancel="undoNoShowOpen = false" />
 
   <UiConfirmDialog
     v-if="undoVisitOpen"

@@ -791,7 +791,7 @@ async function save() {
   // was filed. The field stays optional -- a walk-in who will not give a
   // number still gets booked.
   if (patientMode.value === 'new') {
-    newPatientPhoneError.value = phoneProblem(newPatientPhone.value, newPatientPhoneCountry.value)
+    newPatientPhoneError.value = emailLooksWrong(newPatientEmail.value) ? t('That email does not look right.', 'Ese correo no parece correcto.') : phoneProblem(newPatientPhone.value, newPatientPhoneCountry.value)
     if (newPatientPhoneError.value) return
   }
   const starts = seriesStarts(startsAt.value, repeatRule())

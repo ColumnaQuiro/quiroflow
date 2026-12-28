@@ -356,6 +356,15 @@ async function save() {
     error.value = t('Enter the first name.', 'Escribe el nombre.')
     return
   }
+  // Only what was typed now: one stored before does not block another field.
+  if (emailLooksWrong(email.value) && email.value !== (props.patient.email ?? '')) {
+    error.value = t('That email does not look right.', 'Ese correo no parece correcto.')
+    return
+  }
+  if (birthDateCheck.value === 'future' && dateOfBirth.value !== (props.patient.date_of_birth ?? '')) {
+    error.value = t('The date of birth is after today. Check the year.', 'La fecha de nacimiento es posterior a hoy. Revisa el año.')
+    return
+  }
   saving.value = true
   const tags = tagsInput.value
     .split(',')

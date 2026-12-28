@@ -76,6 +76,20 @@ describe('Waitlist, everyone at once', () => {
     })
   })
 
+  it('does not offer the slot to the person who has just given it up', () => {
+    seed({}).then(({ account, appointmentId }) => {
+      // First in line, and waiting for something else: the visit is theirs.
+      cy.task<{ patient_id: string }[]>('db:selectRows', { table: 'appointments', columns: 'patient_id', match: { id: appointmentId } }).then(([visit]) => {
+        cy.task('db:createWaitlistEntry', { accountId: account.accountId, clinicId: account.clinicId, patientId: visit!.patient_id, createdAt: new Date(Date.now() - 30 * 86_400_000).toISOString() })
+        cy.task('db:updateRows', { table: 'appointments', values: { status: 'cancelled' }, match: { id: appointmentId } })
+        offerNext(account, { appointmentId }).its('body').should('deep.eq', { offered: true, count: 1 })
+        cy.task<{ status: string }[]>('db:selectRows', { table: 'waitlist_entries', columns: 'status', match: { patient_id: visit!.patient_id } }).then((rows) => {
+          expect(rows.map((r) => r.status)).to.deep.equal(['waiting'])
+        })
+      })
+    })
+  })
+
   it('still offers one at a time by default', () => {
     seed({}).then(({ account, appointmentId }) => {
       cy.task('db:updateRows', { table: 'appointments', values: { status: 'cancelled' }, match: { id: appointmentId } })

@@ -32,8 +32,11 @@ export default defineEventHandler(async (event) => {
   // repeated call (a double tap, a retry) would tell everyone again.
   const { data: before } = await supabase.from('appointments').select('status').eq('id', body.appointmentId).maybeSingle()
   if (before?.status === 'cancelled') return { cancelled: true, offered: false }
-  const { error } = await supabase.rpc('cancel_patient_appointment', { p_appointment_id: body.appointmentId })
+  const { data: result, error } = await supabase.rpc('cancel_patient_appointment', { p_appointment_id: body.appointmentId })
   if (error) throw createError({ statusCode: 400, statusMessage: error.message })
+  // Two calls at once both read 'booked' above; the RPC locks the visit, so
+  // only one of them is the cancellation (20261228230000).
+  if ((result as { already_cancelled?: boolean } | null)?.already_cancelled) return { cancelled: true, offered: false }
 
   const service = serverSupabaseServiceRole<Database>(event)
   const { data: appt } = await service

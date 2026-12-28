@@ -1167,6 +1167,8 @@ const citaPanel = ref<{
   undo: () => void
   canUndoVisit: boolean
   undoVisitLabel: string
+  canUndoNoShow: boolean
+  askUndoNoShow: () => void
   askUndoVisit: () => void
   askChargedNoShow: () => void
   error: string
@@ -1177,7 +1179,7 @@ const canRequestChange = computed(() => !!citaPanel.value?.canRequestChange && !
 const moreOpen = ref(false)
 // The header's "⋯": the visit closed another way, or a step undone. The
 // certificate and Delete have their own icons now.
-const moreItems = computed(() => !!citaPanel.value && (citaPanel.value.canMarkDone || !!citaPanel.value.undoable || citaPanel.value.canUndoVisit))
+const moreItems = computed(() => !!citaPanel.value && (citaPanel.value.canMarkDone || !!citaPanel.value.undoable || citaPanel.value.canUndoVisit || citaPanel.value.canUndoNoShow))
 const canDelete = computed(() => !!citaPanel.value?.canDelete)
 const canCertificate = computed(() => !!citaPanel.value?.arrived)
 // No-show asks about the missed-appointment fee, which the panel draws in
@@ -1372,6 +1374,9 @@ watch(billingOpen, (isOpen) => {
             </button>
             <button v-if="citaPanel?.canUndoVisit" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="charged-no-show" @click="menu(citaPanel.askChargedNoShow)">
               {{ t('No-show', 'No vino') }}
+            </button>
+            <button v-if="citaPanel?.canUndoNoShow" type="button" role="menuitem" :disabled="citaPanel.busy" class="flex h-10 items-center rounded-ctlSm px-3 text-left text-[13px] font-normal text-ink-700 hover:bg-surface-subtle disabled:opacity-50" data-cy="undo-no-show" @click="menu(citaPanel.askUndoNoShow)">
+              {{ t('Undo no-show', 'Deshacer «No vino»') }}
             </button>
           </div>
           <UiIconBtn icon="close" size="md" :label="t('Close', 'Cerrar')" data-cy="checkout-dialog-close" @click="emit('close')" />

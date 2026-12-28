@@ -18,6 +18,7 @@ import { waitlistEntryMatches } from './waitlistOffer'
  */
 export interface CancelVisitSlot {
   id: string
+  patient_id: string
   appointment_type_id: string | null
   practitioner_id: string | null
   starts_at: string
@@ -58,7 +59,7 @@ export async function readCancelVisit(
   opts: { accountId: string; clinicId: string | null; canSeeMoney: boolean; timeZone?: string | null },
 ): Promise<CancelVisitReads> {
   const none = { data: null, error: null }
-  const [account, waiting, prepaid, session, clinic] = await Promise.all([
+  const [account, waiting, prepaid, session, clinic, own] = await Promise.all([
     supabase.from('accounts').select('cancellation_fee_cents, waitlist_offer_mode').eq('id', opts.accountId).maybeSingle(),
     // The whole clinic's waitlist, oldest first, without who is on it: a
     // practitioner who sees only their own patients cannot read other
@@ -69,6 +70,8 @@ export async function readCancelVisit(
     supabase.from('package_sessions').select('package_purchases(package_name)').eq('appointment_id', visit.id).maybeSingle(),
     // The hours an entry names are read on the clinic's clock, as the server reads them.
     opts.clinicId ? supabase.from('clinics').select('timezone').eq('id', opts.clinicId).maybeSingle() : none,
+    // Their own place in the queue: the slot they are giving up is not offered to them.
+    supabase.from('waitlist_entries').select('id, patient_id').eq('patient_id', visit.patient_id),
   ])
 
   const waitlistFailed = !!waiting.error || !!clinic.error
@@ -81,7 +84,8 @@ export async function readCancelVisit(
     endsAt: visit.ends_at,
     timeZone: (clinic.data as { timezone: string | null } | null)?.timezone ?? opts.timeZone ?? null,
   }
-  const fitting = waitlistFailed ? [] : ((waiting.data as CancelWaitingRow[] | null) ?? []).filter((w) => waitlistEntryMatches(w, slot))
+  const ownIds = new Set(((own.data as { id: string; patient_id: string }[] | null) ?? []).filter((w) => w.patient_id === visit.patient_id).map((w) => w.id))
+  const fitting = waitlistFailed ? [] : ((waiting.data as CancelWaitingRow[] | null) ?? []).filter((w) => !ownIds.has(w.id) && waitlistEntryMatches(w, slot))
   const ids = fitting.slice(0, NAMED).map((w) => w.id)
   // One that cannot be read is simply not named; it keeps its place.
   const named = ids.length ? await supabase.from('waitlist_entries').select('id, patients(first_name, last_name)').in('id', ids) : none

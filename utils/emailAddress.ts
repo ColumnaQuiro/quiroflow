@@ -16,3 +16,12 @@ export function sendableEmailAddress(raw: string | null | undefined): string | n
   if (!email) return null
   return /^[^\s@<>,;:"()[\]]+@[^\s@<>,;:"()[\]]+\.[^\s@<>,;:"()[\].]{2,}$/.test(email) ? email : null
 }
+
+/**
+ * Whether something was typed that no email could reach ("maria@gmail", which
+ * a browser's own email field accepts), so a form can say so while the person
+ * is still there. Empty is not a mistake: whether it is required is the form's.
+ */
+export function emailLooksWrong(typed: string | null | undefined): boolean {
+  return !!(typed ?? '').trim() && !sendableEmailAddress(typed)
+}

@@ -74,6 +74,14 @@ async function save() {
     error.value = phoneError
     return
   }
+  if (emailLooksWrong(email.value)) {
+    error.value = t('That email does not look right.', 'Ese correo no parece correcto.')
+    return
+  }
+  if (birthDateCheck.value === 'future') {
+    error.value = t('The date of birth is after today. Check the year.', 'La fecha de nacimiento es posterior a hoy. Revisa el año.')
+    return
+  }
   saving.value = true
   const own = !context.value.isOwner && context.value.permissions.patients_scope === 'own'
   const first = firstName.value.trim()

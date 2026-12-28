@@ -476,6 +476,7 @@ const seenNoNext = computed(() => {
 })
 const showNoNext = ref(false)
 const { counts: bellCounts } = useBell()
+const { unread: helpUnread } = useHelp()
 const bellLabel = computed(() => (bellCounts.value.todo ? `${t('Tasks and notices', 'Tareas y avisos')}: ${t(`${bellCounts.value.todo} to do`, `${bellCounts.value.todo} por hacer`)}` : t('Tasks and notices', 'Tareas y avisos')))
 const birthdayNames = computed(() => birthdays.value.map((p) => shown(fullNameOf(p))).join(', '))
 
@@ -505,6 +506,8 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
           <template v-else><path d="M2 2l12 12M6.6 3.7A6.6 6.6 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.9 2.4M4.2 4.9C2.5 6.1 1.5 8 1.5 8S4 12.5 8 12.5a6 6 0 0 0 3.2-.9M6.6 6.6a2 2 0 0 0 2.8 2.8" /></template>
         </svg>
       </button>
+      <!-- The help assistant, its own screen too. -->
+      <NuxtLink v-if="context" to="/help?from=/my-day" :class="iconBtn" :aria-label="helpUnread ? t('Help: the QuiroFlow team has answered', 'Ayuda: ha respondido el equipo de QuiroFlow') : t('Help', 'Ayuda')" data-cy="myday-help"><HelpMark :unread="helpUnread" :size="22" /></NuxtLink>
       <!-- Tasks and notices, their own screen since 28 Dec 2026. -->
       <NuxtLink v-if="context" to="/bell" :class="iconBtn" :aria-label="bellLabel" data-cy="myday-bell"><BellMark :todo="bellCounts.todo" :unread="bellCounts.unread" :size="22" /></NuxtLink>
       <!-- Profile, which is no longer a tab of its own on a phone -->

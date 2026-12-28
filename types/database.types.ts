@@ -5825,30 +5825,45 @@ export type Database = {
         Row: {
           account_id: string
           body: string
+          conversation_id: string | null
           created_at: string
+          feedback: string | null
           id: string
+          image_path: string | null
           offer_human: boolean
+          payload: Json | null
           role: string
+          screen: string | null
           sources: string[] | null
           team_member_id: string
         }
         Insert: {
           account_id: string
           body: string
+          conversation_id?: string | null
           created_at?: string
+          feedback?: string | null
           id?: string
+          image_path?: string | null
           offer_human?: boolean
+          payload?: Json | null
           role: string
+          screen?: string | null
           sources?: string[] | null
           team_member_id: string
         }
         Update: {
           account_id?: string
           body?: string
+          conversation_id?: string | null
           created_at?: string
+          feedback?: string | null
           id?: string
+          image_path?: string | null
           offer_human?: boolean
+          payload?: Json | null
           role?: string
+          screen?: string | null
           sources?: string[] | null
           team_member_id?: string
         }
@@ -5861,7 +5876,69 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "help_assistant_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "help_conversations"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "help_assistant_messages_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      help_conversations: {
+        Row: {
+          account_id: string
+          created_at: string
+          handed_over_at: string | null
+          id: string
+          last_message_at: string
+          support_conversation_id: string | null
+          team_member_id: string
+          title: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          handed_over_at?: string | null
+          id?: string
+          last_message_at?: string
+          support_conversation_id?: string | null
+          team_member_id: string
+          title: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          handed_over_at?: string | null
+          id?: string
+          last_message_at?: string
+          support_conversation_id?: string | null
+          team_member_id?: string
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "help_conversations_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "help_conversations_support_conversation_id_fkey"
+            columns: ["support_conversation_id"]
+            isOneToOne: false
+            referencedRelation: "support_conversations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "help_conversations_team_member_id_fkey"
             columns: ["team_member_id"]
             isOneToOne: false
             referencedRelation: "team_members"
@@ -11018,36 +11095,65 @@ export type Database = {
           },
         ]
       }
+      support_platform: {
+        Row: {
+          account_id: string
+          singleton: boolean
+        }
+        Insert: {
+          account_id: string
+          singleton?: boolean
+        }
+        Update: {
+          account_id?: string
+          singleton?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "support_platform_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       support_messages: {
         Row: {
           account_id: string
           author_email: string | null
+          author_name: string | null
           author_team_member_id: string | null
           body: string
           conversation_id: string
           created_at: string
           direction: string
           id: string
+          image_path: string | null
         }
         Insert: {
           account_id: string
           author_email?: string | null
+          author_name?: string | null
           author_team_member_id?: string | null
           body: string
           conversation_id: string
           created_at?: string
           direction: string
           id?: string
+          image_path?: string | null
         }
         Update: {
           account_id?: string
           author_email?: string | null
+          author_name?: string | null
           author_team_member_id?: string | null
           body?: string
           conversation_id?: string
           created_at?: string
           direction?: string
           id?: string
+          image_path?: string | null
         }
         Relationships: [
           {
@@ -13267,6 +13373,14 @@ export type Database = {
         Returns: { all_count: number; mine: number; unassigned: number; unread: number }[]
       }
       inbox_growth_account_ids: { Args: never; Returns: string[] }
+      support_inbox_contacts: {
+        Args: { p_conversation_ids: string[] }
+        Returns: {
+          clinic_name: string
+          conversation_id: string
+          person_name: string
+        }[]
+      }
       whatsapp_number_unreachable_since: { Args: { p_account_id: string; p_phone: string }; Returns: string | null }
       patients_matching: {
         Args: { p_filters?: Json; p_clinic_id?: string }

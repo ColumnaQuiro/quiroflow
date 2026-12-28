@@ -80,6 +80,11 @@
          no camera still installs the app. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <!-- Saying a question to the help assistant out loud, and voice notes in
+         the Inbox: the WebView only offers the microphone when it is here. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- "Mis hábitos": its reminders, set again after a restart, and (for a
          habit limited to places) where the phone is, with the app closed.
          Background location needs Google Play's declaration form. -->

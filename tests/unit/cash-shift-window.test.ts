@@ -15,6 +15,9 @@ function visit(id: string, over: Partial<CashShiftVisitRow> = {}): CashShiftVisi
     class_session_id: null,
     deleted_at: null,
     checked_in_at: null,
+    confirmation_status: null,
+    flow_with_practitioner_at: null,
+    flow_checkout_at: null,
     patient_id: `p${id}`,
     appointment_type_id: 't',
     appointment_types: { default_price_cents: 4000 },
@@ -35,6 +38,18 @@ describe('Visits for the close', () => {
     const lists = visitsForClose([visit('10')], { 10: settled }, '?', now)
     expect(lists.unprocessed.map((v) => v.appointmentId)).toEqual(['10'])
     expect(lists.closesWithShift).toEqual([])
+  })
+
+  it('sets a visit the patient asked to change apart, without holding the close', () => {
+    const lists = visitsForClose([visit('10', { confirmation_status: 'reschedule_requested' }), visit('11')], {}, '?', now)
+    expect(lists.awaitingNewDate.map((v) => v.appointmentId)).toEqual(['10'])
+    expect(lists.unprocessed.map((v) => v.appointmentId)).toEqual(['11'])
+  })
+
+  it('still waits on one that asked to change and came anyway', () => {
+    const lists = visitsForClose([visit('10', { confirmation_status: 'reschedule_requested', checked_in_at: '2026-12-22T09:58:00Z' })], {}, '?', now)
+    expect(lists.awaitingNewDate).toEqual([])
+    expect(lists.unprocessed.map((v) => v.appointmentId)).toEqual(['10'])
   })
 
   it('lists a charged, unpaid visit as owed, named, in start order', () => {

@@ -3,6 +3,7 @@ import { chargeBonoVisit } from '../utils/bonoVisitInvoice'
 import { bonoNextSessionCents, chargeLeavesVisitOpen, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitDepositRestCents, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
 import { completeVisit } from '../utils/completeVisit'
 import { ledgerDrawCents } from '../utils/owing'
+import { creditTheExcess, paymentRowsOf, splitAtDue } from '../utils/paymentExcess'
 import { recordBonoSale, type SoldBono } from '../utils/bonoSale'
 import { bonoIsExpired, bonoLocalToday } from '../utils/bonoExpiry'
 import type { AppointmentOpenData } from './useAppointmentOpen'
@@ -130,6 +131,8 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   } = useSplitPayment('cash', computed(() => paymentMethods.value.map((m) => m.key)))
   const saving = ref(false)
   const error = ref('')
+  /** What the last payment left over, now the patient's credit (PatientsExcessCreditNotice). */
+  const excessCents = ref(0)
 
   const sendingInvoice = ref(false)
   const sendResult = ref('')
@@ -1000,28 +1003,26 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   async function recordPayment() {
     if (!invoice.value) return
     error.value = ''
-    const rows = paymentRows.value.filter((r) => paymentRowCents(r) > 0)
-    if (rows.length === 0) return
+    excessCents.value = 0
+    if (paymentTotalCents.value <= 0) return
+    // More than is due stays as the patient's credit: utils/paymentExcess.
+    const dueCents = balanceDueCents.value
+    const split = splitAtDue(paymentRows.value.map((r) => ({ method: r.method, cents: paymentRowCents(r) })), dueCents)
     // Capped by what is spendable, not the balance -- see creditExceedsSpendable.
     if (creditExceedsSpendable(paymentCreditCents.value, spendableCreditCents.value)) {
       error.value = t('Amount exceeds available credit.', 'El importe supera el crédito disponible.')
+      return
+    }
+    if (split.creditOver) {
+      error.value = t(`Credit can only pay the ${formatMoney(dueCents)} still owed on this receipt.`, `El saldo a favor solo puede pagar los ${formatMoney(dueCents)} pendientes de este recibo.`)
       return
     }
     saving.value = true
 
     const { data: insertedPayments, error: insertError } = await supabase
       .from('payments')
-      .insert(
-        rows.map((r) => ({
-          account_id: accountId(),
-          patient_id: patientId(),
-          invoice_id: invoice.value!.id,
-          amount_cents: paymentRowCents(r),
-          method: r.method,
-          purpose: 'visit' as const,
-        })),
-      )
-      .select('id, amount_cents, method')
+      .insert(paymentRowsOf(split, { accountId: accountId(), patientId: patientId(), invoiceId: invoice.value.id }))
+      .select('id, amount_cents, method, invoice_id')
     // One insert for every row, so all or nothing -- and nothing means nothing
     // else is written either. The credit rows below restate these payments;
     // written alone they take credit off the patient for money that never
@@ -1047,15 +1048,16 @@ export function useVisitCharging(ctx: VisitChargingContext) {
         patientId: patientId(),
         paymentId: p.id,
         amountCents: p.amount_cents,
-        purpose: 'visit',
+        purpose: p.invoice_id ? 'visit' : 'on_account',
         serviceName: toValue(ctx.appointmentTypeName) ?? undefined,
       })
       if (!issued) facturaMissing = true
     }
-    const creditRows = rows.filter((r) => r.method === 'credit')
+    const excessProblem = await creditTheExcess(supabase, insertedPayments, { accountId: accountId(), patientId: patientId(), teamMemberId: toValue(ctx.teamMemberId) ?? null })
+    const creditRows = split.receipt.filter((r) => r.method === 'credit')
     // Only the part drawn from the ledger gets a row: the rest was paid ahead
     // and has no row to take it off -- see utils/owing ledgerDrawCents.
-    const fromLedgerCents = ledgerDrawCents(creditRows.reduce((sum, r) => sum + paymentRowCents(r), 0), creditLedgerCents.value)
+    const fromLedgerCents = ledgerDrawCents(creditRows.reduce((sum, r) => sum + r.cents, 0), creditLedgerCents.value)
     if (fromLedgerCents > 0) {
       await supabase.from('account_credits').insert({
         account_id: accountId(),
@@ -1076,7 +1078,9 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     saving.value = false
     await loadInvoice()
     await refreshSummary()
+    if (!excessProblem) excessCents.value = split.accountCents
     // After the reload, which clears the panel's error.
+    if (excessProblem) error.value = t('The payment was recorded but the credit could not be added', 'El pago se registró, pero no se pudo añadir el crédito') + `: ${excessProblem}`
     if (facturaMissing) {
       error.value = t(
         'The payment was recorded, but its factura could not be issued. The payment has no factura yet.',
@@ -1149,6 +1153,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     sellBonoForVisit,
     sellNextBono,
     recordPayment,
+    excessCents,
     finishCardTaken,
     afterThirdPartyChange,
   }

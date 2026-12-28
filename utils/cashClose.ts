@@ -12,6 +12,7 @@
 // it has no receipt.
 
 import { isUnprocessedVisit, type AppointmentStage } from './appointmentStage'
+import { awaitsNewDate } from './changeRequest'
 import type { VisitPayment } from './visitPayment'
 
 export interface CloseVisitRow {
@@ -23,6 +24,9 @@ export interface CloseVisitRow {
   /** Its type costs 0 €: closed is processed (isProcessedVisit). */
   free?: boolean
   checked_in_at?: string | null
+  confirmation_status?: string | null
+  flow_with_practitioner_at?: string | null
+  flow_checkout_at?: string | null
 }
 
 /** Whether a visit's type costs nothing, from the close's own read of it. */
@@ -32,8 +36,10 @@ export function freeForClose(row: { appointment_type_id?: string | null; appoint
   return !!row.appointment_type_id && !!type && (type.default_price_cents ?? 0) === 0
 }
 
-/** The stage that matters for processing, from the status alone. */
-function closeStage(status: string): AppointmentStage {
+/** The stage that matters for processing. */
+function closeStage(row: CloseVisitRow): AppointmentStage {
+  const { status } = row
+  if (awaitsNewDate(row)) return 'resched'
   if (status === 'completed') return 'completed'
   if (status === 'no_show') return 'noshow'
   if (status === 'cancelled') return 'cancelled'
@@ -66,7 +72,7 @@ export function unprocessedForClose(rows: CloseVisitRow[], payments: Record<stri
     .filter((r) => {
       const kind = payments[r.id]?.kind ?? 'none'
       const charged = kind !== 'none' && kind !== 'void'
-      return isUnprocessedVisit(closeStage(r.status), r.ends_at, charged, now, !!r.free)
+      return isUnprocessedVisit(closeStage(r), r.ends_at, charged, now, !!r.free)
     })
     .map((r) => r.id)
 }
@@ -76,6 +82,12 @@ export function unprocessedForClose(rows: CloseVisitRow[], payments: Record<stri
  *  as the close always listed them, since the money did not come in today. */
 export function unpaidForClose(rows: CloseVisitRow[], payments: Record<string, VisitPayment>): string[] {
   return rows.filter((r) => !r.deleted_at && !r.class_session_id && r.status === 'completed' && payments[r.id]?.kind === 'unpaid').map((r) => r.id)
+}
+
+/** Ids of the visits the patient asked to change and that have no new date yet:
+ *  they do not hold the close, and are listed beside it so nobody forgets them. */
+export function awaitingNewDateForClose(rows: CloseVisitRow[]): string[] {
+  return rows.filter((r) => !r.deleted_at && !r.class_session_id && awaitsNewDate(r)).map((r) => r.id)
 }
 
 /** Cash that should have come in today: cash payments, plus cash put in,

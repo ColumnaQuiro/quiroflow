@@ -21,6 +21,7 @@ import { serviceSupabase } from '~/server/utils/serviceSupabase'
 import { unsubscribeLinks } from '~/server/utils/unsubscribe'
 import { contactableTutor, tutorEmailNote } from '~/server/utils/minorTutor'
 import { EmailDeferred } from '~/server/utils/emailBudget'
+import { isAnswered } from '~/server/utils/reminderAnswers'
 import { emailFromOf, emailSenderFor, fallbackEmailConfig, sentByEmailDetail, whatsAppFallbackApplies, type WhatsAppMiss } from '~/utils/automationFallback'
 
 // The server runs in UTC, so formatting a UTC Date with toLocaleString and no
@@ -1399,11 +1400,11 @@ async function runWhatsAppAction(
   // reminder has set it) left the appointment at NULL, so a genuine
   // "Confirmar" reply silently no-opped. appointmentNotifications.ts already
   // does this for the built-in sends; this is the same guard for the
-  // automation-rule path. Skip if the patient already confirmed, so a later
-  // reminder doesn't reset them back to unconfirmed.
+  // automation-rule path. Skip if the patient already confirmed or
+  // asked to change it, so a later message doesn't wipe that answer.
   if (wamid && appointmentId && asksForConfirmation) {
     const { data: current } = await supabase.from('appointments').select('confirmation_status').eq('id', appointmentId).maybeSingle()
-    if (current?.confirmation_status !== 'confirmed') {
+    if (!current || !isAnswered(current)) {
       await supabase.from('appointments').update({ confirmation_status: 'pending' }).eq('id', appointmentId)
     }
   }

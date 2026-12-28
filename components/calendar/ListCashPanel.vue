@@ -62,6 +62,7 @@ const {
   unprocessed,
   unpaid,
   closesWithShift,
+  awaitingNewDate,
   bonoSessions,
   cashPaymentsCents,
   movementsInCents,
@@ -225,6 +226,8 @@ function printSummary() {
       <p v-if="closesWithShift.length > 0" class="mx-[22px] mt-3.5 text-[12px] text-ink-muted" data-cy="list-cash-closes-paid-open">
         {{ closesWithShift.length === 1 ? t('1 visit paid on arrival was not finished: closing the shift finishes it.', '1 visita cobrada al llegar no se ha terminado: al cerrar el turno se termina.') : t(`${closesWithShift.length} visits paid on arrival were not finished: closing the shift finishes them.`, `${closesWithShift.length} visitas cobradas al llegar no se han terminado: al cerrar el turno se terminan.`) }}
       </p>
+
+      <CashAwaitingDate :count="awaitingNewDate.length" class="mx-[22px] mt-3.5 text-[12px] text-ink-muted" data-cy="list-cash-awaiting-date" />
 
       <div class="px-[22px] pt-3.5">
         <table class="w-full border-collapse text-[12.5px]" data-cy="list-cash-by-method">

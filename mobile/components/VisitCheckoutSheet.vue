@@ -33,6 +33,7 @@ import { correctionErrorText } from '../../utils/corrections'
 import { formatMoney } from '../../utils/money'
 import { bonoExpiryLine, bonoLocalToday } from '../../utils/bonoExpiry'
 import { appointmentStage, hasArrived, isUnconfirmedStage, salidaLeadsWith } from '../../utils/appointmentStage'
+import { saveChangeRequest } from '../../utils/changeRequest'
 import { carePlanGapDays } from '../../utils/carePlanCadence'
 import { nextVisitInLabel } from '../../utils/planRenewal'
 import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
@@ -698,6 +699,28 @@ async function markConfirmed() {
   emit('done', t('Marked as confirmed.', 'Marcada como confirmada.'), [])
 }
 
+// The patient wants another time and has not picked it: the same mark their
+// "Cambiar cita" reply leaves (utils/changeRequest), on and off by hand.
+const changeRequested = computed(() => stage.value === 'resched')
+const canRequestChange = computed(() => stillOpen.value && !hasArrived(stage.value) && !markedAt('arrived'))
+async function toggleChangeRequest() {
+  moreOpen.value = false
+  if (busy.value || !canRequestChange.value) return
+  const marking = !changeRequested.value
+  working.value = true
+  error.value = ''
+  try {
+    if (!(await saveChangeRequest(supabase, a.value.id, marking))) {
+      error.value = t('Could not save the change.', 'No se ha podido guardar el cambio.')
+      return
+    }
+    emit('changed')
+    emit('done', marking ? t('Marked “Wants to move”. No reminder goes out.', 'Marcada «Quiere cambiar». No se envía recordatorio.') : t('“Wants to move” removed.', '«Quiere cambiar» quitado.'), [])
+  } finally {
+    working.value = false
+  }
+}
+
 // The ways a visit ends other than charging it: no-show and moving it from the
 // footer, cancelling and undoing a finished one from the menu. Not once it is
 // charged here, and never on a read-only calendar (the database refuses).
@@ -990,6 +1013,7 @@ async function run() {
         <NuxtLink :to="`/patients/${a.patient_id}?tab=files`" role="menuitem" class="flex min-h-11 items-center px-4 text-[15px] text-ink-900 active:bg-surface-subtle">{{ t('Forms', 'Formularios') }}</NuxtLink>
         <button type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-plan" @click="openPlan">{{ t('Care plan', 'Plan de cuidado') }}</button>
         <button v-if="canConfirm" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-confirm" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</button>
+        <button v-if="canRequestChange" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-change-request" @click="toggleChangeRequest">{{ changeRequested ? t('Remove “Wants to move”', 'Quitar «Quiere cambiar»') : t('Mark “Wants to move”', 'Marcar «Quiere cambiar»') }}</button>
         <button v-if="canCancel" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-cancel" @click="moreOpen = false; cancelOpen = true">{{ t('Cancel the visit', 'Cancelar la cita') }}</button>
         <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-undo" @click="undoVisit">{{ t('Undo visit', 'Deshacer visita') }}</button>
         <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-charged-no-show" @click="moreOpen = false; chargedNoShowOpen = true">{{ t('No-show', 'No vino') }}</button>

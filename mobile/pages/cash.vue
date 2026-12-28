@@ -60,6 +60,8 @@ const unprocessed = ref<CashCloseVisit[]>([])
 const unpaid = ref<CashCloseVisit[]>([])
 // Paid on arrival and never finished: the close finishes them, as the web's does.
 const closesWithShift = ref<CashCloseVisit[]>([])
+// The patient asked to change them: waiting for a date, not in the way.
+const awaitingNewDate = ref<CashCloseVisit[]>([])
 // Who opened the shift, for the header (design E4), and the bono sessions
 // drawn today: visits paid with no money coming in.
 const openedByName = ref<string | null>(null)
@@ -203,6 +205,7 @@ async function load() {
   unprocessed.value = lists.unprocessed
   unpaid.value = lists.unpaid
   closesWithShift.value = lists.closesWithShift
+  awaitingNewDate.value = lists.awaitingNewDate
   loading.value = false
 }
 // Kept on the same page instance between /cash and /cash?day=: a new day is a
@@ -531,6 +534,7 @@ async function closeDayLate(key: string) {
             <p v-if="closesWithShift.length && !pastClosed" class="px-1 text-[13px] text-ink-muted" data-cy="cash-closes-paid-open">
               {{ closesWithShift.length === 1 ? t('1 visit paid on arrival was not finished: closing the shift finishes it.', '1 visita cobrada al llegar no se ha terminado: al cerrar el turno se termina.') : t(`${closesWithShift.length} visits paid on arrival were not finished: closing the shift finishes them.`, `${closesWithShift.length} visitas cobradas al llegar no se han terminado: al cerrar el turno se terminan.`) }}
             </p>
+            <CashAwaitingDate :count="awaitingNewDate.length" class="px-1 text-[13px] text-ink-muted" data-cy="cash-awaiting-date" />
             <section v-if="unpaid.length" class="rounded-card border border-line bg-surface px-3.5 py-3" data-cy="cash-unpaid">
               <p class="text-[13px] font-normal text-ink-700">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>
               <NuxtLink v-for="a in unpaid" :key="a.appointmentId" :to="`/calendar/${a.appointmentId}`" class="mt-1 flex min-h-11 items-center justify-between gap-2 text-[13.5px] text-ink-700">

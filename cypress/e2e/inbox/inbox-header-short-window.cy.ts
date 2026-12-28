@@ -46,7 +46,7 @@ describe('Inbox header on a short window', () => {
       cy.login(account.email, account.password)
       // Electron answers for itself otherwise; the banner is for a browser
       // that has not been asked yet.
-      const notAskedYet = { onBeforeLoad: (win: Window & typeof globalThis) => Object.defineProperty(win.Notification, 'permission', { get: () => 'default' }) }
+      const notAskedYet = { onBeforeLoad: (win: Window & typeof globalThis) => Object.defineProperty(win.Notification, 'permission', { value: 'default' }) }
       cy.visit('/inbox', notAskedYet)
       cy.get('[data-cy=inbox-list]').should('have.attr', 'data-ready', 'true')
       cy.get('[data-cy=push-banner]').should('be.visible')

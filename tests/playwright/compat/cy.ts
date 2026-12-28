@@ -1167,9 +1167,9 @@ const commands: Record<string, Callback> = {
     // After cy.login() Cypress is on a page of the app, whose localStorage the
     // specs fill before the first visit. A file of the site has the same one.
     if (page.url() === 'about:blank') await page.goto(`${BASE_URL}/favicon.svg`)
-    return (await run().openRemote()).evaluate('window')
+    return (await run().openRemote()).ask('window')
   }, options.timeout),
-  document: (options: Options = {}) => from(async () => (await run().openRemote()).evaluate('document'), options.timeout),
+  document: (options: Options = {}) => from(async () => (await run().openRemote()).ask('document'), options.timeout),
   viewport: (a: any, b: any) => start(async () => { await run().page.setViewportSize({ width: a, height: b }); return value(null) }),
   wait: (what: any, options: Options = {}) => start(async () => {
     if (typeof what === 'number') { await sleep(what); return }

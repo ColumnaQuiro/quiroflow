@@ -73,7 +73,7 @@ defineExpose({ reload: load })
       <p v-else-if="items.length === 0" class="rounded-card border border-line bg-surface px-4 py-10 text-center text-[13px] text-ink-muted" data-test="history-empty">
         {{ t('Nothing yet. What this automation does appears here as it happens.', 'Nada todavía. Lo que haga esta automatización aparecerá aquí.') }}
       </p>
-      <ol v-else class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+      <ol v-else class="overflow-hidden rounded-card border border-line bg-surface">
         <li v-for="i in items" :key="`${i.kind}-${i.id}`" class="flex items-start gap-3 border-b border-line-row px-4 py-2.5 last:border-0" :data-test="`history-${i.kind}`">
           <span class="mt-[7px] h-2 w-2 shrink-0 rounded-full" :class="TONE[i.outcome] ?? 'bg-ink-faint3'" />
           <div class="min-w-0 flex-1">

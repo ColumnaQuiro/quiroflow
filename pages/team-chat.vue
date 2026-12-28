@@ -187,11 +187,11 @@ onMounted(() => {
           </UiEmptyState>
           <div v-for="m in current" :key="m.id" class="mb-2 flex" :class="m.sender_id === me ? 'justify-end' : 'justify-start'" data-cy="team-message">
             <div
-              class="min-w-0 max-w-[75%] rounded-card px-3 py-2 shadow-card [overflow-wrap:anywhere]"
+              class="min-w-0 max-w-[75%] rounded-card px-3 py-2 [overflow-wrap:anywhere]"
               :class="m.kind === 'alert' ? 'border border-danger-border bg-danger-bg text-danger-text' : m.sender_id === me ? 'bg-brand text-brand-on' : 'border border-line bg-surface text-ink-900'"
             >
               <p v-if="m.sender_id !== me && selected === 'team'" class="mb-0.5 text-[11px] font-normal" :class="m.kind === 'alert' ? '' : 'text-brand-text'">{{ chat.memberName(m.sender_id) }}</p>
-              <p v-if="m.kind === 'alert'" class="text-[11px] font-medium uppercase tracking-[.07em]">{{ t('Help needed', 'Piden ayuda') }}</p>
+              <p v-if="m.kind === 'alert'" class="text-[12px] font-medium">{{ t('Help needed', 'Piden ayuda') }}</p>
               <p class="whitespace-pre-wrap text-[14px] leading-snug">{{ m.body }}</p>
               <p class="mt-0.5 text-right tabular-nums text-[11px] opacity-75">
                 {{ when(m.created_at) }}

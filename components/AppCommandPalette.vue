@@ -223,7 +223,7 @@ useFocusTrap(panel, () => emit('close'))
       move the active row, so Tab goes straight on to the footer. -->
       <div id="palette-results" ref="listRef" role="listbox" :aria-label="t('Search', 'Buscar')" class="max-h-96 overflow-y-auto py-2">
         <div v-if="showPatients" role="group" aria-labelledby="palette-group-patients">
-          <div id="palette-group-patients" class="px-3 py-1 text-[11px] font-medium uppercase tracking-[.06em] text-ink-faint">{{ t('Patients', 'Pacientes') }}</div>
+          <div id="palette-group-patients" class="px-3 py-1 text-[13px] font-normal text-ink-muted">{{ t('Patients', 'Pacientes') }}</div>
           <p v-if="searching" class="px-3 py-2 text-[13px] text-ink-faint">{{ t('Searching…', 'Buscando…') }}</p>
           <button
             v-for="row in patientRows"
@@ -250,7 +250,7 @@ useFocusTrap(panel, () => emit('close'))
         </div>
 
         <div role="group" aria-labelledby="palette-group-pages">
-          <div id="palette-group-pages" class="px-3 py-1 text-[11px] font-medium uppercase tracking-[.06em] text-ink-faint">{{ t('Go to', 'Ir a') }}</div>
+          <div id="palette-group-pages" class="px-3 py-1 text-[13px] font-normal text-ink-muted">{{ t('Go to', 'Ir a') }}</div>
           <p v-if="navRows.length === 0" class="px-3 py-2 text-[13px] text-ink-faint">{{ t('No matches.', 'Sin resultados.') }}</p>
           <button
             v-for="row in navRows"

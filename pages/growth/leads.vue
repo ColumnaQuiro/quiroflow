@@ -478,7 +478,7 @@ async function onMovePicked(key: string) {
       <div v-else class="flex-1 overflow-auto bg-surface px-4 pb-4 pt-5 sm:px-6 lg:px-10">
         <table class="w-full min-w-[640px] border-collapse text-[13px]">
           <thead>
-            <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+            <tr class="border-b border-line text-[12.5px] font-normal text-ink-muted">
               <th class="px-2 pb-2 text-left font-normal">{{ t('Name', 'Nombre') }}</th>
               <th class="px-2 pb-2 text-left font-normal">{{ t('Stage', 'Etapa') }}</th>
               <th class="px-2 pb-2 text-left font-normal">{{ t('Source', 'Origen') }}</th>

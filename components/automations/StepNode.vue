@@ -108,7 +108,7 @@ const runNoteTone = computed(() => (props.runState === 'failed' ? 'text-danger-t
     <span v-else-if="stats && !runState" class="mt-auto truncate tabular-nums text-[12px] text-ink-muted" data-test="node-stats">{{ stats }}</span>
     <span
       v-if="runState && RUN_BADGE[runState]"
-      class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full shadow-card"
+      class="absolute -right-2 -top-2 flex h-5 w-5 items-center justify-center rounded-full"
       :class="RUN_BADGE[runState]!.tone"
       aria-hidden="true"
     >

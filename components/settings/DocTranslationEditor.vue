@@ -194,7 +194,7 @@ async function translateWithAi(onlyMissing: boolean) {
         :data-block-id="f.id"
       >
         <div class="flex items-center gap-2">
-          <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ kindOf(f) }}</span>
+          <span class="text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ kindOf(f) }}</span>
           <UiPill v-if="missing.has(f.id)" tone="warning">{{ t('Not translated', 'Sin traducir') }}</UiPill>
         </div>
         <template v-if="f.label?.trim()">

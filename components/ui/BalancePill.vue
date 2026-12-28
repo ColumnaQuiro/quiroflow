@@ -124,7 +124,7 @@ useDismissOnOutside(root, open)
       class="absolute left-0 top-full z-30 mt-1.5 w-[300px] max-w-[calc(100vw-2rem)] rounded-card border border-line bg-surface p-3.5 text-left shadow-popover"
       data-cy="shared-bono-popover"
     >
-      <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Shared with this patient', 'Compartido con este paciente') }}</p>
+      <p class="text-[13px] font-normal text-ink-muted">{{ t('Shared with this patient', 'Compartido con este paciente') }}</p>
       <ul class="mt-2 flex flex-col gap-3">
         <li v-for="b in shared" :key="b.id" data-cy="shared-bono-row">
           <div class="flex items-baseline justify-between gap-2">

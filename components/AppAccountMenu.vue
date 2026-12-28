@@ -141,7 +141,7 @@ async function signOut() {
         {{ t('Refer Your Friends!', '¡Recomienda a tus amigos!') }}
       </button>
       <div class="border-t border-line-divider px-3 pb-1 pt-2 lg:hidden" data-cy="account-menu-theme">
-        <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Appearance', 'Apariencia') }}</span>
+        <span class="text-[13px] font-normal text-ink-muted">{{ t('Appearance', 'Apariencia') }}</span>
         <div class="mt-1.5 flex gap-0.5 rounded-ctl bg-chip-bg p-0.5" v-glide role="radiogroup" :aria-label="t('Appearance', 'Apariencia')">
           <button
             v-for="opt in themeOptions"
@@ -151,7 +151,7 @@ async function signOut() {
             :aria-checked="preference === opt.value"
             :data-cy="`account-theme-${opt.value}`"
             class="h-9 flex-1 rounded-ctlSm px-2 text-[12.5px] font-normal touch:h-10"
-            :class="preference === opt.value ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
+            :class="preference === opt.value ? 'bg-surface text-ink-900' : 'text-ink-muted'"
             @click="chooseTheme(opt.value)"
           >{{ opt.label }}</button>
         </div>

@@ -447,7 +447,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
                     :aria-checked="taxMode === m.v"
                     :data-cy="m.cy"
                     class="h-[30px] touch:h-11 rounded-[7px] px-3.5 text-[14px]"
-                    :class="taxMode === m.v ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500'"
+                    :class="taxMode === m.v ? 'bg-surface font-medium text-ink-900' : 'text-ink-500'"
                     @click="setTaxMode(m.v)"
                   >{{ m.label }}</button>
                 </span>

@@ -620,7 +620,7 @@ const fieldId = useId()
 
       <div class="overflow-hidden rounded-lg border border-line bg-surface">
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-3 py-2">{{ t('Name', 'Nombre') }}</th>
               <th class="px-3 py-2">{{ t('Email', 'Correo electrónico') }}</th>
@@ -645,11 +645,11 @@ const fieldId = useId()
       </div>
 
       <div v-if="toUpdate.length > 0" class="overflow-hidden rounded-lg border border-line bg-surface">
-        <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+        <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
           {{ t('Sample of changes to existing patients', 'Muestra de cambios en pacientes existentes') }}
         </div>
         <table class="w-full text-sm">
-          <thead class="border-b border-line bg-surface-subtle text-left text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
               <th class="px-3 py-2">{{ t('Field', 'Campo') }}</th>

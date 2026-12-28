@@ -282,7 +282,7 @@ useDismissOnOutside(menuRoot, menuOpen)
 <template>
   <section
     ref="root"
-    class="relative flex min-h-[132px] flex-col gap-2.5 rounded-card border bg-surface p-4 shadow-card"
+    class="relative flex min-h-[132px] flex-col gap-2.5 rounded-card border bg-surface p-4"
     :class="[editing ? 'border-dashed border-brand-tintBorder ring-2 ring-brand-tint' : 'border-line', sized && 'overflow-hidden lg:h-[var(--block-h)]']"
     :style="sized ? { '--block-h': `${height}px` } : undefined"
     data-cy="report-block"
@@ -301,7 +301,7 @@ useDismissOnOutside(menuRoot, menuOpen)
       order Tailwind happened to emit them in. -->
       <h3
         class="min-w-0 flex-1 leading-snug"
-        :class="chart === 'number' ? 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2' : 'text-[13.5px] font-normal text-ink-800'"
+        :class="chart === 'number' ? 'text-[13px] font-normal text-ink-muted' : 'text-[13.5px] font-normal text-ink-800'"
         data-pdf-label
       >
         {{ block.title }}
@@ -312,7 +312,7 @@ useDismissOnOutside(menuRoot, menuOpen)
         <UiIconBtn icon="more" :label="t('Block options', 'Opciones del bloque')" data-cy="report-block-menu" @click="menuOpen = !menuOpen" />
         <div v-if="menuOpen" class="absolute right-0 z-20 mt-1 w-52 rounded-ctl border border-line bg-surface p-1 text-[13px] shadow-popover">
           <button type="button" class="block w-full rounded-ctlSm px-2.5 py-1.5 text-left hover:bg-surface-subtle" data-cy="report-block-edit" @mousedown.prevent="emit('edit'); menuOpen = false">{{ t('Edit…', 'Editar…') }}</button>
-          <div class="px-2.5 pb-1 pt-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ t('Width', 'Ancho') }}</div>
+          <div class="px-2.5 pb-1 pt-2 text-[13px] font-normal text-ink-muted">{{ t('Width', 'Ancho') }}</div>
           <div class="flex gap-1 px-2 pb-1.5">
             <button
               v-for="s in ([3, 4, 6, 8, 12] as const)"
@@ -391,7 +391,7 @@ useDismissOnOutside(menuRoot, menuOpen)
     </div>
     <div v-else-if="pivot" class="-mx-4 -mb-4 overflow-x-auto" :class="sized && 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'" data-cy="report-block-pivot">
       <table class="w-full text-[13px]">
-        <thead class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+        <thead class="border-b border-line text-left text-[12.5px] font-normal text-ink-muted">
           <tr>
             <th class="whitespace-nowrap px-4 py-1.5">{{ t(...SPLIT_LABELS[block.config.split]) }}</th>
             <th v-for="c in pivot.columns" :key="c.key" class="whitespace-nowrap px-3 py-1.5 text-right">{{ c.label }}</th>
@@ -414,7 +414,7 @@ useDismissOnOutside(menuRoot, menuOpen)
     </div>
     <div v-else class="-mx-4 -mb-4 overflow-x-auto" :class="sized && 'lg:min-h-0 lg:flex-1 lg:overflow-y-auto'">
       <table class="w-full text-[13px]">
-        <thead class="border-b border-line text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+        <thead class="border-b border-line text-left text-[12.5px] font-normal text-ink-muted">
           <tr>
             <th class="px-4 py-1.5">{{ t(...SPLIT_LABELS[block.config.split]) }}</th>
             <th class="px-4 py-1.5 text-right">{{ label }}</th>

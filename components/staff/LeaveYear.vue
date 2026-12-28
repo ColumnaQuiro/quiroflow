@@ -250,7 +250,7 @@ const legend = computed(() => ABSENCE_KINDS.map((k) => ({ kind: k, label: absenc
 const pendingSwatch = computed(() => cellStyle({ kind: 'vacation', status: 'pending', half_day: false } as Absence))
 const overlapList = computed(() => [...overlaps.value.keys()].sort())
 
-const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-2.5 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'border-t border-line-row px-2.5 py-2 text-[13px] text-ink-900'
 </script>
 

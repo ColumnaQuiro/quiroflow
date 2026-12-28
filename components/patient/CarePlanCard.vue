@@ -112,13 +112,13 @@ function askToBook() {
 </script>
 
 <template>
-  <section v-if="loading || plan" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-plan">
+  <section v-if="loading || plan" class="rounded-card border border-line bg-surface p-4" data-cy="patient-plan">
     <div v-if="loading" class="space-y-2">
       <UiSkeleton class="h-3.5 w-32 rounded-ctlSm" />
       <UiSkeleton class="h-[6px] w-full rounded-full" />
     </div>
     <template v-else-if="plan && progress">
-      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ carePlanWord ? t('Your care plan', 'Tu plan de cuidados') : t('Your treatment plan', 'Tu plan de tratamiento') }}</p>
+      <p class="text-[13px] font-normal text-ink-muted">{{ carePlanWord ? t('Your care plan', 'Tu plan de cuidados') : t('Your treatment plan', 'Tu plan de tratamiento') }}</p>
       <div class="mt-1.5 flex items-baseline justify-between gap-3">
         <p class="min-w-0 truncate text-[15px] font-normal text-ink-900">{{ plan.name }}</p>
         <p class="shrink-0 text-[13px] text-ink-muted" data-cy="patient-plan-count">

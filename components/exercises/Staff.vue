@@ -337,7 +337,7 @@ const daysDone = (pe: AssignedExercise) => exerciseWeek(pe.patient_exercise_logs
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="staff-exercises">
+  <section class="rounded-card border border-line bg-surface p-4" data-cy="staff-exercises">
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div class="min-w-0">
         <h2 class="text-[13.5px] font-semibold text-ink-700">
@@ -430,7 +430,7 @@ const daysDone = (pe: AssignedExercise) => exerciseWeek(pe.patient_exercise_logs
         <div class="max-h-[340px] overflow-y-auto rounded-ctl border border-line-control" data-cy="exercise-pick">
           <template v-for="section in [{ key: 'clinic', label: t('Your programmes', 'Tus programas'), items: clinicPrograms }, { key: 'catalog', label: t('QuiroFlow programmes', 'Programas de QuiroFlow'), items: catalogPrograms }]" :key="section.key">
             <template v-if="section.items.length">
-              <p class="sticky top-0 z-[1] bg-surface-subtle px-3 py-1.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ section.label }}</p>
+              <p class="sticky top-0 z-[1] bg-surface-subtle px-3 py-1.5 text-[13px] font-normal text-ink-muted">{{ section.label }}</p>
               <label v-for="p in section.items" :key="p.key" class="flex cursor-pointer items-start gap-2.5 px-3 py-2 hover:bg-surface-subtle" data-cy="exercise-group">
                 <input type="checkbox" class="mt-0.5 rounded border-line-control text-brand-text focus:ring-brand" :checked="allChosen(p.entries)" :disabled="!p.entries.some((e) => !e.had)" @change="toggleGroup(p.entries)" />
                 <span class="min-w-0 flex-1">
@@ -441,7 +441,7 @@ const daysDone = (pe: AssignedExercise) => exerciseWeek(pe.patient_exercise_logs
             </template>
           </template>
           <template v-for="l in lists" :key="l.key">
-            <p class="sticky top-0 z-[1] flex items-center justify-between gap-2 bg-surface-subtle px-3 py-1.5 text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">
+            <p class="sticky top-0 z-[1] flex items-center justify-between gap-2 bg-surface-subtle px-3 py-1.5 text-[13px] font-normal text-ink-muted">
               {{ l.label }}
               <UiBtn v-if="l.all" variant="link" size="sm" class="normal-case tracking-normal" data-cy="exercise-group-all" @click="toggleGroup(l.entries)">
                 {{ allChosen(l.entries) ? t('Untick all', 'Quitar todos') : t('Tick all', 'Marcar todos') }}
@@ -466,7 +466,7 @@ const daysDone = (pe: AssignedExercise) => exerciseWeek(pe.patient_exercise_logs
 
         <div v-if="chosen.length" class="space-y-1.5" data-cy="exercise-chosen-list">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t(`Chosen (${chosen.length})`, `Elegidos (${chosen.length})`) }}</p>
+            <p class="text-[13px] font-normal text-ink-muted">{{ t(`Chosen (${chosen.length})`, `Elegidos (${chosen.length})`) }}</p>
             <label v-if="chosen.length > 1" class="flex items-center gap-1.5 text-[12px] text-ink-700">
               <input v-model="allProgressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="exercise-all-progressive" />
               {{ t('All progressive', 'Todos progresivos') }}

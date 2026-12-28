@@ -268,7 +268,7 @@ function pickStep(type: string) {
           v-for="p in layout.inserts"
           :key="insertKey(p)"
           type="button"
-          class="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[14px] font-normal leading-none shadow-card touch:h-9 touch:w-9"
+          class="absolute flex h-6 w-6 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full border text-[14px] font-normal leading-none touch:h-9 touch:w-9"
           :class="activeInsert && insertKey(activeInsert) === insertKey(p) ? 'border-brand bg-brand text-brand-on' : 'border-line-control bg-surface text-ink-muted hover:border-brand hover:text-brand-text'"
           :style="{ left: `${p.x}px`, top: `${p.y}px` }"
           :aria-label="t('Add a step here', 'Añadir un paso aquí')"
@@ -288,7 +288,7 @@ function pickStep(type: string) {
       @close="b.selection.value = null"
     />
 
-    <div class="absolute bottom-4 left-4 flex items-center gap-1 rounded-card border border-line bg-surface p-1 shadow-card" data-test="canvas-controls">
+    <div class="absolute bottom-4 left-4 flex items-center gap-1 rounded-card border border-line bg-surface p-1" data-test="canvas-controls">
       <UiIconBtn icon="minus" size="md" :label="t('Zoom out', 'Alejar')" @click="zoomBy(1 / 1.2)" />
       <span class="w-12 text-center tabular-nums text-[11.5px] text-ink-muted" data-test="canvas-zoom">{{ Math.round(zoom * 100) }} %</span>
       <UiIconBtn icon="plus" size="md" :label="t('Zoom in', 'Acercar')" @click="zoomBy(1.2)" />

@@ -40,7 +40,7 @@ const dayLabel = (d: Date) => d.toLocaleDateString(regionalLocale(t('en-GB', 'es
     </p>
 
     <div class="mt-3 grid grid-cols-7 gap-px overflow-hidden rounded-card border border-line bg-line">
-      <div v-for="w in weekdays" :key="w" class="bg-surface-subtle px-2 py-1.5 text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ w }}</div>
+      <div v-for="w in weekdays" :key="w" class="bg-surface-subtle px-2 py-1.5 text-[11px] font-normal text-ink-muted first-letter:uppercase">{{ w }}</div>
       <button
         v-for="d in days"
         :key="d.day.toDateString()"

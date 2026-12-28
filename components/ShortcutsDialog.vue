@@ -57,7 +57,7 @@ const kbd = 'inline-flex h-6 min-w-6 items-center justify-center rounded border 
   <UiModal :title="t('Keyboard shortcuts', 'Atajos de teclado')" size="lg" align="top" cy="shortcuts-dialog" @close="emit('close')">
     <div class="grid gap-x-8 gap-y-5 sm:grid-cols-2">
       <section v-for="s in sections" :key="s.title">
-        <h3 class="mb-1.5 text-[11px] font-semibold uppercase tracking-[.06em] text-ink-muted">{{ s.title }}</h3>
+        <h3 class="mb-1.5 text-[13px] font-normal text-ink-muted">{{ s.title }}</h3>
         <dl>
           <div v-for="r in s.rows" :key="r.label" class="flex items-center justify-between gap-3 py-1">
             <dt class="text-[13.5px] text-ink-700">{{ r.label }}</dt>

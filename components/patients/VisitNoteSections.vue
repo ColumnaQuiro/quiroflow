@@ -73,7 +73,7 @@ watch(() => props.body, () => nextTick(measure))
 <template>
   <div v-if="templated.length" ref="root" data-cy="note-templated">
     <section v-for="(section, si) in templatedShown" :key="si" class="border-b border-line-divider py-3 last:border-b-0" data-cy="note-template-section">
-      <h4 v-if="section.title" class="mb-2 text-[11px] font-semibold uppercase tracking-[.07em] text-ink-faint">{{ section.title }}</h4>
+      <h4 v-if="section.title" class="mb-2 text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ section.title }}</h4>
       <dl class="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-[minmax(7.5rem,13rem)_minmax(0,1fr)]">
         <template v-for="row in section.rows" :key="row.id">
           <dt class="text-[12.5px] text-ink-muted">{{ row.label }}</dt>

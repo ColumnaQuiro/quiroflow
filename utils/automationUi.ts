@@ -4,7 +4,7 @@
 
 export const LABEL = 'flex flex-col gap-1.5 text-[12.5px] font-normal text-ink-700'
 export const HINT = 'text-[12px] leading-snug text-ink-muted'
-export const SECTION = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint'
+export const SECTION = 'text-[13px] font-normal text-ink-muted'
 export const SEGMENT_WRAP = 'inline-flex rounded-ctl border border-line-control bg-surface p-0.5'
 export const segmentBtn = (active: boolean) =>
   `h-8 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-10 ${active ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'}`

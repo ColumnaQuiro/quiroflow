@@ -72,7 +72,7 @@ async function claim() {
 
 <template>
   <div class="flex min-h-screen items-center justify-center bg-surface-page px-4">
-    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6 text-center shadow-card">
+    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6 text-center">
       <!-- The shape of the offer while it loads, so the card does not jump
            from one line of text to the full offer. -->
       <div v-if="phase === 'loading'" class="flex flex-col items-center" aria-busy="true" aria-live="polite">

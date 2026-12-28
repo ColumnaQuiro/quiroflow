@@ -11,7 +11,7 @@ const t = useT()
 <template>
   <div :class="boxed && 'flex flex-col gap-2 rounded-ctl border border-line-divider bg-surface-subtle px-3.5 py-3'" :data-cy="`news-howto-${entry.id}`">
     <template v-if="boxed && entry.steps?.length">
-      <p class="text-[11px] font-medium uppercase tracking-[0.07em] text-ink-faint">{{ t('How to do it', 'Cómo hacerlo') }}</p>
+      <p class="text-[13px] font-normal text-ink-muted">{{ t('How to do it', 'Cómo hacerlo') }}</p>
       <ol class="flex flex-col gap-1.5">
         <li v-for="(step, i) in entry.steps" :key="i" class="flex items-baseline gap-2.5 text-[12.5px] text-ink-600">
           <span class="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border border-line-control bg-surface tabular-nums text-[11px] font-normal text-ink-500">{{ i + 1 }}</span>

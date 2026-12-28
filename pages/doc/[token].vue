@@ -111,7 +111,7 @@ async function submit() {
 
       <template v-else>
         <p class="text-center text-sm text-ink-muted">{{ accountName }}</p>
-        <div class="mt-4 rounded-card border border-line bg-surface p-6 shadow-card">
+        <div class="mt-4 rounded-card border border-line bg-surface p-6">
           <h1 class="text-xl font-semibold text-ink-900">{{ title }}</h1>
           <div class="mt-4">
             <DocBlocks :fields="fields" mode="fill" @update:fields="fields = $event" />

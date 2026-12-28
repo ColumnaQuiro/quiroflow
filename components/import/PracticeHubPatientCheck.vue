@@ -284,12 +284,12 @@ const fieldId = useId()
 
         <div class="grid gap-4 lg:grid-cols-2">
           <div class="overflow-hidden rounded-lg border border-line bg-surface">
-            <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+            <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
               {{ t('PracticeHub', 'PracticeHub') }} &middot; {{ nameOf(selected) }} &middot;
               <span class="tabular-nums">{{ selected.patient_number }}</span>
             </div>
             <table v-if="phBonos.length > 0" class="w-full text-sm">
-              <thead class="border-b border-line bg-surface-subtle text-left text-xs uppercase tracking-wide text-ink-muted2">
+              <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] text-ink-muted">
                 <tr>
                   <th class="px-3 py-2">{{ t('Bono', 'Bono') }}</th>
                   <th class="px-3 py-2">{{ t('Left', 'Quedan') }}</th>
@@ -325,7 +325,7 @@ const fieldId = useId()
           </div>
 
           <div class="overflow-hidden rounded-lg border border-line bg-surface">
-            <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+            <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
               {{ t('QuiroFlow', 'QuiroFlow') }}
               <template v-if="ours">
                 &middot; {{ ours.name }} &middot; <span class="tabular-nums">{{ ours.reference ?? '—' }}</span>
@@ -334,7 +334,7 @@ const fieldId = useId()
             <p v-if="ourLookupError" class="px-3 py-4 text-sm text-warning-text">{{ ourLookupError }}</p>
             <template v-else-if="ours">
               <table v-if="ours.bonos.length > 0" class="w-full text-sm">
-                <thead class="border-b border-line bg-surface-subtle text-left text-xs uppercase tracking-wide text-ink-muted2">
+                <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] text-ink-muted">
                   <tr>
                     <th class="px-3 py-2">{{ t('Bono', 'Bono') }}</th>
                     <th class="px-3 py-2">{{ t('Used', 'Usadas') }}</th>
@@ -362,7 +362,7 @@ const fieldId = useId()
         </div>
 
         <div v-if="ours && ours.creditRows.length > 0" class="overflow-hidden rounded-lg border border-line bg-surface">
-          <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
             {{ t('Credit ledger here', 'Movimientos de saldo aquí') }}
           </div>
           <table class="w-full text-sm">

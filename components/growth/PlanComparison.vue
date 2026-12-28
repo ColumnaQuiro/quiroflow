@@ -54,7 +54,7 @@ function cellClass(value: PlanCell | string) {
 </script>
 
 <template>
-  <section class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+  <section class="overflow-hidden rounded-card border border-line bg-surface">
     <div class="flex flex-wrap items-start justify-between gap-3 border-b border-line-divider px-4 py-4 sm:px-[18px]">
       <div class="flex flex-col gap-1">
         <h2 class="text-[13.5px] font-semibold tracking-tightTitle text-ink-900">
@@ -83,7 +83,7 @@ function cellClass(value: PlanCell | string) {
                   <span class="text-[12.5px] font-normal text-ink-900">{{ col.name }}</span>
                   <span
                     v-if="col.current"
-                    class="rounded-pill border border-chip-border bg-chip-bg px-1.5 py-px text-[11px] font-medium uppercase tracking-[.07em] text-chip-text"
+                    class="rounded-pill border border-chip-border bg-chip-bg px-1.5 py-px text-[11px] font-medium text-chip-text"
                   >{{ t('Current', 'Actual') }}</span>
                 </span>
                 <span class="text-[11px] font-normal text-ink-muted">{{ col.price }}</span>

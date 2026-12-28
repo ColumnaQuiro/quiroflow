@@ -163,7 +163,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
       </div>
 
       <div class="mt-4 rounded-ctl bg-surface-subtle p-3 text-sm" data-cy="shift-cash-today">
-        <p class="text-xs font-medium uppercase tracking-wide text-ink-faint">{{ t("Today's cash", 'Efectivo de hoy') }}</p>
+        <p class="text-[13px] font-normal text-ink-muted">{{ t("Today's cash", 'Efectivo de hoy') }}</p>
         <div class="mt-1.5 flex justify-between text-ink-muted"><span>{{ t('Cash payments', 'Pagos en efectivo') }}</span><span>{{ formatMoney(cashPaymentsCents) }}</span></div>
         <div class="flex justify-between text-ink-muted"><span>{{ t('Cash in', 'Entrada de efectivo') }}</span><span>{{ formatMoney(movementsInCents) }}</span></div>
         <div class="flex justify-between text-ink-muted"><span>{{ t('Cash out', 'Salida de efectivo') }}</span><span>-{{ formatMoney(movementsOutCents) }}</span></div>

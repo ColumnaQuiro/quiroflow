@@ -137,8 +137,8 @@ function progressLabel(filled: number) {
     <div class="min-h-0 flex-1 overflow-auto">
       <div role="table" :aria-label="t('Visits of the day', 'Visitas del día')" class="min-w-[680px]">
         <div role="row" class="sticky top-0 z-[1] grid h-8 grid-cols-[62px_minmax(0,1.6fr)_120px_minmax(0,1fr)_150px] items-center gap-3 border-b border-line bg-surface-subtle px-4 md:px-5">
-          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('Progress', 'Progreso'), t('Money', 'Dinero')]" :key="h" role="columnheader" class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ h }}</span>
-          <span role="columnheader" class="text-right text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Next step', 'Siguiente paso') }}</span>
+          <span v-for="h in [t('Time', 'Hora'), t('Patient', 'Paciente'), t('Progress', 'Progreso'), t('Money', 'Dinero')]" :key="h" role="columnheader" class="text-[13px] font-normal text-ink-muted">{{ h }}</span>
+          <span role="columnheader" class="text-right text-[13px] font-normal text-ink-muted">{{ t('Next step', 'Siguiente paso') }}</span>
         </div>
 
         <template v-if="loading">

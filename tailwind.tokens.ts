@@ -147,7 +147,8 @@ export const tokens = {
         pill: '20px',
       },
       boxShadow: {
-        card: '0 1px 2px rgba(20,22,30,.04)',
+        // No `card` shadow since 28 Dec 2026: what does not float above the page
+        // gets a hairline (scripts/check-quiet-style.mjs refuses it).
         popover: '0 12px 32px rgba(20,22,30,.14)',
         drawer: '-16px 0 40px rgba(20,22,30,.12)',
         selected: '0 0 0 3px #EEF0FE',

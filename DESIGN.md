@@ -71,9 +71,8 @@ typography:
     lineHeight: 1.55
   label:
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "11px"
-    fontWeight: 500
-    letterSpacing: "0.07em"
+    fontSize: "13px"
+    fontWeight: 400
   figure:
     fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif"
     fontFeature: "tnum"
@@ -233,11 +232,11 @@ Until December 2026 the face was Instrument Sans, mostly at 600, with JetBrains 
 - **Title** (600, 16px, -0.012em): section and card titles, empty-state titles. Card headers in dense screens drop to 14 to 14.5px.
 - **Body** (400, 13px, about 1.5): the workhorse: table cells, form text, names in lists and on calendar tiles, nav items (13.5px), buttons and chips (13px).
 - **Body small** (400, 12.5px, 1.55): descriptions, meta beside the page title, helper text. Keep descriptions under about 46ch.
-- **Label** (500, 11px, 0.07em, uppercase): sidebar group headings, section eyebrows and table headers. The only place 500 is used. Pills use 11px at 400, not uppercase.
+- **Label** (400, 13px, `ink-muted`, sentence case): section labels and the small name above a figure. Table headers are the same at 12.5px. Never uppercase, never letter-spaced (28 Dec 2026; until then labels were 11px capitals). Pills use 11px at 400.
 - **Figure** (600, 23px, tabular): KPI values on dashboards and reports. Counts in the nav and times in lists are body text with `tabular-nums`.
 
 ### Named Rules
-**The Small Type Rule.** Body is 13px and the scale stays between 11px and 18px inside the app. 11px is the floor: nothing smaller. Hierarchy comes from ink colour first and then weight: 400 for text, 500 for uppercase labels, 600 for headings and figures. Nothing is 700, and nothing below 16px is 600 unless it is a heading, emphasis (`<strong>`) or a state (selected, unread, today).
+**The Small Type Rule.** Body is 13px and the scale stays between 11px and 18px inside the app. 11px is the floor: nothing smaller. Hierarchy comes from ink colour first and then weight: 400 for text, 600 for headings and figures. Nothing is 700, and nothing below 16px is 600 unless it is a heading, emphasis (`<strong>`) or a state (selected, unread, today).
 
 **The Ledger Figures Rule.** Money, counts, times and document numbers use tabular figures (`tabular-nums`) so they align in columns. JetBrains Mono (`font-mono`) is for code, not numbers.
 
@@ -256,10 +255,9 @@ The `touch:` variant (`@media (pointer: coarse)`, in `tailwind.tokens.ts`) grows
 
 ## Elevation & Depth
 
-Flat by default, ruled rather than lifted. Cards are separated from the page by a 1px hairline and, at most, a near-invisible card shadow. Real shadows are reserved for things that float above the page.
+Flat by default, ruled rather than lifted. Cards are separated from the page by a 1px hairline and no shadow. Real shadows are reserved for things that float above the page.
 
 ### Shadow Vocabulary
-- **Card** (`box-shadow: 0 1px 2px rgba(20,22,30,.04)`): resting cards and empty-state panels; barely there.
 - **Popover** (`box-shadow: 0 12px 32px rgba(20,22,30,.14)`): menus, dropdowns, the command palette, dialogs.
 - **Drawer** (`box-shadow: -16px 0 40px rgba(20,22,30,.12)`): side panels sliding in from the right.
 - **Focus** (`box-shadow: 0 0 0 3px rgb(var(--color-brand) / 0.14)`): the soft indigo ring around a focused field or tile, following the theme. `focusDanger` is the same in red for invalid fields.
@@ -296,7 +294,7 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 ### Cards / Containers
 - **Corner Style:** 8px.
 - **Background:** Paper White on the Cool Page.
-- **Shadow Strategy:** hairline border, optionally the Card shadow (see Elevation & Depth).
+- **Shadow Strategy:** hairline border, no shadow (see Elevation & Depth).
 - **Border:** 1px `line`.
 - **Internal Padding:** 16px, or 24px for settings sections. Table cards drop the padding and clip their rows (`overflow-hidden`).
 
@@ -309,12 +307,12 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 
 ### Navigation
 - **Sidebar:** Sidebar Paper column with a hairline on its right. The brand row has a 24px indigo tile with the white mark and "QuiroFlow" in 14.5px. Below it is a clinic switcher (white control with a tinted initials square).
-- **Groups:** 11px uppercase 500 labels in `ink-faint`, collapsible, with their chevron showing on hover.
+- **Groups:** 13px sentence-case labels in `ink-muted`, collapsible, with their chevron showing on hover.
 - **Items:** 32px tall (44px on touch), 13.5px `ink-600` with a 15px line icon, `surface-sidebarHover` on hover. The active item is Indigo Wash with Indigo Ink 600 text and `aria-current="page"`.
 - **Mobile:** below `lg` the sidebar is a drawer over a scrim. Collapsed, items become 36px icon squares with the label as tooltip.
 
 ### Empty State
-The signature "nothing here yet" panel (`UiEmptyState`), so an empty screen never reads as one that failed to load: a white card (max 540px) holding a 48px Indigo Wash icon tile, an optional 11px uppercase eyebrow pill, a 16px title, a 12.5px muted sentence that says what will fill this, and the action. The `soon` tone swaps to Paper Shade and grey so "not built yet" never looks like "nothing yet".
+The signature "nothing here yet" panel (`UiEmptyState`), so an empty screen never reads as one that failed to load: a white card (max 540px) holding a 48px Indigo Wash icon tile, an optional 11px eyebrow pill, a 16px title, a 12.5px muted sentence that says what will fill this, and the action. The `soon` tone swaps to Paper Shade and grey so "not built yet" never looks like "nothing yet".
 
 ### Skeleton
 Loading placeholders (`UiSkeleton`) are chip-grey blocks with a slow 1.6s highlight sweep. Under `prefers-reduced-motion` every animation and transition in the app lands in its end state at once; only spinners keep turning, because they are the one sign something is still loading.
@@ -338,7 +336,7 @@ Movement confirms, connects or focuses; it never decorates. It is short (130 to 
 The app in `mobile/` (staff and patients, iOS and Android) keeps every role, token name and component above. Its own look lives in `mobile/assets/css/main.css` and `mobile/tailwind.config.ts`, which only the app compiles, so the web app and the patient portal are unchanged. Since 7 Dec 2026 («lujo y simplicidad», the look My Day had first) it is as quiet as the web, not deeper:
 
 - **The head** (`.qf-plane`): the page's own white, title 22px 600, a hairline under it (`.qf-lip`). It used to be a deep indigo plane ruled with a grid, with a tinted sheet whose rounded edge sat over it; the class names stayed so the screens did not have to change.
-- **The page**: white (`surface-page` = `surface`). Lists are rows on hairlines; what still is a card has a hairline border and no shadow (`shadow-card` is none in the app).
+- **The page**: white (`surface-page` = `surface`). Lists are rows on hairlines; what still is a card has a hairline border and no shadow (as on the web).
 - **The tab bar**: flat and white, a hairline above it, no capsule and no shadow. The current tab is the brand colour in its icon and label, with no pill. The Inbox's unread count is a brand-coloured number beside the icon, not a red badge.
 - **Clinic colour**: on the patient side the clinic's colour is the brand colour (`useClinicBrand`), so it reaches the primary button and the current tab, and nothing else. The head stays white.
 - **Shapes and type**: headlines 22px; figures 26 to 40px, 600, -0.03em, tabular (`.qf-figure`). The 18px ceiling of the Small Type Rule is a web rule and does not apply here.
@@ -353,7 +351,7 @@ The app in `mobile/` (staff and patients, iOS and Android) keeps every role, tok
 - **Do** put `text-brand-on` (or the matching `-on`) on solid fills, and `bg-scrim/40` behind modals.
 - **Do** show status as a `UiPill` (tinted fill, strong text, optional 6px dot).
 - **Do** use the shared primitives (`UiBtn`, `UiIconBtn`, `UiPill`, `UiEmptyState`, `PageHeader`, `UiConfirmDialog`, `UiField`, `UiInput`, `UiSelect`, `UiSwitch`) before writing a new one.
-- **Do** separate surfaces with 1px hairlines and keep shadows for menus, dialogs and drawers.
+- **Do** separate surfaces with 1px hairlines and keep shadows for menus, dialogs and drawers. `npm run check:quiet-style` refuses an uppercase label or a card shadow on the web.
 
 ### Don't:
 - **Don't** add gradients, glassmorphism, hero illustrations or coloured glows inside the app. That is generic SaaS gloss.

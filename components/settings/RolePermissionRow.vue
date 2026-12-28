@@ -77,7 +77,7 @@ function onKey(e: KeyboardEvent, index: number) {
         data-cy="role-perm-option"
         :data-value="o.value"
         class="h-[30px] rounded-[7px] px-3 text-[13.5px] focus:outline-none focus-visible:ring-2 focus-visible:ring-ink-900 disabled:cursor-not-allowed touch:h-11"
-        :class="modelValue === o.value ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500 hover:text-ink-700'"
+        :class="modelValue === o.value ? 'bg-surface font-medium text-ink-900' : 'text-ink-500 hover:text-ink-700'"
         @click="pick(o.value)"
         @keydown="onKey($event, i)"
       >

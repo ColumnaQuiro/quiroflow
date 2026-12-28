@@ -190,7 +190,7 @@ function marketingLabel(row: AudiencePatientRow) {
         <table v-else class="w-full border-collapse text-[13px] [&_td:first-child]:pl-6 [&_th:first-child]:pl-6">
           <thead>
             <tr class="bg-surface-subtle text-left">
-              <th v-for="h in headers" :key="h" scope="col" class="whitespace-nowrap border-b border-line px-3 py-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ h }}</th>
+              <th v-for="h in headers" :key="h" scope="col" class="whitespace-nowrap border-b border-line px-3 py-2 text-[12.5px] font-normal text-ink-muted">{{ h }}</th>
             </tr>
           </thead>
           <tbody>

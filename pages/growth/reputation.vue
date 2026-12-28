@@ -108,8 +108,8 @@ function platformName(platform: string) {
       <GrowthPageNotice v-else-if="error" kind="error" :title="error" data-test="reputation-error" @retry="reload" />
 
       <div v-else-if="loading || !data" class="grid animate-pulse gap-4 xl:grid-cols-[minmax(0,1fr)_300px]" aria-hidden="true">
-        <div class="h-[500px] rounded-card border border-line bg-surface shadow-card" />
-        <div class="h-[300px] rounded-card border border-line bg-surface shadow-card" />
+        <div class="h-[500px] rounded-card border border-line bg-surface" />
+        <div class="h-[300px] rounded-card border border-line bg-surface" />
       </div>
 
       <div v-else class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_300px] xl:items-start">
@@ -124,7 +124,7 @@ function platformName(platform: string) {
           bug to anybody being shown the product. With a key, it is an
           invitation to connect. -->
           <!-- Google, once this deployment can connect it: where it stands, and the next step. -->
-          <section v-if="data.google?.configured" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card" data-test="google-reviews">
+          <section v-if="data.google?.configured" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" data-test="google-reviews">
             <div class="flex flex-wrap items-center gap-3">
               <div class="flex min-w-[220px] flex-1 flex-col gap-0.5">
                 <h2 class="text-[13.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Google reviews', 'Reseñas de Google') }}</h2>
@@ -178,7 +178,7 @@ function platformName(platform: string) {
             </template>
           </UiEmptyState>
 
-          <section v-if="data.hasReviews" class="grid gap-4 rounded-card border border-line bg-surface p-4 shadow-card sm:grid-cols-[150px_minmax(0,1fr)] lg:grid-cols-[150px_170px_minmax(0,1fr)]">
+          <section v-if="data.hasReviews" class="grid gap-4 rounded-card border border-line bg-surface p-4 sm:grid-cols-[150px_minmax(0,1fr)] lg:grid-cols-[150px_170px_minmax(0,1fr)]">
             <div class="flex flex-col gap-1">
               <span class="text-[11px] text-ink-muted">{{ t('Average rating', 'Valoración media') }}</span>
               <div class="flex items-baseline gap-1">
@@ -239,7 +239,7 @@ function platformName(platform: string) {
             <article
               v-for="review in shownReviews"
               :key="review.id"
-              class="overflow-hidden rounded-card border bg-surface shadow-card"
+              class="overflow-hidden rounded-card border bg-surface"
               :class="review.draftBody && !review.repliedAt ? 'border-brand-tintBorder' : 'border-line'"
               data-test="review-card"
             >
@@ -255,7 +255,7 @@ function platformName(platform: string) {
                 <p v-if="review.body" class="text-[12.5px] leading-[1.5] text-ink-700">{{ review.body }}</p>
 
                 <div v-if="review.repliedAt" class="mt-1 rounded-ctl border border-line bg-surface-subtle px-3 py-2">
-                  <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">
+                  <span class="text-[13px] font-normal text-ink-muted">
                     {{ review.replyWasAiDrafted ? t('Replied · AI drafted, approved', 'Respondido · redactado por IA, aprobado') : t('Replied', 'Respondido') }}
                   </span>
                   <p class="mt-1 text-[12px] leading-[1.5] text-ink-700">{{ review.replyBody }}</p>
@@ -290,7 +290,7 @@ function platformName(platform: string) {
           </section>
         </div>
 
-        <section class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4 shadow-card" data-test="request-funnel">
+        <section class="flex flex-col gap-3 rounded-card border border-line bg-surface p-4" data-test="request-funnel">
           <h2 class="text-[12.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Review requests', 'Solicitudes de reseña') }}</h2>
 
           <div class="flex flex-col gap-2">

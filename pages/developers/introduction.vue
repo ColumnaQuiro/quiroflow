@@ -71,7 +71,7 @@ const CAPABILITIES = computed(() => [
         v-for="item in CAPABILITIES"
         :key="item.title"
         :to="link(item.to)"
-        class="block rounded-card border border-line bg-surface p-4 no-underline shadow-card transition hover:border-line-controlHover"
+        class="block rounded-card border border-line bg-surface p-4 no-underline transition hover:border-line-controlHover"
       >
         <p class="text-[13.5px] font-normal text-ink-900">{{ item.title }}</p>
         <p class="mt-1.5 text-[12.5px] leading-relaxed text-ink-muted2">{{ item.body }}</p>

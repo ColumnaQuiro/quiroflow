@@ -160,7 +160,7 @@ const WORDING_INFO = computed(() =>
             role="radio"
             :aria-checked="form.identifyBy === o.value"
             class="h-[30px] rounded-[7px] px-3.5 text-[14px] touch:h-11"
-            :class="form.identifyBy === o.value ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500'"
+            :class="form.identifyBy === o.value ? 'bg-surface font-medium text-ink-900' : 'text-ink-500'"
             :data-cy="`clinic-check-in-portal-identify-${o.value}`"
             @click="pickIdentify(o.value)"
           >

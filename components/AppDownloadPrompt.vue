@@ -33,7 +33,7 @@ const bodyText = computed(
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface p-5 shadow-card">
+  <section class="rounded-card border border-line bg-surface p-5">
     <div class="flex items-start gap-3.5">
       <img src="/logo/quiroflow-app-icon.svg" alt="" class="h-11 w-11 shrink-0 rounded-[10px]" />
       <div class="min-w-0">

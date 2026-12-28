@@ -39,13 +39,13 @@ const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoice
     />
 
     <div class="grid grid-cols-2 gap-3">
-      <div class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Credit', 'Saldo a favor') }}</p>
+      <div class="rounded-card border border-line bg-surface p-4">
+        <p class="text-[13px] font-normal text-ink-muted">{{ t('Credit', 'Saldo a favor') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-20 rounded-ctlSm" /></p>
         <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle text-ink-900">{{ formatMoney(creditLedgerCents) }}</p>
       </div>
-      <div class="rounded-card border border-line bg-surface p-4 shadow-card">
-        <p class="text-[11.5px] font-medium uppercase tracking-[.05em] text-ink-faint">{{ t('Still to pay', 'Pendiente de pago') }}</p>
+      <div class="rounded-card border border-line bg-surface p-4">
+        <p class="text-[13px] font-normal text-ink-muted">{{ t('Still to pay', 'Pendiente de pago') }}</p>
         <p v-if="moneyLoading" class="mt-2"><UiSkeleton class="h-7 w-20 rounded-ctlSm" /></p>
         <p v-else class="mt-1 text-[24px] font-semibold tracking-tightTitle" :class="amountDueCents > 0 ? 'text-danger-text' : 'text-ink-900'">
           {{ formatMoney(amountDueCents) }}

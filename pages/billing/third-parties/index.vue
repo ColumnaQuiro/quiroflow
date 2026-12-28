@@ -69,7 +69,7 @@ const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today.v
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-10 pt-[18px] sm:px-6" data-cy="tp-aged" :data-ready="loading ? undefined : 'true'">
       <p v-if="loadError" role="alert" class="mb-4 rounded-card border border-danger-border bg-danger-bg px-4 py-3 text-[13px] text-danger-text">{{ loadError }}</p>
-      <div class="rounded-card border border-line bg-surface p-4 shadow-card">
+      <div class="rounded-card border border-line bg-surface p-4">
         <UiSkeleton v-if="loading" class="my-1.5 h-6 w-32 rounded-ctlSm" />
         <p v-else class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="tp-aged-total">{{ formatMoney(totals.total) }}</p>
         <p class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Owed by third parties, not by patients', 'Pendiente de terceros, no de pacientes') }}</p>
@@ -85,9 +85,9 @@ const totals = computed<AgedTotals>(() => agedOutstanding(charges.value, today.v
           <UiBtn variant="primary" @click="navigateTo('/settings/third-parties')">{{ t('Add third parties', 'Añadir terceros') }}</UiBtn>
         </template>
       </UiEmptyState>
-      <div v-else class="mt-4 overflow-x-auto rounded-card border border-line bg-surface shadow-card">
+      <div v-else class="mt-4 overflow-x-auto rounded-card border border-line bg-surface">
         <table class="w-full min-w-[640px] text-[13px]">
-          <thead class="border-b border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-4 py-2">{{ t('Third party', 'Tercero') }}</th>
               <th v-for="b in AGE_BUCKETS" :key="b" class="px-4 py-2 text-right">{{ ageBucketLabel(b, t) }}</th>

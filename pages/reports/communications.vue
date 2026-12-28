@@ -148,7 +148,7 @@ const statusOptions = computed(() => [{ value: '', label: t('Any status', 'Cualq
         </div>
         <div class="overflow-x-auto">
           <table class="w-full min-w-[860px] text-[13px]">
-            <thead class="border-y border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+            <thead class="border-y border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
               <tr>
                 <th class="px-4 py-2">{{ t('Patient / lead', 'Paciente / lead') }}</th>
                 <th class="px-3 py-2">{{ t('Type', 'Tipo') }}</th>

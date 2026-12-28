@@ -3,6 +3,7 @@ import {
   isLoosePayment,
   onAccountShareCents,
   paymentRefundableCents,
+  refundedAgainstInvoiceCents,
   refundedAgainstPaymentCents,
   type LedgerPayment,
   type RefundablePayment,
@@ -128,5 +129,30 @@ describe('The share of a refund that was money on account', () => {
 
   it('is the surplus when the refund is larger', () => {
     expect(onAccountShareCents(4000, 1500)).toBe(1500)
+  })
+})
+
+describe('What has gone back on a receipt', () => {
+  // Money taken towards a bono on its receipt, handed back in full: the refund
+  // invoice corrects no charge, so its total is 0 and only its payment says 100.
+  const paid = payment({ invoice_id: 'inv', amount_cents: 10000 })
+  const receipt = refundInvoice({ id: 'inv', total_cents: 10000, is_refund: false, refunds_payment_id: null })
+  const invoices = [receipt, refundInvoice({ id: 'ref', total_cents: 0, refunds_invoice_id: 'inv' })]
+  const payments: LedgerPayment[] = [
+    { invoice_id: 'inv', amount_cents: 10000, method: 'card' },
+    { invoice_id: 'inv', amount_cents: 5000, method: 'cash' },
+    { invoice_id: 'ref', amount_cents: -10000, method: 'card' },
+  ]
+
+  it('is the money paid out, not the refund invoice total', () => {
+    expect(refundedAgainstInvoiceCents('inv', invoices, payments)).toBe(10000)
+  })
+  it('falls back to the total when the refund has no payment', () => {
+    expect(refundedAgainstInvoiceCents('inv', [receipt, refundInvoice({ id: 'old', refunds_invoice_id: 'inv' })], [])).toBe(3900)
+  })
+  it('leaves only the other payment to give back', () => {
+    const other = payment({ id: 'other', invoice_id: 'inv', amount_cents: 10000 })
+    expect(paymentRefundableCents(paid, invoices, payments, none)).toBe(0)
+    expect(paymentRefundableCents(other, invoices, payments, none)).toBe(5000)
   })
 })

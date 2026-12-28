@@ -189,6 +189,10 @@ export function bonoVoidRefusal(hint: string | null | undefined): [string, strin
       return ['That bono does not have enough sessions left.', 'A ese bono no le quedan sesiones suficientes.']
     case 'payment_on_invoice':
       return ['A payment on this bono is also against a receipt. Keep it or move it instead.', 'Un pago de este bono está también en un recibo. Consérvalo o muévelo.']
+    case 'processor':
+      return ['A payment on this bono was charged by card online or by direct debit, so it did happen. Keep it or move it instead.', 'Un pago de este bono se cobró por internet o por domiciliación, así que sí se hizo. Consérvalo o muévelo.']
+    case 'refunded':
+      return ['Part of a payment on this bono has already been returned. Keep it or move it instead.', 'Ya se ha devuelto una parte de un pago de este bono. Consérvalo o muévelo.']
     case 'packages':
       return ['Your role does not allow deleting bonos.', 'Tu rol no permite eliminar bonos.']
     case 'payments':

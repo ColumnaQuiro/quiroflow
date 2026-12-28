@@ -11,7 +11,7 @@ import { appliedCreditNote, owedByInvoice, owedReceiptsOf, receiptCoveredElsewhe
 import type { FacturaAnnulQuestion, FacturaPerson, FacturaRow } from '../types/patientFacturas'
 import { cardExpiryText, cardLabelText } from '../utils/cardDetails'
 import { isReceipt } from '../utils/paymentReceipts'
-import { onAccountShareCents, paymentRefundableCents } from '../utils/paymentRefund'
+import { onAccountShareCents, paymentRefundableCents, refundedAgainstInvoiceCents, type RefundInvoice } from '../utils/paymentRefund'
 import { facturaBehindRefund, writeRefund } from '../utils/recordRefund'
 import { bonoAfterRefund, bonoRefundAmountValid, bonoRefundChargeCorrectionCents, bonoRefundPlan, type BonoRefundMode, type BonoRefundPlan, type BonoRefundUpdate } from '../utils/bonoRefund'
 import { chargeBonoVisit } from '../utils/bonoVisitInvoice'
@@ -205,7 +205,13 @@ export function usePatientBilling(props: { readonly patientId: string }) {
 
   const invoices = ref<InvoiceRow[]>([])
   const lineItemDescriptions = ref<Record<string, string[]>>({})
-  const ledgerPayments = ref<LedgerPaymentRow[]>([])
+  const loadedPayments = ref<LedgerPaymentRow[]>([])
+  // Payments Stripe or GoCardless collected (loadDirectDebit). An autopay
+  // instalment can carry only its Stripe invoice, which the ledger does not
+  // bring, so they are marked here: what they say is a fact, not a correction
+  // somebody can make.
+  const processorPaymentIds = ref<ReadonlySet<string>>(new Set())
+  const ledgerPayments = computed<LedgerPaymentRow[]>(() => loadedPayments.value.map((p) => (processorPaymentIds.value.has(p.id) ? { ...p, processor: true } : p)))
   const otherBonoPayments = ref<OtherBonoPaymentRow[]>([])
   const ledgerCredits = ref<LedgerCreditRow[]>([])
   // Visits drawn from a package. Read alongside the ledger rather than with the
@@ -289,7 +295,7 @@ export function usePatientBilling(props: { readonly patientId: string }) {
       // nothing in particular. Whoever recorded it comes embedded rather than
       // resolved from a team-members list: there isn't one in the store, and a
       // payment can name someone who has since been removed from the team.
-      ledgerPayments.value = ledger.payments ?? []
+      loadedPayments.value = ledger.payments ?? []
       ledgerCredits.value = ledger.account_credits ?? []
       ledgerSharedBonoDraws.value = ledger.shared_bono_draws ?? []
       ledgerPackageSessions.value = (ledger.package_sessions ?? []).map((r) => ({
@@ -388,17 +394,21 @@ export function usePatientBilling(props: { readonly patientId: string }) {
   // (server/api/gocardless/subscriptions/upcoming). Empty until it answers.
   const directDebitNextCharge = ref<Record<string, string | null>>({})
   async function loadDirectDebit(synced = false) {
-    const [{ data: account }, { data: mandateRows }, { data: providerRows }, { data: linkRows }, { data: gcPayments }] = await Promise.all([
+    const [{ data: account }, { data: mandateRows }, { data: providerRows }, { data: linkRows }, { data: processorPayments }] = await Promise.all([
       supabase.from('accounts').select('gocardless_organisation_id').eq('id', store.accountId!).maybeSingle(),
       supabase.from('patient_gocardless_mandates').select('gocardless_mandate_id, status, bank_name, account_number_ending, reference').eq('patient_id', props.patientId),
       supabase.from('payment_schedules').select('id, provider, status').eq('patient_id', props.patientId),
       supabase.from('gocardless_billing_requests').select('created_at').eq('patient_id', props.patientId).eq('status', 'pending').order('created_at', { ascending: false }).limit(1),
-      supabase.from('payments').select('id, gocardless_payment_id').eq('patient_id', props.patientId).not('gocardless_payment_id', 'is', null),
+      supabase.from('payments').select('id, gocardless_payment_id').eq('patient_id', props.patientId).or('gocardless_payment_id.not.is.null,stripe_invoice_id.not.is.null'),
     ])
     gocardlessConnected.value = Boolean(account?.gocardless_organisation_id)
     mandates.value = mandateRows ?? []
     pendingDdLink.value = linkRows?.[0] ?? null
-    gocardlessPaymentRefs.value = Object.fromEntries((gcPayments ?? []).map((p) => [p.id, p.gocardless_payment_id!]))
+    // Left alone when nothing changed: a new set is a new ledger to whoever
+    // watches it (the app's home widget).
+    const ids = (processorPayments ?? []).map((p) => p.id)
+    if (ids.length !== processorPaymentIds.value.size || ids.some((id) => !processorPaymentIds.value.has(id))) processorPaymentIds.value = new Set(ids)
+    gocardlessPaymentRefs.value = Object.fromEntries((processorPayments ?? []).flatMap((p) => (p.gocardless_payment_id ? [[p.id, p.gocardless_payment_id]] : [])))
     // A link out may have been signed since: the patient is often still at the
     // desk, ahead of GoCardless's webhook. Ask once, and reload if it was.
     if (pendingDdLink.value && gocardlessConnected.value && !synced) {
@@ -647,7 +657,16 @@ export function usePatientBilling(props: { readonly patientId: string }) {
   async function deletePaymentNow(paymentId: string, invoiceId: string | null, invoice: InvoiceRow | undefined) {
     const { error } = await supabase.from('payments').delete().eq('id', paymentId)
     if (error) {
-      showToast(error.message, 'error')
+      // payments_delete_guard: charged by a processor, or refunded on another
+      // screen since this one was opened.
+      const refused =
+        error.hint === 'processor'
+          ? t('This payment was charged by card online or by direct debit, so it did happen. If the money went back, record a refund.', 'Este pago se cobró por internet o por domiciliación, así que sí se hizo. Si el dinero se ha devuelto, registra un reembolso.')
+          : error.hint === 'refunded'
+            ? t('Part of this payment has already been returned, so it cannot be removed.', 'Ya se ha devuelto una parte de este pago, así que no se puede eliminar.')
+            : null
+      showToast(refused ?? error.message, 'error', refused ? 10000 : undefined)
+      await loadAll()
       return
     }
 
@@ -707,20 +726,28 @@ export function usePatientBilling(props: { readonly patientId: string }) {
   // means. Capped at what's actually been paid on the original invoice minus
   // anything already refunded against it, so staff can't refund money that
   // was never collected or refund the same invoice twice over.
+  // The receipts and refunds as they are now, not as they were when this screen
+  // opened: with the ledger open on two computers, the second refund was
+  // capped by a list that did not have the first one in it. Null when they
+  // could not be read, which refunds nothing.
+  async function invoicesNow(): Promise<RefundInvoice[] | null> {
+    const { data } = await supabase.from('invoices').select('id, status, total_cents, is_refund, refunds_invoice_id, refunds_payment_id').eq('patient_id', props.patientId)
+    return data
+  }
   async function refundableCentsFor(invoiceId: string): Promise<number> {
     const invoice = invoices.value.find((i) => i.id === invoiceId)
     if (!invoice) return 0
-    const [{ data: paid }, alreadyRefunded] = await Promise.all([
+    const [{ data: paid }, refunds, { data: patientPayments }] = await Promise.all([
       supabase.from('payments').select('amount_cents, method').eq('invoice_id', invoiceId),
-      Promise.resolve(
-        invoices.value.filter((i) => i.is_refund && i.refunds_invoice_id === invoiceId).reduce((sum, i) => sum + Math.abs(i.total_cents), 0),
-      ),
+      invoicesNow(),
+      supabase.from('payments').select('invoice_id, amount_cents').eq('patient_id', props.patientId),
     ])
+    if (!refunds || !patientPayments) return 0
     // Only money that came in can go back out -- the ledger's rule, held here on
     // the write too. A write-off collected nothing, and a 'credit' payment spent
     // a balance that was paid in (and is refundable) on its own payment.
     const paidCents = (paid ?? []).filter((p) => isReceipt(p.method)).reduce((sum, p) => sum + p.amount_cents, 0)
-    return Math.max(0, paidCents - alreadyRefunded)
+    return Math.max(0, paidCents - refundedAgainstInvoiceCents(invoiceId, refunds, patientPayments))
   }
 
   // The same lower-of-two-rooms rule the ledger uses to decide whether to offer
@@ -733,18 +760,19 @@ export function usePatientBilling(props: { readonly patientId: string }) {
   // payments both rooms are made of -- this patient's, which include the refunds
   // naming it, and everything on its receipt, whoever's row it sits on.
   async function refundablePaymentCentsFor(paymentId: string): Promise<{ cents: number; loose: boolean }> {
-    const [{ data: payment }, { data: credits }, { data: patientPayments }] = await Promise.all([
+    const [{ data: payment }, { data: credits }, { data: patientPayments }, currentInvoices] = await Promise.all([
       supabase.from('payments').select('id, invoice_id, amount_cents, method, purpose, package_purchase_id').eq('id', paymentId).maybeSingle(),
       supabase.from('account_credits').select('payment_id').eq('payment_id', paymentId),
       supabase.from('payments').select('id, invoice_id, amount_cents, method').eq('patient_id', props.patientId),
+      invoicesNow(),
     ])
-    if (!payment) return { cents: 0, loose: false }
+    if (!payment || !patientPayments || !currentInvoices) return { cents: 0, loose: false }
     const { data: receiptPayments } = payment.invoice_id
       ? await supabase.from('payments').select('id, invoice_id, amount_cents, method').eq('invoice_id', payment.invoice_id)
       : { data: [] as { id: string; invoice_id: string | null; amount_cents: number; method: string }[] }
     const payments = [...new Map([...(patientPayments ?? []), ...(receiptPayments ?? [])].map((p) => [p.id, p])).values()]
     const creditPaymentIds = new Set((credits ?? []).map((c) => c.payment_id as string))
-    const cents = paymentRefundableCents(payment, invoices.value, payments, creditPaymentIds)
+    const cents = paymentRefundableCents(payment, currentInvoices, payments, creditPaymentIds)
     return { cents, loose: !payment.invoice_id }
   }
 
@@ -811,16 +839,17 @@ export function usePatientBilling(props: { readonly patientId: string }) {
   async function bonoRefundCheck(purchaseId: string, paymentId: string) {
     const shown = purchases.value.find((p) => p.id === purchaseId && !p.shared)
     if (!shown) return null
-    const [{ data: row }, { data: patientPayments }] = await Promise.all([
+    const [{ data: row }, { data: patientPayments }, currentInvoices] = await Promise.all([
       supabase.from('package_purchases').select('id, price_cents, sessions_total, sessions_used, is_closed, charged_at_purchase, expires_at').eq('id', purchaseId).maybeSingle(),
       supabase.from('payments').select('id, invoice_id, amount_cents, method, purpose, package_purchase_id').eq('patient_id', props.patientId),
+      invoicesNow(),
     ])
-    if (!row) return null
+    if (!row || !patientPayments || !currentInvoices) return null
     const plan = bonoRefundPlan(row, {
       owedCents: packageOwedCents(shown),
       expired: bonoExpired({ ...shown, ...row }),
-      payments: patientPayments ?? [],
-      invoices: invoices.value,
+      payments: patientPayments,
+      invoices: currentInvoices,
       preferPaymentId: paymentId,
     })
     return plan && plan.paymentId === paymentId ? { plan, bono: row } : null
@@ -867,7 +896,11 @@ export function usePatientBilling(props: { readonly patientId: string }) {
       chargeCorrectionCents = bonoChange.chargeCorrectionCents
     } else {
       const room = paymentId ? await refundablePaymentCentsFor(paymentId) : { cents: await refundableCentsFor(invoiceId!), loose: false }
-      if (amountCents > room.cents) return false
+      if (amountCents > room.cents) {
+        showToast(t('Less can be refunded now than when this was opened, so nothing was refunded. Open it again.', 'Ahora se puede reembolsar menos que cuando abriste esto, así que no se ha reembolsado nada. Vuelve a abrirlo.'), 'error', 10000)
+        await loadAll()
+        return false
+      }
 
       // A payment with no receipt may be handing back money that was still on the
       // account rather than correcting a charge; that share comes off the refund

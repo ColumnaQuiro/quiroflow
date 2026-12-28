@@ -148,3 +148,23 @@ describe('bono sessions', () => {
     expect(r.debitCents).toBe(2450)
   })
 })
+
+describe('what a payment row offers', () => {
+  it('a payment a processor charged can be neither rewritten nor deleted', () => {
+    const p = byKey(rows({ invoices: [invoice({ id: 'i1' })], payments: [payment({ id: 'p1', invoice_id: 'i1', processor: true })] }), 'payment-p1')
+    expect(p).toMatchObject({ paymentMethodChangeable: false, paymentAmountCorrectable: false, paymentDateChangeable: false, paymentDeletable: false, paymentRefundableCents: 2000 })
+  })
+  it('a payment with a refund against it stays; once that refund is void it can go', () => {
+    const refund = invoice({ id: 'r1', is_refund: true, total_cents: -500, refunds_invoice_id: 'i1', refunds_payment_id: 'p1' })
+    const payments = [payment({ id: 'p1', invoice_id: 'i1' }), payment({ id: 'p2', invoice_id: 'r1', amount_cents: -500 })]
+    expect(byKey(rows({ invoices: [invoice({ id: 'i1' }), refund], payments }), 'payment-p1').paymentDeletable).toBe(false)
+    expect(byKey(rows({ invoices: [invoice({ id: 'i1' }), { ...refund, status: 'void' }], payments }), 'payment-p1').paymentDeletable).toBe(true)
+  })
+  it('a receipt whose bono money went back has nothing left to refund', () => {
+    const list = rows({
+      invoices: [invoice({ id: 'i1' }), invoice({ id: 'r1', is_refund: true, total_cents: 0, refunds_invoice_id: 'i1', refunds_payment_id: 'p1' })],
+      payments: [payment({ id: 'p1', invoice_id: 'i1' }), payment({ id: 'p2', invoice_id: 'r1', amount_cents: -2000 })],
+    })
+    expect(byKey(list, 'invoice-i1').refundableCents).toBe(0)
+  })
+})

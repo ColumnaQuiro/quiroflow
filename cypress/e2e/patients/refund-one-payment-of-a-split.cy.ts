@@ -142,4 +142,38 @@ describe('Refunding one payment of a split', () => {
       })
     })
   })
+
+  // Two tills with the same ledger open. The second refund used to be capped by
+  // the list its screen had loaded, which did not have the first one in it.
+  it('will not refund again what another screen has just refunded', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Tina', lastName: 'Twotills' }).then((patient: any) => {
+        cy.task('db:createInvoice', { accountId: account.accountId, patientId: patient.id, totalCents: 2000, status: 'paid' }).then((invoice: any) => {
+          cy.task('db:createPayment', { accountId: account.accountId, patientId: patient.id, invoiceId: invoice.id, amountCents: 2000, method: 'card' }).then((payment: any) => {
+            cy.login(account.email, account.password)
+            cy.visit(`/patients/${patient.id}?tab=billing`)
+            cy.contains('tr', 'Receipt').click()
+            cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
+            cy.contains('[role=menuitem]', 'Refund…').click()
+            cy.contains('up to 20,00 €').should('exist')
+
+            // The other till, while this dialog is open.
+            cy.task('db:insertRows', {
+              table: 'invoices',
+              rows: [{ account_id: account.accountId, patient_id: patient.id, invoice_number: 'REF-OTHER', status: 'paid', total_cents: -2000, is_refund: true, refunds_invoice_id: invoice.id, refunds_payment_id: payment.id }],
+            })
+            cy.task('db:selectRows', { table: 'invoices', columns: 'id', match: { patient_id: patient.id, is_refund: true } }).then((refunds: any) => {
+              cy.task('db:createPayment', { accountId: account.accountId, patientId: patient.id, invoiceId: refunds[0].id, amountCents: -2000, method: 'card' })
+            })
+
+            cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
+            cy.contains('nothing was refunded').should('be.visible')
+            cy.task('db:paymentsFor', { patientId: patient.id }).then((rows: any) => {
+              expect(rows.filter((r: any) => r.amount_cents < 0), 'only the other till’s refund').to.have.length(1)
+            })
+          })
+        })
+      })
+    })
+  })
 })

@@ -6,6 +6,7 @@ import type { BusinessHours } from '~/utils/businessHours'
 import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/businessHours'
 import { effectiveDuration, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { hasArrived, isUnconfirmedStage, nextStepWithin, pendingFormsLabel, stageTrackFor, trackIndex } from '~/utils/appointmentStage'
+import { CHANGE_REQUESTED, statusWithoutChangeRequest } from '~/utils/changeRequest'
 import { matchingMove, parseActivitySummary, type ActivityChange } from '~/utils/appointmentActivity'
 import type { VisitPayment } from '~/utils/visitPayment'
 import type { MoveClash } from '~/utils/moveClash'
@@ -446,6 +447,14 @@ useShortcuts(
 function markConfirmed() {
   update({ confirmation_status: 'confirmed' })
 }
+// They rang or asked at the desk to change it, with no new time yet: the same
+// mark a "Cambiar cita" reply leaves (utils/changeRequest), on and off by hand.
+const changeRequested = computed(() => stage.value === 'resched')
+const canRequestChange = computed(() => canAct.value && !hasArrived(stage.value))
+function toggleChangeRequest() {
+  if (busy.value || !canRequestChange.value) return
+  void update({ confirmation_status: changeRequested.value ? statusWithoutChangeRequest(props.appointment) : CHANGE_REQUESTED })
+}
 // In the building with nothing to charge (a bono visit, a courtesy): done.
 async function markDone() {
   if (await update({ status: 'completed' })) fire('appointment.completed', { patientId: props.appointment.patient_id, appointmentId: props.appointment.id })
@@ -866,6 +875,9 @@ defineExpose({
   stageTitle: computed(() => stageLine(props.appointment, stage.value).title),
   unconfirmed: computed(() => !readOnly.value && isUnconfirmedStage(stage.value)),
   markConfirmed,
+  changeRequested,
+  canRequestChange,
+  toggleChangeRequest,
   canMarkDone: computed(() => !readOnly.value && inBuilding.value && !paidAtCheckout.value),
   markDone,
   undoable: computed(() => (readOnly.value ? null : undoable.value)),
@@ -1042,13 +1054,14 @@ defineExpose({
           <p v-else class="text-[14px] font-normal text-ink-700" data-cy="stage-off-track">{{ stageLine(appointment, stage).title }}</p>
           <p v-if="onTrack && stageLine(appointment, stage).sub" class="mt-2 text-[12.5px] text-ink-muted">{{ stageLine(appointment, stage).title }} · {{ stageLine(appointment, stage).sub }}</p>
 
-          <div v-if="!readOnly && (next || undoable || canUndoVisit || isUnconfirmedStage(stage))" class="mt-3 flex flex-wrap items-center gap-2">
+          <div v-if="!readOnly && (next || undoable || canUndoVisit || canRequestChange || isUnconfirmedStage(stage))" class="mt-3 flex flex-wrap items-center gap-2">
             <UiBtn v-if="next && !isPhone" :variant="checkoutOffered ? 'secondary' : 'primary'" data-cy="advance-stage" :data-next="next" :disabled="busy" @click="advance">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
               {{ nextLabel }}
               <kbd class="ml-0.5 rounded border border-current px-1 font-mono text-[11px] font-normal leading-4 opacity-70 [@media(pointer:coarse)]:hidden" aria-hidden="true">A</kbd>
             </UiBtn>
             <UiBtn v-if="isUnconfirmedStage(stage)" data-cy="mark-confirmed" :disabled="busy" @click="markConfirmed">{{ t('Mark as confirmed', 'Marcar como confirmada') }}</UiBtn>
+            <UiBtn v-if="canRequestChange" data-cy="toggle-change-request" :disabled="busy" @click="toggleChangeRequest">{{ changeRequested ? t('Remove “Wants to move”', 'Quitar «Quiere cambiar»') : t('Mark “Wants to move”', 'Marcar «Quiere cambiar»') }}</UiBtn>
             <UiBtn v-if="inBuilding && !paidAtCheckout" data-cy="mark-done" :disabled="busy" @click="markDone">{{ t('Done, nothing to charge', 'Hecha, sin cobro') }}</UiBtn>
             <UiBtn v-if="undoable" variant="ghost" data-cy="undo-stage" :disabled="busy" @click="undo">{{ undoable.label }}</UiBtn>
             <UiBtn v-if="canUndoVisit" data-cy="undo-visit" :disabled="busy" @click="undoVisitOpen = true">{{ view.bono?.drawn ? t('Remove bono · undo visit', 'Quitar bono · deshacer visita') : t('Undo visit', 'Deshacer visita') }}</UiBtn>

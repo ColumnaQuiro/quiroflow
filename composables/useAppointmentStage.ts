@@ -123,7 +123,7 @@ export function useStageLabels() {
       case 'online':
         return { title: t('Booked online · unconfirmed', 'Reservada online · sin confirmar'), sub: lastMessage ? t(`Message sent ${when(lastMessage)}`, `Mensaje enviado ${when(lastMessage)}`) : null }
       case 'resched':
-        return { title: t('Wants to move it', 'Quiere cambiar la cita'), sub: t('Asked in reply to our message', 'Lo pidió al responder a nuestro mensaje') }
+        return { title: t('Wants to move it', 'Quiere cambiar la cita'), sub: t('No reminder goes out until it has a new date', 'Sin recordatorio hasta que tenga nueva fecha') }
       case 'confirmed':
         return { title: t('Confirmed', 'Confirmada'), sub: null }
       // The stage and the row can disagree: the calendar's hover card takes

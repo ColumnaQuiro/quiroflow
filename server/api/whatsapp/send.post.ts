@@ -2,6 +2,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { toE164, toE164Loose } from '~/utils/phone'
 import { findPatientIdsByPhone, pickInboundPatientId } from '~/server/utils/whatsappOwner'
+import { isAnswered } from '~/server/utils/reminderAnswers'
 import { templateMediaFile } from '~/server/utils/whatsappTemplateMedia'
 import { templateForm } from '~/server/utils/whatsappTemplateForms'
 import { generateDocLink } from '~/server/utils/runAutomationActions'
@@ -317,10 +318,11 @@ export default defineEventHandler(async (event) => {
   // Reminder counts the same as confirmation here: both templates carry the
   // Confirmar/Cambiar/Cancelar buttons, so a hand-sent reminder has to mark
   // the appointment too, or it shows as neither confirmed nor awaiting a
-  // reply. Skip if already confirmed so a nudge doesn't undo that.
+  // reply. Skip if already confirmed or marked to change, so a nudge
+  // doesn't undo that.
   if ((purpose === 'confirmation' || purpose === 'reminder') && body.appointmentId) {
     const { data: current } = await supabase.from('appointments').select('confirmation_status').eq('id', body.appointmentId).maybeSingle()
-    if (current?.confirmation_status !== 'confirmed') {
+    if (!current || !isAnswered(current)) {
       await supabase.from('appointments').update({ confirmation_status: 'pending' }).eq('id', body.appointmentId)
     }
   }

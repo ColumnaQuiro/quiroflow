@@ -1,6 +1,7 @@
 import { fireLeadStageTrigger, firePatientTrigger } from '~/server/utils/automationTriggers'
 import { eventConditions, rulesRespectRecallQueue, segmentConditions } from '~/utils/audienceRules'
 import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
+import { CHANGE_REQUESTED } from '~/utils/changeRequest'
 import { triggerTagMatches } from '~/utils/automationTriggerMatch'
 import { eventDelayMinutes, isUpcomingVisitAtom, ruleAtom } from '~/utils/automationTrigger'
 import {
@@ -963,6 +964,12 @@ async function appointmentGone(supabase: any, run: SequenceRun, rule: EngineRule
   }
   if (appt.status === 'cancelled' && (countsDownToVisit(rule) || waitsForVisit)) {
     await stopRun(supabase, run, 'appointment_cancelled')
+    return true
+  }
+  // "Quiere cambiar", from the patient or marked at the desk: what is left
+  // counts down to a time they are not coming at.
+  if (appt.confirmation_status === CHANGE_REQUESTED && (countsDownToVisit(rule) || waitsForVisit)) {
+    await stopRun(supabase, run, 'appointment_answered')
     return true
   }
   // "Remind; wait two days; remind again" in one automation: the patient

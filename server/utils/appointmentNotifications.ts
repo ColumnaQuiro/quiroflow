@@ -1,4 +1,5 @@
 import { toE164 } from '~/utils/phone'
+import { NOT_CHANGE_REQUESTED } from '~/utils/changeRequest'
 import { channelsForPatient } from '~/utils/channels'
 import { onlineBookingAlert } from '~/utils/onlineBookingAlert'
 import { templateDateParts } from '~/utils/templateDate'
@@ -7,6 +8,7 @@ import { clockHourOptions } from '~/utils/regionalClock'
 import { accountRegion, type AccountRegion } from '~/utils/money'
 import { appointmentBodyVariables, fillBody, languageServes, translationFor } from '~/utils/whatsappTemplateBody'
 import type { TemplateSendValues } from '~/utils/whatsappTemplateDraft'
+import { isAnswered } from './reminderAnswers'
 import { sendResendEmail } from './resend'
 import { sendWhatsAppTemplate, sendWhatsAppText } from './whatsappSend'
 import { fillTemplateComponents, templateSendValues } from './whatsappTemplateFill'
@@ -397,13 +399,12 @@ async function sendWhatsApp(
   // confirmation send does (both templates carry the same Confirm/Cambiar/
   // Cancelar reply options), so both mark the appointment 'pending' on the
   // way out -- that's what surfaces it as "unconfirmed" on the calendar
-  // while we wait for a reply. Skip only if the patient already confirmed,
-  // so a reminder sent after a confirmed reply doesn't reset them back to
-  // unconfirmed. The same guard exists on the automation-rule send path in
+  // while we wait for a reply. Skip only if the patient already confirmed or
+  // asked to change it, so a message sent after that answer doesn't wipe it. The same guard exists on the automation-rule send path in
   // runAutomationActions.ts.
   if (status === 'sent') {
     const { data: current } = await supabase.from('appointments').select('confirmation_status').eq('id', ctx.id).maybeSingle()
-    if (current?.confirmation_status !== 'confirmed') {
+    if (!current || !isAnswered(current)) {
       await supabase.from('appointments').update({ confirmation_status: 'pending' }).eq('id', ctx.id)
     }
   }
@@ -585,6 +586,8 @@ export async function claimAppointmentReminder(supabase: any, appointmentId: str
     .eq('id', appointmentId)
     .eq('starts_at', startsAt)
     .is('reminder_claimed_at', null)
+    // Marked "Quiere cambiar" since the cron read it.
+    .or(NOT_CHANGE_REQUESTED)
     .select('id')
   return (data?.length ?? 0) > 0
 }

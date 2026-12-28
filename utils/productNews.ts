@@ -69,6 +69,21 @@ export const NEWS_AREAS: Record<NewsArea, NewsText> = {
 // Any order: sorted newest first below.
 const ENTRIES: NewsEntry[] = [
   {
+    id: 'clocking-corrections',
+    date: '2026-12-28',
+    kind: 'improvement',
+    area: 'team',
+    title: ['Forgot to clock out? Fix it from My Day', '¿Olvidaste fichar la salida? Corrígelo desde Mi Día'],
+    body: [
+      'The next day My Day asks what time you left, and you can clock in as usual meanwhile. The owner gets it in the bell and approves it there, on the web or in the app. An owner can also propose a correction, which the person accepts. The original entry is always kept.',
+      'Al día siguiente, Mi Día te pregunta a qué hora saliste, y mientras tanto puedes fichar con normalidad. Al propietario le llega a la campana y lo aprueba ahí, en la web o en la app. El propietario también puede proponer una corrección, que la persona acepta. El fichaje original se guarda siempre.',
+    ],
+    where: { label: ['Working time › Mine', 'Registro de jornada › Mi jornada'], to: '/jornada?tab=mine' },
+    steps: [
+      ['For any other entry, tap “Correct an entry” in your month.', 'Para cualquier otro fichaje, pulsa «Corregir un fichaje» en tu mes.'],
+    ],
+  },
+  {
     id: 'cleaner-navigation',
     date: '2026-12-05',
     kind: 'improvement',

@@ -5,6 +5,7 @@
 // (mobile/pages/bell.vue) draw the same answer.
 
 import { staffDocumentCategoryLabel, staffDocumentPeriodLabel } from './staffDocuments'
+import { workdayClock, workEntryLabel } from './workday'
 
 export type BellT = (en: string, es: string) => string
 
@@ -41,6 +42,19 @@ export interface BellAbsence {
   requested_at: string
   team_members: { full_name: string } | null
 }
+/** A clocking correction to decide: somebody's request, to an owner, or an owner's proposal, to the person. */
+export interface BellCorrection {
+  id: string
+  work_date: string
+  kind: string
+  at: string
+  reason: string
+  requested_at: string
+  proposed_by: string | null
+  person: { full_name: string } | null
+  proposer: { full_name: string } | null
+  replaced: { at: string } | null
+}
 export interface BellNotice {
   id: string
   kind: string
@@ -52,7 +66,7 @@ export interface BellNotice {
   patients: BellPerson | null
 }
 
-export type BellKind = 'visit' | 'chat' | 'team' | 'automation' | 'review' | 'payment' | 'absence' | 'recalls' | 'own'
+export type BellKind = 'visit' | 'chat' | 'team' | 'automation' | 'review' | 'payment' | 'absence' | 'clocking' | 'recalls' | 'own'
 
 /** 24x24 stroked paths, one per kind of row; the word beside it says the kind. */
 export const BELL_ICONS = {
@@ -64,6 +78,7 @@ export const BELL_ICONS = {
   review: 'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z',
   payment: 'M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21zM9.5 8h5M9.5 11.5h5',
   absence: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4',
+  clocking: 'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.5V12l3 2',
   recalls: 'M9 4.5L4.5 9 9 13.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-3',
   own: 'M8.2 8a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0zM4.5 20.5c.8-3.9 3.9-6 7.5-6 1 0 2 .15 2.9.45M14.5 18.5l2.2 2.2 4-4.4',
   done: 'M6 12.5l4 4 8-9',
@@ -81,6 +96,7 @@ export function kindLabel(kind: BellKind, t: BellT): string {
     review: t('Rating', 'Valoración'),
     payment: t('Payment', 'Cobro'),
     absence: t('Absence', 'Ausencia'),
+    clocking: t('Working time', 'Registro de jornada'),
     recalls: t('Recalls', 'Recuperar'),
     own: t('Own patient', 'Paciente propio'),
   }[kind]
@@ -248,6 +264,24 @@ export function absenceTitle(a: BellAbsence, locale: string, t: BellT): string {
   return t(`${who} asks for time off, ${dates}`, `${who} pide libre, ${dates}`)
 }
 
+/** "salida el jueves 17 de diciembre a las 17:05". */
+function entryWhen(c: { kind: string; work_date: string; at: string }, timeZone: string, locale: string, t: BellT): string {
+  const day = plainDay(c.work_date, locale, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '')
+  const what = workEntryLabel(c.kind, t).toLowerCase()
+  const time = workdayClock(c.at, timeZone)
+  return t(`${what} on ${day} at ${time}`, `${what} el ${day} a las ${time}`)
+}
+export function correctionTitle(c: BellCorrection, t: BellT): string {
+  const who = (c.proposed_by ? c.proposer : c.person)?.full_name ?? t('A colleague', 'Un compañero')
+  return c.proposed_by ? t(`${who} proposes a correction to your clocking`, `${who} propone corregir tu fichaje`) : t(`${who} asks to correct their clocking`, `${who} pide corregir su fichaje`)
+}
+/** "Salida el jueves 17 de diciembre a las 17:05 (sin fichar) · «Olvidé fichar la salida»". */
+export function correctionDetail(c: BellCorrection, timeZone: string, locale: string, t: BellT): string {
+  const when = entryWhen(c, timeZone, locale, t)
+  const was = c.replaced ? t(`was ${workdayClock(c.replaced.at, timeZone)}`, `antes ${workdayClock(c.replaced.at, timeZone)}`) : t('missing', 'sin fichar')
+  return `${when.charAt(0).toUpperCase()}${when.slice(1)} (${was}) · «${c.reason}»`
+}
+
 /** What "put off" offers now. This afternoon goes once it is nearly here. */
 export function snoozeChoices(now: number, t: BellT, locale: string, hour: Intl.DateTimeFormatOptions): { key: string; label: string; note: string; at: Date }[] {
   const at = (days: number, h: number) => {
@@ -284,6 +318,14 @@ export function noticeText(n: BellNotice, clock: BellClock, t: BellT, money: (ce
       : vacation ? t('Your holidays were not approved', 'No te han aprobado las vacaciones') : t('Your time off was not approved', 'No te han aprobado la ausencia')
     const line = t(`${dates}, by ${by}`, `${dates}, por ${by}`)
     return { icon: 'absence', title, detail: line.charAt(0).toUpperCase() + line.slice(1) }
+  }
+  if (n.kind === 'correction_decided') {
+    const mine = d.proposed !== true
+    const title = d.approved === true
+      ? mine ? t('Your clocking correction is approved', 'Tu corrección de fichaje está aprobada') : t(`${by} accepted your correction`, `${by} ha aceptado tu corrección`)
+      : mine ? t('Your clocking correction was not approved', 'No te han aprobado la corrección de fichaje') : t(`${by} did not accept your correction`, `${by} no ha aceptado tu corrección`)
+    const line = entryWhen({ kind: text(d.entry), work_date: text(d.work_date), at: text(d.at) }, text(d.time_zone), clock.locale, t)
+    return { icon: 'clocking', title, detail: line.charAt(0).toUpperCase() + line.slice(1) }
   }
   if (n.kind === 'mention') {
     const title = n.patients ? t(`${firstName(by)} mentioned you in ${who}’s chat`, `${firstName(by)} te ha mencionado en el chat de ${who}`) : t(`${firstName(by)} mentioned you in a chat`, `${firstName(by)} te ha mencionado en un chat`)
@@ -338,7 +380,7 @@ export function taskTarget(task: BellTask): BellTarget | null {
   return task.lead_id ? { type: 'lead', id: task.lead_id } : null
 }
 export function noticeTarget(n: Pick<BellNotice, 'kind' | 'data' | 'patient_id'>): BellTarget | null {
-  if (n.kind === 'absence_decided' || n.kind === 'document') return { type: 'jornada' }
+  if (n.kind === 'absence_decided' || n.kind === 'correction_decided' || n.kind === 'document') return { type: 'jornada' }
   if (n.kind === 'mention' && text(n.data.key)) return { type: 'chat', key: text(n.data.key) }
   if (n.data.what === 'waitlist') return { type: 'waitlist' }
   return n.patient_id ? { type: 'patient', id: n.patient_id } : null

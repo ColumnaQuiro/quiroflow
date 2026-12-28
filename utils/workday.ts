@@ -121,3 +121,30 @@ export function workEntryLabel(kind: string, t: (en: string, es: string) => stri
 export function workdayClock(at: string, timeZone: string): string {
   return new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(at))
 }
+
+/** Once the date has changed, this long without an entry means the salida was forgotten. As clock_time() reads it. */
+export const FORGOTTEN_OUT_HOURS = 10
+
+/**
+ * The latest day before `today` (the clinic's date) that was left without its
+ * salida, or null: what My Day asks about. Whoever is still at work past
+ * midnight is not asked until ten hours after their last entry.
+ */
+export function forgottenDay(entries: WorkEntry[], today: string, now: Date = new Date()): WorkdaySummary | null {
+  return workdaysOf(entries, now).find((d) => d.open && d.date < today && now.getTime() - Date.parse(d.entries[d.entries.length - 1]!.at) > FORGOTTEN_OUT_HOURS * 3600_000) ?? null
+}
+
+/**
+ * The moment a salida or a vuelta typed as "01:15" means on a day that
+ * began at `firstIn`: earlier than the entrada is after midnight.
+ */
+export function afterMidnight(kind: string, at: number, firstIn: string | null | undefined): number {
+  return (kind === 'out' || kind === 'break_end') && firstIn && at < Date.parse(firstIn) ? at + 24 * 3600_000 : at
+}
+
+/** Why a correction was refused, in the reader's words (add_time_correction's own are English). */
+export function correctionRefusal(message: string | undefined, t: (en: string, es: string) => string): string {
+  if (message?.includes('in the future')) return t('That time has not come yet.', 'Esa hora todavía no ha llegado.')
+  if (message?.includes('already')) return t('That correction is already waiting for an answer.', 'Esa corrección ya está pendiente de respuesta.')
+  return t('The correction could not be sent. Try again.', 'No se ha podido enviar la corrección. Vuelve a intentarlo.')
+}

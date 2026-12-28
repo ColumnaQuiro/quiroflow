@@ -11796,6 +11796,7 @@ export type Database = {
           decided_by: string | null
           id: string
           kind: string
+          proposed_by: string | null
           reason: string
           replaces_entry_id: string | null
           requested_at: string
@@ -11810,6 +11811,7 @@ export type Database = {
           decided_by?: string | null
           id?: string
           kind: string
+          proposed_by?: string | null
           reason: string
           replaces_entry_id?: string | null
           requested_at?: string
@@ -11824,6 +11826,7 @@ export type Database = {
           decided_by?: string | null
           id?: string
           kind?: string
+          proposed_by?: string | null
           reason?: string
           replaces_entry_id?: string | null
           requested_at?: string
@@ -11842,6 +11845,13 @@ export type Database = {
           {
             foreignKeyName: "time_corrections_decided_by_fkey"
             columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "time_corrections_proposed_by_fkey"
+            columns: ["proposed_by"]
             isOneToOne: false
             referencedRelation: "team_members"
             referencedColumns: ["id"]
@@ -13712,6 +13722,10 @@ export type Database = {
       clock_time: { Args: { p_account_id: string; p_kind: string }; Returns: Database["public"]["Tables"]["time_entries"]["Row"] }
       request_time_correction: {
         Args: { p_account_id: string; p_work_date: string; p_kind: string; p_at: string; p_replaces_entry_id: string | null; p_reason: string }
+        Returns: Database["public"]["Tables"]["time_corrections"]["Row"]
+      }
+      propose_time_correction: {
+        Args: { p_team_member_id: string; p_work_date: string; p_kind: string; p_at: string; p_replaces_entry_id: string | null; p_reason: string }
         Returns: Database["public"]["Tables"]["time_corrections"]["Row"]
       }
       decide_time_correction: { Args: { p_correction_id: string; p_approve: boolean }; Returns: Database["public"]["Tables"]["time_corrections"]["Row"] }

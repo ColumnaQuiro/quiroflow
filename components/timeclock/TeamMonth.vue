@@ -16,42 +16,40 @@ const props = defineProps<{ accountId: string; timeZone: string; month: string; 
 const t = useT()
 const { preference: lang } = useLang()
 const supabase = useSupabaseClient()
+const store = useAccountStore()
+const me = computed(() => store.teamMember?.id ?? null)
 
-interface Member { id: string; full_name: string; is_practitioner: boolean; role: string }
+interface Member { id: string; full_name: string; is_practitioner: boolean; role: string; deleted_at: string | null }
 interface Entry extends WorkEntry { team_member_id: string; superseded_by: string | null; correction_id: string | null }
-interface Correction { id: string; team_member_id: string; work_date: string; kind: string; at: string; reason: string; status: string; replaces_entry_id: string | null; requested_at: string; decided_by: string | null; decided_at: string | null }
+interface Correction { id: string; team_member_id: string; work_date: string; kind: string; at: string; reason: string; status: string; replaces_entry_id: string | null; requested_at: string; decided_by: string | null; decided_at: string | null; proposed_by: string | null }
 
 const members = ref<Member[]>([])
 const exempt = ref<Set<string>>(new Set())
 const entries = ref<Entry[]>([])
 const corrections = ref<Correction[]>([])
-const pending = ref<Correction[]>([])
 const selected = ref<string | null>(null)
 const loaded = ref(false)
 const error = ref('')
-const busy = ref(false)
 
 const today = computed(() => clinicDateOf(new Date(), props.timeZone))
 const bounds = computed(() => workdayMonthBounds(props.month))
 
 async function load() {
   const from = [bounds.value.first, workdayWeekStart(today.value)].sort()[0]!
-  const [{ data: ms }, { data: ex }, { data: es }, { data: cs }, { data: ps }] = await Promise.all([
+  const [{ data: ms }, { data: ex }, { data: es }, { data: cs }] = await Promise.all([
     // One person's file shows them after they have left too: their registro is kept.
     props.memberId
-      ? supabase.from('team_members').select('id, full_name, is_practitioner, role').eq('id', props.memberId)
-      : supabase.from('team_members').select('id, full_name, is_practitioner, role').is('deleted_at', null).order('full_name'),
+      ? supabase.from('team_members').select('id, full_name, is_practitioner, role, deleted_at').eq('id', props.memberId)
+      : supabase.from('team_members').select('id, full_name, is_practitioner, role, deleted_at').is('deleted_at', null).order('full_name'),
     supabase.from('time_clock_exemptions').select('team_member_id'),
     supabase.from('time_entries').select('id, team_member_id, kind, at, work_date, superseded_by, correction_id').gte('work_date', from).lte('work_date', bounds.value.last).order('at'),
-    supabase.from('time_corrections').select('id, team_member_id, work_date, kind, at, reason, status, replaces_entry_id, requested_at, decided_by, decided_at').gte('work_date', bounds.value.first).lte('work_date', bounds.value.last),
-    supabase.from('time_corrections').select('id, team_member_id, work_date, kind, at, reason, status, replaces_entry_id, requested_at, decided_by, decided_at').eq('status', 'pending').order('requested_at'),
+    supabase.from('time_corrections').select('id, team_member_id, work_date, kind, at, reason, status, replaces_entry_id, requested_at, decided_by, decided_at, proposed_by').gte('work_date', bounds.value.first).lte('work_date', bounds.value.last),
   ])
   const only = (id: string) => !props.memberId || id === props.memberId
   members.value = ((ms as Member[] | null) ?? []).filter((m) => only(m.id))
   exempt.value = new Set(((ex as { team_member_id: string }[] | null) ?? []).map((r) => r.team_member_id))
   entries.value = (es as Entry[] | null) ?? []
   corrections.value = (cs as Correction[] | null) ?? []
-  pending.value = ((ps as Correction[] | null) ?? []).filter((c) => only(c.team_member_id))
   if (props.memberId) selected.value = props.memberId
   else if (!selected.value || !members.value.some((m) => m.id === selected.value)) selected.value = members.value.find((m) => !exempt.value.has(m.id))?.id ?? null
   loaded.value = true
@@ -113,22 +111,31 @@ function replacedAt(c: Correction) {
   const e = c.replaces_entry_id ? entries.value.find((x) => x.id === c.replaces_entry_id) : null
   return e ? clock(e.at) : null
 }
-// "Salida 18:00" or "Salida (sin fichar)": built here because the template
-// lost the space before the bracket.
-function correctionFrom(c: Correction) {
-  return `${workEntryLabel(c.kind, t)} ${replacedAt(c) ?? t('(missing)', '(sin fichar)')}`
-}
 function breaksOf(d: WorkdaySummary) {
   return d.breaks.map((b) => `${clock(b.start)}–${b.end ? clock(b.end) : '?'}`).join(', ')
 }
 
-async function decide(c: Correction, approve: boolean) {
-  busy.value = true
-  error.value = ''
-  const { error: e } = await supabase.rpc('decide_time_correction', { p_correction_id: c.id, p_approve: approve })
-  busy.value = false
-  if (e) error.value = e.message
-  await load()
+// ---- an owner correcting somebody's entry: they propose it, and the person
+// accepts (their own, an owner corrects from here in one go). 'any' is the
+// button above the days, where the form asks for the day.
+const waiting = ref<{ load: () => Promise<void> } | null>(null)
+const correcting = ref<string | null>(null)
+const sent = ref('')
+const isMe = computed(() => selected.value === me.value)
+watch([selected, () => props.month], () => {
+  correcting.value = null
+  sent.value = ''
+})
+function correct(date: string) {
+  sent.value = ''
+  correcting.value = correcting.value === date ? null : date
+}
+async function onSent(c: { status: string }) {
+  correcting.value = null
+  sent.value = c.status === 'approved'
+    ? t('Corrected. The original entry is kept beside it.', 'Corregido. El fichaje original se guarda al lado.')
+    : t(`Sent to ${name(selected.value)} to accept.`, `Enviada a ${name(selected.value)} para que la acepte.`)
+  await Promise.all([load(), waiting.value?.load()])
 }
 
 async function setExempt(memberId: string, value: boolean) {
@@ -149,22 +156,7 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
   <div class="flex flex-col gap-4" data-cy="team-month">
     <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
 
-    <section v-if="pending.length" class="rounded-card border border-warning-border bg-warning-bg2 px-4 py-3" data-cy="pending-corrections">
-      <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Corrections waiting', 'Correcciones pendientes') }} · {{ pending.length }}</h2>
-      <div v-for="c in pending" :key="c.id" class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2" data-cy="pending-correction">
-        <span class="text-[13.5px] font-normal text-ink-900">{{ name(c.team_member_id) }}</span>
-        <span class="min-w-[14rem] flex-1 text-[12.5px] text-ink-muted">
-          {{ dayLabel(c.work_date) }} · {{ correctionFrom(c) }}
-          → <strong class="tabular-nums text-ink-900">{{ clock(c.at) }}</strong> · «{{ c.reason }}»
-        </span>
-        <!-- One group, so they wrap together: apart, Approve fell to a line
-        of its own under Reject. -->
-        <span class="flex gap-2">
-          <UiBtn size="sm" :disabled="busy" data-cy="reject-correction" @click="decide(c, false)">{{ t('Reject', 'Rechazar') }}</UiBtn>
-          <UiBtn size="sm" variant="primary" :disabled="busy" data-cy="approve-correction" @click="decide(c, true)">{{ t('Approve', 'Aprobar') }}</UiBtn>
-        </span>
-      </div>
-    </section>
+    <TimeclockCorrectionsPending ref="waiting" :account-id="accountId" :time-zone="timeZone" :member-id="memberId" @decided="load" />
 
     <section class="overflow-x-auto rounded-card border border-line bg-surface">
       <table class="w-full border-collapse">
@@ -222,6 +214,10 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
           {{ t("Doesn't have to clock (self-employed)", 'No tiene que fichar (autónomo)') }}
         </label>
       </div>
+      <!-- Somebody who has left cannot accept a correction any more. -->
+      <UiBtn v-if="!selectedRow.member.deleted_at" class="mt-2" size="sm" data-cy="team-month-correct-any" :aria-expanded="correcting === 'any'" @click="correct('any')">{{ t('Correct an entry', 'Corregir un fichaje') }}</UiBtn>
+      <TimeclockCorrectionForm v-if="correcting === 'any'" :key="selectedRow.member.id" class="mt-3 max-w-md" :propose="!isMe" :account-id="accountId" :team-member-id="selectedRow.member.id" :time-zone="timeZone" @sent="onSent" />
+      <p v-if="sent" role="status" class="mt-2 text-[13px] text-ink-700" data-cy="team-correction-sent">{{ sent }}</p>
       <table v-if="detailDays.length" class="mt-2 w-full border-collapse">
         <thead>
           <tr>
@@ -231,10 +227,12 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
             <th :class="th">{{ t('Out', 'Salida') }}</th>
             <th :class="th">{{ t('Total', 'Total') }}</th>
             <th :class="th">{{ t('Notes', 'Notas') }}</th>
+            <th :class="th"><span class="sr-only">{{ t('Correct', 'Corregir') }}</span></th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="d in detailDays" :key="d.date" data-cy="team-month-day" :data-date="d.date">
+          <template v-for="d in detailDays" :key="d.date">
+          <tr data-cy="team-month-day" :data-date="d.date">
             <td :class="td" class="whitespace-nowrap">{{ dayLabel(d.date) }}</td>
             <td :class="td" class="tabular-nums">{{ d.firstIn ? clock(d.firstIn) : '—' }}</td>
             <td :class="td" class="whitespace-nowrap tabular-nums">{{ breaksOf(d) || '—' }}</td>
@@ -247,11 +245,16 @@ const td = 'border-t border-line-divider px-3 py-2.5 text-[13px] text-ink-900'
                 <template v-else>
                   {{ c.status === 'approved' ? t('Corrected', 'Corregida') : t('Correction rejected', 'Corrección rechazada') }}:
                   {{ workEntryLabel(c.kind, t).toLowerCase() }} {{ clock(c.at) }}<template v-if="replacedAt(c)"> ({{ t('was', 'antes') }} {{ replacedAt(c) }})</template>
-                  · {{ t('asked', 'pedida') }} «{{ c.reason }}» · {{ name(c.decided_by) }}
+                  · {{ c.proposed_by ? t(`proposed by ${name(c.proposed_by)}`, `propuesta por ${name(c.proposed_by)}`) : t('asked', 'pedida') }} «{{ c.reason }}» · {{ name(c.decided_by) }}
                 </template>
               </span>
             </td>
+            <td :class="td" class="text-right"><UiBtn v-if="!selectedRow.member.deleted_at" size="sm" variant="ghost" data-cy="team-month-correct" :aria-label="`${t('Correct', 'Corregir')} ${dayLabel(d.date)}`" @click="correct(d.date)">{{ t('Correct', 'Corregir') }}</UiBtn></td>
           </tr>
+          <tr v-if="correcting === d.date">
+            <td colspan="7" class="pb-4 pt-1"><TimeclockCorrectionForm class="max-w-md" :propose="!isMe" :account-id="accountId" :team-member-id="selectedRow.member.id" :time-zone="timeZone" :date="d.date" @sent="onSent" /></td>
+          </tr>
+          </template>
         </tbody>
       </table>
       <p v-else class="mt-2 text-[13px] text-ink-muted">{{ t('Nothing clocked this month.', 'Nada fichado este mes.') }}</p>

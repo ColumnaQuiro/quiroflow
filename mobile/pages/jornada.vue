@@ -14,6 +14,7 @@ watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 const t = useT()
 const router = useRouter()
 const { context } = usePractitionerContext()
+const myMonth = ref<{ load: () => Promise<void> } | null>(null)
 </script>
 
 <template>
@@ -22,9 +23,10 @@ const { context } = usePractitionerContext()
     <div class="min-h-0 flex-1 overflow-y-auto px-3.5 py-3">
       <div class="mx-auto max-w-[560px]">
         <div v-if="context" class="flex flex-col gap-4">
-          <!-- An owner decides leave requests here too: the push about one opens this screen. -->
+          <!-- An owner decides leave requests and corrections here too: the push about one opens this screen. -->
           <TimeclockLeavePending v-if="context.isOwner" :account-id="context.accountId" />
-          <TimeclockMyMonth :account-id="context.accountId" :team-member-id="context.teamMemberId" :time-zone="context.timeZone || DEFAULT_CLINIC_TIMEZONE" />
+          <TimeclockCorrectionsPending v-if="context.isOwner" :account-id="context.accountId" :time-zone="context.timeZone || DEFAULT_CLINIC_TIMEZONE" @decided="myMonth?.load()" />
+          <TimeclockMyMonth ref="myMonth" :account-id="context.accountId" :team-member-id="context.teamMemberId" :time-zone="context.timeZone || DEFAULT_CLINIC_TIMEZONE" />
           <TimeclockMyLeave :account-id="context.accountId" :team-member-id="context.teamMemberId" :time-zone="context.timeZone || DEFAULT_CLINIC_TIMEZONE" />
           <!-- Mis documentos: the same component as the web's Mi jornada. -->
           <StaffMyDocuments :account-id="context.accountId" :team-member-id="context.teamMemberId" />

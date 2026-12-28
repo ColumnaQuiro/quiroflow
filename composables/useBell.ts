@@ -1,4 +1,4 @@
-import { claimTitle, groupOldTasks, groupTasks, isOldTask, noticeText, taskTitle, type BellAbsence, type BellClock, type BellNotice, type BellTask } from '../utils/bellTasks'
+import { claimTitle, groupOldTasks, groupTasks, isOldTask, noticeText, taskTitle, type BellAbsence, type BellClock, type BellCorrection, type BellNotice, type BellTask } from '../utils/bellTasks'
 
 // The bell: tasks to do and notices, for the web's side panel and the app's
 // screen (20261228104500_bell_tasks_and_notices.sql). One state for the whole
@@ -30,6 +30,7 @@ export function useBell() {
   const counts = useState<{ todo: number; unread: boolean }>('bell-counts', () => ({ todo: 0, unread: false }))
   const tasks = useState<BellTask[]>('bell-tasks', () => [])
   const absences = useState<BellAbsence[]>('bell-absences', () => [])
+  const corrections = useState<BellCorrection[]>('bell-corrections', () => [])
   const recalls = useState<number>('bell-recalls', () => 0)
   const notices = useState<BellNotice[]>('bell-notices', () => [])
   const loaded = useState<boolean>('bell-loaded', () => false)
@@ -57,7 +58,7 @@ export function useBell() {
     if (!accountId || !me.value) return
     const forMember = me.value
     now.value = Date.now()
-    const [taskRows, absenceRows, recallCount, noticeRows] = await Promise.all([
+    const [taskRows, absenceRows, correctionRows, recallCount, noticeRows] = await Promise.all([
       supabase.from('staff_tasks').select(TASK_COLUMNS).eq('account_id', accountId).is('done_at', null).order('created_at', { ascending: false }).limit(500),
       store.isOwner
         ? supabase
@@ -67,12 +68,20 @@ export function useBell() {
             .eq('status', 'pending')
             .order('starts_on')
         : Promise.resolve({ data: [], error: null }),
+      // What an owner decides, and what one proposed to this person.
+      supabase
+        .from('time_corrections')
+        .select('id, work_date, kind, at, reason, requested_at, proposed_by, person:team_members!time_corrections_team_member_id_fkey(full_name), proposer:team_members!time_corrections_proposed_by_fkey(full_name), replaced:time_entries!time_corrections_replaces_entry_id_fkey(at)')
+        .eq('account_id', accountId)
+        .eq('status', 'pending')
+        .or(`and(proposed_by.not.is.null,team_member_id.eq.${me.value})${store.isOwner ? ',proposed_by.is.null' : ''}`)
+        .order('requested_at'),
       supabase.rpc('my_assigned_recalls', { p_account_id: accountId }),
       supabase.from('staff_notices').select('id, kind, data, patient_id, appointment_id, read_at, created_at, patients(first_name, last_name)').eq('account_id', accountId).order('created_at', { ascending: false }).limit(100),
       loadTeam().catch(() => undefined),
     ])
     if (forMember !== me.value) return
-    failed.value = !!(taskRows.error || absenceRows.error || noticeRows.error)
+    failed.value = !!(taskRows.error || absenceRows.error || correctionRows.error || noticeRows.error)
     // What was ticked while the panel is open stays, crossed out, so a tick
     // can be taken back; it goes the next time the panel opens.
     if (!taskRows.error) {
@@ -81,6 +90,7 @@ export function useBell() {
       tasks.value = [...rows, ...tasks.value.filter((x) => x.done_at && !have.has(x.id))].sort((a, b) => b.created_at.localeCompare(a.created_at))
     }
     if (!absenceRows.error) absences.value = (absenceRows.data ?? []) as unknown as BellAbsence[]
+    if (!correctionRows.error) corrections.value = (correctionRows.data ?? []) as unknown as BellCorrection[]
     if (!recallCount.error) recalls.value = recallCount.data ?? 0
     if (!noticeRows.error) notices.value = (noticeRows.data ?? []) as unknown as BellNotice[]
     loaded.value = true
@@ -99,13 +109,13 @@ export function useBell() {
   const rows = computed(() => groupTasks(current.value, titleOf))
   const oldRows = computed(() => groupOldTasks(old.value, t))
   const noticeRows = computed(() => notices.value.map((n) => ({ ...n, ...noticeText(n, clock.value, t, (cents, currency) => formatMoney(cents, { currency: currency as 'EUR' | 'USD' })) })))
-  const nothingToDo = computed(() => !rows.value.length && !absences.value.length && !claims.value.length && !recalls.value && !old.value.length)
+  const nothingToDo = computed(() => !rows.value.length && !absences.value.length && !corrections.value.length && !claims.value.length && !recalls.value && !old.value.length)
 
   /** The number, from the lists on screen: at once, without waiting for the next count. */
   function recount() {
     run++
     counts.value = {
-      todo: current.value.filter((x) => !x.done_at).length + absences.value.length + claims.value.length + Math.min(recalls.value, 1),
+      todo: current.value.filter((x) => !x.done_at).length + absences.value.length + corrections.value.length + claims.value.length + Math.min(recalls.value, 1),
       unread: notices.value.some((n) => !n.read_at),
     }
   }
@@ -217,6 +227,22 @@ export function useBell() {
     }
   }
 
+  /** From the bell or from Registro de jornada: the number goes down either way. */
+  async function decideCorrection(id: string, approve: boolean): Promise<boolean> {
+    try {
+      await authedFetch(`/api/time-corrections/${id}/decide`, { method: 'POST', body: { approve } })
+      const listed = corrections.value.some((c) => c.id === id)
+      corrections.value = corrections.value.filter((c) => c.id !== id)
+      if (listed) recount()
+      else await refreshCounts()
+      return true
+    } catch {
+      showToast(t("Couldn't decide it.", 'No se ha podido decidir.'), 'error')
+      await load()
+      return false
+    }
+  }
+
   /** Decided (OwnClaimActions wrote it): every request about that patient is answered. */
   function claimDecided(patientId: string) {
     tasks.value = tasks.value.filter((x) => !(x.own_patient_claim && x.patient_id === patientId))
@@ -263,6 +289,7 @@ export function useBell() {
     counts.value = { todo: 0, unread: false }
     tasks.value = []
     absences.value = []
+    corrections.value = []
     recalls.value = 0
     notices.value = []
     undo.value = null
@@ -291,8 +318,8 @@ export function useBell() {
 
   return {
     open, tab, counts, loaded, failed, clock, me, team, memberName, titleOf,
-    rows, old, oldRows, absences, claims, recalls, noticeRows, nothingToDo, current, undo,
+    rows, old, oldRows, absences, corrections, claims, recalls, noticeRows, nothingToDo, current, undo,
     start, show, hide, load, refresh,
-    setDone, remove, undoRemove, snooze, reassign, create, decideAbsence, claimDecided, readNotices, readAllNotices, removeNotices,
+    setDone, remove, undoRemove, snooze, reassign, create, decideAbsence, decideCorrection, claimDecided, readNotices, readAllNotices, removeNotices,
   }
 }

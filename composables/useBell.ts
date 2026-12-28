@@ -1,4 +1,4 @@
-import { groupOldTasks, groupTasks, isOldTask, noticeText, taskTitle, type BellAbsence, type BellClock, type BellNotice, type BellTask } from '../utils/bellTasks'
+import { claimTitle, groupOldTasks, groupTasks, isOldTask, noticeText, taskTitle, type BellAbsence, type BellClock, type BellNotice, type BellTask } from '../utils/bellTasks'
 
 // The bell: tasks to do and notices, for the web's side panel and the app's
 // screen (20261228104500_bell_tasks_and_notices.sql). One state for the whole
@@ -7,7 +7,7 @@ import { groupOldTasks, groupTasks, isOldTask, noticeText, taskTitle, type BellA
 // The number is asked for every minute while the page is in front (my_bell,
 // one small query); the lists only when the panel is open.
 const TASK_COLUMNS =
-  'id, title, due_at, done_at, created_at, snoozed_until, created_by, kind, conversation_key, patient_id, lead_id, role_id, rule_id, appointment_id, receptionist_handover, patients(first_name, last_name), leads(full_name), automation_rules(name)'
+  'id, title, due_at, done_at, created_at, snoozed_until, created_by, kind, conversation_key, patient_id, lead_id, role_id, rule_id, appointment_id, receptionist_handover, own_patient_claim, patients(first_name, last_name), leads(full_name), automation_rules(name)'
 /** Ids travel in the address of the request: in batches. */
 const BATCH = 100
 
@@ -91,18 +91,21 @@ export function useBell() {
   const memberName = (id: string) => everyone.value.find((m) => m.id === id)?.full_name ?? ''
   const titleOf = (task: BellTask) => taskTitle(task, t, memberName, me.value)
   const awake = computed(() => tasks.value.filter((x) => !x.snoozed_until || Date.parse(x.snoozed_until) <= now.value))
-  const current = computed(() => awake.value.filter((x) => !isOldTask(x, now.value)))
-  const old = computed(() => awake.value.filter((x) => isOldTask(x, now.value) && !x.done_at))
+  // Patients a colleague says are their own: decided, like leave, never ticked
+  // off, put off or left to grow old. As my_bell() counts them.
+  const claims = computed(() => tasks.value.filter((x) => x.own_patient_claim && x.patient_id && !x.done_at).map((x) => ({ id: x.id, patientId: x.patient_id!, title: claimTitle(x, t), at: x.created_at })))
+  const current = computed(() => awake.value.filter((x) => !x.own_patient_claim && !isOldTask(x, now.value)))
+  const old = computed(() => awake.value.filter((x) => !x.own_patient_claim && isOldTask(x, now.value) && !x.done_at))
   const rows = computed(() => groupTasks(current.value, titleOf))
   const oldRows = computed(() => groupOldTasks(old.value, t))
   const noticeRows = computed(() => notices.value.map((n) => ({ ...n, ...noticeText(n, clock.value, t, (cents, currency) => formatMoney(cents, { currency: currency as 'EUR' | 'USD' })) })))
-  const nothingToDo = computed(() => !rows.value.length && !absences.value.length && !recalls.value && !old.value.length)
+  const nothingToDo = computed(() => !rows.value.length && !absences.value.length && !claims.value.length && !recalls.value && !old.value.length)
 
   /** The number, from the lists on screen: at once, without waiting for the next count. */
   function recount() {
     run++
     counts.value = {
-      todo: current.value.filter((x) => !x.done_at).length + absences.value.length + Math.min(recalls.value, 1),
+      todo: current.value.filter((x) => !x.done_at).length + absences.value.length + claims.value.length + Math.min(recalls.value, 1),
       unread: notices.value.some((n) => !n.read_at),
     }
   }
@@ -214,6 +217,12 @@ export function useBell() {
     }
   }
 
+  /** Decided (OwnClaimActions wrote it): every request about that patient is answered. */
+  function claimDecided(patientId: string) {
+    tasks.value = tasks.value.filter((x) => !(x.own_patient_claim && x.patient_id === patientId))
+    recount()
+  }
+
   async function readNotices(ids: string[]) {
     const wanted = new Set(ids)
     const at = new Date().toISOString()
@@ -282,8 +291,8 @@ export function useBell() {
 
   return {
     open, tab, counts, loaded, failed, clock, me, team, memberName, titleOf,
-    rows, old, oldRows, absences, recalls, noticeRows, nothingToDo, current, undo,
+    rows, old, oldRows, absences, claims, recalls, noticeRows, nothingToDo, current, undo,
     start, show, hide, load, refresh,
-    setDone, remove, undoRemove, snooze, reassign, create, decideAbsence, readNotices, readAllNotices, removeNotices,
+    setDone, remove, undoRemove, snooze, reassign, create, decideAbsence, claimDecided, readNotices, readAllNotices, removeNotices,
   }
 }

@@ -6,6 +6,8 @@ import { APP_PAGES, sweepAuthenticatedPages } from '../../support/pageInventory'
 describe('Every authenticated app page renders for the account owner', () => {
   it('smoke-tests the app pages plus dynamic patient/billing/role/clinic/team member detail pages', () => {
     cy.seedStaffAccount().then((account) => {
+      // The accounts reports exist only in a clinic with collaborators.
+      cy.task('db:updateRows', { table: 'accounts', match: { id: account.accountId }, values: { collaborators_enabled: true } })
       cy.task('db:createPatient', {
         accountId: account.accountId,
         clinicId: account.clinicId,

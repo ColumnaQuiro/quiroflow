@@ -25,6 +25,8 @@ export interface BellTask {
   rule_id: string | null
   appointment_id: string | null
   receptionist_handover: boolean
+  /** A colleague says a patient is their own: an owner answers it with two buttons (decide_own_patient). */
+  own_patient_claim: boolean
   patients: BellPerson | null
   leads: { full_name: string } | null
   automation_rules: { name: string } | null
@@ -50,7 +52,7 @@ export interface BellNotice {
   patients: BellPerson | null
 }
 
-export type BellKind = 'visit' | 'chat' | 'team' | 'automation' | 'review' | 'payment' | 'absence' | 'recalls'
+export type BellKind = 'visit' | 'chat' | 'team' | 'automation' | 'review' | 'payment' | 'absence' | 'recalls' | 'own'
 
 /** 24x24 stroked paths, one per kind of row; the word beside it says the kind. */
 export const BELL_ICONS = {
@@ -63,6 +65,7 @@ export const BELL_ICONS = {
   payment: 'M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21zM9.5 8h5M9.5 11.5h5',
   absence: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4',
   recalls: 'M9 4.5L4.5 9 9 13.5M4.5 9H14a5.5 5.5 0 0 1 0 11h-3',
+  own: 'M8.2 8a3.8 3.8 0 1 0 7.6 0a3.8 3.8 0 1 0 -7.6 0zM4.5 20.5c.8-3.9 3.9-6 7.5-6 1 0 2 .15 2.9.45M14.5 18.5l2.2 2.2 4-4.4',
   done: 'M6 12.5l4 4 8-9',
   document: 'M6.5 3.5h7.5l4 4v13h-11.5zM14 3.5v4h4M9.5 12h5M9.5 15.5h5',
   trash: 'M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.2 11v5M13.8 11v5',
@@ -79,6 +82,7 @@ export function kindLabel(kind: BellKind, t: BellT): string {
     payment: t('Payment', 'Cobro'),
     absence: t('Absence', 'Ausencia'),
     recalls: t('Recalls', 'Recuperar'),
+    own: t('Own patient', 'Paciente propio'),
   }[kind]
 }
 
@@ -89,6 +93,13 @@ export function kindOfTask(task: Pick<BellTask, 'kind' | 'title' | 'appointment_
   // Written before `kind` existed (satisfactionSurvey.ts).
   if (/^Valoración \d\/5 /.test(task.title)) return 'review'
   return task.rule_id ? 'automation' : 'team'
+}
+
+/** "Paciente propio de Nora Ríos: Clara Montes". The task is stored with the colleague's name only (set_own_patient). */
+export function claimTitle(task: BellTask, t: BellT): string {
+  const colleague = task.title.replace(/^Paciente propio de /, '')
+  const who = personOf(task)
+  return who ? t(`${colleague}’s own patient: ${who}`, `Paciente propio de ${colleague}: ${who}`) : t(`${colleague}’s own patient`, `Paciente propio de ${colleague}`)
 }
 
 export function personOf(task: Pick<BellTask, 'patients' | 'leads'>): string {

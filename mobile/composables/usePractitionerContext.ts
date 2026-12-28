@@ -1,3 +1,4 @@
+import { collaboratorSettings, type CollaboratorColumns, type CollaboratorSettings } from '../../utils/collaboratorSettings'
 import { dataExportBlocked, isReadOnlyAccount, trialGraceEndsAt, trialPhase } from '../../utils/billing'
 import { blindSpotIncluded } from '../../utils/blindSpotPlan'
 
@@ -14,6 +15,8 @@ import { blindSpotIncluded } from '../../utils/blindSpotPlan'
 // from the previous account.
 export interface PractitionerContext {
   teamMemberId: string
+  /** Sees patients: what «Mi mes» is offered on. */
+  isPractitioner: boolean
   accountId: string
   /** The account's name (accounts.name): how the list of kept logins names it. */
   accountName: string
@@ -49,6 +52,8 @@ export interface PractitionerContext {
   /** accounts.clinic_types and hidden_modules, through get_my_bootstrap: what useClinicType() reads. */
   clinicTypes: string[] | null
   hiddenModules: string[]
+  /** Practitioners paid a commission (accounts.collaborators_*). */
+  collaborators: CollaboratorSettings
   /**
    * The account has not paid (an ended trial past its grace week, or a
    * cancelled plan): every screen reads, and the database refuses any change
@@ -153,7 +158,7 @@ export function usePractitionerContext() {
     loading.value = true
     const { data: teamMember, error: memberError } = await supabase
       .from('team_members')
-      .select('id, account_id, is_owner, full_name, photo_storage_path')
+      .select('id, account_id, is_owner, is_practitioner, full_name, photo_storage_path')
       .eq('user_id', userId)
       .is('deleted_at', null)
       .maybeSingle()
@@ -193,6 +198,7 @@ export function usePractitionerContext() {
     const chosen = clinics.value.find((c) => c.id === stored) ?? clinics.value.find((c) => mine.has(c.id)) ?? clinics.value[0] ?? null
     context.value = {
       teamMemberId: teamMember.id,
+      isPractitioner: teamMember.is_practitioner,
       accountId: teamMember.account_id,
       accountName: (boot as { account?: { name?: string | null } | null } | null)?.account?.name ?? '',
       isOwner: teamMember.is_owner,
@@ -207,6 +213,7 @@ export function usePractitionerContext() {
       hasBlindSpot: blindSpotIncluded((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription ?? null),
       clinicTypes: (boot as { account?: { clinic_types?: string[] | null } | null } | null)?.account?.clinic_types ?? null,
       hiddenModules: (boot as { account?: { hidden_modules?: string[] | null } | null } | null)?.account?.hidden_modules ?? [],
+      collaborators: collaboratorSettings((boot as { account?: CollaboratorColumns | null } | null)?.account),
       ...billingStateFrom((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription),
     }
     loading.value = false

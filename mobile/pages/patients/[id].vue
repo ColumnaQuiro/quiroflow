@@ -594,6 +594,7 @@ onMounted(() => {
           </section>
           <template v-if="patient && !contextLoading">
             <StaffPatientMessages :patient-id="patientId" :first-name="patient.first_name" :email="patient.email" :is-minor="patient.is_minor" />
+            <PatientsOwnPatientRow class="border-t border-line pt-3" :patient-id="patientId" :practitioner-id="patient.default_practitioner_id" :can-edit="can('patients_edit')" />
             <StaffPatientFamily :patient="patient" />
             <StaffPatientPregnancy :patient="patient" :today="clinicToday" @changed="loadPatient" />
             <StaffPatientFields :patient-id="patientId" section="admin" />

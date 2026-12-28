@@ -349,6 +349,7 @@ function onAddPick(e: Event) {
 // «Cambiar precio» above the methods (useVisitCheckout saveVisitPrice), as
 // the web's quick charge has it: a special price with the reason it prints on
 // the receipt under, 0 € included, or back to the normal price.
+const { sellUsesSession, receipt } = co
 const { visitLine, normalVisitCents, specialVisitCents, canChangePrice } = co
 const priceOpen = ref(false)
 const priceInput = ref('')
@@ -1241,7 +1242,7 @@ async function run() {
             <span class="min-w-0 flex-1 truncate text-[15px] text-ink-900">{{ activePackages.length ? t('Sell another bono', 'Vender otro bono') : t('Sell a bono', 'Vender un bono') }}</span>
           </button>
           <div v-if="choosingSell" ref="sellBox" class="flex flex-col gap-2 rounded-[12px] border border-brand px-3.5 py-3 ring-[3px] ring-brand-tint" data-cy="checkout-sell">
-            <p class="text-[14px] font-medium text-ink-900">{{ t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') }}</p>
+            <p class="text-[14px] font-medium text-ink-900">{{ sellUsesSession ? t('Sell a bono · this visit is its first session', 'Vender un bono · esta visita es su primera sesión') : t('Sell a bono · this visit is charged apart', 'Vender un bono · esta visita se cobra aparte') }}</p>
             <BonoChoice v-if="bonoTemplates.length" v-model="sellId" :templates="bonoTemplates" :disabled="busy" cy="checkout-sell-select" />
             <p v-else class="text-[13.5px] text-ink-muted">{{ t('No bonos set up', 'No hay bonos configurados') }}</p>
             <template v-if="sellTemplate">
@@ -1258,6 +1259,7 @@ async function run() {
                 </select>
               </div>
               <p v-if="sellSpecialCents === null && sellAmountCents < sellPriceCents" class="text-[12.5px] text-ink-muted">{{ t('The rest stays owed on the bono.', 'El resto queda pendiente en el bono.') }}</p>
+              <CollabBonoApartSwitch v-if="co.apartOffered.value" v-model="sellUsesSession" :visit-name="a.appointment_types?.name || t('Visit', 'Visita')" :visit-cents="co.moneyCents.value" :bono-name="sellTemplate.name" :bono-cents="sellAmountCents" :disabled="busy" />
             </template>
           </div>
         </div>
@@ -1436,6 +1438,7 @@ async function run() {
     <!-- No vino / Mover, and the one button -->
     <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
       <TapToPayFooter :tap="tap" />
+      <CollabReceiptPicker v-if="willCharge && !tap.chosen.value && receipt.offered.value" class="px-1 pb-1" :file="receipt.file.value" :progress="receipt.progress.value" :error="receipt.error.value" :disabled="busy" @choose="receipt.choose" />
       <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>
       <div class="flex items-center gap-1">
         <button v-if="canNoShow" type="button" class="flex h-[50px] w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle disabled:opacity-40" :disabled="busy" :title="t('No-show', 'No vino')" :aria-label="t('No-show', 'No vino')" data-cy="visit-checkout-no-show" @click="markNoShow">

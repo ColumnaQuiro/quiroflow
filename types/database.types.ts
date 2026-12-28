@@ -2179,6 +2179,11 @@ export type Database = {
           whatsapp_recall_template_name: string | null
           whatsapp_reminder_template_language: string | null
           whatsapp_reminder_template_name: string | null
+          collaborator_irpf_pct: number
+          collaborator_receipts_required: boolean
+          collaborators_enabled: boolean
+          collaborators_see_summary: boolean
+          tax_provision_pct: number
         }
         Insert: {
           appointment_confirmation_channels?: string[]
@@ -2347,6 +2352,11 @@ export type Database = {
           whatsapp_recall_template_name?: string | null
           whatsapp_reminder_template_language?: string | null
           whatsapp_reminder_template_name?: string | null
+          collaborator_irpf_pct?: number
+          collaborator_receipts_required?: boolean
+          collaborators_enabled?: boolean
+          collaborators_see_summary?: boolean
+          tax_provision_pct?: number
         }
         Update: {
           appointment_confirmation_channels?: string[]
@@ -2516,6 +2526,11 @@ export type Database = {
           whatsapp_recall_template_name?: string | null
           whatsapp_reminder_template_language?: string | null
           whatsapp_reminder_template_name?: string | null
+          collaborator_irpf_pct?: number
+          collaborator_receipts_required?: boolean
+          collaborators_enabled?: boolean
+          collaborators_see_summary?: boolean
+          tax_provision_pct?: number
         }
         Relationships: [
           {
@@ -8895,6 +8910,286 @@ export type Database = {
           },
         ]
       }
+      pay_plan_history: {
+        Row: {
+          account_id: string
+          created_at: string
+          plan: Json
+          team_member_id: string
+          until_month: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          plan: Json
+          team_member_id: string
+          until_month: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          plan?: Json
+          team_member_id?: string
+          until_month?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pay_plan_history_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pay_plan_history_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      patient_own_claims: {
+        Row: {
+          account_id: string
+          decided_at: string | null
+          decided_by: string | null
+          note: string | null
+          patient_id: string
+          requested_at: string
+          requested_by: string | null
+          status: string
+          team_member_id: string
+        }
+        Insert: {
+          account_id: string
+          decided_at?: string | null
+          decided_by?: string | null
+          note?: string | null
+          patient_id: string
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+          team_member_id: string
+        }
+        Update: {
+          account_id?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          note?: string | null
+          patient_id?: string
+          requested_at?: string
+          requested_by?: string | null
+          status?: string
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_own_claims_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_own_claims_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_own_claims_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: true
+            referencedRelation: "exercise_adherence_alerts"
+            referencedColumns: ["patient_id"]
+          },
+          {
+            foreignKeyName: "patient_own_claims_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: true
+            referencedRelation: "patient_live_balances"
+            referencedColumns: ["patient_id"]
+          },
+          {
+            foreignKeyName: "patient_own_claims_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: true
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_own_claims_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_own_claims_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_receipts: {
+        Row: {
+          account_id: string
+          created_at: string
+          created_by: string | null
+          payment_id: string
+          storage_path: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          created_by?: string | null
+          payment_id: string
+          storage_path: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          created_by?: string | null
+          payment_id?: string
+          storage_path?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_receipts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_receipts_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_receipts_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: true
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      month_closings: {
+        Row: {
+          account_id: string
+          closed_at: string
+          closed_by: string | null
+          id: string
+          month: string
+          snapshot: Json
+        }
+        Insert: {
+          account_id: string
+          closed_at?: string
+          closed_by?: string | null
+          id?: string
+          month: string
+          snapshot: Json
+        }
+        Update: {
+          account_id?: string
+          closed_at?: string
+          closed_by?: string | null
+          id?: string
+          month?: string
+          snapshot?: Json
+        }
+        Relationships: [
+          {
+            foreignKeyName: "month_closings_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "month_closings_closed_by_fkey"
+            columns: ["closed_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      month_accounts: {
+        Row: {
+          account_id: string
+          fixed_costs_cents: number | null
+          month: string
+          set_aside_at: string | null
+          updated_at: string
+        }
+        Insert: {
+          account_id: string
+          fixed_costs_cents?: number | null
+          month: string
+          set_aside_at?: string | null
+          updated_at?: string
+        }
+        Update: {
+          account_id?: string
+          fixed_costs_cents?: number | null
+          month?: string
+          set_aside_at?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "month_accounts_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quarter_taxes: {
+        Row: {
+          account_id: string
+          annual_reserve_cents: number | null
+          paid_cents: number | null
+          quarter: number
+          updated_at: string
+          year: number
+        }
+        Insert: {
+          account_id: string
+          annual_reserve_cents?: number | null
+          paid_cents?: number | null
+          quarter: number
+          updated_at?: string
+          year: number
+        }
+        Update: {
+          account_id?: string
+          annual_reserve_cents?: number | null
+          paid_cents?: number | null
+          quarter?: number
+          updated_at?: string
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quarter_taxes_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pay_plans: {
         Row: {
           account_id: string
@@ -8909,6 +9204,10 @@ export type Database = {
           updated_at: string
           updated_by: string | null
           visit_cents: number
+          irpf_pct: number | null
+          own_brackets: Json
+          own_pct: number | null
+          session_brackets: Json
         }
         Insert: {
           account_id: string
@@ -8923,6 +9222,10 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           visit_cents?: number
+          irpf_pct?: number | null
+          own_brackets?: Json
+          own_pct?: number | null
+          session_brackets?: Json
         }
         Update: {
           account_id?: string
@@ -8937,6 +9240,10 @@ export type Database = {
           updated_at?: string
           updated_by?: string | null
           visit_cents?: number
+          irpf_pct?: number | null
+          own_brackets?: Json
+          own_pct?: number | null
+          session_brackets?: Json
         }
         Relationships: []
       }
@@ -10742,6 +11049,7 @@ export type Database = {
           snoozed_until: string | null
           team_member_id: string | null
           title: string
+          own_patient_claim: boolean
         }
         Insert: {
           account_id: string
@@ -10766,6 +11074,7 @@ export type Database = {
           snoozed_until?: string | null
           team_member_id?: string | null
           title: string
+          own_patient_claim?: boolean
         }
         Update: {
           account_id?: string
@@ -10790,6 +11099,7 @@ export type Database = {
           snoozed_until?: string | null
           team_member_id?: string | null
           title?: string
+          own_patient_claim?: boolean
         }
         Relationships: [
           {
@@ -13727,6 +14037,22 @@ export type Database = {
       record_care_stop: {
         Args: { p_note?: string; p_patient_ids: string[]; p_reason_id: string }
         Returns: number
+      }
+      save_pay_plan: {
+        Args: { p_from_month: string; p_plan: Json; p_team_member_id: string }
+        Returns: undefined
+      }
+      set_own_patient: {
+        Args: {
+          p_note?: string
+          p_patient_id: string
+          p_team_member_id: string
+        }
+        Returns: string
+      }
+      decide_own_patient: {
+        Args: { p_approve: boolean; p_patient_id: string }
+        Returns: undefined
       }
       merge_patients: {
         Args: { p_duplicate_id: string; p_survivor_id: string }

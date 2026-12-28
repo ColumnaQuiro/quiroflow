@@ -62,6 +62,9 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
     label: t('Financial', 'Financiero'),
     items: [
       { to: '/reports/income', label: t('Income & Payments', 'Ingresos y pagos'), description: t('Revenue by period, payment method, practitioner, visit type.', 'Ingresos por periodo, método de pago, profesional y tipo de visita.') },
+      { to: '/reports/my-month', label: t('My month', 'Mi mes'), description: t('What you did, what you collected and what you will be paid', 'Lo que has hecho, lo que has cobrado y lo que vas a cobrar') },
+      { to: '/reports/accounts', label: t('Month accounts', 'Cuentas del mes'), description: t('What is left for the clinic and how much you can take out', 'Lo que queda para el centro y cuánto puedes retirar') },
+      { to: '/reports/receipts', label: t('Missing receipts', 'Justificantes pendientes'), description: t('Your payments with no proof yet', 'Tus cobros que aún no tienen justificante') },
       { to: '/reports/commissions', label: t('Commissions', 'Comisiones'), description: t('What each person earned this month from their pay plan.', 'Lo que ha generado cada persona en el mes según su retribución.') },
       { to: '/reports/profitability', label: t('Profitability by practitioner', 'Rentabilidad por profesional'), description: t('What each practitioner brings in, beside what they cost', 'Lo que aporta cada profesional, frente a lo que cuesta') },
       { to: '/reports/daily-transactions', label: t('Daily Transactions', 'Transacciones del día'), description: t('Every payment and refund on a day, for the cash count.', 'Todos los pagos y reembolsos de un día, para el cuadre de caja.') },

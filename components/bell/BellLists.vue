@@ -12,7 +12,7 @@ const props = withDefaults(defineProps<{ app?: boolean; privacy?: boolean }>(), 
 const emit = defineEmits<{ go: [target: BellTarget]; menu: [tasks: BellTask[], at: HTMLElement]; create: []; close: [] }>()
 const t = useT()
 const bell = useBell()
-const { tab, counts, loaded, failed, clock, rows, old, oldRows, absences, recalls, noticeRows, nothingToDo, current, undo } = bell
+const { tab, counts, loaded, failed, clock, rows, old, oldRows, absences, claims, recalls, noticeRows, nothingToDo, current, undo } = bell
 
 const folded = (n: number) => t(`${n} tasks`, `${n} tareas`)
 
@@ -162,6 +162,18 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
                 </div>
               </div>
               <span class="shrink-0 tabular-nums text-ink-muted" :class="metaSize">{{ whenLabel(a.requested_at, clock, t) }}</span>
+            </li>
+
+            <li v-for="c in claims" :key="c.id" class="flex gap-3 border-b border-line-row" :class="pad" data-cy="bell-own-claim">
+              <BellIcon name="own" :size="18" :stroke="1.6" class="mt-px text-ink-muted" />
+              <div class="min-w-0 flex-1">
+                <button type="button" class="block w-full text-left" data-cy="bell-own-open" @click="emit('go', { type: 'patient', id: c.patientId })">
+                  <span class="pii block break-words text-ink-900" :class="[titleSize, privacy ? 'select-none blur-sm' : '']">{{ c.title }}</span>
+                  <span class="mt-0.5 block text-ink-muted" :class="metaSize">{{ kindLabel('own', t) }}</span>
+                </button>
+                <PatientsOwnClaimActions class="mt-2.5" plain :patient-id="c.patientId" @decided="bell.claimDecided(c.patientId)" />
+              </div>
+              <span class="shrink-0 tabular-nums text-ink-muted" :class="metaSize">{{ whenLabel(c.at, clock, t) }}</span>
             </li>
 
             <li v-if="recalls" class="border-b border-line-row" data-cy="bell-recalls">

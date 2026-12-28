@@ -573,11 +573,7 @@ const practitionerFilter = ref('')
 // returns to the day it came from rather than to the patient list
 // (utils/patientBackLink.ts). The view is already remembered on its own.
 const anchorDate = ref(calendarDayFromQuery(useRoute().query.date) ?? new Date())
-onMounted(() => {
-  // Read once: left in the URL, a refresh days later would reopen that day.
-  // (`route` is declared further down; this runs after setup, so it is there.)
-  if (route.query.date !== undefined) navigateTo({ query: { ...route.query, date: undefined } }, { replace: true })
-})
+useCalendarDayQuery(anchorDate)
 onBeforeRouteLeave((to) => {
   if (!to.path.startsWith('/patients/')) return
   try {

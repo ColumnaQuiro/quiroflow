@@ -9,6 +9,7 @@ import { regionalLocale } from '~/utils/uiLanguage'
 import { clockHourOptions } from '~/utils/regionalClock'
 import { sendPushToUsers } from './pushNotifications'
 import { patientActionRecipients } from './patientActionRecipients'
+import { noteForStaff } from './staffNotices'
 
 // Push notifications for the clinic's team, each kind switchable per person
 // in the app's Profile > Avisos (staff_push_preferences):
@@ -127,12 +128,13 @@ export async function pushAppointmentEvent(service: Service, appointmentId: stri
   try {
     const { data: appt } = await service
       .from('appointments')
-      .select('id, account_id, practitioner_id, starts_at, patients(first_name, last_name), appointment_types(name), clinics(timezone, business_hours), accounts(region)')
+      .select('id, account_id, patient_id, practitioner_id, starts_at, patients(first_name, last_name), appointment_types(name), clinics(timezone, business_hours), accounts(region)')
       .eq('id', appointmentId)
       .maybeSingle()
     if (!appt) return
     const a = appt as unknown as {
       account_id: string
+      patient_id: string
       practitioner_id: string | null
       starts_at: string
       patients: { first_name: string; last_name: string | null } | null
@@ -144,10 +146,21 @@ export async function pushAppointmentEvent(service: Service, appointmentId: stri
     query = a.practitioner_id ? query.eq('id', a.practitioner_id) : query.eq('is_owner', true)
     const { data: members } = await query
     const recipients = ((members as StaffRecipient[] | null) ?? []).filter((m) => m.id !== actorTeamMemberId)
+    const tz = a.clinics?.timezone || DEFAULT_CLINIC_TIMEZONE
+    // In the bell whatever their push settings say. Not an arrival: the
+    // agenda shows it, and an hour later it is nothing to read.
+    if (event !== 'checked_in') {
+      await noteForStaff(service, recipients.map((m) => m.id), {
+        accountId: a.account_id,
+        kind: 'visit',
+        data: { event, starts_at: a.starts_at, time_zone: tz },
+        patientId: a.patient_id,
+        appointmentId,
+      })
+    }
     const userIds = await wantingPush(service, recipients, KIND_OF[event], a.clinics)
     if (userIds.length === 0) return
 
-    const tz = a.clinics?.timezone || DEFAULT_CLINIC_TIMEZONE
     const name = `${a.patients?.first_name ?? ''} ${a.patients?.last_name ?? ''}`.trim()
     const { day, time } = dayAndTime(a.starts_at, tz, accountRegion(a.accounts?.region))
     const type = a.appointment_types?.name
@@ -173,7 +186,15 @@ export async function pushAppointmentEvent(service: Service, appointmentId: stri
  */
 export async function pushPatientAction(
   service: Service,
-  opts: { patientId: string; practitionerId?: string | null; title: string; body: string; data?: Record<string, string> },
+  opts: {
+    patientId: string
+    practitionerId?: string | null
+    title: string
+    body: string
+    data?: Record<string, string>
+    /** The same thing for the bell, which writes it in the reader's language (utils/bellTasks.ts, noticeText). */
+    notice: { what: 'paid' | 'paid_ahead' | 'waitlist' | 'refund_pending' | 'paid_cancelled'; amount_cents?: number; currency?: string }
+  },
 ) {
   try {
     const { data: patient } = await service
@@ -194,6 +215,7 @@ export async function pushPatientAction(
       .eq('account_id', p.account_id)
       .is('deleted_at', null)
     const recipients = patientActionRecipients((members as (StaffRecipient & { is_owner: boolean })[] | null) ?? [], practitionerId)
+    await noteForStaff(service, recipients.map((m) => m.id), { accountId: p.account_id, kind: 'patient_action', data: { ...opts.notice }, patientId: opts.patientId })
     const userIds = [...new Set(await wantingPush(service, recipients, 'patient_actions', p.clinics))]
     if (userIds.length === 0) return
     await sendPushToUsers(service, userIds, { title: opts.title, body: opts.body, data: { type: 'patient', patientId: opts.patientId, ...(opts.data ?? {}) } })

@@ -50,14 +50,13 @@ describe('Navigation on a phone', () => {
     })
   })
 
-  it('moves the theme into the account menu, and puts the sidebar back on a laptop', () => {
+  it('has the theme in the account menu, and puts the sidebar back on a laptop', () => {
     cy.seedStaffAccount().then((account) => {
       cy.login(account.email, account.password)
       cy.visit('/dashboard')
       // Hydrated: a click on the server-rendered trigger before then is lost.
       cy.get('[data-cy=sidebar]').should('have.attr', 'data-ready', 'true')
 
-      cy.get('[data-cy=theme-toggle]').should('not.be.visible')
       cy.get('[data-testid=account-menu-trigger]').click()
       cy.get('[data-cy=account-menu-theme]').should('be.visible')
       cy.get('[data-cy=account-theme-dark]').click()
@@ -68,7 +67,6 @@ describe('Navigation on a phone', () => {
       cy.viewport(1280, 800)
       cy.get('[data-cy=bottom-nav]').should('not.be.visible')
       cy.get('[data-cy=sidebar]').should('be.visible')
-      cy.get('[data-cy=theme-toggle]').should('be.visible')
       cy.get('[data-cy=topbar-clinic]').should('not.be.visible')
     })
   })

@@ -48,6 +48,7 @@ export default defineEventHandler(async (event) => {
         title: 'Se apuntó a la lista de espera',
         body: [name, e.clinics?.name].filter(Boolean).join(' · '),
         data: { target: 'waitlist' },
+        notice: { what: 'waitlist' },
       })
     }
   } catch (err) {

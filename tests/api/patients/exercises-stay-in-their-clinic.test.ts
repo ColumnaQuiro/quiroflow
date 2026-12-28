@@ -22,7 +22,7 @@ describe('Exercises stay in their clinic', () => {
                 // Another clinic's patient, with the clinic's own exercise.
                 assign({ patient_id: stranger.id, exercise_id: ours!.id }).then((r) => {
                   expect(r.changed).to.eq(0)
-                  expect(r.error).to.match(/row-level security/)
+                  expect(r.error).to.match(/belongs to another clinic/)
                 })
                 // The clinic's own patient, with another clinic's exercise.
                 assign({ patient_id: patient.id, exercise_id: theirs!.id }).then((r) => {
@@ -49,7 +49,7 @@ describe('Exercises stay in their clinic', () => {
                   match: { patient_id: patient.id },
                 }).then((r) => {
                   expect(r.changed).to.eq(0)
-                  expect(r.error).to.match(/row-level security/)
+                  expect(r.error).to.match(/belongs to another clinic/)
                 })
                 cy.task<unknown[]>('db:selectRows', { table: 'patient_exercises', columns: 'id', match: { patient_id: patient.id } }).should('have.length', 1)
               })

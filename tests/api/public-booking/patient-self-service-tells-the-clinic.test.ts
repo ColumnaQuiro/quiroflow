@@ -22,6 +22,10 @@ describe('A patient acting on their own', () => {
               expect(entry.status).to.eq('waiting')
               expect(entry.source).to.eq('patient')
             })
+            // Kept behind the bell too, once per person told, whatever their push settings.
+            cy.task<{ kind: string; data: { what?: string }; patient_id: string }[]>('db:selectRows', { table: 'staff_notices', columns: 'kind, data, patient_id', match: { team_member_id: account.teamMemberId } }).then((notices) => {
+              expect(notices).to.deep.eq([{ kind: 'patient_action', data: { what: 'waitlist' }, patient_id: patient.id }])
+            })
           })
         })
       })

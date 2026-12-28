@@ -379,6 +379,7 @@ export async function recordAppVisitPayment(service: Service, accountId: string,
     practitionerId: visit.practitioner_id,
     title: upcoming ? 'Visita pagada por adelantado' : 'Pago online recibido',
     body: `${name} · ${formatMoney(amountCents, { currency: stripeMoneyCurrency(intent.currency) })}`,
+    notice: { what: upcoming ? 'paid_ahead' : 'paid', amount_cents: amountCents, currency: stripeMoneyCurrency(intent.currency) },
   })
 
   // Paying for a visit that has happened finishes it, as paying it in full at

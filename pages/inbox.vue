@@ -1166,8 +1166,8 @@ function selectConversation(c: Conversation) {
 // conversation may not be on the first page of the list, so it is fetched on
 // its own and opened the same way a click on its row would.
 const route = useRoute()
-onMounted(async () => {
-  const key = route.query.open
+onMounted(() => watch(() => [route.query.open, route.query.again], ([key]) => openFromQuery(key), { immediate: true }))
+async function openFromQuery(key: unknown) {
   if (typeof key !== 'string') return
   if (key.startsWith('lead:')) {
     // Without Growth there is no lead row to open: the lead's messages are a
@@ -1201,7 +1201,7 @@ onMounted(async () => {
     return
   }
   openConversationByKey(key)
-})
+}
 
 async function openConversationByKey(key: string) {
   const { data, error } = await supabase.from('inbox_conversations').select('*').eq('conversation_key', key).maybeSingle()

@@ -415,6 +415,35 @@ from today: `subscribe.post.ts` anchors the billing cycle one period after
 the trial's end and charges the days already used as a one-off line
 (`graceBackdate`). Checkout cannot backdate a subscription itself.
 
+## The bell: what is to do, and what is to know
+
+The bell in the web's top bar (a side panel) and on the app's My Day (a
+screen) replaced the "Tareas" list on Mi día (28 Dec 2026,
+`20261228104500_bell_tasks_and_notices.sql`). Both draw
+`components/bell/BellLists.vue` from `composables/useBell.ts`. It has two lists,
+and something new goes in one of them, not in a counter of its own:
+
+- **Por hacer** is `staff_tasks`, plus leave waiting for an owner and patients
+  assigned on Recalls. It is what the number counts (`my_bell()`), so a task
+  must be something a person can finish. What a task is called and where it
+  leads comes from `utils/bellTasks.ts`; a new sort of task that its columns
+  do not already tell needs a value in `staff_tasks.kind`.
+- **Avisos** is `staff_notices`, one row per person told, and only a dot. The
+  row stores what the sentence needs, never the sentence or a patient's name:
+  `noticeText` writes it in the reader's language. A trigger writes it when the
+  database knows (leave decided, a mention, a task done);
+  `noteForStaff` (`server/utils/staffNotices.ts`) when only the server does. A
+  new push to staff that says something worth reading later writes one too.
+
+Patients' messages and the team chat are in neither: they have their own
+counters. Two things that are easy to get wrong:
+
+- **Deleting a task sets `done_at` as well as `deleted_at`**, so whatever reads
+  open tasks leaves it out by itself. Anything that reads FINISHED tasks has to
+  add `.is('deleted_at', null)`, or a deleted one shows as done.
+- **A task untouched for a month is not counted** (`isOldTask`, and the same rule
+  in `my_bell()`): change both or the number and the list disagree.
+
 ## The audit trail covers a table only once it has a trigger
 
 Settings → Activity log (owners only) reads three append-only tables from

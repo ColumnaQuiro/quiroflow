@@ -10485,6 +10485,81 @@ export type Database = {
           },
         ]
       }
+      staff_notices: {
+        Row: {
+          account_id: string
+          appointment_id: string | null
+          created_at: string
+          data: Json
+          id: string
+          kind: string
+          patient_id: string | null
+          read_at: string | null
+          task_id: string | null
+          team_member_id: string
+        }
+        Insert: {
+          account_id: string
+          appointment_id?: string | null
+          created_at?: string
+          data?: Json
+          id?: string
+          kind: string
+          patient_id?: string | null
+          read_at?: string | null
+          task_id?: string | null
+          team_member_id: string
+        }
+        Update: {
+          account_id?: string
+          appointment_id?: string | null
+          created_at?: string
+          data?: Json
+          id?: string
+          kind?: string
+          patient_id?: string | null
+          read_at?: string | null
+          task_id?: string | null
+          team_member_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_notices_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_notices_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "exercise_adherence_alerts"
+            referencedColumns: ["patient_id"]
+          },
+          {
+            foreignKeyName: "staff_notices_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_live_balances"
+            referencedColumns: ["patient_id"]
+          },
+          {
+            foreignKeyName: "staff_notices_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_notices_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_push_preferences: {
         Row: {
           account_id: string
@@ -10553,13 +10628,18 @@ export type Database = {
       }
       staff_tasks: {
         Row: {
-          appointment_id: string | null
           account_id: string
+          appointment_id: string | null
+          conversation_key: string | null
           created_at: string
+          created_by: string | null
+          deleted_at: string | null
+          deleted_by: string | null
           done_at: string | null
           done_by: string | null
           due_at: string | null
           id: string
+          kind: string | null
           lead_id: string | null
           patient_id: string | null
           receptionist_handover: boolean
@@ -10567,17 +10647,23 @@ export type Database = {
           role_id: string | null
           rule_id: string | null
           run_id: string | null
+          snoozed_until: string | null
           team_member_id: string | null
           title: string
         }
         Insert: {
-          appointment_id?: string | null
           account_id: string
+          appointment_id?: string | null
+          conversation_key?: string | null
           created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           done_at?: string | null
           done_by?: string | null
           due_at?: string | null
           id?: string
+          kind?: string | null
           lead_id?: string | null
           patient_id?: string | null
           receptionist_handover?: boolean
@@ -10585,17 +10671,23 @@ export type Database = {
           role_id?: string | null
           rule_id?: string | null
           run_id?: string | null
+          snoozed_until?: string | null
           team_member_id?: string | null
           title: string
         }
         Update: {
-          appointment_id?: string | null
           account_id?: string
+          appointment_id?: string | null
+          conversation_key?: string | null
           created_at?: string
+          created_by?: string | null
+          deleted_at?: string | null
+          deleted_by?: string | null
           done_at?: string | null
           done_by?: string | null
           due_at?: string | null
           id?: string
+          kind?: string | null
           lead_id?: string | null
           patient_id?: string | null
           receptionist_handover?: boolean
@@ -10603,6 +10695,7 @@ export type Database = {
           role_id?: string | null
           rule_id?: string | null
           run_id?: string | null
+          snoozed_until?: string | null
           team_member_id?: string | null
           title?: string
         }
@@ -10627,6 +10720,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "leads"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_tasks_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "exercise_adherence_alerts"
+            referencedColumns: ["patient_id"]
+          },
+          {
+            foreignKeyName: "staff_tasks_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_live_balances"
+            referencedColumns: ["patient_id"]
           },
           {
             foreignKeyName: "staff_tasks_patient_id_fkey"
@@ -12537,6 +12644,8 @@ export type Database = {
         Args: { p_patient_id: string }
         Returns: Json
       }
+      my_assigned_recalls: { Args: { p_account_id: string }; Returns: number }
+      my_bell: { Args: { p_account_id: string }; Returns: Json }
       oauth_authorization_for_consent: {
         Args: { p_authorization_id: string }
         Returns: {
@@ -12557,6 +12666,14 @@ export type Database = {
           max_changes: number
           used: number
         }[]
+      }
+      reassign_staff_task: {
+        Args: {
+          p_role_id?: string
+          p_task_id: string
+          p_team_member_id?: string
+        }
+        Returns: undefined
       }
       release_unpaid_appointment: {
         Args: { p_appointment_id: string }

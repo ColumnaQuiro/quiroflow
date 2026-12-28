@@ -61,6 +61,6 @@ export async function alertOwners(supabase: any, row: SurveyRow, score: number) 
   const name = [p?.first_name, p?.last_name].filter(Boolean).join(' ') || 'Un paciente'
   const title = `Valoración ${score}/5 de ${name}: ver en Reputación`
   await supabase.from('staff_tasks').insert(
-    owners.map((o: { id: string }) => ({ account_id: row.account_id, team_member_id: o.id, patient_id: row.appointments?.patient_id ?? null, title, rule_id: row.rule_id })),
+    owners.map((o: { id: string }) => ({ account_id: row.account_id, team_member_id: o.id, patient_id: row.appointments?.patient_id ?? null, title, kind: 'review', rule_id: row.rule_id })),
   )
 }

@@ -3,7 +3,7 @@ import { HINT, LABEL } from '~/utils/automationUi'
 
 // Tell someone on the team: a whole role, one person, or the practitioner of
 // the appointment the run is about -- a notification on their devices and,
-// unless switched off, a task in their My Day with the patient linked. A role
+// unless switched off, a task behind their bell with the patient linked. A role
 // gets ONE shared task anyone in it can tick; a person gets their own.
 //
 // config: { to: { team_member_id? | role_id? | practitioner_of_appointment? | patients_practitioner? },
@@ -57,7 +57,7 @@ function setDue(on: boolean) {
 
     <label class="flex items-center gap-2 text-[13px] text-ink-700 touch:min-h-11">
       <input type="checkbox" class="h-4 w-4 accent-brand" :checked="createsTask" data-test="notify-task" @change="set({ create_task: ($event.target as HTMLInputElement).checked })" />
-      {{ t('Also create a task in their My Day', 'También crear una tarea en su Mi día') }}
+      {{ t('Also create a task in their bell', 'También crear una tarea en su campana') }}
     </label>
     <template v-if="createsTask">
       <label class="flex items-center gap-2 text-[13px] text-ink-700 touch:min-h-11">

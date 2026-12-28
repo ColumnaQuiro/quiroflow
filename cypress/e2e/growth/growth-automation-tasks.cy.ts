@@ -1,5 +1,5 @@
-// Mi día tasks: what an automation's "Avisar" (notify) step leaves in the
-// Tareas section of My Day, besides the push -- who can see one, who can tick
+// Automation tasks: what an automation's "Avisar" (notify) step leaves behind
+// the bell in the top bar, besides the push -- who can see one, who can tick
 // it off, and that it follows the patient through a merge.
 //
 // The step runs inside the automation engine (growth-automation-engine covers
@@ -35,7 +35,7 @@ interface RunEvent {
 const randomPhone = () => `6${String(Math.floor(Math.random() * 1e8)).padStart(8, '0')}`
 const stamp = () => `${Date.now()}-${Math.floor(Math.random() * 1e6)}`
 
-describe('Mi día tasks from automations', () => {
+describe('Tasks from automations', () => {
   let account: SeededAccount
 
   beforeEach(() => {
@@ -106,34 +106,31 @@ describe('Mi día tasks from automations', () => {
           })
         })
 
-        // In Mi día: the title, the patient (a link to the record) and which
-        // automation asked; ticking it off records who did.
+        // Behind the bell: the title and what kind of task it is; ticking it
+        // off records who did, and pressing it opens the patient.
         // The tick is drawn before its PATCH lands, and cy.task reads the
         // database once rather than retrying, so each read below waits for
         // the write it is checking.
         cy.intercept('PATCH', '**/rest/v1/staff_tasks*').as('tick')
         cy.visit('/practitioner')
-        cy.get('[data-cy="my-day-tasks"]').should('be.visible')
-        cy.get('[data-cy="my-day-task"]').should('have.length', 1).first().as('task')
-        cy.get('@task').find('[data-cy="my-day-task-title"]').should('have.text', 'Llamar a Ana')
-        cy.get('@task').should('contain.text', 'Avisar a Recepción')
-        cy.get('@task').find('[data-cy="my-day-task-patient"]').should('have.attr', 'href', `/patients/${p.id}`).and('contain.text', 'Ana Tarea')
-        cy.get('@task').find('[data-cy="my-day-task-toggle"]').click()
-        cy.get('@task').find('[data-cy="my-day-task-title"]').should('have.class', 'line-through')
+        cy.get('[data-cy="bell-count"]', { timeout: 20000 }).should('have.text', '1')
+        cy.get('[data-cy="top-bar-bell"]').click()
+        cy.get('[data-cy="bell-task-title"]').should('have.length', 1).and('have.text', 'Llamar a Ana')
+        cy.get('[data-cy="bell-task-kind"]').should('contain.text', 'Automation')
+        cy.get('[data-cy="bell-task-toggle"]').click()
+        cy.get('[data-cy="bell-task-title"]').should('have.class', 'line-through')
         cy.wait('@tick').its('response.statusCode').should('be.lessThan', 300)
         tasks(rule.id).then((rows) => {
           expect(rows[0]!.done_at).to.be.a('string')
           expect(rows[0]!.done_by).to.eq(account.teamMemberId)
         })
 
-        // Reloaded, it is still there for the rest of the day, done.
-        cy.reload()
-        cy.get('[data-cy="my-day-task-title"]').should('have.class', 'line-through')
-        cy.get('[data-cy="my-day-task-toggle"]').click()
+        // Until the panel is closed it can be taken back.
+        cy.get('[data-cy="bell-task-toggle"]').click()
         cy.wait('@tick').its('response.statusCode').should('be.lessThan', 300)
         tasks(rule.id).its('0.done_at').should('be.null')
 
-        cy.get('[data-cy="my-day-task-patient"]').click()
+        cy.get('[data-cy="bell-task-title"]').click()
         cy.location('pathname').should('eq', `/patients/${p.id}`)
       })
     })
@@ -161,7 +158,7 @@ describe('Mi día tasks from automations', () => {
 
                   // Someone outside the role cannot tick it off.
                   cy.task('auto:taskWriteAsStaff', { ...other, taskId, patch: { done_at: new Date().toISOString() } }).its('rows').should('eq', 0)
-                  // Nobody can rewrite it: only done_at / done_by are writable.
+                  // Nobody can rewrite it: only done, put off and deleted are writable.
                   cy.task<{ rows: number; error: string | null }>('auto:taskWriteAsStaff', { ...desk1, taskId, patch: { title: 'Otra cosa' } }).then((res) => {
                     expect(res.rows).to.eq(0)
                     expect(res.error).to.match(/permission denied/)

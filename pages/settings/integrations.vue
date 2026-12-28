@@ -29,84 +29,11 @@
 // Each status comes from the endpoint the integration's own page reads, under
 // that page's permission, so nobody sees here what they could not see there.
 
-import type { IntegrationBrand } from '~/components/settings/IntegrationLogo.vue'
-import type { UiMenuItemDef } from '~/components/ui/Menu.vue'
-
-type Tone = 'success' | 'warning' | 'neutral'
-
-interface Fix {
-  label: string
-  to?: string
-  /** A plain link (a redirect endpoint or another site), not a page in the app. */
-  external?: boolean
-  /** Run instead of following `to`. */
-  action?: () => void | Promise<void>
-}
-
-interface Status {
-  connected: boolean
-  /** Which account it is connected to, as the clinic would recognise it. */
-  account?: string | null
-  /** Replaces "Conectado" when the connection is there but not finished. */
-  pill?: { tone: Tone; label: string }
-  /** Something that has stopped working, and how to put it right. */
-  attention?: string | null
-  fix?: Fix | null
-  /** Overrides Integration.offered when only the status can tell (GoCardless says whether this deployment has it). */
-  offered?: boolean
-  /** Connected, and its live check has not answered yet. */
-  checking?: boolean
-  /** Stripe on the clinic's own API keys rather than Connect: nothing to test or disconnect. */
-  viaKeys?: boolean
-  /** WhatsApp: on the WhatsApp Business app too, which reconnecting keeps. */
-  businessAppSince?: string | null
-  /** What disconnecting names: the WhatsApp number, the Instagram @handle. */
-  who?: string | null
-}
-
-type Group = 'messaging' | 'payments' | 'growth'
+import type { Integration, IntegrationGroup as Group, IntegrationReads as SharedReads, IntegrationStatus as Status } from '~/utils/integrationRow'
 
 /** The connections whose settings open in a side panel of this page. */
 type PanelKey = 'leadAds' | 'metaAds' | 'metaConversions' | 'googleAds'
 const PANELS: PanelKey[] = ['leadAds', 'metaAds', 'metaConversions', 'googleAds']
-
-interface Integration {
-  key: string
-  group: Group
-  name: string
-  /** What it does, in a line: shown while it is not connected. */
-  description: string
-  brand: IntegrationBrand
-  perm: 'billing_config' | 'communication_config'
-  connect: Fix
-  /** Whether this deployment can connect it at all. One that is already connected is shown regardless. */
-  offered: boolean
-  /** Its ⋯ once connected. Stripe and GoCardless bring their own (PaymentConnectionMenu). */
-  menu?: (status: Status) => UiMenuItemDef[]
-  /** Whether it is connected, from what is stored: what the page waits for. */
-  load: (reads: SharedReads) => Promise<Status>
-  /**
-   * A live check with the integration's own service, for one whose details
-   * (the number, the account's name, whether the token still works) only that
-   * service knows. Started with `load` but not waited for.
-   */
-  live?: () => Promise<Status>
-}
-
-/** Read once per load and shared by every row that needs them. */
-interface SharedReads {
-  account: () => Promise<AccountColumns | null>
-  tokens: () => Promise<{ whatsapp: boolean; instagram: boolean; metaAds: boolean }>
-}
-
-interface AccountColumns {
-  whatsapp_phone_number_id: string | null
-  whatsapp_business_account_id: string | null
-  whatsapp_business_app_since: string | null
-  stripe_connect_account_id: string | null
-  instagram_user_id: string | null
-  meta_ads_account_id: string | null
-}
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -187,35 +114,6 @@ function instagramStatus(s: InstagramConnection): Status {
   return { connected: true, account, who }
 }
 
-interface GoogleAdsStatus {
-  configured: boolean
-  authorised: boolean
-  customerId: string | null
-  name: string | null
-  currency: string | null
-  clinicCurrency: string
-  problem: string | null
-}
-
-/** The Google Ads row of a clinic that has given Google's permission. */
-function googleAdsStatus(s: GoogleAdsStatus): Status {
-  const open = (label: string) => ({ label, action: () => openPanel('googleAds') })
-  if (!s.customerId) {
-    return {
-      connected: true,
-      pill: { tone: 'warning', label: t('No account chosen', 'Falta elegir la cuenta') },
-      attention: t('Google is connected but no ad account has been chosen, so nothing is being read.', 'Google está conectado, pero no se ha elegido ninguna cuenta publicitaria, así que no se lee nada.'),
-      fix: open(t('Choose account', 'Elegir cuenta')),
-    }
-  }
-  const account = s.name ?? t('Ad account connected', 'Cuenta publicitaria conectada')
-  if (s.currency && s.currency !== s.clinicCurrency) {
-    return { connected: true, account, attention: t(`This ad account bills in ${s.currency}, so its spend cannot be read in.`, `Esta cuenta publicitaria factura en ${s.currency}, así que su gasto no se puede leer.`), fix: open(t('Open', 'Abrir')) }
-  }
-  if (s.problem) return { connected: true, account, attention: t('Google Ads could not be read.', 'No se ha podido leer Google Ads.'), fix: open(t('See why', 'Ver por qué')) }
-  return { connected: true, account }
-}
-
 interface WhatsAppConnectionStatus {
   hasPhoneNumberId: boolean
   hasBusinessAccountId: boolean
@@ -228,6 +126,8 @@ function whatsappAccount(number: string | null, businessAppSince: string | null)
   const first = number ?? t('Connected to WhatsApp Business', 'Conectado a WhatsApp Business')
   return businessAppSince ? t(`${first} · also in the WhatsApp Business app`, `${first} · también en la app WhatsApp Business`) : first
 }
+
+const googleAds = useGoogleAdsIntegration(() => openPanel('googleAds'))
 
 const integrations = computed<Integration[]>(() => [
   {
@@ -455,27 +355,7 @@ const integrations = computed<Integration[]>(() => [
       return { connected: true, account }
     },
   },
-  {
-    key: 'googleAds',
-    group: 'growth',
-    name: 'Google Ads',
-    description: t('What your campaigns cost and the conversions Google counts, in Growth.', 'Lo que cuestan tus campañas y las conversiones que cuenta Google, en Crecimiento.'),
-    brand: 'googleAds',
-    perm: 'communication_config',
-    connect: { label: t('Connect', 'Conectar'), action: () => openPanel('googleAds') },
-    // Read into the Growth dashboard: without Growth there is nowhere for it to go.
-    offered: store.hasGrowthAddon,
-    menu: () => [{ label: t('Ad account', 'Cuenta publicitaria'), action: () => openPanel('googleAds'), cy: 'googleAds-settings' }],
-    async load() {
-      const s = await useStaffFetch<GoogleAdsStatus>('/api/google-ads')
-      if (!s.authorised) return { connected: false, offered: s.configured && store.hasGrowthAddon }
-      return { ...googleAdsStatus(s), checking: Boolean(s.customerId) }
-    },
-    live: async () => {
-      const s = await useStaffFetch<GoogleAdsStatus>('/api/google-ads', { query: { live: '1' } })
-      return s.authorised ? googleAdsStatus(s) : { connected: false, offered: s.configured && store.hasGrowthAddon }
-    },
-  },
+  googleAds.value,
   {
     key: 'googleBusiness',
     group: 'growth',

@@ -104,6 +104,13 @@ describe('Every date in a series is checked, not just the first', () => {
     expect(problems.map((p) => ymd(p.start))).toEqual(['2026-11-03'])
   })
 
+  it('checks each visit for as long as that visit lasts', () => {
+    // The third date is a 60-minute re-exam: free for half an hour, not for an hour.
+    const later = [{ start: at(2026, 10, 3, 10, 30), end: at(2026, 10, 3, 11), label: 'Ana' }]
+    expect(seriesProblems(starts, 30, later, nobodyOff)).toEqual([])
+    expect(seriesProblems(starts, [30, 30, 60, 30], later, nobodyOff).map((p) => ymd(p.start))).toEqual(['2026-11-03'])
+  })
+
   it('has nothing to say about a series that fits', () => {
     expect(seriesProblems(starts, 30, [], nobodyOff)).toEqual([])
   })

@@ -356,7 +356,7 @@ async function reactivate(x: TypeRow) {
                         @click="move(i, 1)"
                       />
                     </template>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1 shrink-0 text-ink-faint" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mr-1 shrink-0 max-sm:hidden text-ink-faint" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   </span>
                 </li>
               </ol>

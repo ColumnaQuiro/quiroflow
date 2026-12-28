@@ -161,7 +161,7 @@ const maintenanceInfo = computed(() =>
 )
 
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14.5px]'
-const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
+const fieldLabel = 'flex min-w-[180px] flex-1 items-center gap-1 text-ink-900'
 const pill = 'inline-flex h-7 items-center rounded-full border border-line bg-surface px-3 text-[13px] text-ink-700'
 </script>
 

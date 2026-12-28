@@ -1,4 +1,5 @@
 import { invoiceDueCents, settleInvoiceIfCovered } from '../utils/settleInvoice'
+import { receiptRefusal } from '../utils/receiptNow'
 import { chargeBonoVisit } from '../utils/bonoVisitInvoice'
 import { bonoNextSessionCents, chargeLeavesVisitOpen, creditExceedsSpendable, isVisitUpcoming, lineItemsTotalCents, linePriceChangeable, newVisitReceiptStatus, openingPaymentRows, receiptStatusAfterLinesChange, visitDepositRestCents, visitLineMissing, visitReceiptEditable } from '../utils/visitCharging'
 import { completeVisit } from '../utils/completeVisit'
@@ -881,6 +882,8 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   // after. Sets error when nothing was sold.
   async function recordSale(sale: VisitBonoSale) {
     saving.value = true
+    // Read again: the credit may have been spent on another screen since.
+    if (sale.method === 'credit') await refreshSummary()
     const result = await recordBonoSale(
       supabase,
       { issueFactura, t },
@@ -1018,6 +1021,19 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       return
     }
     saving.value = true
+    // Again from the database: it may have been paid, or the credit spent, on
+    // another screen since this one opened (utils/receiptNow).
+    if (paymentCreditCents.value > 0) await refreshSummary()
+    const refusal = creditExceedsSpendable(paymentCreditCents.value, spendableCreditCents.value)
+      ? t('Amount exceeds available credit.', 'El importe supera el crédito disponible.')
+      : await receiptRefusal(supabase, invoice.value.id, split.receipt.reduce((sum, r) => sum + r.cents, 0), t)
+    if (refusal) {
+      await loadInvoice()
+      await refreshSummary()
+      error.value = refusal
+      saving.value = false
+      return
+    }
 
     const { data: insertedPayments, error: insertError } = await supabase
       .from('payments')

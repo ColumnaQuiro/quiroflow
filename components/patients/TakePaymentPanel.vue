@@ -5,6 +5,7 @@ import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPa
 import { paymentRefusedMessage } from '../../utils/paymentReceipts'
 import { receiptCoveredElsewhereCents } from '../../utils/owing'
 import { creditTheExcess, paymentRowsOf, splitAtDue } from '../../utils/paymentExcess'
+import { receiptRefusal } from '../../utils/receiptNow'
 
 // Take a payment against an unpaid receipt (cash/card/credit, optionally split
 // across several methods in one go -- e.g. part cash, part card), on the
@@ -35,6 +36,8 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { issueFactura } = useFacturas()
 const { methods: paymentMethods, ensureLoaded, defaultMethod } = usePaymentMethods()
+
+const { spendableCreditCents: spendableNow, creditLedgerCents: ledgerNow, refresh: refreshSummary } = usePatientFinancialSummary(() => props.patientId, { manual: true })
 
 const invoiceId = ref('')
 const taking = ref(false)
@@ -103,6 +106,18 @@ async function takePayment() {
   }
   const paidAt = backdatedPaidAt(date.value)
   taking.value = true
+  // Again from the database: it may have been paid, or the credit spent, on
+  // another screen since this one opened (utils/receiptNow).
+  if (creditCents.value > 0) await refreshSummary()
+  const refusal = creditCents.value > spendableNow.value
+    ? t(`That is more than the ${formatMoney(spendableNow.value)} of credit available.`, `Supera los ${formatMoney(spendableNow.value)} de crédito disponibles.`)
+    : await receiptRefusal(supabase, invoice.id, taken.receipt.reduce((sum, r) => sum + r.cents, 0), t)
+  if (refusal) {
+    error.value = refusal
+    taking.value = false
+    emit('taken', true)
+    return
+  }
 
   const { data: insertedPayments, error: insertError } = await supabase
     .from('payments')
@@ -136,7 +151,7 @@ async function takePayment() {
   let creditRowError: { message: string } | null = null
   // Only the part drawn from the ledger gets a row: the rest was paid ahead
   // and has no row to take it off -- see utils/owing ledgerDrawCents.
-  const fromLedgerCents = ledgerDrawCents(creditRows.reduce((sum, r) => sum + r.cents, 0), props.creditLedgerCents)
+  const fromLedgerCents = ledgerDrawCents(creditRows.reduce((sum, r) => sum + r.cents, 0), ledgerNow.value)
   if (fromLedgerCents > 0) {
     ;({ error: creditRowError } = await supabase.from('account_credits').insert({
       account_id: store.accountId!,

@@ -13,6 +13,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 
 interface PatientOption { id: string; first_name: string; last_name: string | null }
+const { spendableCreditCents: spendableNow, refresh: refreshSummary } = usePatientFinancialSummary(() => props.patientId, { manual: true })
 const search = ref('')
 const target = ref<PatientOption | null>(null)
 const amount = ref('')
@@ -30,14 +31,17 @@ async function submit() {
   error.value = ''
   if (!target.value) return
   const amountCents = Math.round((parseFloat(amount.value) || 0) * 100)
-  if (amountCents <= 0 || amountCents > props.spendableCreditCents) {
+  transferring.value = true
+  // Read again: the credit may have been spent on another screen since.
+  await refreshSummary()
+  if (amountCents <= 0 || amountCents > spendableNow.value) {
     error.value = t(
-      `Enter an amount above 0, up to the ${formatMoney(props.spendableCreditCents)} available.`,
-      `Escribe un importe mayor que 0 y de hasta ${formatMoney(props.spendableCreditCents)}, lo disponible.`,
+      `Enter an amount above 0, up to the ${formatMoney(spendableNow.value)} available.`,
+      `Escribe un importe mayor que 0 y de hasta ${formatMoney(spendableNow.value)}, lo disponible.`,
     )
+    transferring.value = false
     return
   }
-  transferring.value = true
   const targetName = fullNameOf(target.value)
   // Both rows in one insert, so it is all or nothing: as two, a second one
   // that failed took the credit from this patient and gave it to nobody.

@@ -25,6 +25,7 @@ const { membershipTemplates } = useBillingTemplates()
 const { methods: paymentMethods, ensureLoaded, defaultMethod } = usePaymentMethods()
 
 const membershipId = ref('')
+const { spendableCreditCents: spendableNow, creditLedgerCents: ledgerNow, refresh: refreshSummary } = usePatientFinancialSummary(() => props.patientId, { manual: true })
 const amountPaid = ref('')
 const method = ref<string>('cash')
 const error = ref('')
@@ -88,7 +89,7 @@ async function recordSalePayment(description: string, amountCents: number, payMe
 
   // Only the part drawn from the ledger gets a row: the rest was paid ahead
   // and has no row to take it off -- see utils/owing ledgerDrawCents.
-  const fromLedgerCents = payMethod === 'credit' ? ledgerDrawCents(amountCents, props.creditLedgerCents) : 0
+  const fromLedgerCents = payMethod === 'credit' ? ledgerDrawCents(amountCents, ledgerNow.value) : 0
   if (fromLedgerCents > 0) {
     const { error: creditRowError } = await supabase.from('account_credits').insert({
       account_id: store.accountId!,
@@ -124,11 +125,14 @@ async function activate() {
   const tpl = freshPlan ?? cachedPlan
   const amountCents = Math.round((parseFloat(amountPaid.value) || 0) * 100)
   error.value = ''
-  if (method.value === 'credit' && amountCents > props.spendableCreditCents) {
-    error.value = t(`That is more than the ${formatMoney(props.spendableCreditCents)} of credit available.`, `Supera los ${formatMoney(props.spendableCreditCents)} de crédito disponibles.`)
+  activating.value = true
+  // Read again: the credit may have been spent on another screen since.
+  if (method.value === 'credit') await refreshSummary()
+  if (method.value === 'credit' && amountCents > spendableNow.value) {
+    error.value = t(`That is more than the ${formatMoney(spendableNow.value)} of credit available.`, `Supera los ${formatMoney(spendableNow.value)} de crédito disponibles.`)
+    activating.value = false
     return
   }
-  activating.value = true
   const { data: newMembership, error: membershipError } = await supabase
     .from('patient_memberships')
     .insert({

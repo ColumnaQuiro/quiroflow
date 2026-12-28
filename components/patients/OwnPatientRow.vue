@@ -38,7 +38,7 @@ const on = computed(() => asking.value || (!!claim.value && claim.value.status !
 const nameOf = (id: string) => all.value.find((m) => m.id === id)?.full_name ?? ''
 const state = computed(() => {
   if (asking.value || !claim.value) return ''
-  const name = nameOf(claim.value.team_member_id)
+  const name = memberName(claim.value.team_member_id)
   if (claim.value.status === 'pending') return `${name} · ${t('waiting for approval', 'por aprobar')}`
   return claim.value.status === 'approved' ? name : ''
 })

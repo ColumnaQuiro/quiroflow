@@ -87,7 +87,7 @@ const td = 'py-3 pr-4 align-top text-[14px] text-ink-900'
               <tbody>
                 <tr v-for="r in pending" :key="r.patient_id" class="border-b border-line-row" data-cy="own-pending-row">
                   <td :class="td"><NuxtLink :to="`/patients/${r.patient_id}`" class="hover:underline">{{ fullNameOf(r.patients) }}</NuxtLink><span class="block text-[13px] text-ink-muted">{{ r.note ? `«${r.note}»` : t('No note', 'Sin nota') }}</span></td>
-                  <td :class="td">{{ nameOf(r.team_member_id) }}</td>
+                  <td :class="td">{{ memberName(r.team_member_id) }}</td>
                   <td :class="td">{{ formatLongDate(r.requested_at) }}</td>
                   <td :class="[td, 'tabular-nums']">{{ r.visits }}</td>
                   <td class="py-2.5 text-right"><PatientsOwnClaimActions :patient-id="r.patient_id" @decided="load" /></td>
@@ -109,7 +109,7 @@ const td = 'py-3 pr-4 align-top text-[14px] text-ink-900'
               <tbody>
                 <tr v-for="r in shown" :key="r.patient_id" class="border-b border-line-row" data-cy="own-approved-row">
                   <td :class="td"><NuxtLink :to="`/patients/${r.patient_id}`" class="hover:underline">{{ fullNameOf(r.patients) }}</NuxtLink></td>
-                  <td :class="td">{{ nameOf(r.team_member_id) }}</td>
+                  <td :class="td">{{ memberName(r.team_member_id) }}</td>
                   <td :class="td">{{ r.decided_at ? formatLongDate(r.decided_at) : '' }}</td>
                   <td :class="[td, 'tabular-nums']">{{ r.visits }}</td>
                   <td class="py-3 text-right"><UiBtn variant="link" data-cy="own-change" @click="changing = r">{{ t('Change', 'Cambiar') }}</UiBtn></td>
@@ -121,7 +121,7 @@ const td = 'py-3 pr-4 align-top text-[14px] text-ink-900'
       </div>
     </div>
     <UiConfirmDialog v-if="changing" :title="t('Make them the clinic’s patient?', '¿Pasarlo a paciente del centro?')" :confirm-label="t('They are the clinic’s', 'Es del centro')" :cancel-label="t('Cancel', 'Cancelar')" :busy="busy" @confirm="backToClinic" @cancel="changing = null">
-      <p class="text-[14px] leading-relaxed text-ink-500">{{ t(`${fullNameOf(changing.patients)}’s visits will be paid to ${nameOf(changing.team_member_id)} at the clinic’s percentage in every month that is not closed.`, `Las visitas de ${fullNameOf(changing.patients)} se pagarán a ${nameOf(changing.team_member_id)} con el porcentaje del centro en todos los meses sin cerrar.`) }}</p>
+      <p class="text-[14px] leading-relaxed text-ink-500">{{ t(`${fullNameOf(changing.patients)}’s visits will be paid to ${memberName(changing.team_member_id)} at the clinic’s percentage in every month that is not closed.`, `Las visitas de ${fullNameOf(changing.patients)} se pagarán a ${memberName(changing.team_member_id)} con el porcentaje del centro en todos los meses sin cerrar.`) }}</p>
     </UiConfirmDialog>
   </div>
 </template>

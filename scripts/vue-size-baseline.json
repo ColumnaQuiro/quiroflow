@@ -15,21 +15,12 @@
   "components/posture/Section.vue": 613,
   "components/settings/WhatsAppTemplateDialog.vue": 721,
   "mobile/components/BookVisitSheet.vue": 939,
-<<<<<<< HEAD
   "mobile/components/PractitionerInbox.vue": 2660,
-  "mobile/components/VisitCheckoutSheet.vue": 1505,
-  "mobile/pages/book.vue": 706,
-  "mobile/pages/calendar/[id].vue": 745,
-  "mobile/pages/calendar/index.vue": 1829,
-  "mobile/pages/cash.vue": 612,
-=======
-  "mobile/components/PractitionerInbox.vue": 2658,
   "mobile/components/VisitCheckoutSheet.vue": 1529,
   "mobile/pages/book.vue": 706,
   "mobile/pages/calendar/[id].vue": 745,
-  "mobile/pages/calendar/index.vue": 1822,
+  "mobile/pages/calendar/index.vue": 1829,
   "mobile/pages/cash.vue": 616,
->>>>>>> 7d56ec4b7a232d30f64c44e57f51b8cb20efe278
   "mobile/pages/my-day.vue": 791,
   "mobile/pages/patients/[id].vue": 723,
   "pages/account.vue": 737,

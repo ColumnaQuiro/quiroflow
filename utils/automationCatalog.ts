@@ -637,9 +637,9 @@ export const BRANCH_FIELDS: ConditionFieldDef[] = [
     subject: 'patient',
   },
   {
-    // A form this automation sent, completed since it started -- by the
-    // patient, on the reception tablet or by the team. An older copy of the
-    // same form, filled in for another visit, does not count.
+    // A form completed by the patient, on the reception tablet or by the
+    // team. Any copy counts, whenever it was filled in, unless the condition
+    // asks only about copies made since the automation started (since_start).
     field: 'doc_completed',
     label: ['Completed the form', 'Ha rellenado el formulario'],
     ops: BOOL_OPS,

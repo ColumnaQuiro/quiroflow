@@ -1366,16 +1366,22 @@ function waitResumeAt(event: string, deadline: string | null | undefined): strin
  * one template, or of any. "Since this run started" is what ties it to the
  * form the run itself sent: an old copy of the same form, answered last year,
  * says nothing about this visit.
+ *
+ * `ever` counts every copy instead. A first-visit form is filled in once, and
+ * a second booking starts a new run: held to that run's start, a patient who
+ * had already filled it in was reminded to do it all over again.
  */
-async function completedDocSince(supabase: any, run: SequenceRun, templateId?: string | null): Promise<{ fields: unknown } | null> {
+async function completedDocSince(supabase: any, run: SequenceRun, templateId?: string | null, opts: { ever?: boolean } = {}): Promise<{ fields: unknown } | null> {
   if (!run.patient_id) return null
-  const { data: started } = await supabase.from('automation_sequence_runs').select('started_at').eq('id', run.id).maybeSingle()
   let query = supabase
     .from('patient_docs')
     .select('fields')
     .eq('patient_id', run.patient_id)
     .not('completed_at', 'is', null)
-    .gte('created_at', started?.started_at ?? new Date(0).toISOString())
+  if (!opts.ever) {
+    const { data: started } = await supabase.from('automation_sequence_runs').select('started_at').eq('id', run.id).maybeSingle()
+    query = query.gte('created_at', started?.started_at ?? new Date(0).toISOString())
+  }
   // Any version of the form: the patient may have been sent the one in
   // their own language.
   if (templateId) query = query.in('template_id', await formAndTranslations(supabase, templateId))
@@ -1453,7 +1459,7 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
     if (used.has('doc_completed')) {
       for (const c of config.conditions ?? []) {
         if (c.field !== 'doc_completed' || !c.doc_template_id) continue
-        facts[factKey(c)] = !!(await completedDocSince(supabase, run, c.doc_template_id))
+        facts[factKey(c)] = !!(await completedDocSince(supabase, run, c.doc_template_id, { ever: !c.since_start }))
       }
     }
     // "Cumple estas condiciones": the group-send conditions, asked of this

@@ -106,6 +106,13 @@ describe('whether the form came back', () => {
     expect(conditionText(es, notDone, lookup)).toBe('No ha rellenado «Formulario Primera Consulta»')
   })
 
+  it('asked only since the automation started is another question, and says so', () => {
+    const since = { ...done, since_start: true } as const
+    expect(factKey(since)).not.toBe(factKey(done))
+    expect(evaluateBranch({ conditions: [since] }, { [factKey(done)]: true, [factKey(since)]: false })).toBe(false)
+    expect(conditionText(es, since, emptyLookup())).toBe('Ha rellenado el formulario · desde que empezó esta automatización')
+  })
+
   it('must say which form, and needs no value', () => {
     expect(findProblems(rule(), [step('branch', 0, { conditions: [done] })], null)).toEqual([])
     const problems = findProblems(rule(), [step('branch', 0, { conditions: [{ field: 'doc_completed', op: 'is_true' }] })], null)

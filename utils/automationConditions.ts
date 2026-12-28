@@ -27,6 +27,12 @@ export interface Condition {
   /** 'doc_answer': which form, and which question on it. 'doc_completed': which form. */
   doc_template_id?: string
   doc_field_id?: string
+  /**
+   * 'doc_completed' only: count just the copies made since the automation
+   * started, for a form that is asked again and again (a progress review).
+   * Without it, filled in once is filled in.
+   */
+  since_start?: boolean
   /** 'lead_answer' only: the question, as its {{answer_…}} key (answerKey). */
   answer_key?: string
 }
@@ -81,8 +87,9 @@ export const CONDITION_FIELDS = [
   // An answer on a form the automation sent: a review request for whoever
   // scored the visit 8 or more, a call for whoever scored it low.
   'doc_answer',
-  // Whether a form the automation sent has come back completed: "send the
-  // form; one week before the visit, remind whoever has not filled it in".
+  // Whether they have filled in a form: "send the form; one week before the
+  // visit, remind whoever has not filled it in". Ever, unless the condition
+  // says only since the automation started (since_start).
   'doc_completed',
   // Conditions on the patient, as a group send has them (value: AudienceRules),
   // answered by audience_rule_ids for this one patient.
@@ -106,9 +113,9 @@ export function whatsappUndeliverable(statuses: (string | null | undefined)[]): 
 export type ConditionFacts = Partial<Record<ConditionField, unknown>> & { [key: string]: unknown }
 
 /** Where a condition's fact is kept in ConditionFacts. */
-export function factKey(c: Pick<Condition, 'field' | 'doc_template_id' | 'doc_field_id' | 'answer_key'> & { value?: unknown }): string {
+export function factKey(c: Pick<Condition, 'field' | 'doc_template_id' | 'doc_field_id' | 'answer_key' | 'since_start'> & { value?: unknown }): string {
   if (c.field === 'doc_answer') return `doc_answer:${c.doc_template_id ?? ''}:${c.doc_field_id ?? ''}`
-  if (c.field === 'doc_completed') return `doc_completed:${c.doc_template_id ?? ''}`
+  if (c.field === 'doc_completed') return `doc_completed:${c.doc_template_id ?? ''}${c.since_start ? ':since_start' : ''}`
   if (c.field === 'lead_answer') return `lead_answer:${c.answer_key ?? ''}`
   // Two of them in one branch ask different things: keyed by what they ask.
   if (c.field === 'patient_rules') return `patient_rules:${JSON.stringify(c.value ?? null)}`

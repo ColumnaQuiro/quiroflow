@@ -27,7 +27,7 @@ const t = useT()
 const config = computed(() => b.stepsById.value.get(props.stepId)!.config)
 const set = (patch: Record<string, any>) => b.updateStepConfig(props.stepId, patch)
 
-type Cond = { field: string; op: string; value?: unknown; doc_template_id?: string; doc_field_id?: string; answer_key?: string }
+type Cond = { field: string; op: string; value?: unknown; doc_template_id?: string; doc_field_id?: string; answer_key?: string; since_start?: boolean }
 
 // ---- answers on a form
 // Blocks a person answers; headings and text blocks ask nothing, and a
@@ -217,7 +217,23 @@ function setBalance(i: number, value: string) {
               <option v-for="d in formOptions" :key="d.id" :value="d.id">{{ d.title }}</option>
             </UiSelect>
           </div>
-          <p :class="HINT">{{ t('A copy this automation sent, completed since it started. One filled in earlier for another visit does not count.', 'Una copia que envió esta automatización, rellenada desde que empezó. Una rellenada antes para otra visita no cuenta.') }}</p>
+          <UiSelect
+            class="w-full min-w-0"
+            :model-value="c.since_start ? 'since_start' : 'ever'"
+            :aria-label="t('When it was filled in', 'Cuándo lo rellenó')"
+            data-test="condition-doc-since"
+            @update:model-value="update(i, { ...c, since_start: $event === 'since_start' ? true : undefined })"
+          >
+            <option value="ever">{{ t('At any time', 'En cualquier momento') }}</option>
+            <option value="since_start">{{ t('Since this automation started', 'Desde que empezó esta automatización') }}</option>
+          </UiSelect>
+          <p :class="HINT">
+            {{
+              c.since_start
+                ? t('For a form you ask for again and again, like a progress review. One filled in before does not count.', 'Para un formulario que se repite, como una revisión. Uno rellenado antes no cuenta.')
+                : t('If they have filled it in once, it counts, even for an earlier visit.', 'Si lo ha rellenado una vez, cuenta, aunque fuera para una cita anterior.')
+            }}
+          </p>
         </template>
         <template v-else-if="c.field === 'lead_answer'">
           <UiSelect class="w-full min-w-0" :model-value="c.answer_key ?? ''" :aria-label="t('Question on the lead form', 'Pregunta del formulario')" data-test="condition-lead-question" @update:model-value="setLeadQuestion(i, String($event))">

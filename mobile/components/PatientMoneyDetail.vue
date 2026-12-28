@@ -98,9 +98,12 @@ watch(ledgerPayments, (_now, before) => {
 const paying = ref<{ invoiceId: string; amountCents: number } | null>(null)
 const addingCredit = ref(false)
 const reload = () => Promise.all([loadAll(), loadFacturas()])
-async function onPaymentTaken(keepOpen: boolean) {
+// More was paid than the receipt owed: PatientsExcessCreditNotice, until closed.
+const excessCents = ref(0)
+async function onPaymentTaken(keepOpen: boolean, excess: number) {
   if (!keepOpen) paying.value = null
   await reload()
+  excessCents.value = excess
 }
 async function onCreditAdded(keepOpen: boolean) {
   if (!keepOpen) addingCredit.value = false
@@ -166,6 +169,7 @@ const accountLine = computed(() =>
 
 <template>
   <div class="flex flex-col gap-3" data-cy="patient-money-detail" @click.capture="showMenu">
+    <PatientsExcessCreditNotice v-if="excessCents > 0" :patient-id="patientId" :cents="excessCents" @used="reload" @close="excessCents = 0" />
     <UiSkeleton v-if="ledgerLoading" class="h-32 rounded-card" />
     <p v-else-if="ledgerError" class="rounded-card border border-line bg-surface px-3.5 py-3 text-[13px] text-danger-text" data-cy="patient-money-detail-error">
       {{ t("This patient's account didn't load. Nothing has been lost.", 'La cuenta de este paciente no se ha cargado. No se ha perdido nada.') }}

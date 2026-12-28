@@ -4,6 +4,7 @@ import { settleInvoiceIfCovered } from '../../utils/settleInvoice'
 import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '../../utils/paymentDate'
 import { paymentRefusedMessage } from '../../utils/paymentReceipts'
 import { receiptCoveredElsewhereCents } from '../../utils/owing'
+import { creditTheExcess, paymentRowsOf, splitAtDue } from '../../utils/paymentExcess'
 
 // Take a payment against an unpaid receipt (cash/card/credit, optionally split
 // across several methods in one go -- e.g. part cash, part card), on the
@@ -11,7 +12,9 @@ import { receiptCoveredElsewhereCents } from '../../utils/owing'
 // receipt and what is still open on it, which is less than its total once part
 // of it has been paid -- or on the first unpaid receipt. `taken` once the money
 // is recorded; `keepOpen` when the credit could not be drawn down, so its
-// message stays on screen. The tab reloads either way.
+// message stays on screen; `excessCents` when more was paid than the receipt
+// owed, now the patient's credit (PatientsExcessCreditNotice). The tab reloads
+// either way.
 const props = defineProps<{
   patientId: string
   /** Every receipt, for what a payment settles. */
@@ -25,7 +28,7 @@ const props = defineProps<{
   creditLedgerCents: number
   target?: { invoiceId: string; amountCents: number } | null
 }>()
-const emit = defineEmits<{ taken: [keepOpen: boolean] }>()
+const emit = defineEmits<{ taken: [keepOpen: boolean, excessCents: number] }>()
 
 const t = useT()
 const supabase = useSupabaseClient()
@@ -65,11 +68,15 @@ onMounted(async () => {
   for (const row of rows.value) if (row.method !== 'credit') row.method = defaultMethod.value
 })
 
+// What the receipt takes and what is left over, said before it is recorded.
+const dueCents = computed(() => props.owedOnReceipt.get(invoiceId.value) ?? props.invoices.find((i) => i.id === invoiceId.value)?.total_cents ?? 0)
+const split = computed(() => splitAtDue(rows.value.map((r) => ({ method: r.method, cents: centsOf(r) })), dueCents.value))
+
 async function takePayment() {
   const invoice = props.invoices.find((i) => i.id === invoiceId.value)
   if (!invoice) return
-  const paying = rows.value.filter((r) => centsOf(r) > 0)
-  if (paying.length === 0) return
+  const taken = split.value
+  if (totalCents.value <= 0) return
   // Read before the payment lands and the ledger reloads.
   const coveredCents = receiptCoveredElsewhereCents(invoice, props.payments, props.owedOnReceipt.get(invoice.id))
   error.value = ''
@@ -84,6 +91,10 @@ async function takePayment() {
     error.value = t(`That is more than the ${formatMoney(props.spendableCreditCents)} of credit available.`, `Supera los ${formatMoney(props.spendableCreditCents)} de crédito disponibles.`)
     return
   }
+  if (taken.creditOver) {
+    error.value = t(`Credit can only pay the ${formatMoney(dueCents.value)} still owed on this receipt.`, `El saldo a favor solo puede pagar los ${formatMoney(dueCents.value)} pendientes de este recibo.`)
+    return
+  }
   if (isFuturePaymentDate(date.value)) {
     error.value = futurePaymentDateMessage(t)
     return
@@ -93,21 +104,8 @@ async function takePayment() {
 
   const { data: insertedPayments, error: insertError } = await supabase
     .from('payments')
-    .insert(
-      paying.map((r) => ({
-        account_id: store.accountId!,
-        patient_id: props.patientId,
-        invoice_id: invoice.id,
-        amount_cents: centsOf(r),
-        method: r.method,
-        purpose: 'visit' as const,
-        // Spread, not `paid_at: undefined`: an array insert names every key
-        // any row has as a column, and a named column with no value is
-        // written as null rather than taking the default.
-        ...(paidAt ? { paid_at: paidAt } : {}),
-      })),
-    )
-    .select('id, amount_cents, method')
+    .insert(paymentRowsOf(taken, { accountId: store.accountId!, patientId: props.patientId, invoiceId: invoice.id, paidAt }))
+    .select('id, amount_cents, method, invoice_id')
   // One insert for every row, so it is all or nothing: nothing was taken,
   // and the panel stays open with the reason rather than closing as if it
   // had been.
@@ -128,14 +126,15 @@ async function takePayment() {
       patientId: props.patientId,
       paymentId: p.id,
       amountCents: p.amount_cents,
-      purpose: 'visit',
+      purpose: p.invoice_id ? 'visit' : 'on_account',
     })
   }
-  const creditRows = paying.filter((r) => r.method === 'credit')
+  const excessProblem = await creditTheExcess(supabase, insertedPayments, { accountId: store.accountId!, patientId: props.patientId, teamMemberId: store.teamMember?.id ?? null })
+  const creditRows = taken.receipt.filter((r) => r.method === 'credit')
   let creditRowError: { message: string } | null = null
   // Only the part drawn from the ledger gets a row: the rest was paid ahead
   // and has no row to take it off -- see utils/owing ledgerDrawCents.
-  const fromLedgerCents = ledgerDrawCents(creditRows.reduce((sum, r) => sum + centsOf(r), 0), props.creditLedgerCents)
+  const fromLedgerCents = ledgerDrawCents(creditRows.reduce((sum, r) => sum + r.cents, 0), props.creditLedgerCents)
   if (fromLedgerCents > 0) {
     ;({ error: creditRowError } = await supabase.from('account_credits').insert({
       account_id: store.accountId!,
@@ -168,7 +167,8 @@ async function takePayment() {
 
   taking.value = false
   if (creditRowError) error.value = t('The payment was recorded but the credit could not be drawn down', 'El pago se registró, pero no se pudo descontar el crédito') + `: ${creditRowError.message}`
-  emit('taken', !!creditRowError)
+  if (excessProblem) error.value = t('The payment was recorded but the credit could not be added', 'El pago se registró, pero no se pudo añadir el crédito') + `: ${excessProblem}`
+  emit('taken', !!creditRowError || !!excessProblem, excessProblem ? 0 : taken.accountCents)
 }
 
 // Ties each visible <label> to the field under it (for/id).
@@ -215,6 +215,9 @@ const fieldId = useId()
         </UiBtn>
       </div>
 
+      <p v-if="split.accountCents > 0 && !split.creditOver" class="text-[12px] text-ink-muted" data-cy="payment-excess">
+        {{ t(`${formatMoney(dueCents)} pays this receipt and ${formatMoney(split.accountCents)} stays as the patient’s credit.`, `${formatMoney(dueCents)} pagan este recibo y ${formatMoney(split.accountCents)} quedan como saldo a favor.`) }}
+      </p>
       <div class="flex flex-wrap items-center gap-3 pt-1">
         <UiBtn variant="link" tone="muted" size="sm" @click="addRow">
           + {{ t('Split into another method', 'Dividir en otro método') }}

@@ -607,31 +607,13 @@ const carePlanOptionLabel = computed(() =>
     : t(`Follow care plan — ${carePlanRemaining.value} sessions left, ${carePlanFrequencyLabel.value}`, `Seguir plan de cuidados — ${carePlanRemaining.value} sesiones restantes, ${carePlanFrequencyLabel.value}`),
 )
 
-// -- Re-exam visits -----------------------------------------------------
-// Which of the dates being booked land on one of the plan's re-exam visits
-// (utils/carePlanVisitMarkers.ts), numbered by the database against every
-// visit the patient already has. A single booking keeps the type the desk
-// picked and says so when it is not the plan's; a series ("repeat as the
-// plan") books each re-exam date as the plan's type itself. The last visit
-// of a phase before a change of cadence comes back the same way, with
-// next_phase set and no type: a highlight that says what comes after.
-interface BookingMarker {
-  starts_at: string
-  visit_number: number
-  label: string | null
-  expected_appointment_type_id: string | null
-  expected_type_name: string | null
-  next_phase?: unknown
-}
+// -- Re-exam visits: composables/useSeriesMarkers.ts --------------------
+const { markersFor, seriesTypes, lengthAt } = useSeriesMarkers({
+  bookable: (id) => props.appointmentTypes.some((x) => x.id === id),
+  durationOf: (id) => durationFor(id, practitionerId.value),
+  duration: () => duration.value,
+})
 const bookingMarkers = ref<BookingMarker[]>([])
-async function markersFor(patientId: string, starts: Date[]): Promise<BookingMarker[]> {
-  const { data, error: e } = await supabase.rpc('care_plan_visit_markers_at', { p_patient_id: patientId, p_starts_at: starts.map((d) => d.toISOString()), p_with_phase_end: true })
-  if (e) {
-    console.error('booking: re-exam visits failed', e)
-    return []
-  }
-  return (data as BookingMarker[] | null) ?? []
-}
 let markerRun = 0
 watch(
   () => {
@@ -719,12 +701,12 @@ function repeatRule(): RepeatRule {
 // live clash answer only knows the first date and the two weeks after it; a
 // monthly or care-plan series runs well past that, so the rest is read here,
 // at save time, for exactly this practitioner and room.
-async function busyOverSeries(starts: Date[]): Promise<Busy[]> {
+async function busyOverSeries(starts: Date[], longest: number): Promise<Busy[]> {
   const pid = practitionerId.value
   const rid = roomId.value
   if ((!pid && !rid) || !clinicId.value) return []
   const from = starts[0].toISOString()
-  const to = new Date(starts[starts.length - 1].getTime() + duration.value * 60000).toISOString()
+  const to = new Date(starts[starts.length - 1].getTime() + longest * 60000).toISOString()
   const { data: blk, error: blkError } = await supabase
     .from('availability_blocks')
     .select('starts_at, ends_at, practitioner_id, room_id, clinic_id')
@@ -800,13 +782,16 @@ async function save() {
     if (starts.length > 1) {
       // Every date, not only the first: the live answer above covers that one.
       let busy: Busy[]
+      let lengths: number[]
       try {
-        busy = await busyOverSeries(starts)
+        const types = await seriesTypes(patientMode.value === 'existing' ? (selectedPatient.value?.id ?? null) : null, starts)
+        lengths = starts.map((at) => lengthAt(types, at))
+        busy = await busyOverSeries(starts, Math.max(...lengths))
       } catch (e) {
         error.value = (e as { message?: string })?.message ?? t('Could not check the other dates.', 'No se han podido comprobar las demás fechas.')
         return
       }
-      const problems = seriesProblems(starts, duration.value, busy, (s, e) => !!practitionerId.value && outsideHours(practitionerId.value, s, e), {
+      const problems = seriesProblems(starts, lengths, busy, (s, e) => !!practitionerId.value && outsideHours(practitionerId.value, s, e), {
         // "Book it anyway" was an answer about the first date,
         // the only one it was shown for.
         overlapAllowedAt: allowDoubleBooking.value ? [0] : [],
@@ -916,14 +901,9 @@ async function book(requested: Date[]) {
   let failed = false
   // A series is numbered again here, for the dates actually being booked: a
   // skipped clash moves every visit after it along by one.
-  const markerType = new Map<number, string>()
-  if (starts.length > 1) {
-    for (const m of await markersFor(patientId, starts)) {
-      if (m.expected_appointment_type_id && props.appointmentTypes.some((x) => x.id === m.expected_appointment_type_id)) markerType.set(new Date(m.starts_at).getTime(), m.expected_appointment_type_id)
-    }
-  }
+  const markerType = await seriesTypes(patientId, starts)
   for (const [i, occStart] of starts.entries()) {
-    const occEnd = new Date(occStart.getTime() + duration.value * 60000)
+    const occEnd = new Date(occStart.getTime() + lengthAt(markerType, occStart) * 60000)
     const { data: created, error: apptError } = await supabase
       .from('appointments')
       .insert({

@@ -127,6 +127,21 @@ export function useGrowthDashboard(entitled: () => boolean | null) {
   }
 
   /**
+   * The same for Google Ads, and for an earlier month too when it is picked:
+   * a month's last days are only complete once it is over, and nobody may
+   * have opened the dashboard since. The endpoint leaves a closed month that
+   * was typed in by hand as it is.
+   */
+  async function readGoogleAds() {
+    try {
+      const result = await useStaffFetch<{ imported: boolean; changed?: boolean }>('/api/growth/sync-google-ads', { method: 'POST', body: { month: payload.value?.month, quiet: true } })
+      if (result.imported && result.changed) await load()
+    } catch {
+      // Settings › Integrations says when the connection is broken.
+    }
+  }
+
+  /**
    * Records what was spent on a channel this month, then reloads -- cost per
    * lead, cost per new patient and ROAS all move the moment it lands, and
    * re-deriving them here would be a second implementation of the maths the
@@ -150,12 +165,17 @@ export function useGrowthDashboard(entitled: () => boolean | null) {
       if (on && !requested) {
         requested = true
         load().then(() => {
-          if (payload.value) readMetaAdSpend()
+          if (!payload.value) return
+          readMetaAdSpend()
+          readGoogleAds()
         })
       }
     }, { immediate: true })
-    watch([month, channel], () => {
-      if (requested) load()
+    watch([month, channel], ([to], [from]) => {
+      if (!requested) return
+      load().then(() => {
+        if (to !== from) readGoogleAds()
+      })
     })
   })
 

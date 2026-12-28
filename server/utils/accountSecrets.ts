@@ -21,6 +21,8 @@ export type AccountSecretName =
   | 'meta_ads_access_token'
   /** Google Business Profile: the offline token that reads reviews and posts replies. */
   | 'google_business_refresh_token'
+  /** Google Ads: the offline token that reads a month's spend and conversions (server/utils/googleAds.ts). */
+  | 'google_ads_refresh_token'
   /**
    * Quirocitas has no API: the importer signs in as a member of the clinic's
    * staff. The address is not secret, but it is only ever read beside the

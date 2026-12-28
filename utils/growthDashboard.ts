@@ -35,6 +35,8 @@ export interface GrowthChannelRow {
   spend: string | null
   /** The same figure unformatted, so it can be edited in place. */
   spendCents: number | null
+  /** Conversions as the ad platform counts them, worded; null where none were read. */
+  adConversions: string | null
   leads: number
   booked: number
   /** null while no booked lead has had the chance to turn up yet. */
@@ -104,6 +106,8 @@ export interface GrowthChannelPayload {
   channel: string
   /** null where the clinic has recorded no spend for this channel. */
   spendCents: number | null
+  /** What Google or Meta reports as conversions, not the clinic's bookings; null where nothing read them. */
+  adConversions?: number | null
   leads: number
   booked: number
   /** null while no booked lead has had the chance to turn up yet. */
@@ -271,6 +275,7 @@ export function growthDashboardView(p: GrowthDashboardPayload, t: T, lang: UiLan
     label,
     spend: euros(c.spendCents),
     spendCents: c.spendCents,
+    adConversions: c.adConversions == null ? null : c.adConversions.toLocaleString(locale, { maximumFractionDigits: 1 }),
     leads: c.leads,
     booked: c.booked,
     showRate: c.showRate,

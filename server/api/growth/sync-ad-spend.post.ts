@@ -51,12 +51,12 @@ export default defineEventHandler(async (event) => {
   // (it was, on every visit by a clinic with Meta Ads connected).
   const stored = supabase
     .from('channel_spend')
-    .select('amount_cents')
+    .select('amount_cents, conversions')
     .eq('account_id', teamMember.account_id)
     .eq('channel', CHANNEL)
     .eq('period_month', periodMonth)
     .maybeSingle()
-    .then(({ data }) => (data?.amount_cents ?? null) as number | null, () => null)
+    .then(({ data }) => data, () => null)
 
   let spend
   try {
@@ -97,6 +97,7 @@ export default defineEventHandler(async (event) => {
       channel: CHANNEL,
       period_month: periodMonth,
       amount_cents: spend.amountCents,
+      conversions: spend.leads,
       source: 'meta_ads',
       updated_at: new Date().toISOString(),
     },
@@ -104,5 +105,5 @@ export default defineEventHandler(async (event) => {
   )
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
 
-  return { imported: true as const, changed: previous !== spend.amountCents, channel: CHANNEL, amountCents: spend.amountCents, periodMonth }
+  return { imported: true as const, changed: previous?.amount_cents !== spend.amountCents || (previous?.conversions ?? null) !== spend.leads, channel: CHANNEL, amountCents: spend.amountCents, periodMonth }
 })

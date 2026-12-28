@@ -29,84 +29,11 @@
 // Each status comes from the endpoint the integration's own page reads, under
 // that page's permission, so nobody sees here what they could not see there.
 
-import type { IntegrationBrand } from '~/components/settings/IntegrationLogo.vue'
-import type { UiMenuItemDef } from '~/components/ui/Menu.vue'
-
-type Tone = 'success' | 'warning' | 'neutral'
-
-interface Fix {
-  label: string
-  to?: string
-  /** A plain link (a redirect endpoint or another site), not a page in the app. */
-  external?: boolean
-  /** Run instead of following `to`. */
-  action?: () => void | Promise<void>
-}
-
-interface Status {
-  connected: boolean
-  /** Which account it is connected to, as the clinic would recognise it. */
-  account?: string | null
-  /** Replaces "Conectado" when the connection is there but not finished. */
-  pill?: { tone: Tone; label: string }
-  /** Something that has stopped working, and how to put it right. */
-  attention?: string | null
-  fix?: Fix | null
-  /** Overrides Integration.offered when only the status can tell (GoCardless says whether this deployment has it). */
-  offered?: boolean
-  /** Connected, and its live check has not answered yet. */
-  checking?: boolean
-  /** Stripe on the clinic's own API keys rather than Connect: nothing to test or disconnect. */
-  viaKeys?: boolean
-  /** WhatsApp: on the WhatsApp Business app too, which reconnecting keeps. */
-  businessAppSince?: string | null
-  /** What disconnecting names: the WhatsApp number, the Instagram @handle. */
-  who?: string | null
-}
-
-type Group = 'messaging' | 'payments' | 'growth'
+import type { Integration, IntegrationGroup as Group, IntegrationReads as SharedReads, IntegrationStatus as Status } from '~/utils/integrationRow'
 
 /** The connections whose settings open in a side panel of this page. */
-type PanelKey = 'leadAds' | 'metaAds' | 'metaConversions'
-const PANELS: PanelKey[] = ['leadAds', 'metaAds', 'metaConversions']
-
-interface Integration {
-  key: string
-  group: Group
-  name: string
-  /** What it does, in a line: shown while it is not connected. */
-  description: string
-  brand: IntegrationBrand
-  perm: 'billing_config' | 'communication_config'
-  connect: Fix
-  /** Whether this deployment can connect it at all. One that is already connected is shown regardless. */
-  offered: boolean
-  /** Its ⋯ once connected. Stripe and GoCardless bring their own (PaymentConnectionMenu). */
-  menu?: (status: Status) => UiMenuItemDef[]
-  /** Whether it is connected, from what is stored: what the page waits for. */
-  load: (reads: SharedReads) => Promise<Status>
-  /**
-   * A live check with the integration's own service, for one whose details
-   * (the number, the account's name, whether the token still works) only that
-   * service knows. Started with `load` but not waited for.
-   */
-  live?: () => Promise<Status>
-}
-
-/** Read once per load and shared by every row that needs them. */
-interface SharedReads {
-  account: () => Promise<AccountColumns | null>
-  tokens: () => Promise<{ whatsapp: boolean; instagram: boolean; metaAds: boolean }>
-}
-
-interface AccountColumns {
-  whatsapp_phone_number_id: string | null
-  whatsapp_business_account_id: string | null
-  whatsapp_business_app_since: string | null
-  stripe_connect_account_id: string | null
-  instagram_user_id: string | null
-  meta_ads_account_id: string | null
-}
+type PanelKey = 'leadAds' | 'metaAds' | 'metaConversions' | 'googleAds'
+const PANELS: PanelKey[] = ['leadAds', 'metaAds', 'metaConversions', 'googleAds']
 
 const supabase = useSupabaseClient()
 const store = useAccountStore()
@@ -129,7 +56,7 @@ function openPanel(key: PanelKey) {
 }
 function closePanel() {
   panel.value = null
-  if (route.query.open) router.replace({ query: { ...route.query, open: undefined } })
+  if (route.query.open) router.replace({ query: { ...route.query, open: undefined, google: undefined } })
 }
 onMounted(() => {
   const asked = String(route.query.open ?? '') as PanelKey
@@ -199,6 +126,8 @@ function whatsappAccount(number: string | null, businessAppSince: string | null)
   const first = number ?? t('Connected to WhatsApp Business', 'Conectado a WhatsApp Business')
   return businessAppSince ? t(`${first} · also in the WhatsApp Business app`, `${first} · también en la app WhatsApp Business`) : first
 }
+
+const googleAds = useGoogleAdsIntegration(() => openPanel('googleAds'))
 
 const integrations = computed<Integration[]>(() => [
   {
@@ -426,6 +355,7 @@ const integrations = computed<Integration[]>(() => [
       return { connected: true, account }
     },
   },
+  googleAds.value,
   {
     key: 'googleBusiness',
     group: 'growth',
@@ -651,6 +581,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
     <SettingsInstagramConnection ref="instagram" :handle="instagramRow?.status?.who ?? null" @changed="load" />
     <SettingsLeadAdsPanel v-if="panel === 'leadAds'" @close="closePanel" @changed="load" />
     <SettingsMetaAdsPanel v-if="panel === 'metaAds'" @close="closePanel" @changed="load" />
+    <SettingsGoogleAdsPanel v-if="panel === 'googleAds'" :outcome="String(route.query.google ?? '')" @close="closePanel" @changed="load" />
     <SettingsMetaConversionsPanel v-if="panel === 'metaConversions'" @close="closePanel" @changed="load" />
   </div>
 </template>

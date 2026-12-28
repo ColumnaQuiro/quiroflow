@@ -113,7 +113,7 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
     ),
     supabase
       .from('channel_spend')
-      .select('channel, amount_cents')
+      .select('channel, amount_cents, conversions')
       .eq('account_id', accountId)
       .eq('period_month', `${month}-01`),
     // Review drafts waiting for a person. Counted, not fetched -- the
@@ -176,6 +176,12 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
   for (const row of (spendRows ?? []).filter((r) => onlyChannel === null || r.channel === onlyChannel)) {
     spendByChannel.set(row.channel, (spendByChannel.get(row.channel) ?? 0) + row.amount_cents)
   }
+  // What Google and Meta say they brought, where they were asked. Kept beside
+  // the clinic's own leads and bookings, never added to them.
+  const adConversions = new Map<string, number>()
+  for (const row of spendRows ?? []) {
+    if (row.conversions !== null && (onlyChannel === null || row.channel === onlyChannel)) adConversions.set(row.channel, Number(row.conversions))
+  }
   const totalSpend = [...spendByChannel.values()].reduce((sum, cents) => sum + cents, 0)
   const hasSpend = totalSpend > 0
 
@@ -188,13 +194,14 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
     channel === null ? convertedHere.length : convertedHere.filter((lead) => channelOf(lead.source) === channel).length
 
   // --- Channels -----------------------------------------------------------
-  function channelFigures(mine: Lead[], converted: number, spend: number | null): Omit<GrowthChannelPayload, 'channel'> {
+  function channelFigures(mine: Lead[], converted: number, spend: number | null, conversions: number | null): Omit<GrowthChannelPayload, 'channel'> {
     const booked = mine.filter((lead) => lead.reached.booked)
     // Of the booked leads whose appointment has come round, how many came.
     const due = booked.filter((lead) => lead.due)
     const showed = due.filter((lead) => lead.reached.showed).length
     return {
       spendCents: spend,
+      adConversions: conversions,
       leads: mine.length,
       booked: booked.length,
       showRate: due.length === 0 ? null : Math.round((showed / due.length) * 100),
@@ -214,11 +221,12 @@ export default defineEventHandler(async (event): Promise<GrowthDashboardPayload>
         thisMonth.filter((lead) => channelOf(lead.source) === channel),
         convertedIn(channel),
         spendByChannel.get(channel) ?? null,
+        adConversions.get(channel) ?? null,
       ),
     }))
     .sort((a, b) => b.leads - a.leads)
 
-  const totals = channelFigures(thisMonth, convertedIn(null), hasSpend ? totalSpend : null)
+  const totals = channelFigures(thisMonth, convertedIn(null), hasSpend ? totalSpend : null, adConversions.size ? [...adConversions.values()].reduce((sum, n) => sum + n, 0) : null)
 
   // --- Trend --------------------------------------------------------------
   // A cohort view, not a calendar of events: of the leads that ARRIVED in a

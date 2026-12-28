@@ -13,6 +13,8 @@ export interface MetaAdSpend {
   /** In cents, to match channel_spend.amount_cents. */
   amountCents: number
   currency: string
+  /** The leads Meta credits to the ads; null when it reports none, as for ads that are not after leads. */
+  leads: number | null
 }
 
 /** One ad set's spend over a period, with the campaign it belongs to. */
@@ -94,9 +96,9 @@ export async function fetchMetaAdSpend(adAccountId: string, accessToken: string,
     timeout: 10_000,
   })
 
-  const insights = await $fetch<{ data?: { spend?: string }[] }>(`${graphBase()}/${actId}/insights`, {
+  const insights = await $fetch<{ data?: { spend?: string; actions?: { action_type?: string; value?: string }[] }[] }>(`${graphBase()}/${actId}/insights`, {
     query: {
-      fields: 'spend',
+      fields: 'spend,actions',
       level: 'account',
       time_range: JSON.stringify({ since, until }),
       access_token: accessToken,
@@ -113,7 +115,11 @@ export async function fetchMetaAdSpend(adAccountId: string, accessToken: string,
   const amount = Number(raw)
   if (!Number.isFinite(amount) || amount < 0) return null
 
+  // 'lead' is Meta's own total: its forms plus the pixel's lead events.
+  const leads = Number(insights.data?.[0]?.actions?.find((a) => a.action_type === 'lead')?.value ?? NaN)
+
   return {
+    leads: Number.isFinite(leads) ? leads : null,
     // Meta returns a decimal string in the account currency. Rounded rather
     // than truncated so a month of 1,479.995 does not become 1,479.99.
     amountCents: Math.round(amount * 100),

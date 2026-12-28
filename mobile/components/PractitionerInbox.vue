@@ -1360,17 +1360,11 @@ watch(thread, async (msgs) => {
 // A file just sent is drawn from the phone's own copy for as long as the thread is open.
 const mediaUrlOf = (m: Message & { renderKey?: string }) => (m.renderKey && mediaUrls.value[m.renderKey]) || (m.media_storage_path && mediaUrls.value[m.media_storage_path]) || null
 
-// A new conversation starts by text message in a US clinic that sends them
-// (useClinicSms), as on web.
 const { sendsSms } = useClinicSms(() => props.accountId)
 const replyChannel = computed(() => (thread.value.length === 0 ? (sendsSms.value ? 'sms' : 'whatsapp') : thread.value[thread.value.length - 1].channel))
-// What the header names: a conversation not started yet has no channel of its own.
 const headerChannel = computed(() => (thread.value.length ? (selected.value?.channel ?? replyChannel.value) : replyChannel.value))
 const within24h = computed(() => {
-  // The website chat has no window: a visitor reads the answer whenever
-  // they next open the chat. Nor do texts, where it is their agreement that
-  // counts, and STOP (server/api/sms/send.post.ts).
-  if (['in_app', 'webchat', 'sms'].includes(replyChannel.value)) return true
+  if (!inboxChannelHasWindow(replyChannel.value)) return true
   // Whichever channel the reply goes out on -- not always WhatsApp. An
   // Instagram thread's inbound messages carry channel 'instagram', so looking
   // only at WhatsApp ones found nothing and every Instagram conversation read
@@ -1612,7 +1606,7 @@ const cameraInput = ref<HTMLInputElement>()
 
 // Files, camera and voice notes go through whatsapp/inbox-send; Instagram,
 // Messenger, the web chat and SMS take text alone.
-const mediaChannel = computed(() => !['instagram', 'messenger', 'webchat', 'sms'].includes(replyChannel.value))
+const mediaChannel = computed(() => inboxChannelTakesFiles(replyChannel.value))
 
 function chooseComposerFile(accept: string) {
   const el = fileInput.value

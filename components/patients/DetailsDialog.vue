@@ -229,7 +229,6 @@ const doNotContact = ref(props.patient.do_not_contact)
 // given at the desk, today; unticked, it is withdrawn. Agreement given on the
 // booking page or a form keeps its own date and source until then.
 const offersSms = computed(() => store.region === 'us')
-const { preference: langPreference } = useLang()
 const smsConsent = ref(!!props.patient.sms_consent_at)
 function smsConsentChange(): { sms_consent_at?: string | null; sms_consent_source?: string | null } {
   if (!offersSms.value) return {}
@@ -237,31 +236,7 @@ function smsConsentChange(): { sms_consent_at?: string | null; sms_consent_sourc
   if (!smsConsent.value && props.patient.sms_consent_at) return { sms_consent_at: null, sms_consent_source: null }
   return {}
 }
-const SMS_CONSENT_SOURCES: Record<string, [string, string]> = {
-  booking: ['online booking', 'reserva online'],
-  form: ['patient form', 'formulario'],
-  desk: ['front desk', 'recepción'],
-}
-// They answered STOP: nothing is texted to that number, whatever the tick
-// says, until they text START themselves (sms_opt_outs).
-const smsStoppedAt = ref<string | null>(null)
-async function loadSmsStop() {
-  if (!offersSms.value) return
-  const id = props.patient.id
-  const { data: numbers } = await supabase.from('patient_contact_numbers').select('number, country_code').eq('patient_id', id)
-  const digits = (numbers ?? []).map((n) => toE164Loose(n.number, n.country_code)).filter((x): x is string => !!x)
-  const { data } = digits.length ? await supabase.from('sms_opt_outs').select('opted_out_at').eq('account_id', store.accountId!).in('phone_number', digits).order('opted_out_at').limit(1) : { data: null }
-  if (props.patient.id === id) smsStoppedAt.value = data?.[0]?.opted_out_at ?? null
-}
-watch(() => props.patient.id, loadSmsStop, { immediate: true })
-const smsDay = (iso: string) => new Date(iso).toLocaleDateString(uiLocaleTag(langPreference.value), { day: 'numeric', month: 'short', year: 'numeric' })
-function smsConsentLabel(p: Tables<'patients'>): string {
-  if (smsStoppedAt.value) return t(`Replied STOP on ${smsDay(smsStoppedAt.value)}`, `Respondió STOP el ${smsDay(smsStoppedAt.value)}`)
-  if (!p.sms_consent_at) return t('Not agreed', 'No aceptado')
-  const when = smsDay(p.sms_consent_at)
-  const source = SMS_CONSENT_SOURCES[p.sms_consent_source ?? '']
-  return [t('Agreed', 'Aceptado'), when, source ? `· ${t(source[0], source[1])}` : ''].filter(Boolean).join(' ')
-}
+const { stoppedAt: smsStoppedAt, consentLabel: smsConsentLabel } = usePatientSms(() => props.patient.id, () => offersSms.value)
 
 // Closing with unsaved edits asks first (as AddPatientModal): the scrim does
 // nothing once the form is dirty, and Escape, the X and Cancel ask. Compared

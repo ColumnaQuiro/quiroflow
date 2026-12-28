@@ -63,7 +63,7 @@ const firstName = computed(() => props.thread.name.split(' ')[0] ?? '')
 const channelBlocked = computed(() => props.thread.aiState === 'blocked')
 const canReply = computed(() => props.thread.canReplyFreeText && !channelBlocked.value)
 // Files and voice notes are WhatsApp only (see InboxComposer).
-const isWhatsApp = computed(() => !['instagram', 'messenger', 'webchat', 'sms'].includes(props.thread.channel))
+const isWhatsApp = computed(() => inboxChannelTakesFiles(props.thread.channel))
 const platformName = computed(() => (props.thread.channel === 'messenger' ? 'Messenger' : props.thread.channel === 'instagram' ? 'Instagram' : 'WhatsApp'))
 const canDraft = computed(() => props.thread.receptionistEnabled && canReply.value && !props.thread.draft)
 

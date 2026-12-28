@@ -11,6 +11,11 @@ describe('a patient channel as stored', () => {
     expect(patientMessageChannel('email')).toBe('email')
     expect(patientMessageChannel('none')).toBe('none')
   })
+
+  it('reads SMS as a text message at a clinic that sends them', () => {
+    expect(patientMessageChannel('sms', true)).toBe('sms')
+    expect(patientMessageChannel(null, true)).toBe('whatsapp')
+  })
 })
 
 describe('the channels an automatic message goes out on', () => {
@@ -37,6 +42,24 @@ describe('the channels an automatic message goes out on', () => {
 
   it('keeps the app push beside whatever goes', () => {
     expect(channelsForPatient(['push'], 'whatsapp', both)).toEqual(['push'])
+  })
+})
+
+describe('a clinic that sends text messages', () => {
+  const all = { whatsapp: true, email: true, sms: true }
+
+  it('texts whoever may be texted', () => {
+    expect(channelsForPatient(['sms', 'email', 'push'], 'sms', all)).toEqual(['sms', 'push'])
+    // Saved from the record before the clinic had texts, when it said WhatsApp.
+    expect(channelsForPatient(['sms', 'email'], 'whatsapp', all)).toEqual(['sms'])
+    expect(channelsForPatient(['sms', 'email'], 'email', all)).toEqual(['email'])
+    expect(channelsForPatient(['sms', 'email'], 'none', all)).toEqual([])
+  })
+
+  it('never texts somebody who has not agreed or said STOP, and emails them instead', () => {
+    expect(channelsForPatient(['sms', 'email'], 'sms', { ...all, sms: false })).toEqual(['email'])
+    expect(channelsForPatient(['sms'], 'sms', { ...all, sms: false })).toEqual([])
+    expect(channelsForPatient(['sms'], 'sms', { whatsapp: false, email: false })).toEqual([])
   })
 })
 

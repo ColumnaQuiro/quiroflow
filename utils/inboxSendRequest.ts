@@ -30,8 +30,8 @@ export interface InboxMediaPayload {
   caption?: string
 }
 
-/** WhatsApp's recipient: the patient; else the lead, which the route turns into its number; else the bare number. */
-function whatsappRecipient(target: InboxSendTarget) {
+/** Somebody reached by phone (WhatsApp, SMS): the patient; else the lead, which the route turns into its number; else the bare number. */
+function phoneRecipient(target: InboxSendTarget) {
   return {
     patientId: target.patientId ?? undefined,
     leadId: target.patientId ? undefined : (target.leadId ?? undefined),
@@ -64,10 +64,11 @@ export function inboxTextSendRequest(channel: string, target: InboxSendTarget, t
     const url = channel === 'instagram' ? '/api/instagram/send' : channel === 'messenger' ? '/api/messenger/send' : '/api/webchat/send'
     return { url, body: { leadId: target.leadId ?? undefined, recipientId: target.leadId ? undefined : target.externalContactId, text } }
   }
-  return { url: '/api/whatsapp/inbox-send', body: { ...whatsappRecipient(target), text, replyToMessageId } }
+  if (channel === 'sms') return { url: '/api/sms/send', body: { ...phoneRecipient(target), text } }
+  return { url: '/api/whatsapp/inbox-send', body: { ...phoneRecipient(target), text, replyToMessageId } }
 }
 
 /** A photo, video, voice note or document: WhatsApp only. */
 export function inboxMediaSendRequest(target: InboxSendTarget, media: InboxMediaPayload, replyToMessageId?: string): InboxSendRequest {
-  return { url: '/api/whatsapp/inbox-send', body: { ...whatsappRecipient(target), ...media, replyToMessageId } }
+  return { url: '/api/whatsapp/inbox-send', body: { ...phoneRecipient(target), ...media, replyToMessageId } }
 }

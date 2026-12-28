@@ -2078,6 +2078,16 @@ async function selectRows(opts: { table: string; columns: string; match: Record<
   return data as unknown[]
 }
 
+/** A US clinic with a number to text from, and one patient who has agreed to texts (or not). */
+async function setSmsClinic(opts: { accountId: string; phoneNumber: string; status?: string; patientId?: string; consent?: boolean }) {
+  unwrap(await admin.from('accounts').update({ region: 'us' } as never).eq('id', opts.accountId))
+  unwrap(await admin.from('sms_connections' as never).upsert({ account_id: opts.accountId, phone_number: opts.phoneNumber, status: opts.status ?? 'active' } as never))
+  if (opts.patientId) {
+    unwrap(await admin.from('patients').update({ sms_consent_at: opts.consent === false ? null : new Date().toISOString(), sms_consent_source: opts.consent === false ? null : 'desk' } as never).eq('id', opts.patientId))
+  }
+  return null
+}
+
 /** The number the next receipt gets, taken the way the app takes it. */
 async function issueReceiptNumber(opts: { accountId: string }) {
   const { data, error } = await admin.rpc('next_invoice_number', { p_account_id: opts.accountId })
@@ -5136,6 +5146,7 @@ export const dbTasks = {
   'db:removePatientFileAsStaff': removePatientFileAsStaff,
   'db:issueReceiptNumber': issueReceiptNumber,
   'db:selectRows': selectRows,
+  'db:setSmsClinic': setSmsClinic,
   'db:addVisitNote': addVisitNote,
   'db:setPatientClinical': setPatientClinical,
   'db:createAccountCredit': createAccountCredit,

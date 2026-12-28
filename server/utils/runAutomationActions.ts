@@ -1426,6 +1426,8 @@ async function lastInboundWithinWindow(supabase: any, recipient: Recipient): Pro
     .select('created_at')
     .eq(column, id)
     .eq('direction', 'inbound')
+    // A text message does not open WhatsApp's window.
+    .neq('channel', 'sms')
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()

@@ -26,6 +26,7 @@ export interface InboxListConversation {
 
 const CHANNEL_NAMES: Record<string, [string, string]> = {
   whatsapp: ['WhatsApp', 'WhatsApp'],
+  sms: ['SMS', 'SMS'],
   instagram: ['Instagram', 'Instagram'],
   messenger: ['Messenger', 'Messenger'],
   webchat: ['Website chat', 'Chat de la web'],

@@ -1106,7 +1106,7 @@ async function assign(key: string, memberId: string | null) {
 const linkOpen = ref(false)
 const canLinkSelected = computed(() => {
   const c = selected.value
-  return !!c && !c.patientId && !c.leadId && !!c.phoneNumber && c.channel === 'whatsapp' && can('patients_edit')
+  return !!c && !c.patientId && !c.leadId && !!c.phoneNumber && (c.channel === 'whatsapp' || c.channel === 'sms') && can('patients_edit')
 })
 // Someone who is not a patient yet -- a Growth lead, or a WhatsApp number no
 // record has -- signed up from the header (InboxSignupSheet): "Crear
@@ -1114,7 +1114,7 @@ const canLinkSelected = computed(() => {
 const canSignUpSelected = computed(() => {
   const c = selected.value
   if (!c || c.patientId || !can('patients_edit')) return false
-  return !!c.leadId || (!!c.phoneNumber && c.channel === 'whatsapp')
+  return !!c.leadId || (!!c.phoneNumber && (c.channel === 'whatsapp' || c.channel === 'sms'))
 })
 const signupIntent = ref<'book' | 'create' | null>(null)
 async function onSignedUp(patientId: string, book: boolean) {
@@ -1360,11 +1360,17 @@ watch(thread, async (msgs) => {
 // A file just sent is drawn from the phone's own copy for as long as the thread is open.
 const mediaUrlOf = (m: Message & { renderKey?: string }) => (m.renderKey && mediaUrls.value[m.renderKey]) || (m.media_storage_path && mediaUrls.value[m.media_storage_path]) || null
 
-const replyChannel = computed(() => (thread.value.length === 0 ? 'whatsapp' : thread.value[thread.value.length - 1].channel))
+// A new conversation starts by text message in a US clinic that sends them
+// (useClinicSms), as on web.
+const { sendsSms } = useClinicSms(() => props.accountId)
+const replyChannel = computed(() => (thread.value.length === 0 ? (sendsSms.value ? 'sms' : 'whatsapp') : thread.value[thread.value.length - 1].channel))
+// What the header names: a conversation not started yet has no channel of its own.
+const headerChannel = computed(() => (thread.value.length ? (selected.value?.channel ?? replyChannel.value) : replyChannel.value))
 const within24h = computed(() => {
   // The website chat has no window: a visitor reads the answer whenever
-  // they next open the chat.
-  if (replyChannel.value === 'in_app' || replyChannel.value === 'webchat') return true
+  // they next open the chat. Nor do texts, where it is their agreement that
+  // counts, and STOP (server/api/sms/send.post.ts).
+  if (['in_app', 'webchat', 'sms'].includes(replyChannel.value)) return true
   // Whichever channel the reply goes out on -- not always WhatsApp. An
   // Instagram thread's inbound messages carry channel 'instagram', so looking
   // only at WhatsApp ones found nothing and every Instagram conversation read
@@ -1376,7 +1382,7 @@ const within24h = computed(() => {
 })
 
 // Whether a reply can be written here at all: the box is there.
-const canWrite = computed(() => threadReady.value && thread.value.length > 0 && within24h.value && !(selected.value?.leadId && leadChannelBlocked.value))
+const canWrite = computed(() => threadReady.value && (thread.value.length > 0 || replyChannel.value === 'sms') && within24h.value && !(selected.value?.leadId && leadChannelBlocked.value))
 // A draft can be asked for when they wrote last and a free-form reply is
 // still allowed.
 const canDraftReply = computed(() => {
@@ -1605,8 +1611,8 @@ const fileInput = ref<HTMLInputElement>()
 const cameraInput = ref<HTMLInputElement>()
 
 // Files, camera and voice notes go through whatsapp/inbox-send; Instagram,
-// Messenger and the web chat take text alone.
-const mediaChannel = computed(() => !['instagram', 'messenger', 'webchat'].includes(replyChannel.value))
+// Messenger, the web chat and SMS take text alone.
+const mediaChannel = computed(() => !['instagram', 'messenger', 'webchat', 'sms'].includes(replyChannel.value))
 
 function chooseComposerFile(accept: string) {
   const el = fileInput.value
@@ -2191,7 +2197,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             <span v-if="c.channel === 'whatsapp'" class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-[#25D366]" title="WhatsApp">
               <svg viewBox="0 0 24 24" class="h-[9px] w-[9px] fill-white"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.6 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.4-1-2.6 0-1.2.6-1.8.9-2.1.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .5.4.2.5.7 1.7.7 1.8.1.1.1.3 0 .4-.1.2-.1.3-.3.4-.1.2-.3.4-.4.5-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.5 1.5.3.1.5.1.6-.1.2-.2.7-.8.9-1.1.2-.3.4-.2.6-.1.2.1 1.5.7 1.8.8.3.1.4.2.5.3.1.2.1.7-.1 1.3z" /></svg>
             </span>
-            <span v-else class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-brand" :title="t('In-app message', 'Mensaje en la app')">
+            <span v-else class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-brand" :title="c.channel === 'in_app' ? t('In-app message', 'Mensaje en la app') : inboxChannelName(c.channel, t)">
               <svg viewBox="0 0 24 24" class="h-[9px] w-[9px] fill-white"><path d="M4 4h16v12H7l-3 3z" /></svg>
             </span>
           </span>
@@ -2329,8 +2335,8 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <div class="flex min-h-9 items-center gap-1 pb-1 pl-4 pr-2">
       <div class="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto whitespace-nowrap text-[12.5px] text-ink-muted [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <span class="inline-flex shrink-0 items-center gap-1.5">
-          <span class="h-2 w-2 rounded-full" :class="selected.channel === 'whatsapp' ? 'bg-[#25D366]' : selected.channel === 'instagram' ? 'bg-[#D6249F]' : selected.channel === 'messenger' ? 'bg-[#0866FF]' : 'bg-brand'" aria-hidden="true" />
-          {{ selected.channel === 'whatsapp' ? 'WhatsApp' : selected.channel === 'instagram' ? 'Instagram' : selected.channel === 'messenger' ? 'Messenger' : selected.channel === 'webchat' ? t('Website chat', 'Chat de la web') : t('In-app', 'App') }}
+          <span class="h-2 w-2 rounded-full" :class="headerChannel === 'whatsapp' ? 'bg-[#25D366]' : headerChannel === 'instagram' ? 'bg-[#D6249F]' : headerChannel === 'messenger' ? 'bg-[#0866FF]' : 'bg-brand'" aria-hidden="true" />
+          {{ headerChannel === 'whatsapp' ? 'WhatsApp' : headerChannel === 'instagram' ? 'Instagram' : headerChannel === 'messenger' ? 'Messenger' : headerChannel === 'webchat' ? t('Website chat', 'Chat de la web') : headerChannel === 'sms' ? 'SMS' : t('In-app', 'App') }}
         </span>
         <template v-if="selected.patientId && nextVisitLoaded">
           <span aria-hidden="true">·</span>

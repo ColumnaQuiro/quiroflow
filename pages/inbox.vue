@@ -149,6 +149,9 @@ function keyOf(m: { patient_id: string | null; phone_number: string | null; exte
 // Channels where the person is an id rather than a phone number: no
 // templates, no files, and "no patient linked" says nothing useful.
 const ID_CHANNELS = new Set(['instagram', 'messenger', 'webchat'])
+// Text alone: no files, and no templates to restart with. A text message is
+// one of them, though it does have a phone number.
+const TEXT_ONLY_CHANNELS = new Set([...ID_CHANNELS, 'sms'])
 function channelName(channel: string) {
   return inboxChannelName(channel, t, CHANNEL_LABEL)
 }
@@ -1442,15 +1445,18 @@ watch(thread, async (msgs) => {
 // the thread used. In-app has no 24h session-window restriction (that's a
 // WhatsApp-specific rule) and staff can't cold-start one -- a patient has
 // to have sent at least one in-app message first -- so an empty thread
-// (a brand-new conversation from "+ New") always defaults to whatsapp.
-const replyChannel = computed(() => (thread.value.length === 0 ? 'whatsapp' : thread.value[thread.value.length - 1].channel))
+// (a brand-new conversation from "+ New") always defaults to whatsapp, or to
+// a text message in a US clinic that sends them (useClinicSms).
+const { sendsSms } = useClinicSms(() => store.accountId)
+const replyChannel = computed(() => (thread.value.length === 0 ? (sendsSms.value ? 'sms' : 'whatsapp') : thread.value[thread.value.length - 1].channel))
 const within24h = computed(() => {
   // Unknown until the thread has loaded -- no "more than 24h" warning, no
   // template prompt, for a conversation that has not arrived yet.
   if (!threadReady.value) return true
   // Neither has a window: the app's thread is ours, and a website visitor
-  // reads the answer whenever they next open the chat.
-  if (replyChannel.value === 'in_app' || replyChannel.value === 'webchat') return true
+  // reads the answer whenever they next open the chat. Nor do texts: there it
+  // is their agreement that counts, and STOP (server/api/sms/send.post.ts).
+  if (['in_app', 'webchat', 'sms'].includes(replyChannel.value)) return true
   // Whichever channel the reply goes out on -- not always WhatsApp. An
   // Instagram thread's inbound messages carry channel 'instagram', so looking
   // only at WhatsApp ones found nothing and every Instagram conversation read
@@ -2429,7 +2435,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           </UiIconBtn>
         </div>
 
-        <InboxFileStage ref="fileStage" :conversation="selected.key" :name="contactName" :enabled="threadReady && within24h && !noteMode && !ID_CHANNELS.has(replyChannel)" @send="sendFile" @error="(message) => (sendError = message)">
+        <InboxFileStage ref="fileStage" :conversation="selected.key" :name="contactName" :enabled="threadReady && within24h && !noteMode && !TEXT_ONLY_CHANNELS.has(replyChannel)" @send="sendFile" @error="(message) => (sendError = message)">
         <div class="relative min-h-0 flex-1">
           <div ref="threadScrollEl" class="h-full space-y-3 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" @scroll="onThreadScroll">
           <!-- Nothing of this conversation's to show yet: a placeholder, never
@@ -2531,7 +2537,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             :sending="sending"
             :disabled="!threadReady"
             :can-write="within24h"
-            :media="!ID_CHANNELS.has(replyChannel)"
+            :media="!TEXT_ONLY_CHANNELS.has(replyChannel)"
             :channel="replyChannel"
             :account-id="store.accountId!"
             :patient-id="selected.patientId"
@@ -2560,7 +2566,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             @cancel-note="noteMode = false"
           >
             <template #closed>
-              <InboxReplyClosed :name="selected.name" :channel="replyChannel" :channel-label="channelName(replyChannel)" :is-new="isNewConversation" :template="!!(selected.patientId || selected.phoneNumber) && !ID_CHANNELS.has(replyChannel)" data-cy="thread-window-closed" @template="templateModalOpen = true" />
+              <InboxReplyClosed :name="selected.name" :channel="replyChannel" :channel-label="channelName(replyChannel)" :is-new="isNewConversation" :template="!!(selected.patientId || selected.phoneNumber) && !TEXT_ONLY_CHANNELS.has(replyChannel)" data-cy="thread-window-closed" @template="templateModalOpen = true" />
             </template>
           </InboxComposer>
         </div>

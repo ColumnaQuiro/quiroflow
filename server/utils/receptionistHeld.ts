@@ -216,7 +216,7 @@ async function resumeOne(
     if (!patient && !patientError) return (await settle('patient_gone')) ? 'patient_gone' : null
     name = patient?.first_name ?? name
     const [{ data: wa }, { data: app }] = await Promise.all([
-      supabase.from('whatsapp_messages').select('created_at').eq('patient_id', patientId).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('whatsapp_messages').select('created_at').eq('patient_id', patientId).eq('direction', 'inbound').neq('channel', 'sms').order('created_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('patient_app_messages').select('created_at').eq('patient_id', patientId).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ])
     channel = app?.created_at && (!wa?.created_at || app.created_at > wa.created_at) ? 'app' : 'whatsapp'

@@ -43,6 +43,7 @@ export default defineEventHandler(async (event) => {
     .eq('account_id', account.id)
     .eq('phone_number', to)
     .eq('direction', 'inbound')
+    .eq('channel', 'whatsapp')
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()

@@ -81,6 +81,7 @@ watch(search, () => {
 
 const CHANNELS = computed(() => [
   { value: 'whatsapp', label: 'WhatsApp' },
+  { value: 'sms', label: 'SMS' },
   { value: 'instagram', label: 'Instagram' },
   { value: 'messenger', label: 'Messenger' },
   { value: 'webchat', label: t('Website chat', 'Chat de la web') },

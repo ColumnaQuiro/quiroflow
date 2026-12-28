@@ -141,6 +141,7 @@ export default defineApiHandler({ scope: 'whatsapp:send' }, async ({ event, supa
         .eq('account_id', accountId)
         .eq('phone_number', to)
         .eq('direction', 'inbound')
+        .eq('channel', 'whatsapp')
         .order('created_at', { ascending: false })
         .limit(1)
         .maybeSingle()

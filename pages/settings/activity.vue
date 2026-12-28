@@ -57,11 +57,11 @@ const memberFilter = ref('')
 
 const AREAS = computed(() => [
   { key: 'clinical', label: t('Clinical notes & files', 'Notas clínicas y archivos'), types: ['visit_note', 'patient_file', 'patient_doc', 'patient_letter', 'posture_comparison'] },
-  { key: 'patients', label: t('Patients', 'Pacientes'), types: ['patient', 'care_stop', 'recall_assignment', 'patient_segment', 'patient_attribute_value', 'patient_third_party'] },
+  { key: 'patients', label: t('Patients', 'Pacientes'), types: ['patient', 'care_stop', 'recall_assignment', 'patient_segment', 'patient_attribute_value', 'patient_third_party', 'sms_opt_out'] },
   { key: 'appointments', label: t('Appointments', 'Citas'), types: ['appointment'] },
   { key: 'money', label: t('Money', 'Cobros'), types: ['payment', 'invoice', 'account_credit', 'package_purchase', 'patient_membership', 'cash_shift', 'cash_movement', 'third_party_charge', 'third_party_payment', 'third_party_allocation'] },
   { key: 'access', label: t('Team & access', 'Equipo y accesos'), types: ['team_member', 'team_member_clinic', 'role', 'invite', 'api_token', 'webhook'] },
-  { key: 'settings', label: t('Clinic settings', 'Ajustes de la clínica'), types: ['account', 'clinic', 'verifactu_certificate', 'verifactu_delegation', 'appointment_type', 'package', 'membership', 'service', 'care_stop_reason', 'patient_attribute', 'letter_template', 'third_party', 'third_party_rate', 'check_in_portal', 'receptionist_settings', 'email_template', 'care_plan_template'] },
+  { key: 'settings', label: t('Clinic settings', 'Ajustes de la clínica'), types: ['account', 'clinic', 'verifactu_certificate', 'verifactu_delegation', 'appointment_type', 'package', 'membership', 'service', 'care_stop_reason', 'patient_attribute', 'letter_template', 'third_party', 'third_party_rate', 'check_in_portal', 'receptionist_settings', 'email_template', 'care_plan_template', 'sms_connection'] },
   // One row per finished import step: the rows an import writes are not
   // audited one by one (20261124105403_import_writes_skip_row_audit.sql).
   { key: 'imports', label: t('Imports', 'Importaciones'), types: ['import_job'] },
@@ -270,6 +270,8 @@ const NOUNS: Record<string, Pair> = {
   third_party_payment: ['a third-party payment', 'un cobro de tercero'],
   third_party_allocation: ['a third-party payment applied', 'un cobro de tercero aplicado'],
   import_job: ['an import', 'una importación'],
+  sms_connection: ['the text message number', 'el número de SMS'],
+  sms_opt_out: ['a STOP to text messages', 'una baja de SMS'],
 }
 function noun(entity: string) {
   const n = NOUNS[entity]

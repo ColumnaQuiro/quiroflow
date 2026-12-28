@@ -75,10 +75,13 @@ export async function readLeadThread(supabase: SupabaseClient<Database>, leadId:
   // The 24h customer-service window decides whether a free-text reply is even
   // possible, so the composer needs to know before it lets someone type a
   // message WhatsApp will refuse.
-  const lastInbound = [...messages].reverse().find((m) => m.direction === 'inbound')
+  // A text message they sent is answered by text, which has no such window,
+  // and does not open WhatsApp's.
+  const channel = messages.at(-1)?.channel === 'sms' ? 'sms' : lead.channel
+  const lastInbound = [...messages].reverse().find((m) => m.direction === 'inbound' && m.channel !== 'sms')
   // The website chat has none: the visitor reads the answer whenever they
   // next open the chat.
-  const withinWindow = lead.channel === 'webchat' || (lastInbound ? Date.now() - new Date(lastInbound.created_at).getTime() < 24 * 3600 * 1000 : false)
+  const withinWindow = channel === 'webchat' || channel === 'sms' || (lastInbound ? Date.now() - new Date(lastInbound.created_at).getTime() < 24 * 3600 * 1000 : false)
 
   return {
     id: lead.id,
@@ -88,7 +91,7 @@ export async function readLeadThread(supabase: SupabaseClient<Database>, leadId:
     // Which way a reply has to go out. An Instagram lead has no phone at all,
     // so a composer that assumes WhatsApp sends it to a route whose entire
     // body is phone numbers and gets a 400 back.
-    channel: lead.channel,
+    channel,
     source: lead.source,
     stage: lead.stage,
     value: euros(lead.estimated_value_cents, currency),

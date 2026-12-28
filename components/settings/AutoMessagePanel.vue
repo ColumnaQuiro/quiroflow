@@ -6,6 +6,8 @@ import { languageServes } from '~/utils/whatsappTemplateBody'
 import { clampReminderDays, MAX_REMINDER_DAYS, REMINDER_SEND_HOUR } from '~/utils/appointmentReminderDue'
 import { defaultTemplateBody, defaultTemplatePreview, type DefaultTemplate } from '~/utils/whatsappDefaultTemplates'
 import { normalizeNotifyEmail, normalizeNotifyWhatsapp } from '~/utils/notifyContacts'
+import type { ClinicSms } from '~/composables/useClinicSms'
+import { appointmentSms, usPhoneDisplay } from '~/utils/smsText'
 import { autoMessageState, humanTemplateName, type AutoMessageAccount, type ListedTemplate } from '~/utils/autoMessages'
 
 // One message QuiroFlow sends on its own, opened from its row in Settings ›
@@ -29,6 +31,8 @@ const props = defineProps<{
   /** Meta's list has been read: "not there" means something. */
   loaded: boolean
   connected: boolean
+  /** The clinic has a number to text from (US clinics). */
+  sms: ClinicSms | null
 }>()
 const emit = defineEmits<{
   close: []
@@ -55,8 +59,9 @@ const channels = computed<string[]>(() => props.account[channelsColumn.value] ??
 function setEnabled(on: boolean) {
   emit('write', { [enabledColumn.value]: on })
 }
-type Channel = 'whatsapp' | 'email' | 'push'
+type Channel = 'sms' | 'whatsapp' | 'email' | 'push'
 const CHANNELS = computed<{ key: Channel; label: string }[]>(() => [
+  ...(props.sms ? [{ key: 'sms' as const, label: t('Text message', 'SMS') }] : []),
   { key: 'whatsapp', label: 'WhatsApp' },
   { key: 'email', label: t('Email', 'Correo') },
   { key: 'push', label: t('Patient app', 'App del paciente') },
@@ -303,6 +308,16 @@ const whatsappPreview = computed(() => {
   const body = chosen.value?.bodyText ?? defaultTemplateBody(d.value, 'es')
   return defaultTemplatePreview(body, d.value, 'es')
 })
+// The text itself (utils/smsText.ts), with a visit tomorrow at 10:30. It is
+// the wording the phone companies approved with the number, so it is shown
+// and not edited.
+const smsPreview = computed(() => {
+  const clinic = store.clinics.find((c) => c.id === store.currentClinicId) ?? store.clinics[0]
+  const at = new Date()
+  at.setUTCDate(at.getUTCDate() + 1)
+  at.setUTCHours(10, 30, 0, 0)
+  return appointmentSms(key.value === 'confirmation' ? 'confirmation' : 'reminder', { clinicName: clinic?.name ?? store.accountName ?? '', clinicPhone: clinic?.phone ?? null, startsAt: at.toISOString(), timeZone: 'UTC' })
+})
 const receiver = computed(() => (isAlert.value ? t('the team', 'el equipo') : 'Lucía'))
 
 const hint = 'text-[13px] leading-snug text-ink-500'
@@ -353,6 +368,13 @@ const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
         </label>
       </div>
       <span :class="hint">{{ t('The app only reaches patients who have it, so it adds to WhatsApp and email rather than replacing them.', 'La app solo llega a quien la tiene, así que se suma a WhatsApp y al correo en lugar de sustituirlos.') }}</span>
+      <span v-if="channels.includes('sms')" :class="hint" data-cy="sms-channel-note">
+        {{
+          sms?.status === 'active'
+            ? t('Text messages only go to patients who agreed to them and have not replied STOP. Everyone else gets another of the ticked ones.', 'Los SMS solo se envían a quien los ha aceptado y no ha respondido STOP. A los demás les llega por otra de las vías marcadas.')
+            : t('Text messages start once the clinic’s number is switched on.', 'Los SMS empezarán a salir cuando se active el número de la clínica.')
+        }}
+      </span>
     </div>
 
     <!-- The WhatsApp template -->
@@ -433,6 +455,12 @@ const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
       <figcaption :class="hint">{{ t(`What ${receiver} receives by WhatsApp`, `Lo que recibe ${receiver} por WhatsApp`) }}</figcaption>
       <div class="flex rounded-ctl bg-surface-page p-4">
         <p class="max-w-[400px] whitespace-pre-line rounded-[4px_12px_12px_12px] bg-surface px-3 py-2.5 text-[13.5px] leading-snug text-ink-900">{{ whatsappPreview }}</p>
+      </div>
+    </figure>
+    <figure v-if="isAppointment && enabled && channels.includes('sms')" class="flex flex-col gap-2 border-t border-line-row pt-4" data-cy="sms-preview">
+      <figcaption :class="hint">{{ sms ? t(`What Lucía receives by text message, from ${usPhoneDisplay(sms.phone_number)}`, `Lo que recibe Lucía por SMS, desde el ${usPhoneDisplay(sms.phone_number)}`) : '' }}</figcaption>
+      <div class="flex rounded-ctl bg-surface-page p-4">
+        <p class="max-w-[400px] whitespace-pre-line rounded-[4px_12px_12px_12px] bg-surface px-3 py-2.5 text-[13.5px] leading-snug text-ink-900">{{ smsPreview }}</p>
       </div>
     </figure>
     <figure v-if="isAppointment && channels.includes('email')" class="flex flex-col gap-2 border-t border-line-row pt-4" data-cy="email-preview">

@@ -167,6 +167,7 @@ export async function sendInboxMessage(event: H3Event, { supabase, teamMember }:
     .eq('account_id', account.id)
     .eq('phone_number', to)
     .eq('direction', 'inbound')
+    .eq('channel', 'whatsapp')
     .order('created_at', { ascending: false })
     .limit(1)
     .maybeSingle()

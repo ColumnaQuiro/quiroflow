@@ -3163,6 +3163,7 @@ function startReschedule(appt: {
   clinic_id?: string | null
   room_id?: string | null
   appointment_type_id?: string | null
+  status: string
   practitioner_id: string | null
   starts_at: string
   ends_at: string

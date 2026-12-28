@@ -85,9 +85,9 @@ const tagLine = (a: Article) => a.tags.map((x) => LEARN_TAGS[x] ?? x).join(' · 
 </script>
 
 <template>
-  <section class="rounded-card border border-line bg-surface px-3.5 py-3 shadow-card" data-cy="learn-staff" :data-ready="loading ? undefined : 'true'">
+  <section class="rounded-card border border-line bg-surface px-3.5 py-3" data-cy="learn-staff" :data-ready="loading ? undefined : 'true'">
     <div class="flex items-center justify-between gap-2">
-      <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('Reading', 'Lecturas') }}</h2>
+      <h2 class="text-[13px] font-normal text-ink-muted">{{ t('Reading', 'Lecturas') }}</h2>
       <UiBtn v-if="!open && articles.length" variant="link" size="sm" data-cy="learn-send-open" @click="open = true">{{ t('+ Send', '+ Enviar') }}</UiBtn>
     </div>
 

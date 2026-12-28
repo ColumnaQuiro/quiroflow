@@ -371,7 +371,7 @@ onMounted(() => {
                   :aria-checked="filter === f.key"
                   :data-cy="`team-filter-${f.key}`"
                   class="h-[30px] rounded-[7px] px-3 text-[13.5px] touch:h-11"
-                  :class="filter === f.key ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500'"
+                  :class="filter === f.key ? 'bg-surface font-medium text-ink-900' : 'text-ink-500'"
                   @click="filter = f.key as 'all' | 'practitioners' | 'no2fa'"
                 >
                   {{ f.label }}

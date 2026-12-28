@@ -24,7 +24,7 @@ const label = computed(() =>
 <template>
   <span
     v-if="emojis.length"
-    class="pointer-events-none absolute -bottom-[14px] z-[1] flex h-[24px] min-w-[24px] items-center justify-center gap-0.5 rounded-pill border border-line bg-surface px-1.5 text-[14px] leading-none shadow-card"
+    class="pointer-events-none absolute -bottom-[14px] z-[1] flex h-[24px] min-w-[24px] items-center justify-center gap-0.5 rounded-pill border border-line bg-surface px-1.5 text-[14px] leading-none"
     :class="side === 'right' ? 'right-2' : 'left-2'"
     role="img"
     :aria-label="label"

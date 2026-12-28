@@ -191,7 +191,7 @@ const introNotes = computed(() => [
           </p>
         </div>
         <div class="rounded-lg border border-line bg-surface p-3">
-          <p class="text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <p class="text-[13px] font-normal text-ink-muted">
             {{ t('Fields PracticeHub returned', 'Campos devueltos por PracticeHub') }}
           </p>
           <div class="mt-2 flex flex-wrap gap-1.5">
@@ -227,11 +227,11 @@ const introNotes = computed(() => [
         </div>
 
         <div v-if="candidates.length > 0" class="overflow-hidden rounded-lg border border-line bg-surface">
-          <div class="border-b border-line-divider px-3 py-2 text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <div class="border-b border-line-divider px-3 py-2 text-[13px] font-normal text-ink-muted">
             {{ t('Sample of changes', 'Muestra de cambios') }}
           </div>
           <table class="w-full text-sm">
-            <thead class="border-b border-line bg-surface-subtle text-left text-xs font-medium uppercase tracking-wide text-ink-muted2">
+            <thead class="border-b border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
               <tr>
                 <th class="px-3 py-2">{{ t('Patient', 'Paciente') }}</th>
                 <th class="px-3 py-2">{{ t('Current note', 'Nota actual') }}</th>

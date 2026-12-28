@@ -57,7 +57,7 @@ function bringAll(d: DocAnswers) {
 </script>
 
 <template>
-  <section v-if="loading || docs.length || showEmpty" class="rounded-card border border-line bg-surface-subtle2 p-4 shadow-card" data-cy="form-answers">
+  <section v-if="loading || docs.length || showEmpty" class="rounded-card border border-line bg-surface-subtle2 p-4" data-cy="form-answers">
     <h2 class="text-[13.5px] font-semibold text-ink-900">{{ t('Forms', 'Formularios') }}</h2>
     <div v-if="loading" class="mt-2 space-y-2"><UiSkeleton class="h-3.5 w-40 rounded-ctlSm" /><UiSkeleton class="h-3 w-full rounded-ctlSm" /></div>
     <p v-else-if="!docs.length" class="mt-1 text-[12.5px] text-ink-muted" data-cy="form-answers-none">{{ t('No completed forms yet. Sent forms show here once the patient fills them in.', 'Aún no hay formularios completados. Los enviados aparecen aquí cuando el paciente los rellena.') }}</p>

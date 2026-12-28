@@ -197,7 +197,7 @@ const optionClass = (on: boolean) =>
     <div class="flex flex-col border-y border-line lg:h-full lg:flex-row">
       <div class="space-y-5 border-line px-6 py-5 lg:overflow-y-auto lg:w-[460px] lg:shrink-0 lg:border-r">
         <div class="space-y-2">
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">1 · {{ t('What to measure', 'Qué medir') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">1 · {{ t('What to measure', 'Qué medir') }}</p>
           <UiInput v-model="search" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" data-cy="report-builder-search" :placeholder="t(`Search ${METRICS.length} metrics…`, `Buscar entre ${METRICS.length} métricas…`)" class="w-full" />
           <div v-if="!search" class="flex flex-wrap gap-1.5">
             <button v-for="a in AREAS" :key="a.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(area === a.key)" @click="area = a.key">{{ t(...a.label) }}</button>
@@ -248,7 +248,7 @@ const optionClass = (on: boolean) =>
         </div>
 
         <div v-if="def.splits.length > 1" class="space-y-2">
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">2 · {{ t('Split by', 'Dividir por') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">2 · {{ t('Split by', 'Dividir por') }}</p>
           <div class="flex flex-wrap gap-1.5">
             <button v-for="s in def.splits" :key="s" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(split === s)" :data-cy="`report-split-${s}`" @click="split = s">
               {{ t(...SPLIT_LABELS[s]) }}
@@ -257,7 +257,7 @@ const optionClass = (on: boolean) =>
         </div>
 
         <div class="space-y-2">
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">3 · {{ t('Show as', 'Mostrar como') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">3 · {{ t('Show as', 'Mostrar como') }}</p>
           <div class="flex flex-wrap gap-1.5">
             <button v-for="c in charts" :key="c.key" type="button" class="h-8 rounded-ctl border px-2.5 text-[12.5px] touch:h-11" :class="optionClass(chart === c.key)" :data-cy="`report-chart-${c.key}`" @click="chart = c.key">{{ c.label }}</button>
           </div>
@@ -271,7 +271,7 @@ const optionClass = (on: boolean) =>
         </div>
 
         <div v-if="!def.clinicWide" class="space-y-2">
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">4 · {{ t('Only include', 'Incluir solo') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">4 · {{ t('Only include', 'Incluir solo') }}</p>
           <div class="flex flex-wrap gap-2">
             <UiSelect v-if="!ownOnly" v-model="practitionerFilter" size="sm" :aria-label="t('Practitioner', 'Profesional')">
               <option value="">{{ t('Every practitioner on the page', 'Todos los profesionales de la página') }}</option>
@@ -338,7 +338,7 @@ const optionClass = (on: boolean) =>
         </div>
 
         <div v-if="!def.snapshot" class="space-y-2">
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">5 · {{ t('Period', 'Periodo') }}</p>
+          <p class="text-[13px] font-normal text-ink-muted">5 · {{ t('Period', 'Periodo') }}</p>
           <label class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="periodMode" type="radio" value="page" class="accent-brand" /> {{ t("Follow the page", 'Seguir la página') }}</label>
           <label class="flex items-center gap-2 text-[13px] text-ink-700">
             <input v-model="periodMode" type="radio" value="own" class="accent-brand" data-cy="report-period-own" /> {{ t('Its own:', 'El suyo:') }}
@@ -350,7 +350,7 @@ const optionClass = (on: boolean) =>
       </div>
 
       <div class="min-h-[280px] flex-1 space-y-3 bg-surface-page px-6 py-5 lg:overflow-y-auto">
-        <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Preview', 'Vista previa') }}</p>
+        <p class="text-[13px] font-normal text-ink-muted">{{ t('Preview', 'Vista previa') }}</p>
         <ReportsBlock :block="draft" :range="range" :compare="compare" :practitioner-id="practitionerId" :clinic-id="clinicId" :own-only="ownOnly" :money-locked="moneyLocked" :money-lock-reason="moneyLockReason" />
         <p class="text-[12px] text-ink-faint2">{{ t("The preview uses this page's filters, so this is what the block will show.", 'La vista previa usa los filtros de esta página: es lo que mostrará el bloque.') }}</p>
       </div>

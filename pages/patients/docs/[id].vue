@@ -110,7 +110,7 @@ const meta = computed(() => {
           <UiBtn @click="navigateTo('/patients')"><UiChevron />{{ t('Back to patients', 'Volver a pacientes') }}</UiBtn>
         </template>
       </UiEmptyState>
-      <div v-else class="mx-auto max-w-2xl rounded-card border border-line bg-surface p-5 shadow-card sm:p-6">
+      <div v-else class="mx-auto max-w-2xl rounded-card border border-line bg-surface p-5 sm:p-6">
         <div v-if="loading" class="space-y-3">
           <UiSkeleton class="h-4 w-1/3 rounded-ctlSm" />
           <UiSkeleton class="h-3 w-full rounded-ctlSm" />

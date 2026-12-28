@@ -8,7 +8,7 @@ const { active, me, switchTo } = useFamily()
 </script>
 
 <template>
-  <div class="rounded-card border border-line bg-surface px-5 py-8 text-center shadow-card" data-cy="clinical-locked">
+  <div class="rounded-card border border-line bg-surface px-5 py-8 text-center" data-cy="clinical-locked">
     <p class="text-[14px] font-normal text-ink-900">{{ t('Not shared with you', 'No compartido contigo') }}</p>
     <p class="mx-auto mt-1.5 max-w-sm text-[13px] text-ink-muted">
       {{ t(

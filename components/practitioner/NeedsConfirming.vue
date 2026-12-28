@@ -199,7 +199,7 @@ defineExpose({ reload: load })
       {{ showAll ? t('Show fewer', 'Ver menos') : t(`Show all ${ordered.length}`, `Ver las ${ordered.length}`) }}
     </UiBtn>
   </section>
-  <section v-else-if="!plain && loaded && (rows.length > 0 || everyone)" class="overflow-hidden rounded-card border border-line bg-surface shadow-card" data-cy="needs-confirming">
+  <section v-else-if="!plain && loaded && (rows.length > 0 || everyone)" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="needs-confirming">
     <header class="flex flex-wrap items-center justify-between gap-2 border-b border-line-row px-4 py-2.5">
       <div class="flex items-baseline gap-2">
         <h2 class="text-[13.5px] font-semibold text-ink-900">{{ t('Needs confirming', 'Por confirmar') }}</h2>

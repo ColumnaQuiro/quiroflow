@@ -61,7 +61,7 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
     <PatientLoadError v-else-if="loadError" @retry="load" />
     <PatientEmpty v-else-if="!items.length" :text="t('Your clinic has not given you any exercises yet.', 'Tu clínica aún no te ha dado ejercicios.')" />
     <div v-else class="space-y-3">
-      <article v-for="pe in items" :key="pe.id" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-exercise">
+      <article v-for="pe in items" :key="pe.id" class="rounded-card border border-line bg-surface p-4" data-cy="patient-exercise">
         <div class="flex items-start justify-between gap-3">
           <div class="min-w-0">
             <p class="text-[15px] font-normal text-ink-900">{{ pe.exercises?.name }}</p>
@@ -113,7 +113,7 @@ async function toggleUpload(pe: { id: string; exercises: { media_path?: string |
           <button v-else type="button" class="relative mt-2.5 block w-full overflow-hidden rounded-ctl bg-surface-subtle" :aria-label="t(`Watch how to do ${pe.exercises.name}`, `Ver cómo se hace ${pe.exercises.name}`)" data-cy="exercise-catalog-toggle" @click="playingId = pe.id">
             <img v-reveal :src="catalog.media(pe.exercises.starter_key).poster" alt="" loading="lazy" class="aspect-video w-full object-contain" />
             <span class="absolute inset-0 flex items-center justify-center">
-              <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand/90 text-brand-on shadow-card">
+              <span class="flex h-12 w-12 items-center justify-center rounded-full bg-brand/90 text-brand-on">
                 <svg viewBox="0 0 16 16" aria-hidden="true" class="ml-0.5 h-5 w-5 fill-current"><path d="M4 2.5v11l9-5.5z" /></svg>
               </span>
             </span>

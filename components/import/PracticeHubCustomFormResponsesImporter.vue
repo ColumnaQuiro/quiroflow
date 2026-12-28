@@ -344,7 +344,7 @@ const introNotes = computed(() => [
     >
       <template v-if="newTemplates.length > 0" #summary-footer>
         <div class="mt-3 border-t border-line-divider pt-2">
-          <p class="text-xs font-medium uppercase tracking-wide text-ink-muted2">
+          <p class="text-[13px] font-normal text-ink-muted">
             {{ t('Templates that will be created in Settings → Docs', 'Plantillas que se crearán en Ajustes → Documentos') }}
           </p>
           <div class="mt-2 flex flex-wrap gap-1.5">

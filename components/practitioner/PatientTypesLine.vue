@@ -68,7 +68,7 @@ onUnmounted(() => document.removeEventListener('click', closeOutside))
 <template>
   <section class="flex flex-col gap-2 border-t border-line pt-[18px]" data-cy="rail-types">
     <div ref="menu" class="relative flex items-baseline">
-      <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">{{ t('Patient type', 'Tipo de paciente') }}</h3>
+      <h3 class="text-[13px] font-normal text-ink-muted">{{ t('Patient type', 'Tipo de paciente') }}</h3>
       <UiBtn
         v-if="canEdit && choices.length"
         variant="link" tone="ink" size="sm"

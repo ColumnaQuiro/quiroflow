@@ -78,16 +78,16 @@ async function renew(withBono: boolean) {
     <p v-if="finished" class="mt-3 text-[13.5px] font-normal text-success-text" role="status" data-cy="plan-renewal-done">{{ finished }}</p>
     <template v-else>
       <div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Pain', 'Dolor') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-pain">{{ pain.first !== null && pain.latest !== null ? `${pain.first} → ${pain.latest}` : '—' }}</p></div>
-        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Visits', 'Visitas') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-visits">{{ done }}/{{ plan.total_visits ?? '∞' }}</p></div>
-        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Missed', 'Perdidas') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900">{{ missed }}</p></div>
+        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[13px] font-normal text-ink-muted">{{ t('Pain', 'Dolor') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-pain">{{ pain.first !== null && pain.latest !== null ? `${pain.first} → ${pain.latest}` : '—' }}</p></div>
+        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[13px] font-normal text-ink-muted">{{ t('Visits', 'Visitas') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900" data-cy="plan-renewal-visits">{{ done }}/{{ plan.total_visits ?? '∞' }}</p></div>
+        <div class="rounded-ctl border border-line bg-surface p-2.5"><p class="text-[13px] font-normal text-ink-muted">{{ t('Missed', 'Perdidas') }}</p><p class="mt-0.5 tabular-nums text-[18px] font-semibold text-ink-900">{{ missed }}</p></div>
         <div class="flex items-center rounded-ctl border border-line bg-surface p-2.5">
           <NuxtLink v-if="reportTo" :to="reportTo" class="text-[12.5px] font-normal text-brand-text" data-cy="plan-renewal-report">{{ t('Progress report', 'Informe de revisión') }} →</NuxtLink>
         </div>
       </div>
 
       <template v-if="editable">
-        <p class="mt-4 text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Next', 'Propuesta') }}</p>
+        <p class="mt-4 text-[13px] font-normal text-ink-muted">{{ t('Next', 'Propuesta') }}</p>
         <div class="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_200px]" role="radiogroup" :aria-label="t('What comes next', 'Qué sigue')">
           <div class="flex flex-col gap-2.5 rounded-ctl border bg-surface p-3" :class="kind === 'continue' ? 'border-brand ring-2 ring-brand/20' : 'border-line-control'">
             <button type="button" role="radio" :aria-checked="kind === 'continue'" class="flex flex-col items-start gap-0.5 text-left" data-cy="plan-renewal-continue" @click="choose('continue')">

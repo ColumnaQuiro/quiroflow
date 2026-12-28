@@ -148,7 +148,7 @@ async function clock(kind: 'in' | 'break_start' | 'break_end' | 'out') {
   </section>
   <section v-else-if="exempt === false" class="rounded-card border border-line bg-surface p-4" data-cy="clock-card" :data-state="state">
     <div class="flex items-baseline justify-between gap-3">
-      <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-muted">{{ t("Today's working time", 'Jornada de hoy') }}</p>
+      <p class="text-[13px] font-normal text-ink-muted">{{ t("Today's working time", 'Jornada de hoy') }}</p>
       <span class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="clock-worked">{{ formatWorked(day?.workedMinutes ?? 0) }}</span>
     </div>
     <p v-if="detail" class="mt-1 text-[12.5px] text-ink-muted" data-cy="clock-detail">

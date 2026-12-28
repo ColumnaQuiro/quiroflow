@@ -41,7 +41,7 @@ function stageName(stage: string) {
     a lead has no visit history and no balance, and rendering those as zeroes
     would state something false rather than leave a gap. -->
     <section class="flex flex-col gap-1.5 border-t border-line-divider pt-3.5">
-      <h3 class="text-[11px] font-semibold uppercase tracking-[.06em] text-ink-faint">{{ t('In QuiroFlow', 'En QuiroFlow') }}</h3>
+      <h3 class="text-[13px] font-normal text-ink-muted">{{ t('In QuiroFlow', 'En QuiroFlow') }}</h3>
 
       <div class="flex items-baseline justify-between gap-2">
         <span class="text-[11px] text-ink-faint">{{ t('Patient record', 'Ficha de paciente') }}</span>

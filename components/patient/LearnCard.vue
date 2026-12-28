@@ -35,7 +35,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('
 
 <template>
   <section v-if="items.length" class="rounded-card border border-line bg-surface p-4" data-cy="patient-learn">
-    <h2 class="text-[11px] font-semibold uppercase tracking-[.05em] text-ink-muted">{{ t('For you', 'Para ti') }}</h2>
+    <h2 class="text-[13px] font-normal text-ink-muted">{{ t('For you', 'Para ti') }}</h2>
     <ul class="mt-1 divide-y divide-line-row">
       <li v-for="i in items" :key="i.id">
         <NuxtLink :to="linkTo(i.id)" class="flex items-center gap-3 py-2.5" data-cy="patient-learn-item">

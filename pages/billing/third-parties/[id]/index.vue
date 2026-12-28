@@ -199,19 +199,19 @@ const stmtTo = ref(lastMonth.to)
       <!-- Skeletons until loaded: every tile read "0,00 €" while the charges
            were on their way, which is a claim, not a placeholder. -->
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <div class="col-span-2 rounded-card border border-line bg-surface p-3 shadow-card sm:col-span-1">
+        <div class="col-span-2 rounded-card border border-line bg-surface p-3 sm:col-span-1">
           <UiSkeleton v-if="loading" class="my-1 h-5 w-24 rounded-ctlSm" />
           <p v-else class="tabular-nums text-[20px] font-semibold text-ink-900" data-cy="tp-detail-owed">{{ formatMoney(aged.total) }}</p>
           <p class="text-[12px] text-ink-muted2">{{ t('Owed', 'Pendiente') }}</p>
         </div>
-        <div v-for="b in AGE_BUCKETS" :key="b" class="min-w-0 rounded-card border border-line bg-surface p-3 shadow-card">
+        <div v-for="b in AGE_BUCKETS" :key="b" class="min-w-0 rounded-card border border-line bg-surface p-3">
           <UiSkeleton v-if="loading" class="my-1 h-4 w-16 rounded-ctlSm" />
           <p v-else class="whitespace-nowrap tabular-nums text-[16px] text-ink-900">{{ formatMoney(aged[b]) }}</p>
           <p class="text-[12px] text-ink-muted2">{{ ageBucketLabel(b, t) }}</p>
         </div>
       </div>
 
-      <form v-if="paying" class="space-y-3 rounded-card border border-line bg-surface p-4 shadow-card" data-cy="tp-payment-form" @submit.prevent="savePayment">
+      <form v-if="paying" class="space-y-3 rounded-card border border-line bg-surface p-4" data-cy="tp-payment-form" @submit.prevent="savePayment">
         <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Payment received', 'Cobro recibido') }}</h2>
         <div class="flex flex-wrap items-end gap-3">
           <label class="text-[12px] font-normal text-ink-700">{{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}
@@ -257,7 +257,7 @@ const stmtTo = ref(lastMonth.to)
         </div>
       </form>
 
-      <section class="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
+      <section class="overflow-x-auto rounded-card border border-line bg-surface">
         <div class="flex flex-wrap items-center gap-3 px-4 py-3">
           <h2 class="flex-1 text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Visits charged', 'Visitas facturadas') }}</h2>
           <UiSelect v-model="show" :aria-label="t('Show', 'Mostrar')">
@@ -266,7 +266,7 @@ const stmtTo = ref(lastMonth.to)
           </UiSelect>
         </div>
         <table class="w-full min-w-[720px] text-[13px]">
-          <thead class="border-y border-line bg-surface-subtle text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">
+          <thead class="border-y border-line bg-surface-subtle text-left text-[12.5px] font-normal text-ink-muted">
             <tr>
               <th class="px-4 py-2">{{ t('Date', 'Fecha') }}</th>
               <th class="px-4 py-2">{{ t('Patient', 'Paciente') }}</th>
@@ -293,7 +293,7 @@ const stmtTo = ref(lastMonth.to)
         </table>
       </section>
 
-      <section class="overflow-x-auto rounded-card border border-line bg-surface shadow-card">
+      <section class="overflow-x-auto rounded-card border border-line bg-surface">
         <h2 class="px-4 py-3 text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Payments received', 'Cobros recibidos') }}</h2>
         <div v-if="loading" class="space-y-3 border-t border-line px-4 py-3">
           <UiSkeleton class="h-3.5 w-56 rounded-ctlSm" />
@@ -311,7 +311,7 @@ const stmtTo = ref(lastMonth.to)
         </div>
       </section>
 
-      <section class="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4 shadow-card">
+      <section class="flex flex-wrap items-end gap-3 rounded-card border border-line bg-surface p-4">
         <div class="w-full sm:w-auto sm:flex-1">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Statement', 'Liquidación') }}</h2>
           <p class="text-[12.5px] text-ink-muted2">{{ t('Every visit charged in a period, to send to the third party.', 'Todas las visitas facturadas en un periodo, para enviar al tercero.') }}</p>

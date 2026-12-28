@@ -920,7 +920,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
           <template v-else-if="tab === 'queue'">
             <div
               v-if="loading || filtered.length > 0"
-              class="hidden h-9 items-center gap-3 border-b border-line px-1 text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted xl:grid"
+              class="hidden h-9 items-center gap-3 border-b border-line px-1 text-[12.5px] font-normal text-ink-muted xl:grid"
               :class="QUEUE_COLUMNS"
             >
               <label class="flex h-9 w-9 items-center justify-center"><input type="checkbox" :checked="allVisibleSelected" :aria-label="t('Select all', 'Seleccionar todos')" class="h-[15px] w-[15px] accent-ink-900" @change="toggleSelectAll" /></label>
@@ -1029,7 +1029,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                   @click="toggleMenu(r.patient_id!, 'more')"
                 />
                 <div v-if="openMenu?.id === r.patient_id && openMenu?.kind === 'log'" role="menu" class="absolute right-0 top-full z-20 mt-1 flex w-60 flex-col rounded-ctl border border-line bg-surface p-1.5 shadow-popover" data-cy="recall-log-menu">
-                  <span class="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Log a call', 'Registrar llamada') }}</span>
+                  <span class="px-2.5 pb-1 pt-1.5 text-[13px] font-normal text-ink-muted">{{ t('Log a call', 'Registrar llamada') }}</span>
                   <button type="button" role="menuitem" data-cy="recall-log-no-answer" :class="MENU_ITEM" @click="logCall(r, 'called_no_answer')">{{ t('No answer', 'Sin respuesta') }}</button>
                   <button type="button" role="menuitem" data-cy="recall-log-message" :class="MENU_ITEM" @click="logCall(r, 'called_left_message')">{{ t('Left a message', 'Dejé un mensaje') }}</button>
                   <button type="button" role="menuitem" data-cy="recall-log-booked" :class="MENU_ITEM" @click="logCall(r, 'booked')">{{ t('Booked an appointment', 'Reservó cita') }}</button>

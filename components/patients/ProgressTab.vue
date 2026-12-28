@@ -128,18 +128,18 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
 
     <template v-else>
       <div class="grid gap-3" :class="compact ? 'grid-cols-3 gap-2' : 'grid-cols-1 sm:grid-cols-3'" data-pdf-block="kpis">
-        <div class="rounded-card border border-line bg-surface shadow-card" :class="compact ? 'p-2.5' : 'p-4'" data-pdf-kpi>
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-pdf-label>{{ t('Pain now', 'Dolor ahora') }}</p>
+        <div class="rounded-card border border-line bg-surface" :class="compact ? 'p-2.5' : 'p-4'" data-pdf-kpi>
+          <p class="text-[13px] font-normal text-ink-muted" data-pdf-label>{{ t('Pain now', 'Dolor ahora') }}</p>
           <p class="mt-1.5 tabular-nums text-[24px] font-semibold text-ink-900" data-pdf-value data-cy="progress-latest">{{ latest }}<span class="text-[13px] font-normal text-ink-muted">/10</span></p>
           <p class="text-[12px] text-ink-muted" data-pdf-note>{{ day(scored[scored.length - 1]!.startsAt) }}</p>
         </div>
-        <div class="rounded-card border border-line bg-surface shadow-card" :class="compact ? 'p-2.5' : 'p-4'" data-pdf-kpi>
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-pdf-label>{{ t('When they started', 'Al empezar') }}</p>
+        <div class="rounded-card border border-line bg-surface" :class="compact ? 'p-2.5' : 'p-4'" data-pdf-kpi>
+          <p class="text-[13px] font-normal text-ink-muted" data-pdf-label>{{ t('When they started', 'Al empezar') }}</p>
           <p class="mt-1.5 tabular-nums text-[24px] font-semibold text-ink-900" data-pdf-value>{{ first }}<span class="text-[13px] font-normal text-ink-muted">/10</span></p>
           <p class="text-[12px] text-ink-muted" data-pdf-note>{{ day(scored[0]!.startsAt) }}</p>
         </div>
-        <div class="rounded-card border border-line bg-surface shadow-card" :class="compact ? 'p-2.5' : 'p-4'" data-pdf-kpi>
-          <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted" data-pdf-label>{{ t('Change', 'Cambio') }}</p>
+        <div class="rounded-card border border-line bg-surface" :class="compact ? 'p-2.5' : 'p-4'" data-pdf-kpi>
+          <p class="text-[13px] font-normal text-ink-muted" data-pdf-label>{{ t('Change', 'Cambio') }}</p>
           <p class="mt-1.5 tabular-nums text-[24px] font-semibold" :class="change === null ? 'text-ink-900' : change < 0 ? 'text-success-text' : change > 0 ? 'text-danger-text' : 'text-ink-900'" data-pdf-value data-cy="progress-change">
             {{ change === null ? '—' : change > 0 ? `+${change}` : change }}
           </p>
@@ -147,7 +147,7 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
         </div>
       </div>
 
-      <section class="rounded-card border border-line bg-surface p-4 shadow-card" data-pdf-block="image" data-pdf-span="12">
+      <section class="rounded-card border border-line bg-surface p-4" data-pdf-block="image" data-pdf-span="12">
         <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Pain by visit', 'Dolor por visita') }}</h3>
         <svg :viewBox="`0 0 ${W} ${H}`" class="mt-2 block h-auto w-full" role="img" :aria-label="t(`Pain from ${first} to ${latest} over ${scored.length} visits`, `Dolor de ${first} a ${latest} en ${scored.length} visitas`)" data-cy="progress-chart">
           <g v-for="g in gridY" :key="g.v">
@@ -162,15 +162,15 @@ const labelEvery = computed(() => Math.max(1, Math.ceil(points.value.length / (c
         </svg>
       </section>
 
-      <section class="overflow-x-auto rounded-card border border-line bg-surface shadow-card" data-pdf-block="table" :data-pdf-title="t('Visits', 'Visitas')">
+      <section class="overflow-x-auto rounded-card border border-line bg-surface" data-pdf-block="table" :data-pdf-title="t('Visits', 'Visitas')">
         <table class="w-full min-w-[560px]">
           <thead class="border-b border-line bg-surface-subtle">
             <tr>
-              <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Date', 'Fecha') }}</th>
-              <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Visit', 'Visita') }}</th>
-              <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Pain', 'Dolor') }}</th>
-              <th v-if="listingsOn" class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Listing', 'Listado') }}</th>
-              <th class="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2">{{ t('Scored by', 'Marcado por') }}</th>
+              <th class="px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted">{{ t('Date', 'Fecha') }}</th>
+              <th class="px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted">{{ t('Visit', 'Visita') }}</th>
+              <th class="px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted">{{ t('Pain', 'Dolor') }}</th>
+              <th v-if="listingsOn" class="px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted">{{ t('Listing', 'Listado') }}</th>
+              <th class="px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted">{{ t('Scored by', 'Marcado por') }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-line-divider">

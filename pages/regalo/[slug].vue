@@ -163,7 +163,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
       <p v-else-if="!options" class="py-16 text-center text-sm text-ink-faint">Cargando…</p>
       <p v-else-if="!options.enabled" class="py-16 text-center text-sm text-ink-muted" data-cy="gift-disabled">{{ options.clinicName }} no vende bonos regalo online.</p>
 
-      <div v-else-if="paidId" class="mx-auto max-w-md rounded-card border border-line bg-surface p-8 text-center shadow-card" data-cy="gift-paid">
+      <div v-else-if="paidId" class="mx-auto max-w-md rounded-card border border-line bg-surface p-8 text-center" data-cy="gift-paid">
         <template v-if="paid?.paid">
           <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success-bg text-2xl text-success-text">✓</div>
           <h1 class="mt-4 text-lg font-semibold text-ink-900">¡Bono regalo pagado!</h1>
@@ -192,15 +192,15 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
             <p class="mt-1 text-[14px] text-ink-muted">Para usar en {{ options.clinicName }} durante {{ options.validMonths }} meses. Lo enviamos por correo el día que elijas.</p>
           </div>
 
-          <section class="rounded-card border border-line bg-surface p-4" :class="branded ? 'sm:p-5' : 'shadow-card'">
+          <section class="rounded-card border border-line bg-surface p-4" :class="branded ? 'sm:p-5' : ''">
             <!-- With a brand, tabs underlined in its colour; without, the pair as it was. -->
             <div v-if="hasAmounts && items.length && branded" class="-mt-1 mb-1 flex gap-6 border-b border-line" v-glide role="tablist" aria-label="Tipo de bono">
               <button type="button" role="tab" :aria-selected="kind === 'amount'" class="-mb-px border-b-2 pb-2.5 pt-1 text-[14.5px]" :class="kind === 'amount' ? 'border-brand font-medium text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'" data-cy="gift-kind-amount" @click="kind = 'amount'">Un importe</button>
               <button type="button" role="tab" :aria-selected="kind === 'item'" class="-mb-px border-b-2 pb-2.5 pt-1 text-[14.5px]" :class="kind === 'item' ? 'border-brand font-medium text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'" data-cy="gift-kind-item" @click="kind = 'item'">Un servicio o bono</button>
             </div>
             <div v-else-if="hasAmounts && items.length" class="grid grid-cols-2 gap-1 rounded-ctl bg-surface-subtle p-1" v-glide role="tablist" aria-label="Tipo de bono">
-              <button type="button" role="tab" :aria-selected="kind === 'amount'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'amount' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-amount" @click="kind = 'amount'">Un importe</button>
-              <button type="button" role="tab" :aria-selected="kind === 'item'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'item' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" data-cy="gift-kind-item" @click="kind = 'item'">Un servicio o bono</button>
+              <button type="button" role="tab" :aria-selected="kind === 'amount'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'amount' ? 'bg-surface text-ink-900' : 'text-ink-muted'" data-cy="gift-kind-amount" @click="kind = 'amount'">Un importe</button>
+              <button type="button" role="tab" :aria-selected="kind === 'item'" class="h-9 rounded-ctlSm text-[13.5px] font-normal" :class="kind === 'item' ? 'bg-surface text-ink-900' : 'text-ink-muted'" data-cy="gift-kind-item" @click="kind = 'item'">Un servicio o bono</button>
             </div>
 
             <div v-if="kind === 'amount'" class="mt-3">
@@ -235,7 +235,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
             </fieldset>
           </section>
 
-          <section class="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2" :class="branded ? 'sm:p-5' : 'shadow-card'">
+          <section class="grid gap-3 rounded-card border border-line bg-surface p-4 sm:grid-cols-2" :class="branded ? 'sm:p-5' : ''">
             <div><label for="to" class="text-[12.5px] font-normal text-ink-700">Para</label><input id="to" v-model="toName" maxlength="80" :class="[field, 'mt-1']" data-cy="gift-to" /></div>
             <div><label for="from" class="text-[12.5px] font-normal text-ink-700">De parte de</label><input id="from" v-model="fromName" maxlength="80" :class="[field, 'mt-1']" data-cy="gift-from" /></div>
             <div class="sm:col-span-2"><label for="msg" class="text-[12.5px] font-normal text-ink-700">Mensaje (opcional)</label><textarea id="msg" v-model="message" rows="2" maxlength="300" class="mt-1 w-full resize-none rounded-ctl border border-line-control bg-surface px-3 py-2 text-[14px] text-ink-900" /></div>
@@ -251,7 +251,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
           </section>
         </div>
 
-        <aside class="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 lg:sticky lg:top-6" :class="branded ? 'sm:p-5' : 'shadow-card'">
+        <aside class="flex flex-col gap-4 rounded-card border border-line bg-surface p-4 lg:sticky lg:top-6" :class="branded ? 'sm:p-5' : ''">
           <div class="flex flex-col gap-4 rounded-card bg-brand p-5 text-brand-on">
             <div class="flex justify-between text-[12.5px] font-normal opacity-90"><span>{{ options.clinicName }}</span><span>Bono regalo</span></div>
             <div class="text-[28px] font-semibold leading-tight" data-cy="gift-preview">{{ chosen?.label ?? '—' }}</div>

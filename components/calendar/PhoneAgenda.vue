@@ -71,7 +71,7 @@ const heightFor = (i: AgendaItem) => {
           data-cy="agenda-scope-mine"
           :aria-selected="scope === 'mine'"
           class="h-9 rounded-ctlSm text-[13.5px] font-normal touch:h-10"
-          :class="scope === 'mine' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
+          :class="scope === 'mine' ? 'bg-surface text-ink-900' : 'text-ink-muted'"
           @click="emit('scope', 'mine')"
         >
           {{ t('My appointments', 'Mis citas') }}<template v-if="scope === 'mine'"> · {{ items.length }}</template>
@@ -82,7 +82,7 @@ const heightFor = (i: AgendaItem) => {
           data-cy="agenda-scope-all"
           :aria-selected="scope === 'all'"
           class="h-9 rounded-ctlSm text-[13.5px] font-normal touch:h-10"
-          :class="scope === 'all' ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'"
+          :class="scope === 'all' ? 'bg-surface text-ink-900' : 'text-ink-muted'"
           @click="emit('scope', 'all')"
         >
           {{ t('Whole clinic', 'Toda la clínica') }}<template v-if="scope === 'all'"> · {{ items.length }}</template>

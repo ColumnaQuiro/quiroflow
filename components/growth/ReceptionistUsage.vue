@@ -117,7 +117,7 @@ function saveLimit() {
     </div>
 
     <div class="flex flex-col gap-1.5 border-t border-line-row pt-3">
-      <span class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">{{ t('Monthly limit', 'Límite mensual') }}</span>
+      <span class="text-[13px] font-normal text-ink-muted">{{ t('Monthly limit', 'Límite mensual') }}</span>
       <div class="flex flex-wrap items-center gap-2">
         <UiInput
           v-model="draft"

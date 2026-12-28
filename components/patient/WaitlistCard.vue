@@ -11,7 +11,7 @@ const mine = computed(() => entries.value.find((e) => e.clinic_id === props.clin
 </script>
 
 <template>
-  <section v-if="clinicId" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="patient-waitlist">
+  <section v-if="clinicId" class="rounded-card border border-line bg-surface p-4" data-cy="patient-waitlist">
     <template v-if="mine">
       <p class="text-[13.5px] font-normal text-ink-900">{{ t("You're on the waitlist", 'Estás en la lista de espera') }}</p>
       <p class="mt-0.5 text-[12.5px] text-ink-muted">

@@ -79,7 +79,7 @@ const dates = (a: Absence) => {
   return a.starts_on === a.ends_on ? `${f(a.starts_on)}${a.half_day ? t(' (half day)', ' (medio día)') : ''}` : `${f(a.starts_on)} – ${f(a.ends_on)}`
 }
 const statusPill = (s: string): { label: string; tone: 'success' | 'danger' | 'warning' } => (s === 'approved' ? { label: t('Approved', 'Aprobada'), tone: 'success' } : s === 'rejected' ? { label: t('Rejected', 'Rechazada'), tone: 'danger' } : { label: t('Pending', 'Pendiente'), tone: 'warning' })
-const label = 'text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const label = 'text-[13px] font-normal text-ink-muted'
 
 async function withdraw(a: Absence) {
   const { error: e } = await supabase.rpc('cancel_staff_absence', { p_absence_id: a.id })

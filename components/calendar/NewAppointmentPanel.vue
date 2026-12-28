@@ -1052,7 +1052,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
       <div class="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-4 sm:px-6">
         <!-- 1. Who -->
         <section>
-          <label for="patient-q" class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ isGroup && !groupSession ? t('Patient (optional)', 'Paciente (opcional)') : t('Patient', 'Paciente') }}</label>
+          <label for="patient-q" class="mb-2 block text-[13px] font-normal text-ink-muted">{{ isGroup && !groupSession ? t('Patient (optional)', 'Paciente (opcional)') : t('Patient', 'Paciente') }}</label>
           <div v-if="selectedPatient && patientMode === 'existing'" class="flex items-center gap-3 rounded-card border-[1.5px] border-brand bg-brand-tint px-3 py-2.5" data-cy="create-patient-selected">
             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface text-[13px] font-semibold text-brand-text">{{ nameInitials(selectedPatient) }}</span>
             <span class="flex min-w-0 flex-1 flex-col">
@@ -1124,7 +1124,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
         <!-- 2. What for -->
         <section>
-          <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Type', 'Tipo') }}</span>
+          <span class="mb-2 block text-[13px] font-normal text-ink-muted">{{ t('Type', 'Tipo') }}</span>
           <div role="radiogroup" :aria-label="t('Appointment type', 'Tipo de cita')" class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
             <button
               v-for="ty in allTypes"
@@ -1169,7 +1169,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
         <!-- 3. With whom: working hours and bookings decide what is offered -->
         <section>
-          <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Practitioner', 'Profesional') }}</span>
+          <span class="mb-2 block text-[13px] font-normal text-ink-muted">{{ t('Practitioner', 'Profesional') }}</span>
           <div role="radiogroup" :aria-label="t('Practitioner', 'Profesional')" class="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
             <button
               v-if="onDuty"
@@ -1220,7 +1220,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
         <!-- 4. When: the answer to "can she come Thursday at six?" -->
         <section>
-          <span class="mb-2 block text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t(`Time · ${duration} min`, `Hora · ${duration} min`) }}</span>
+          <span class="mb-2 block text-[13px] font-normal text-ink-muted">{{ t(`Time · ${duration} min`, `Hora · ${duration} min`) }}</span>
           <div class="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">
             <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiInput v-model="date" type="date" required /></label>
             <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<UiInput v-model="time" type="time" required /></label>

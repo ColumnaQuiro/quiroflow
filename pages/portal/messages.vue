@@ -18,7 +18,7 @@ const { patient, loading } = usePortalPatient()
     />
 
     <div v-if="loading"><UiSkeleton class="h-[60vh] w-full rounded-card" /></div>
-    <div v-else-if="patient" class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+    <div v-else-if="patient" class="overflow-hidden rounded-card border border-line bg-surface">
       <!-- Sized to the viewport rather than a fixed height: on a laptop the
            thread fills the page, on a phone it stops above the tab bar. -->
       <PatientMessagesPanel :patient-id="patient.id" height="min(68vh, 620px)" />

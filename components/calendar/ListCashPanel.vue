@@ -230,7 +230,7 @@ function printSummary() {
         <table class="w-full border-collapse text-[12.5px]" data-cy="list-cash-by-method">
           <thead>
             <tr>
-              <th class="border-b border-line-divider py-[7px] text-left text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t('Collected that day', 'Cobrado ese día') : t('Collected today', 'Cobrado hoy') }}</th>
+              <th class="border-b border-line-divider py-[7px] text-left text-[12.5px] font-normal text-ink-muted">{{ pastDay ? t('Collected that day', 'Cobrado ese día') : t('Collected today', 'Cobrado hoy') }}</th>
               <th class="border-b border-line-divider py-[7px] text-right tabular-nums text-[12.5px] font-normal text-ink-900">{{ formatMoney(totalPaidCents) }}</th>
             </tr>
           </thead>
@@ -258,7 +258,7 @@ function printSummary() {
       </div>
 
       <div v-if="countCash && !pastClosed" class="mx-[22px] mt-3.5 flex flex-col gap-[7px] rounded-card border border-line p-3 text-[13px]" data-cy="list-cash-count">
-        <p class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ pastDay ? t("That day's cash", 'Efectivo de ese día') : t("Today's cash", 'Efectivo de hoy') }}</p>
+        <p class="text-[13px] font-normal text-ink-muted">{{ pastDay ? t("That day's cash", 'Efectivo de ese día') : t("Today's cash", 'Efectivo de hoy') }}</p>
         <div class="flex items-center"><span class="grow text-ink-700">{{ t('Collected in cash', 'Cobrado en efectivo') }}</span><span class="tabular-nums">{{ formatMoney(cashPaymentsCents) }}</span></div>
         <template v-if="movedCash">
           <div class="flex items-center text-ink-muted"><span class="grow">{{ t('Cash in', 'Entrada de efectivo') }}</span><span class="tabular-nums">{{ formatMoney(movementsInCents) }}</span></div>
@@ -288,7 +288,7 @@ function printSummary() {
       </div>
 
       <div v-if="!pastClosed" class="flex flex-col gap-1.5 px-[22px] pt-3.5">
-        <label :for="`${fieldId}-note`" class="text-[10.5px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
+        <label :for="`${fieldId}-note`" class="text-[13px] font-normal text-ink-muted">{{ t('End of shift note', 'Nota de fin de turno') }}</label>
         <UiTextarea
           :id="`${fieldId}-note`"
           v-model="closeNote"

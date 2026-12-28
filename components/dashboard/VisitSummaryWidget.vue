@@ -151,7 +151,7 @@ watch(() => [props.practitionerId, props.clinicId], load)
       </li>
     </ul>
     <div v-if="byType.length > 0" class="mt-2 border-t border-line-row2 pt-2">
-      <p class="mb-1 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('By type', 'Por tipo') }}</p>
+      <p class="mb-1 text-[13px] font-normal text-ink-muted">{{ t('By type', 'Por tipo') }}</p>
       <div v-for="bt in byType" :key="bt.name" class="flex items-center justify-between py-0.5 text-[12.5px]">
         <span class="text-ink-muted2">{{ bt.name }}</span>
         <span class="tabular-nums text-ink-600">{{ bt.count }}</span>

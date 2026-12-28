@@ -53,7 +53,7 @@ const low = computed(() => score.value !== null && score.value <= 3)
 
 <template>
   <div class="flex min-h-screen items-start justify-center bg-surface-page px-4 py-10 sm:items-center">
-    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6 shadow-card" data-cy="satisfaction-page">
+    <div class="w-full max-w-sm rounded-card border border-line bg-surface p-6" data-cy="satisfaction-page">
       <p v-if="phase === 'loading'" class="text-center text-sm text-ink-faint">Cargando…</p>
       <p v-else-if="phase === 'invalid'" class="text-center text-sm text-danger-text" data-cy="satisfaction-invalid">Este enlace no es válido.</p>
 

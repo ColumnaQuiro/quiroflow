@@ -205,11 +205,11 @@ const lineClass = computed(() => {
 
     <div v-if="appointmentNote || patientNote" class="mx-2.5 mb-2.5 mt-1 flex flex-col gap-2 rounded-ctl border border-warning-border bg-warning-bg px-3 py-2.5 text-[12.5px] leading-[1.45] text-ink-700" data-cy="appt-hover-notes">
       <div v-if="appointmentNote" data-cy="appt-hover-appt-note">
-        <div class="mb-0.5 text-[11px] font-semibold uppercase text-warning-text">{{ t('Appointment note', 'Nota de la cita') }}</div>
+        <div class="mb-0.5 text-[13px] font-normal text-warning-text">{{ t('Appointment note', 'Nota de la cita') }}</div>
         <p class="whitespace-pre-line break-words">{{ appointmentNote }}</p>
       </div>
       <div v-if="patientNote" :class="appointmentNote ? 'border-t border-warning-border pt-2' : ''" data-cy="appt-hover-note">
-        <div class="mb-0.5 text-[11px] font-semibold uppercase text-warning-text">{{ t('Patient note', 'Nota del paciente') }}</div>
+        <div class="mb-0.5 text-[13px] font-normal text-warning-text">{{ t('Patient note', 'Nota del paciente') }}</div>
         <p class="whitespace-pre-line break-words">{{ patientNote }}</p>
       </div>
     </div>

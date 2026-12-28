@@ -801,7 +801,7 @@ const numberOf = (i: number) => {
         </div>
         <div v-if="blockMenu === b.id" data-block-menu class="absolute left-6 top-8 z-30 w-56 overflow-hidden rounded-card border border-line bg-surface py-1 shadow-lg" data-cy="learn-block-menu">
           <template v-if="isLearnTextBlock(b)">
-            <p class="px-3 pb-1 pt-1.5 text-[11.5px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Turn into', 'Convertir en') }}</p>
+            <p class="px-3 pb-1 pt-1.5 text-[13px] font-normal text-ink-muted">{{ t('Turn into', 'Convertir en') }}</p>
             <button v-for="type in TURN_INTO" :key="type" type="button" class="flex w-full items-center justify-between px-3 py-1.5 text-left text-[13.5px] text-ink-800 hover:bg-surface-subtle" @click="turnInto(b.id, type); closeBlockMenu()">
               {{ typeLabel(type) }}<span v-if="b.type === type" class="text-brand-text">✓</span>
             </button>
@@ -905,7 +905,7 @@ const numberOf = (i: number) => {
 
     <!-- "/" menu -->
     <div v-if="menu && menuItems.length" data-slash-menu class="absolute z-40 max-h-80 w-72 overflow-y-auto rounded-card border border-line bg-surface py-1 shadow-lg" :style="{ top: `${menu.top}px`, left: `${menu.left}px` }" data-cy="learn-slash-menu">
-      <p class="px-3 pb-1 pt-1.5 text-[11.5px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Blocks', 'Bloques') }}</p>
+      <p class="px-3 pb-1 pt-1.5 text-[13px] font-normal text-ink-muted">{{ t('Blocks', 'Bloques') }}</p>
       <button
         v-for="(item, k) in menuItems"
         :key="item.key"

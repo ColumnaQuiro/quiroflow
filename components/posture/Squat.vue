@@ -210,8 +210,8 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
 
     <template v-else-if="list.length">
       <div class="grid grid-cols-2 gap-3 md:grid-cols-4" data-pdf-block="kpis">
-        <div v-for="k in kpis" :key="k.key" class="rounded-card border border-line bg-surface p-3.5 shadow-card" data-pdf-kpi :data-cy="`squat-kpi-${k.key}`">
-          <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted" data-pdf-label>{{ k.label }}</p>
+        <div v-for="k in kpis" :key="k.key" class="rounded-card border border-line bg-surface p-3.5" data-pdf-kpi :data-cy="`squat-kpi-${k.key}`">
+          <p class="text-[13px] font-normal text-ink-muted" data-pdf-label>{{ k.label }}</p>
           <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-pdf-value>{{ num(k.now) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">{{ k.unit }}</span></p>
           <p class="text-[12px] text-ink-muted" data-pdf-note>
             <template v-if="k.then !== null && beforeAt">{{ shortDay(beforeAt) }}: {{ num(k.then) }}{{ unitOf(k.unit) }} · <span :class="deltaClass(k.now!, k.then)">{{ k.now! - k.then > 0 ? '+' : '' }}{{ num(Math.round((k.now! - k.then) * 10) / 10) }}</span></template>
@@ -254,7 +254,7 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
             <table v-for="(rows, i) in [frontRows, sideRows].filter((r) => r.length)" :key="i" class="w-full border-collapse text-[13px]" :data-cy="i === 0 && frontRows.length ? 'squat-table-front' : 'squat-table-side'">
               <caption class="mb-1 text-left text-[13.5px] font-normal text-ink-900">{{ rows === frontRows ? (earlier ? t('From the front · bottom', 'De frente · abajo') : t('From the front', 'De frente')) : earlier ? t('From the side · bottom', 'De lado · abajo') : t('From the side', 'De lado') }}</caption>
               <thead>
-                <tr class="border-b border-line text-[11px] uppercase tracking-[.05em] text-ink-muted">
+                <tr class="border-b border-line text-[12.5px] text-ink-muted">
                   <th scope="col" class="py-1.5 text-left font-normal">{{ t('Measure', 'Medida') }}</th>
                   <th v-for="c in tableCols" :key="c" scope="col" class="py-1.5 text-right font-normal">{{ c }}</th>
                 </tr>
@@ -304,7 +304,7 @@ const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
           </svg>
           <aside class="flex flex-[1_1_220px] flex-col gap-2.5">
             <div v-if="chart.summary" class="rounded-ctl border p-3.5" :class="chart.summary.better === true ? 'border-success-border bg-success-bg' : chart.summary.better === false ? 'border-warning-border bg-warning-bg' : 'border-line bg-surface-subtle'" data-cy="squat-trend-summary">
-              <p class="text-[11px] font-medium uppercase tracking-[.05em] text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
+              <p class="text-[13px] font-normal text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
               <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ chart.summary.delta > 0 ? '+' : chart.summary.delta < 0 ? '−' : '' }}{{ num(Math.abs(chart.summary.delta)) }}{{ unitOf(trendMetric.unit) }}</p>
             </div>
             <p class="rounded-ctl border border-line p-3 text-[12.5px] leading-relaxed text-ink-700">{{ t(trendMetric.help.en, trendMetric.help.es) }}</p>

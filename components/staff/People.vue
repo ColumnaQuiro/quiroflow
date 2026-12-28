@@ -167,7 +167,7 @@ const toneClass: Record<Tone, string> = {
   quiet: 'text-ink-muted',
 }
 const fmtDays = (n: number) => (Number.isInteger(n) ? String(n) : n.toLocaleString(uiLocaleTag(lang.value)))
-const th = 'whitespace-nowrap px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted'
+const th = 'whitespace-nowrap px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-ink-900'
 </script>
 
@@ -218,18 +218,18 @@ const td = 'border-t border-line-row px-3 py-2.5 align-middle text-[13px] text-i
           </span>
           <span class="grid grid-cols-3 gap-2 border-t border-line-row pt-2.5 text-[13px] text-ink-900">
             <span class="flex min-w-0 flex-col" data-cy="staff-card-leave">
-              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Holidays left', 'Vacaciones') }}</span>
+              <span class="text-[13px] font-normal text-ink-muted">{{ t('Holidays left', 'Vacaciones') }}</span>
               <span v-if="!hasAllowance(m)" class="text-ink-muted">—</span>
               <span v-else><strong class="tabular-nums">{{ fmtDays(leaveOf(m).left) }}</strong><span class="text-ink-muted"> / {{ fmtDays(leaveOf(m).allowance) }}</span></span>
               <span v-if="hasAllowance(m) && leaveOf(m).pending" class="text-[12px] text-warning-text">{{ t(`${fmtDays(leaveOf(m).pending)} pending`, `${fmtDays(leaveOf(m).pending)} pendientes`) }}</span>
             </span>
             <span class="flex min-w-0 flex-col" data-cy="staff-card-month">
-              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('This month', 'Este mes') }}</span>
+              <span class="text-[13px] font-normal text-ink-muted">{{ t('This month', 'Este mes') }}</span>
               <span v-if="exempt.has(m.id)" class="text-ink-muted">{{ t("Doesn't clock", 'No ficha') }}</span>
               <span v-else class="tabular-nums"><span class="whitespace-nowrap">{{ formatWorked(monthOf(m).clocked) }}</span><span class="block whitespace-nowrap text-ink-muted">/ {{ formatWorked(monthOf(m).planned) }}</span></span>
             </span>
             <span class="flex min-w-0 flex-col" data-cy="staff-card-contract">
-              <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Contract', 'Contrato') }}</span>
+              <span class="text-[13px] font-normal text-ink-muted">{{ t('Contract', 'Contrato') }}</span>
               <span v-if="contractEndOf(m)" class="w-fit rounded-ctlSm px-1.5 py-0.5 text-[12px] font-normal" :class="toneClass[contractEndOf(m)!.tone]">{{ contractEndOf(m)!.text }}</span>
               <span v-else-if="contractOf(m)" class="text-[12.5px] text-ink-muted">{{ t('No end date', 'Sin fecha de fin') }}</span>
               <span v-else class="text-ink-muted">—</span>

@@ -355,8 +355,8 @@ function downloadCsv() {
 }
 
 const pdfRoot = ref<HTMLElement | null>(null)
-const th = 'px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2 whitespace-nowrap'
-const thr = 'px-3 py-2 text-right text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted2 whitespace-nowrap'
+const th = 'px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted whitespace-nowrap'
+const thr = 'px-3 py-2 text-right text-[12.5px] font-normal text-ink-muted whitespace-nowrap'
 const td = 'px-3 py-2 text-[13px] text-ink-800 whitespace-nowrap'
 const tdr = 'px-3 py-2 text-right tabular-nums text-[13px] text-ink-800 whitespace-nowrap'
 // A filter as text and ▾, grey only when it is narrowing the report.

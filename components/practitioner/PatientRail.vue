@@ -254,7 +254,7 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
       <template v-else>
         <section v-if="redFlags" class="flex flex-col gap-2 rounded-[10px] border border-danger-border bg-danger-bg px-3.5 py-3" :aria-label="t('Red flags', 'Alertas rojas')" data-cy="rail-alerts" data-tone="danger">
           <div class="flex items-center">
-            <p class="text-[11px] font-semibold uppercase tracking-[.08em] text-danger-text">{{ t('Red flag', 'Alerta roja') }}</p>
+            <p class="text-[13px] font-semibold text-danger-text">{{ t('Red flag', 'Alerta roja') }}</p>
             <!-- ui-primitives-ok: red, on the red card -->
             <button
               v-if="canEdit"
@@ -306,7 +306,7 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
 
         <!-- Where they are in the plan, and what of it is booked. -->
         <section class="flex flex-col gap-2 border-t border-line pt-[18px]" :aria-label="t('Care plan', 'Plan de cuidado')" data-cy="rail-plan">
-          <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">{{ t('Plan', 'Plan') }}</h3>
+          <h3 class="text-[13px] font-normal text-ink-muted">{{ t('Plan', 'Plan') }}</h3>
           <template v-if="plan">
             <p class="text-[13.5px] text-ink-900">
               <template v-if="openEnded"><span class="first-letter:uppercase" data-cy="rail-plan-position">{{ openEndedPlanLabel(planVisit, plan.started_at, t) }}</span></template>
@@ -330,7 +330,7 @@ const showRest = computed(() => props.variant === 'rail' || expanded.value)
 
         <!-- Tags -->
         <section class="flex flex-col gap-2 border-t border-line pt-[18px]" data-cy="rail-tags">
-          <h3 class="text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted2">{{ t('Tags', 'Etiquetas') }}</h3>
+          <h3 class="text-[13px] font-normal text-ink-muted">{{ t('Tags', 'Etiquetas') }}</h3>
           <div class="flex flex-wrap items-center gap-1.5">
             <span v-for="tag in patient.tags" :key="tag" class="group inline-flex items-center gap-1 rounded-pill bg-surface-subtle py-[3px] pl-2.5 text-[12px] text-ink-700" :class="canEdit ? 'pr-1' : 'pr-2.5'" data-cy="rail-tag">
               {{ tag }}

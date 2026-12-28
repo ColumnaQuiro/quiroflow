@@ -358,9 +358,9 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
           {{ t('After the adjustment: this test is saved with the one taken before it.', 'Después del ajuste: esta prueba se guarda junto a la de antes.') }}
         </div>
         <div class="flex flex-wrap gap-4">
-          <section class="flex min-w-0 flex-[999_1_480px] flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card" aria-labelledby="bs-size">
+          <section class="flex min-w-0 flex-[999_1_480px] flex-col gap-4 rounded-card border border-line bg-surface p-5" aria-labelledby="bs-size">
             <div>
-              <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-muted">{{ t('Once on each screen', 'Una vez por pantalla') }}</p>
+              <p class="text-[13px] font-normal text-ink-muted">{{ t('Once on each screen', 'Una vez por pantalla') }}</p>
               <h2 id="bs-size" class="mt-1 text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('Screen size', 'Tamaño de la pantalla') }}</h2>
               <p class="mt-1 text-[13px] text-ink-muted">{{ t('Hold a bank card against the rectangle and move the slider until the edges match.', 'Apoya una tarjeta bancaria sobre el rectángulo y mueve el control hasta que los bordes coincidan.') }}</p>
             </div>
@@ -376,7 +376,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
             </div>
           </section>
 
-          <section class="flex min-w-0 flex-[1_1_300px] flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card" aria-labelledby="bs-test">
+          <section class="flex min-w-0 flex-[1_1_300px] flex-col gap-4 rounded-card border border-line bg-surface p-5" aria-labelledby="bs-test">
             <h2 id="bs-test" class="text-[16px] font-semibold tracking-tightTitle text-ink-900">{{ t('The test', 'La prueba') }}</h2>
             <div class="flex flex-col gap-1.5">
               <label for="bs-distance" class="text-[13px] font-normal text-ink-900">{{ t('Distance from the screen', 'Distancia a la pantalla') }}</label>
@@ -445,25 +445,25 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
 
       <!-- 4. Result -->
       <template v-else-if="step === 'done'">
-        <section class="flex flex-col gap-4 rounded-card border border-line bg-surface p-5 shadow-card" aria-labelledby="bs-result" data-cy="blind-spot-result">
+        <section class="flex flex-col gap-4 rounded-card border border-line bg-surface p-5" aria-labelledby="bs-result" data-cy="blind-spot-result">
           <h2 id="bs-result" class="text-[16px] font-semibold tracking-tightTitle text-ink-900">
             {{ phase === 'pre' ? t('Before the adjustment', 'Antes del ajuste') : phase === 'post' ? t('After the adjustment', 'Después del ajuste') : t('Result', 'Resultado') }}
           </h2>
           <div class="grid grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-3">
             <div class="rounded-card border border-line bg-surface-subtle p-3.5">
-              <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Left eye', 'Ojo izquierdo') }}</p>
+              <p class="text-[13px] font-normal text-ink-muted">{{ t('Left eye', 'Ojo izquierdo') }}</p>
               <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-cy="blind-spot-left-area">{{ formatBlindSpotArea(leftArea) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">°²</span></p>
             </div>
             <div class="rounded-card border border-line bg-surface-subtle p-3.5">
-              <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Right eye', 'Ojo derecho') }}</p>
+              <p class="text-[13px] font-normal text-ink-muted">{{ t('Right eye', 'Ojo derecho') }}</p>
               <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-cy="blind-spot-right-area">{{ formatBlindSpotArea(rightArea) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">°²</span></p>
             </div>
             <div class="rounded-card border border-line bg-surface-subtle p-3.5">
-              <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Difference between eyes', 'Diferencia entre ojos') }}</p>
+              <p class="text-[13px] font-normal text-ink-muted">{{ t('Difference between eyes', 'Diferencia entre ojos') }}</p>
               <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ asymmetry ? `${asymmetry.percent} %` : '—' }}</p>
             </div>
             <div class="rounded-card border border-line bg-surface-subtle p-3.5">
-              <p class="text-[11px] font-medium uppercase tracking-[.04em] text-ink-muted">{{ t('Reliability', 'Fiabilidad') }}</p>
+              <p class="text-[13px] font-normal text-ink-muted">{{ t('Reliability', 'Fiabilidad') }}</p>
               <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900">{{ catchTrials - falsePositives }}/{{ catchTrials }}</p>
               <p class="text-[12px] text-ink-muted">{{ t('checks with no false positive', 'controles sin falso positivo') }}</p>
             </div>
@@ -544,7 +544,7 @@ const cardStyle = computed(() => ({ width: `${CARD_W_MM * pxPerMm.value}px`, hei
       </template>
 
       <div v-else class="absolute inset-0 flex flex-col items-center justify-center gap-5 px-6 text-center">
-        <p class="text-[13px] font-medium uppercase tracking-[.07em] text-[#686D7D]">{{ t(`Eye ${eyeIndex + 1} of 2`, `Ojo ${eyeIndex + 1} de 2`) }}</p>
+        <p class="text-[13px] font-normal text-[#686D7D]">{{ t(`Eye ${eyeIndex + 1} of 2`, `Ojo ${eyeIndex + 1} de 2`) }}</p>
         <h2 class="text-[30px] font-semibold tracking-tightTitle text-[#15171E]">{{ coverLabel(currentEye) }}</h2>
         <p class="max-w-[520px] text-[16px] text-[#3A3F52]">
           {{

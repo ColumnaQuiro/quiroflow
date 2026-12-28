@@ -38,7 +38,7 @@ const modes = computed(() => [
 <template>
   <div class="text-[12.5px]">
     <template v-if="stackMode">
-      <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Visits at the same time', 'Citas a la misma hora') }}</p>
+      <p class="text-[13px] font-normal text-ink-muted">{{ t('Visits at the same time', 'Citas a la misma hora') }}</p>
       <div role="group" :aria-label="t('Visits at the same time', 'Citas a la misma hora')" class="mt-2 grid h-8 grid-cols-2 gap-0.5 rounded-ctl border border-line-control bg-surface p-0.5 touch:h-11" data-cy="stack-mode">
         <button
           v-for="m in modes"
@@ -58,7 +58,7 @@ const modes = computed(() => [
       <div class="-mx-3.5 my-3 h-px bg-line-divider" />
     </template>
 
-    <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Show', 'Mostrar') }}</p>
+    <p class="text-[13px] font-normal text-ink-muted">{{ t('Show', 'Mostrar') }}</p>
     <div class="mt-1">
       <button
         v-for="toggle in toggles"
@@ -77,7 +77,7 @@ const modes = computed(() => [
 
     <div class="-mx-3.5 my-3 h-px bg-line-divider" />
 
-    <p class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('Key', 'Leyenda') }}</p>
+    <p class="text-[13px] font-normal text-ink-muted">{{ t('Key', 'Leyenda') }}</p>
     <ul class="mt-2 space-y-1.5 text-ink-600" data-cy="calendar-icon-key">
       <li v-for="k in keyRows" :key="k.kind" class="flex items-center gap-2.5">
         <span class="flex w-5 shrink-0 justify-center text-ink-700"><CalendarFlagIcon :kind="k.kind" :size="15" /></span>

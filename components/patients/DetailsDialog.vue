@@ -800,7 +800,7 @@ const formId = useId()
     <PatientsCustomFieldsCard :patient-id="patient.id" section="admin" />
 
     <div v-if="!editing" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div class="rounded-card border border-line bg-surface p-5 shadow-card">
+      <div class="rounded-card border border-line bg-surface p-5">
         <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Communication preferences', 'Preferencias de comunicación') }}</p>
         <div class="mt-3 space-y-2.5">
           <div class="flex items-center justify-between gap-3">

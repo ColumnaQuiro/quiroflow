@@ -151,7 +151,7 @@ const fieldId = useId()
 
 <template>
   <div class="space-y-4" data-cy="receipt-form">
-    <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
+    <div class="rounded-card border border-line bg-surface p-4 sm:p-6">
       <label :for="`${fieldId}-patientQuery`" class="block text-[12.5px] font-normal text-ink-500">{{ t('Patient', 'Paciente') }}</label>
       <UiInput :id="`${fieldId}-patientQuery`"
         :data-autofocus="autofocus || undefined"
@@ -185,7 +185,7 @@ const fieldId = useId()
       </p>
     </div>
 
-    <div class="rounded-card border border-line bg-surface p-4 shadow-card sm:p-6">
+    <div class="rounded-card border border-line bg-surface p-4 sm:p-6">
       <p class="text-[12.5px] font-normal text-ink-500">{{ t('Services & products', 'Servicios y productos') }}</p>
       <div class="mt-2 space-y-2">
         <!-- One row on a desktop. On a phone the service and the

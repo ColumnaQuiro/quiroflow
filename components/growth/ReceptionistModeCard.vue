@@ -119,7 +119,7 @@ const noLiveChannel = computed(() => props.config.enabled && !props.channels.som
     for the choice above so the hours are read as part of it; the switches
     themselves are the two columns the tick reads. -->
     <div v-if="mode === 'auto'" class="flex flex-col gap-2 border-t border-line-divider pt-3" data-test="auto-reply">
-      <span class="text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ t('When it sends on its own', 'Cuándo envía sola') }}</span>
+      <span class="text-[12.5px] font-normal text-ink-muted">{{ t('When it sends on its own', 'Cuándo envía sola') }}</span>
       <label class="flex items-start gap-2 text-[11.5px] text-ink-700 touch:min-h-11 touch:items-center">
         <input
           type="checkbox"

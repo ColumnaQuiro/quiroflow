@@ -298,7 +298,7 @@ const SHOW_OPTIONS = computed(() => [
         <p v-else-if="!loading && visibleRows.length === 0" class="py-3 text-[13px] text-ink-muted" data-cy="waitlist-empty">{{ t('No one on the waitlist', 'Nadie en la lista de espera') }}</p>
         <div v-else class="overflow-x-auto">
           <table class="w-full min-w-[720px] text-[13px]">
-            <thead class="text-left text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+            <thead class="text-left text-[12.5px] font-normal text-ink-muted">
               <tr class="border-b border-line">
                 <th class="px-3 pb-2.5 font-medium">{{ t('Patient', 'Paciente') }}</th>
                 <th class="px-3 pb-2.5 font-medium">{{ t('Wants', 'Quiere') }}</th>

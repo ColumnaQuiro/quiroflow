@@ -75,7 +75,7 @@ function percent(value: number | null) {
     <div class="overflow-x-auto">
       <table class="w-full min-w-[520px] border-collapse text-[13px] [&_td+td]:tabular-nums">
         <thead>
-          <tr class="border-b border-line text-[11px] font-medium uppercase tracking-[.08em] text-ink-muted">
+          <tr class="border-b border-line text-[12.5px] font-normal text-ink-muted">
             <th class="pb-2 pr-2.5 text-left font-medium">{{ t('Channel', 'Canal') }}</th>
             <th class="px-2.5 pb-2 text-right font-medium">{{ t('Spend', 'Gasto') }}</th>
             <th class="px-2.5 pb-2 text-right font-medium">{{ t('Leads', 'Leads') }}</th>

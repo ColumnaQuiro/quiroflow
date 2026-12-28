@@ -83,7 +83,7 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
         {{ presetLabel(p) }}
       </button>
       <div class="mt-1 border-t border-line-divider pt-2">
-        <p class="px-2 text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint2">{{ t('Custom range', 'Rango personalizado') }}</p>
+        <p class="px-2 text-[13px] font-normal text-ink-muted">{{ t('Custom range', 'Rango personalizado') }}</p>
         <div class="mt-1 flex items-center gap-1.5 px-2">
           <input v-model="customFrom" type="date" :max="customTo" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
           <span class="shrink-0 text-ink-faint2">–</span>

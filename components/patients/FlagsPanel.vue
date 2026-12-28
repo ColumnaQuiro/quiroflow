@@ -118,14 +118,14 @@ const fieldId = useId()
 <template>
   <!-- While the record is read: the card's shape, not nothing. In the
        Clinical tab's dialog an empty body read as a dialog that had failed. -->
-  <div v-if="loading" class="rounded-card border border-line bg-surface p-4 shadow-card" data-cy="flags-loading">
+  <div v-if="loading" class="rounded-card border border-line bg-surface p-4" data-cy="flags-loading">
     <UiSkeleton class="h-4 w-24 rounded-ctlSm" />
     <div class="mt-3 space-y-2">
       <UiSkeleton class="h-3.5 w-full rounded-ctlSm" />
       <UiSkeleton class="h-3.5 w-2/3 rounded-ctlSm" />
     </div>
   </div>
-  <div v-else class="rounded-card border border-danger-border bg-danger-bg3 p-4 shadow-card">
+  <div v-else class="rounded-card border border-danger-border bg-danger-bg3 p-4">
     <div class="flex items-center justify-between gap-2">
       <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Flags', 'Alertas') }}</p>
       <UiBtn variant="link" size="sm" class="-mr-1.5 h-8 px-1.5 touch:h-11" data-cy="flags-done" @click="toggleEditing">

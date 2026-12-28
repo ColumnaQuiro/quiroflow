@@ -117,7 +117,7 @@ const who = computed(() => visit.value?.practitionerName?.split(' ')[0] || 'tu p
   </div>
 
   <div v-else class="flex min-h-screen items-start justify-center bg-surface-page px-4 py-10 sm:items-center">
-    <div class="w-full max-w-md rounded-card border border-line bg-surface p-6 shadow-card" data-cy="video-visit-page">
+    <div class="w-full max-w-md rounded-card border border-line bg-surface p-6" data-cy="video-visit-page">
       <p v-if="phase === 'loading'" class="text-center text-sm text-ink-faint">Cargando…</p>
       <p v-else-if="phase === 'invalid'" class="text-center text-sm text-danger-text" data-cy="video-visit-invalid">Este enlace no es válido.</p>
 

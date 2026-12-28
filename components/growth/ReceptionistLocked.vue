@@ -17,7 +17,7 @@ const t = useT()
 <template>
   <div class="mx-auto grid max-w-[920px] items-center gap-8 py-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)] lg:gap-12 lg:py-12" data-test="receptionist-locked">
     <div class="order-2 lg:order-1">
-      <span class="inline-flex rounded-pill border border-brand-tintBorder bg-brand-tint px-[9px] py-[3px] text-[11px] font-semibold uppercase tracking-[.08em] text-brand-text">
+      <span class="inline-flex rounded-pill border border-brand-tintBorder bg-brand-tint px-[9px] py-[3px] text-[11px] font-semibold text-brand-text">
         {{ t('Add-on', 'Complemento') }}
       </span>
       <h2 class="mt-3 text-[22px] font-semibold leading-[1.25] tracking-tightTitle text-ink-900">
@@ -56,7 +56,7 @@ const t = useT()
     <!-- The illustration: a conversation it handled, end to end. Decorative,
          so it is hidden from assistive tech; the copy beside it says it all. -->
     <div class="order-1 lg:order-2" aria-hidden="true">
-      <div class="overflow-hidden rounded-card border border-line bg-surface shadow-card">
+      <div class="overflow-hidden rounded-card border border-line bg-surface">
         <div class="flex items-center gap-2.5 border-b border-line-divider px-4 py-3">
           <div class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line-control bg-surface-subtle">
             <span class="text-[11px] font-normal text-ink-500">LF</span>

@@ -508,7 +508,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
                     :data-minutes="m"
                     :aria-checked="form.slot_duration_minutes === m"
                     class="h-[30px] rounded-[7px] px-3.5 text-[14px] touch:h-11"
-                    :class="form.slot_duration_minutes === m ? 'bg-surface font-medium text-ink-900 shadow-card' : 'text-ink-500'"
+                    :class="form.slot_duration_minutes === m ? 'bg-surface font-medium text-ink-900' : 'text-ink-500'"
                     @click="saveChoice('slot_duration_minutes', m)"
                   >
                     {{ m }} min

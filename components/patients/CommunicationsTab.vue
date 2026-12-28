@@ -138,7 +138,7 @@ onMounted(loadTemplates)
 <template>
   <div class="flex flex-col gap-4 xl:flex-row xl:items-start">
     <div class="flex min-w-0 flex-1 flex-col gap-4">
-      <section aria-labelledby="comms-thread" class="rounded-card border border-line bg-surface shadow-card">
+      <section aria-labelledby="comms-thread" class="rounded-card border border-line bg-surface">
         <!-- Which channel, which number, and whose it is. A thread with no
              header is a thread you have to take on trust. -->
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-divider px-4 py-3">
@@ -180,7 +180,7 @@ onMounted(loadTemplates)
 
         <div v-else class="max-h-[560px] overflow-y-auto px-4 py-3">
           <template v-for="day in days" :key="day.key">
-            <p class="my-2 text-center text-[11px] font-medium uppercase tracking-[.07em] text-ink-faint">{{ day.label }}</p>
+            <p class="my-2 text-center text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ day.label }}</p>
 
             <div
               v-for="m in day.items"
@@ -264,7 +264,7 @@ onMounted(loadTemplates)
     </div>
 
     <div class="flex w-full shrink-0 flex-col gap-4 xl:w-[320px]">
-      <section aria-labelledby="comms-where" class="rounded-card border border-line bg-surface p-4 shadow-card">
+      <section aria-labelledby="comms-where" class="rounded-card border border-line bg-surface p-4">
         <h2 id="comms-where" class="text-[13.5px] font-semibold text-ink-700">{{ t('Where this goes', 'A dónde va') }}</h2>
         <dl class="mt-3 space-y-2.5">
           <div>
@@ -282,7 +282,7 @@ onMounted(loadTemplates)
         </dl>
       </section>
 
-      <section aria-labelledby="comms-templates" class="rounded-card border border-line bg-surface p-4 shadow-card">
+      <section aria-labelledby="comms-templates" class="rounded-card border border-line bg-surface p-4">
         <h2 id="comms-templates" class="text-[13.5px] font-semibold text-ink-700">{{ t('Templates', 'Plantillas') }}</h2>
         <p v-if="templatesError" class="mt-2 text-[12px] text-ink-faint">
           {{ t('WhatsApp is not connected, so templates cannot be listed.', 'WhatsApp no está conectado, no se pueden listar las plantillas.') }}

@@ -461,7 +461,7 @@ const fieldLabel = 'flex min-w-0 flex-1 items-center gap-1 text-ink-900'
             <aside class="max-lg:hidden" :aria-label="t('Preview', 'Vista previa')" data-cy="doc-phone-preview">
               <div class="sticky top-4">
                 <p class="pb-2 text-[13px] text-ink-500">{{ t('As the patient sees it', 'Como lo ve el paciente') }}</p>
-                <div class="h-[600px] overflow-hidden rounded-[32px] border border-line bg-surface p-2 shadow-sm">
+                <div class="h-[600px] overflow-hidden rounded-[32px] border border-line bg-surface p-2">
                   <div class="pointer-events-none h-full overflow-y-auto rounded-[26px] bg-surface-subtle px-4 py-5" inert>
                     <p class="text-[17px] font-semibold text-ink-900">{{ title || t('Untitled template', 'Plantilla sin título') }}</p>
                     <div class="mt-4 text-[14px]">

@@ -33,7 +33,7 @@ import { correctionErrorText } from '../../utils/corrections'
 import { formatMoney } from '../../utils/money'
 import { bonoExpiryLine, bonoLocalToday } from '../../utils/bonoExpiry'
 import { appointmentStage, hasArrived, isUnconfirmedStage, salidaLeadsWith } from '../../utils/appointmentStage'
-import { CHANGE_REQUESTED, statusWithoutChangeRequest } from '../../utils/changeRequest'
+import { saveChangeRequest } from '../../utils/changeRequest'
 import { carePlanGapDays } from '../../utils/carePlanCadence'
 import { nextVisitInLabel } from '../../utils/planRenewal'
 import { carePlanTemplateSummary } from '../../utils/carePlanTemplates'
@@ -709,17 +709,7 @@ async function toggleChangeRequest() {
   working.value = true
   error.value = ''
   try {
-    let next: string | null = CHANGE_REQUESTED
-    if (!marking) {
-      const { data: sent, error: readError } = await supabase.from('appointments').select('confirmation_sent_at, reminder_sent_at').eq('id', a.value.id).maybeSingle()
-      if (readError || !sent) {
-        error.value = t('Could not save the change.', 'No se ha podido guardar el cambio.')
-        return
-      }
-      next = statusWithoutChangeRequest(sent as { confirmation_sent_at: string | null; reminder_sent_at: string | null })
-    }
-    const { data, error: err } = await supabase.from('appointments').update({ confirmation_status: next } as never).eq('id', a.value.id).eq('status', 'booked').select('id')
-    if (err || !data?.length) {
+    if (!(await saveChangeRequest(supabase, a.value.id, marking))) {
       error.value = t('Could not save the change.', 'No se ha podido guardar el cambio.')
       return
     }

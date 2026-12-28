@@ -152,9 +152,7 @@ async function toggleCashOption(key: 'requiresProcessed' | 'countCash') {
         {{ closesWithShift.length === 1 ? t('1 visit paid on arrival was not finished: closing the shift finishes it.', '1 visita cobrada al llegar no se ha terminado: al cerrar el turno se termina.') : t(`${closesWithShift.length} visits paid on arrival were not finished: closing the shift finishes them.`, `${closesWithShift.length} visitas cobradas al llegar no se han terminado: al cerrar el turno se terminan.`) }}
       </p>
 
-      <p v-if="awaitingNewDate.length > 0" class="mt-3 rounded-ctl border border-line bg-surface-subtle p-3 text-xs text-ink-700" data-cy="shift-awaiting-date">
-        {{ awaitingNewDate.length === 1 ? t('1 visit wants to move and has no new date yet (does not stop the close).', '1 cita quiere cambiar y aún no tiene nueva fecha (no impide cerrar).') : t(`${awaitingNewDate.length} visits want to move and have no new date yet (do not stop the close).`, `${awaitingNewDate.length} citas quieren cambiar y aún no tienen nueva fecha (no impiden cerrar).`) }}
-      </p>
+      <CashAwaitingDate :count="awaitingNewDate.length" class="mt-3 rounded-ctl border border-line bg-surface-subtle p-3 text-xs text-ink-700" data-cy="shift-awaiting-date" />
 
       <div v-if="unpaid.length > 0" class="mt-3 rounded-ctl border border-line bg-surface-subtle p-3 text-xs text-ink-700" data-cy="shift-unpaid">
         <p class="font-normal">{{ unpaid.length === 1 ? t('1 visit charged and not paid yet (does not stop the close):', '1 visita cobrada y sin pagar todavía (no impide cerrar):') : t(`${unpaid.length} visits charged and not paid yet (do not stop the close):`, `${unpaid.length} visitas cobradas y sin pagar todavía (no impiden cerrar):`) }}</p>

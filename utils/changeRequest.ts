@@ -27,3 +27,15 @@ export function awaitsNewDate(a: {
 }): boolean {
   return a.status === 'booked' && a.confirmation_status === CHANGE_REQUESTED && !a.checked_in_at && !a.flow_with_practitioner_at && !a.flow_checkout_at
 }
+
+/** Puts the mark on, or takes it off, from a screen that does not hold what was sent. False when nothing was saved. */
+export async function saveChangeRequest(supabase: any, appointmentId: string, marked: boolean): Promise<boolean> {
+  let status: string | null = CHANGE_REQUESTED
+  if (!marked) {
+    const { data: sent, error } = await supabase.from('appointments').select('confirmation_sent_at, reminder_sent_at').eq('id', appointmentId).maybeSingle()
+    if (error || !sent) return false
+    status = statusWithoutChangeRequest(sent)
+  }
+  const { data, error } = await supabase.from('appointments').update({ confirmation_status: status }).eq('id', appointmentId).eq('status', 'booked').select('id')
+  return !error && !!data?.length
+}

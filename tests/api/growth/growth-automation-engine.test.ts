@@ -390,6 +390,33 @@ describe('Automation engine', () => {
     })
   })
 
+  // A first-visit form is filled in once: a second booking starts the
+  // automation again, and used to remind whoever had already done it.
+  it('counts a form filled in before the automation started, unless asked only since then', () => {
+    cy.task<{ id: string }>('db:createDocTemplate', { accountId: account.accountId, title: 'Primera visita' }).then((form) => {
+      const asks = (extra: Record<string, unknown>) => ({
+        type: 'branch',
+        config: { conditions: [{ field: 'doc_completed', op: 'is_true', doc_template_id: form.id, ...extra }] },
+      })
+      flow({
+        triggerEvent: 'appointment.booked',
+        steps: [{ ...asks({}), yes: [{ ...asks({ since_start: true }), yes: [whatsapp('de_esta_vez')], no: [whatsapp('de_antes')] }], no: [whatsapp('recuerda_formulario')] }],
+      }).then(() => {
+        patient().then((filled) => {
+          patient().then((unfilled) => {
+            const copy = { accountId: account.accountId, title: 'Primera visita', templateId: form.id, fields: [] }
+            cy.task('db:createPatientDoc', { ...copy, patientId: filled.id, completed: true })
+            cy.task('db:createPatientDoc', { ...copy, patientId: unfilled.id, completed: false })
+            fire({ triggerEvent: 'appointment.booked', patientId: filled.id })
+            fire({ triggerEvent: 'appointment.booked', patientId: unfilled.id })
+            templates(filled.id).should('deep.eq', ['de_antes'])
+            templates(unfilled.id).should('deep.eq', ['recuerda_formulario'])
+          })
+        })
+      })
+    })
+  })
+
   it('notifies the chosen team member', () => {
     flow({
       triggerEvent: 'appointment.no_show',

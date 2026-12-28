@@ -135,7 +135,7 @@ export function stepTitle(t: Translate, step: DraftStep, lookup: NameLookup): st
   }
 }
 
-export function conditionText(t: Translate, cond: { field?: string; op?: string; value?: unknown; doc_template_id?: string; doc_field_id?: string; answer_key?: string }, lookup: NameLookup): string {
+export function conditionText(t: Translate, cond: { field?: string; op?: string; value?: unknown; doc_template_id?: string; doc_field_id?: string; answer_key?: string; since_start?: boolean }, lookup: NameLookup): string {
   const def = conditionFieldDef(String(cond.field ?? ''))
   if (!def) return t('(no question)', '(sin pregunta)')
   const op = def.ops.find((o) => o.op === cond.op)
@@ -153,7 +153,8 @@ export function conditionText(t: Translate, cond: { field?: string; op?: string;
   if (def.value === 'doc_completed') {
     const title = lookup.docTemplates?.find((d) => d.id === cond.doc_template_id)?.title
     const form = title ? `«${title}»` : t('the form', 'el formulario')
-    return cond.op === 'is_false' ? t(`Has not completed ${form}`, `No ha rellenado ${form}`) : t(`Completed ${form}`, `Ha rellenado ${form}`)
+    const text = cond.op === 'is_false' ? t(`Has not completed ${form}`, `No ha rellenado ${form}`) : t(`Completed ${form}`, `Ha rellenado ${form}`)
+    return cond.since_start ? `${text} · ${t('since this automation started', 'desde que empezó esta automatización')}` : text
   }
   if (def.value === 'patient_rules') {
     const text = audienceConditionsText(t, cond.value as AudienceRules, lookup) || t('anyone', 'cualquiera')

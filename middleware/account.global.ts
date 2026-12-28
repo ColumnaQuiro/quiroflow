@@ -119,6 +119,9 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // later navigation with no request at all.
   if (!store.loaded) {
     await store.load()
+    // Not "no clinic": nothing was read. The error page, with its «Try again»,
+    // on the address they asked for -- never /onboarding.
+    if (store.loadFailed) throw createError({ statusCode: 503, statusMessage: 'Account could not be loaded', fatal: true })
   }
   const twoFactor = store.twoFactorGate ?? 'ok'
   if (twoFactor !== 'ok') {

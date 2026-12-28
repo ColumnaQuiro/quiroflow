@@ -60,7 +60,7 @@ export function importedNoteSource(row: { action: string; external_reference?: s
   return Object.entries(IMPORT_SOURCES).find(([prefix]) => ref.startsWith(prefix))?.[1] ?? null
 }
 
-const CHANNELS: Record<string, string> = { whatsapp: 'WhatsApp', instagram: 'Instagram', email: 'Email', app: 'App', push: 'Push' }
+const CHANNELS: Record<string, string> = { whatsapp: 'WhatsApp', sms: 'SMS', instagram: 'Instagram', email: 'Email', app: 'App', push: 'Push' }
 
 export function buildPatientTimeline(s: TimelineSources, t: T): TimelineEvent[] {
   const staff = (id: string | null): TimelineActor => (id && s.staffNames[id] ? { kind: 'staff', name: s.staffNames[id] } : { kind: 'system' })

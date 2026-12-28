@@ -4,6 +4,8 @@
 // (tests/unit/session-brackets.test.ts, collab-month.test.ts); this pins the
 // screens to real rows.
 
+import type { StaffAccount } from '../../support/commands'
+
 const day = (n: number, hour = 10) => {
   const d = new Date()
   d.setDate(1)

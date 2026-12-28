@@ -104,6 +104,27 @@ describe('Accounts with collaborators', () => {
     })
   })
 
+  it('asks the owner in the bell, and only an answer takes it off', () => {
+    seedClinic().then((c) => {
+      cy.task('db:deleteRows', { table: 'patient_own_claims', match: { patient_id: c.own } })
+      cy.task<{ error: string | null }>('db:rpcAsStaff', { email: c.noraEmail, password: 'Test1234!', fn: 'set_own_patient', args: { p_patient_id: c.own, p_team_member_id: c.nora } }).then(({ error }) => expect(error).to.eq(null))
+      cy.task<{ error: string | null }>('db:updateAsStaff', { email: c.email, password: c.password, table: 'staff_tasks', values: { done_at: new Date().toISOString() }, match: { patient_id: c.own } }).then(({ error }) => expect(error).to.contain('approved or refused'))
+      cy.login(c.email, c.password)
+      cy.visit('/dashboard')
+      cy.get('[data-cy=top-bar-bell] [data-cy=bell-count]').should('have.text', '1')
+      cy.get('[data-cy=top-bar-bell]').click()
+      cy.get('[data-cy=bell-own-claim]').should('have.length', 1).and('contain', 'Nora Ríos’s own patient: Laura Prats')
+      // Neither ticked off nor picked with the rest.
+      cy.get('[data-cy=bell-task]').should('not.exist')
+      cy.get('[data-cy=bell-select]').should('not.exist')
+      cy.get('[data-cy=bell-own-claim] [data-cy=own-approve]').click()
+      cy.get('[data-cy=bell-own-claim]').should('not.exist')
+      cy.get('[data-cy=top-bar-bell] [data-cy=bell-count]').should('not.exist')
+      cy.task('db:selectRows', { table: 'patient_own_claims', columns: 'patient_id', match: { patient_id: c.own, status: 'approved' } }).should('have.length', 1)
+      cy.task('db:selectRows', { table: 'staff_tasks', columns: 'done_at', match: { patient_id: c.own, own_patient_claim: true } }).then((rows: any) => expect(rows.map((r: any) => !!r.done_at)).to.deep.eq([true]))
+    })
+  })
+
   it('shows a collaborator their own month and nothing of the clinic', () => {
     seedClinic().then((c) => {
       cy.login(c.noraEmail, 'Test1234!')

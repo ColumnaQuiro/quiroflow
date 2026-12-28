@@ -14,7 +14,7 @@ import { myDayBoard, myDayHourGroups, myDayIsDense, myDayNoteLine, myDayOpenHour
 // only strong colour, red only on a red flag in the visit itself.
 //
 // Below the day, the non-money things that already lived here: who has not
-// confirmed, the tasks, and a quiet list -- seen today with no next visit,
+// confirmed, and a quiet list -- seen today with no next visit,
 // birthdays, recalls, plans behind, the waitlist -- whose screens are reached
 // from here and nowhere else in the app.
 //
@@ -50,18 +50,6 @@ interface Appointment {
   listing: string
 }
 
-// What an automation's "notify" step asked this person, or their role, to
-// do -- the same list as the web's Mi día (components/practitioner/MyDayTasks.vue).
-interface Task {
-  id: string
-  title: string
-  done_at: string | null
-  patient_id: string | null
-  patients: { first_name: string; last_name: string | null } | null
-  automation_rules: { name: string } | null
-  /** «Paciente propio de Nora»: answered with its two buttons, not ticked off. */
-  own_patient_claim: boolean
-}
 interface BirthdayPatient { id: string; first_name: string; last_name: string | null; date_of_birth: string | null }
 
 const t = useT()
@@ -76,7 +64,6 @@ const profilePhotoUrl = computed(() => (context.value?.photoStoragePath ? supaba
 const appointments = ref<Appointment[]>([])
 const charted = ref<Set<string>>(new Set())
 const roomNames = ref<Map<string, string>>(new Map())
-const tasks = ref<Task[]>([])
 const birthdays = ref<BirthdayPatient[]>([])
 const recallsDue = ref<number | null>(null)
 // Waiting or offered a slot: the web's waitlist page, active entries; and how
@@ -157,19 +144,6 @@ async function load({ silent = false } = {}) {
       return rows.filter((r) => r.practitioner_id === ctx.teamMemberId || (here.has(r.clinic_id ?? '') && onDuty.awaits(r, ctx.teamMemberId)))
     })
 
-  // Open ones, and today's finished ones so a tick does not make a task vanish.
-  const tasksQ = supabase
-    .from('staff_tasks')
-    .select('id, title, done_at, patient_id, own_patient_claim, patients(first_name, last_name), automation_rules(name)')
-    .or(`done_at.is.null,done_at.gte.${startIso}`)
-    .order('created_at')
-    .limit(100)
-    .then(({ data, error }) => {
-      if (error) throw error
-      const rows = (data as unknown as Task[]) ?? []
-      return [...rows.filter((x) => !x.done_at), ...rows.filter((x) => x.done_at)]
-    })
-
   // This person's own patients, as the birthday automation reads the date:
   // month and day, in the clinic's calendar (utils/birthday). An archived
   // ("inactive") patient is left out.
@@ -195,9 +169,8 @@ async function load({ silent = false } = {}) {
   const waitlistSelfQ = seesRecalls.value ? count(supabase.from('waitlist_entries').select('id', { count: 'exact', head: true }).eq('source', 'patient').gte('created_at', startIso)) : Promise.resolve(null)
   const plansQ = seesRecalls.value ? count(supabase.from('care_plan_continuity_alerts').select('patient_id', { count: 'exact', head: true }).eq('default_practitioner_id', ctx.teamMemberId)) : Promise.resolve(null)
 
-  const [appts, taskRows, birthdayRows, recalls, waitlist, plans, waitlistSelf] = await Promise.all([
+  const [appts, birthdayRows, recalls, waitlist, plans, waitlistSelf] = await Promise.all([
     settle(t('Visits', 'Visitas'), appointmentsQ),
-    settle(t('Tasks', 'Tareas'), tasksQ),
     settle(t('Birthdays', 'Cumpleaños'), birthdaysQ),
     settle(t('Recalls', 'Recordatorios'), recallsQ),
     settle(t('Waitlist', 'Lista de espera'), waitlistQ),
@@ -217,7 +190,6 @@ async function load({ silent = false } = {}) {
     })
     charted.value = new Set(appts.filter((a) => (a.visit_notes ?? []).length > 0).map((a) => a.id))
   }
-  if (taskRows) tasks.value = taskRows
   if (birthdayRows) birthdays.value = birthdayRows
   recallsDue.value = recalls
   waitlistActive.value = waitlist
@@ -286,16 +258,6 @@ async function loadLastListings(patientIds: string[], before: Date) {
     if (line) out.set(r.patient_id, line)
   }
   lastListings.value = out
-}
-
-async function toggleTask(task: Task) {
-  const previous = task.done_at
-  task.done_at = previous ? null : new Date().toISOString()
-  const { error } = await supabase.from('staff_tasks').update({ done_at: task.done_at } as never).eq('id', task.id)
-  if (error) {
-    task.done_at = previous
-    errors.value = [...errors.value, `${t('Tasks', 'Tareas')}: ${error.message}`]
-  }
 }
 
 // "Ha llegado": the visit screen's old check-in -- only if nobody has checked
@@ -513,8 +475,8 @@ const seenNoNext = computed(() => {
   return [...byPatient.values()]
 })
 const showNoNext = ref(false)
-const showTasks = ref(true)
-const openTasks = computed(() => tasks.value.filter((x) => !x.done_at).length)
+const { counts: bellCounts } = useBell()
+const bellLabel = computed(() => (bellCounts.value.todo ? `${t('Tasks and notices', 'Tareas y avisos')}: ${t(`${bellCounts.value.todo} to do`, `${bellCounts.value.todo} por hacer`)}` : t('Tasks and notices', 'Tareas y avisos')))
 const birthdayNames = computed(() => birthdays.value.map((p) => shown(fullNameOf(p))).join(', '))
 
 const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle'
@@ -543,6 +505,8 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
           <template v-else><path d="M2 2l12 12M6.6 3.7A6.6 6.6 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.9 2.4M4.2 4.9C2.5 6.1 1.5 8 1.5 8S4 12.5 8 12.5a6 6 0 0 0 3.2-.9M6.6 6.6a2 2 0 0 0 2.8 2.8" /></template>
         </svg>
       </button>
+      <!-- Tasks and notices, their own screen since 28 Dec 2026. -->
+      <NuxtLink v-if="context" to="/bell" :class="iconBtn" :aria-label="bellLabel" data-cy="myday-bell"><BellMark :todo="bellCounts.todo" :unread="bellCounts.unread" :size="22" /></NuxtLink>
       <!-- Profile, which is no longer a tab of its own on a phone -->
       <NuxtLink v-if="context" to="/profile" :class="[iconBtn, 'md:hidden']" :title="t('Profile', 'Perfil')" :aria-label="t('Profile', 'Perfil')" data-cy="myday-profile">
         <span class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface-subtle text-[12px] font-medium text-ink-700">
@@ -695,7 +659,7 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
           </div>
         </template>
 
-        <!-- What the day still needs: who has not confirmed, the tasks -->
+        <!-- What the day still needs: who has not confirmed -->
         <PractitionerNeedsConfirming
           v-if="context"
           ref="needsConfirming"
@@ -707,39 +671,6 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
           :privacy-mode="privacy"
           @message="messagePatient"
         />
-
-        <section v-if="!loading && tasks.length" class="pt-4" data-test="myday-tasks">
-          <button type="button" class="flex min-h-11 w-full items-baseline gap-2 border-b border-line pb-2.5 text-left" :aria-expanded="showTasks" data-test="myday-tasks-toggle" @click="showTasks = !showTasks">
-            <h3 class="text-[14px] font-semibold text-ink-900">{{ t('Tasks', 'Tareas') }}</h3>
-            <span class="text-[13px] tabular-nums text-ink-muted2">{{ openTasks }}</span>
-            <svg class="ml-auto h-3 w-3 shrink-0 self-center text-ink-muted transition-transform" :class="showTasks ? 'rotate-180' : ''" viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2 4l3 3 3-3" /></svg>
-          </button>
-          <ul v-if="showTasks">
-            <li v-for="task in tasks" :key="task.id" class="flex items-start gap-1 border-b border-line-row py-1" data-test="myday-task">
-              <button
-                v-if="!task.own_patient_claim || task.done_at"
-                type="button"
-                :disabled="task.own_patient_claim"
-                class="-ml-3 flex h-11 w-11 shrink-0 items-center justify-center"
-                :title="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
-                :aria-label="task.done_at ? t('Mark as not done', 'Marcar como pendiente') : t('Mark as done', 'Marcar como hecha')"
-                @click="toggleTask(task)"
-              >
-                <span class="flex h-[18px] w-[18px] items-center justify-center rounded-full" :class="task.done_at ? 'bg-surface-subtle2 text-ink-900' : 'border-[1.5px] border-line-control'">
-                  <svg v-if="task.done_at" class="h-2.5 w-2.5" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M2.5 6.2l2.4 2.4 4.6-5.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
-                </span>
-              </button>
-              <div class="min-w-0 flex-1 py-2.5">
-                <p class="text-[15px]" :class="task.done_at ? 'text-ink-faint line-through' : 'text-ink-900'">{{ task.title }}</p>
-                <p class="mt-0.5 text-[13px] text-ink-muted2">
-                  <NuxtLink v-if="task.patient_id && task.patients" :to="`/patients/${task.patient_id}`" class="text-ink-700 underline decoration-line-control underline-offset-[3px]">{{ shown(fullNameOf(task.patients)) }}</NuxtLink>
-                  <span v-if="task.automation_rules"> · {{ t('Automation', 'Automatización') }} «{{ task.automation_rules.name }}»</span>
-                </p>
-                <PatientsOwnClaimActions v-if="task.own_patient_claim && task.patient_id && !task.done_at" class="mt-2" size="md" :patient-id="task.patient_id" @decided="task.done_at = new Date().toISOString()" />
-              </div>
-            </li>
-          </ul>
-        </section>
 
         <!-- The rest, quietly: each opens its own screen -->
         <section v-if="!loading" class="pt-4" :aria-label="t('Also today', 'También hoy')" data-test="myday-also">

@@ -2,6 +2,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { staffSectionIncluded } from '~/utils/growthPlans'
 import { sendPushToUsers } from '~/server/utils/pushNotifications'
+import { noteForStaff } from '~/server/utils/staffNotices'
 import { staffDocumentCategoryLabel, staffDocumentPeriodLabel, visibleToPerson } from '~/utils/staffDocuments'
 
 // After an owner uploads documents in Personal: a push to each person whose
@@ -25,8 +26,8 @@ export default defineEventHandler(async (event) => {
     .select('id, team_member_id, category, period, team_members!staff_documents_team_member_id_fkey(user_id, deleted_at)')
     .eq('account_id', teamMember.account_id)
     .in('id', ids)
-  const byUser = new Map<string, { category: string; period: string | null }[]>()
-  for (const d of (docs ?? []) as unknown as { category: string; period: string | null; team_members: { user_id: string | null; deleted_at: string | null } | null }[]) {
+  const byUser = new Map<string, { category: string; period: string | null; team_member_id: string }[]>()
+  for (const d of (docs ?? []) as unknown as { category: string; period: string | null; team_member_id: string; team_members: { user_id: string | null; deleted_at: string | null } | null }[]) {
     const user = d.team_members?.user_id
     if (!user || d.team_members?.deleted_at || !visibleToPerson(d)) continue
     byUser.set(user, [...(byUser.get(user) ?? []), d])
@@ -39,6 +40,11 @@ export default defineEventHandler(async (event) => {
         ? `Tu nómina de ${staffDocumentPeriodLabel(one.period, 'es-ES')}`
         : `Nuevo documento: ${staffDocumentCategoryLabel(one.category, es)}`
       : `${list.length} documentos nuevos`
+    await noteForStaff(service, [list[0]!.team_member_id], {
+      accountId: teamMember.account_id,
+      kind: 'document',
+      data: one ? { count: 1, category: one.category, period: one.period } : { count: list.length },
+    })
     try {
       const r = await sendPushToUsers(service, [user], { title, body: 'Está en Mi jornada › Mis documentos.', data: { type: 'jornada' } })
       sent += r.delivered

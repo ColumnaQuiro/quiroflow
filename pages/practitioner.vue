@@ -751,8 +751,6 @@ onMounted(() => warmChunks(() => [
           plain
           @message="(id) => navigateTo(`/inbox?open=${encodeURIComponent(id)}`)"
         />
-        <!-- What automations asked this person (or their role) to do. -->
-        <PractitionerMyDayTasks :privacy-mode="privacyMode" />
         <PractitionerLowStock v-if="store.isOwner" to="/settings/products" plain />
       </aside>
     </div>

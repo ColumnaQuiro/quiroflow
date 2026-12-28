@@ -101,6 +101,7 @@ export default defineEventHandler(async (event) => {
         practitionerId: appt.practitioner_id,
         title: 'Devolución pendiente',
         body: 'Una visita pagada desde la app se ha cancelado y no se ha podido devolver el pago. Hazlo desde su ficha.',
+        notice: { what: 'refund_pending' },
       })
       throw err
     }
@@ -112,12 +113,14 @@ export default defineEventHandler(async (event) => {
     const desk = (await visitCardPayments(service, appt.id, { deskMoney: true })).filter((p) => !p.stripe_payment_intent_id)
     const cents = desk.reduce((sum, p) => sum + p.refundableCents, 0)
     if (cents <= 0) return
-    const amount = formatMoney(cents, { currency: await accountCurrency(service, appt.account_id) })
+    const currency = await accountCurrency(service, appt.account_id)
+    const amount = formatMoney(cents, { currency })
     await pushPatientAction(service, {
       patientId: appt.patient_id,
       practitionerId: appt.practitioner_id,
       title: 'Visita pagada cancelada',
       body: `Ha cancelado desde la app una visita que pagó por adelantado en recepción (${amount}). Si hay que devolvérselo, hazlo desde su ficha › Dinero.`,
+      notice: { what: 'paid_cancelled', amount_cents: cents, currency },
     })
   })
   return { cancelled: true, offered, refundedCents }

@@ -107,8 +107,8 @@ async function commitEdit() {
       </UiBtn>
       <p class="text-[11px] leading-[1.5] text-ink-muted">
         {{ t(
-          'Whatever the rules say, it also hands over anything it cannot do and anything it is unsure of. A handover notifies the team, leaves a note in the conversation and a task in My day.',
-          'Digan lo que digan las reglas, también pasa a una persona lo que no puede hacer y lo que no tiene claro. Un traspaso avisa al equipo, deja una nota en la conversación y una tarea en Mi día.',
+          'Whatever the rules say, it also hands over anything it cannot do and anything it is unsure of. A handover notifies the team, leaves a note in the conversation and a task behind the bell.',
+          'Digan lo que digan las reglas, también pasa a una persona lo que no puede hacer y lo que no tiene claro. Un traspaso avisa al equipo, deja una nota en la conversación y una tarea en la campana.',
         ) }}
       </p>
     </div>

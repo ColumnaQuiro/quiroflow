@@ -35,14 +35,15 @@ const photoUrl = computed(() => {
   if (!path) return null
   return supabase.storage.from('team-member-photos').getPublicUrl(path).data.publicUrl
 })
-// Appearance, below lg only: the theme toggle beside this menu is hidden
-// there to keep the phone's top bar to three things. Saved the way
-// AppThemeToggle saves it, to the team member as well as the browser.
+// Privacy and appearance live here since 28 Dec 2026: few people touch them,
+// and the top bar keeps to what is used all day. The theme is saved to the
+// team member as well as the browser, so it follows them to another computer.
+const { privacy, setPrivacy } = useAppPrivacy()
 const { preference, setPreference } = useTheme()
 const themeOptions = computed(() => [
-  { value: 'light' as const, label: t('Light', 'Claro') },
-  { value: 'dark' as const, label: t('Dark', 'Oscuro') },
-  { value: 'system' as const, label: t('System', 'Sistema') },
+  { value: 'light' as const, label: t('Light', 'Claro'), icon: 'M12 8a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M18.7 5.3l-1.4 1.4M6.7 17.3l-1.4 1.4' },
+  { value: 'dark' as const, label: t('Dark', 'Oscuro'), icon: 'M19.5 14A8 8 0 0 1 10 4.5a8 8 0 1 0 9.5 9.5z' },
+  { value: 'system' as const, label: t('As the computer', 'Como el ordenador'), icon: 'M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM9 20h6M12 16.5V20' },
 ])
 async function chooseTheme(value: 'light' | 'dark' | 'system') {
   setPreference(value)
@@ -140,20 +141,31 @@ async function signOut() {
       <button type="button" class="hidden w-full px-3 py-2 text-left text-[13px] text-ink-500 hover:bg-surface-subtle lg:block" data-cy="account-menu-refer" @click="menuOpen = false; referFriendsOpen = true">
         {{ t('Refer Your Friends!', '¡Recomienda a tus amigos!') }}
       </button>
-      <div class="border-t border-line-divider px-3 pb-1 pt-2 lg:hidden" data-cy="account-menu-theme">
-        <span class="text-[13px] font-normal text-ink-muted">{{ t('Appearance', 'Apariencia') }}</span>
-        <div class="mt-1.5 flex gap-0.5 rounded-ctl bg-chip-bg p-0.5" v-glide role="radiogroup" :aria-label="t('Appearance', 'Apariencia')">
-          <button
-            v-for="opt in themeOptions"
-            :key="opt.value"
-            type="button"
-            role="radio"
-            :aria-checked="preference === opt.value"
-            :data-cy="`account-theme-${opt.value}`"
-            class="h-9 flex-1 rounded-ctlSm px-2 text-[12.5px] font-normal touch:h-10"
-            :class="preference === opt.value ? 'bg-surface text-ink-900' : 'text-ink-muted'"
-            @click="chooseTheme(opt.value)"
-          >{{ opt.label }}</button>
+      <div class="border-t border-line-divider py-1">
+        <label class="flex cursor-pointer items-center justify-between gap-4 px-3 py-1.5 text-[13px] text-ink-500 hover:bg-surface-subtle touch:py-2.5" :title="t('Hides patients’ names in the whole app', 'Oculta los nombres de los pacientes en toda la aplicación')">
+          {{ t('Privacy mode', 'Modo privacidad') }}
+          <UiSwitch :model-value="privacy" size="sm" tone="ink" data-cy="account-menu-privacy" @update:model-value="setPrivacy" />
+        </label>
+        <div class="flex items-center justify-between gap-4 py-0.5 pl-3 pr-2 text-[13px] text-ink-500" data-cy="account-menu-theme">
+          {{ t('Appearance', 'Apariencia') }}
+          <span class="flex gap-0.5" role="radiogroup" :aria-label="t('Appearance', 'Apariencia')">
+            <!-- ui-primitives-ok: a radio drawn as an icon -->
+            <button
+              v-for="opt in themeOptions"
+              :key="opt.value"
+              type="button"
+              role="radio"
+              :aria-checked="preference === opt.value"
+              :aria-label="opt.label"
+              :title="opt.label"
+              :data-cy="`account-theme-${opt.value}`"
+              class="flex h-8 w-8 items-center justify-center rounded-ctl touch:h-11 touch:w-11"
+              :class="preference === opt.value ? 'bg-surface-subtle2 text-ink-900' : 'text-ink-muted hover:text-ink-900'"
+              @click="chooseTheme(opt.value)"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="opt.icon" /></svg>
+            </button>
+          </span>
         </div>
       </div>
       <!-- Changing account. The other accounts kept on this browser, then

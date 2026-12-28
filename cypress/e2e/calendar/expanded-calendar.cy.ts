@@ -108,19 +108,23 @@ describe('The months at the left of the calendar', () => {
     })
   })
 
-  it('hides names across the app from the top bar', () => {
+  it('hides names across the app from the account menu, and the eye in the bar undoes it', () => {
     cy.viewport(1440, 900)
     cy.seedStaffAccount().then((account) => {
       seedMarked(account)
       cy.login(account.email, account.password)
       cy.visit('/calendar', { onBeforeLoad: inWeek })
       cy.contains('[data-cy=appt-block]', 'Marcada', { timeout: 20000 }).should('exist')
-      cy.get('[data-cy=top-bar-privacy]').click().should('have.attr', 'aria-pressed', 'true')
+      cy.get('[data-cy=top-bar-privacy]').should('not.exist')
+      cy.get('[data-testid=account-menu-trigger]').click()
+      cy.get('[data-cy=account-menu-privacy]').click()
+      cy.get('[data-cy=top-bar-privacy]').should('have.attr', 'aria-pressed', 'true')
       cy.get('html').should('have.attr', 'data-privacy')
       // Kept on the next page, and across a reload.
       cy.visit('/patients')
       cy.contains('.pii', 'Marcada', { timeout: 20000 }).should('have.css', 'filter').and('contain', 'blur')
-      cy.get('[data-cy=top-bar-privacy]').click().should('have.attr', 'aria-pressed', 'false')
+      cy.get('[data-cy=top-bar-privacy]').click()
+      cy.get('[data-cy=top-bar-privacy]').should('not.exist')
       cy.contains('.pii', 'Marcada').should('have.css', 'filter', 'none')
     })
   })

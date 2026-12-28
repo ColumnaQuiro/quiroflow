@@ -89,6 +89,8 @@ async function loadTasks() {
     .from('staff_tasks')
     .select('id, title, due_at, done_at, created_at, team_member_id, team_members!staff_tasks_team_member_id_fkey(full_name), account_roles(name)')
     .eq('patient_id', props.patient.id)
+    // Taken off the list from the bell: done_at is set too, but nobody did it.
+    .is('deleted_at', null)
     .order('done_at', { ascending: true, nullsFirst: true })
     .order('created_at', { ascending: false })
     .limit(100)

@@ -152,8 +152,43 @@ select public.grant_data_api('public.patient_own_claims');
 -- Written by the two functions below only: who approves is the whole point.
 revoke insert, update, delete on public.patient_own_claims from authenticated;
 
--- The task it leaves the owner in Mi día, with its two buttons.
+-- The task it leaves each owner in the bell (20261228104500), with its two
+-- buttons.
 alter table public.staff_tasks add column own_patient_claim boolean not null default false;
+
+-- It is asked and answered by the functions below, which run as their owner:
+-- nobody writes one, ticks it off, puts it off or deletes it by hand.
+create or replace function public.staff_tasks_keep_own_claims()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  if current_user in ('authenticated', 'anon')
+     and (new.own_patient_claim or (tg_op = 'UPDATE' and old.own_patient_claim)) then
+    raise exception 'An own-patient request is approved or refused, not closed'
+      using errcode = 'insufficient_privilege';
+  end if;
+  return new;
+end;
+$$;
+create trigger staff_tasks_keep_own_claims before insert or update on public.staff_tasks
+  for each row execute function public.staff_tasks_keep_own_claims();
+
+-- my_bell: such a request counts however old it is. Nobody can put it off.
+do $patch$
+declare
+  v_def text;
+  v_old text := 'and greatest(t.created_at, t.due_at, t.snoozed_until) > now() - interval ''30 days'')';
+begin
+  select pg_get_functiondef('public.my_bell(uuid)'::regprocedure) into v_def;
+  if position(v_old in v_def) = 0 then
+    raise exception 'my_bell no longer leaves out old tasks the way this migration expects';
+  end if;
+  execute replace(v_def, v_old, 'and (t.own_patient_claim or greatest(t.created_at, t.due_at, t.snoozed_until) > now() - interval ''30 days''))');
+end;
+$patch$;
 
 -- Marks a patient as somebody's own (p_team_member_id), or as the clinic's
 -- again (null). An owner's word is the approval; anyone else's waits for it.

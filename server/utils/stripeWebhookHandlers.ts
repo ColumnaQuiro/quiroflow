@@ -457,6 +457,7 @@ export async function recordInvoiceCardPayment(
       patientId: invoice.patient_id,
       title: 'Pago online recibido',
       body: `${name} · ${formatMoney(intent.amount_received, { currency: stripeMoneyCurrency(intent.currency) })}`,
+      notice: { what: 'paid', amount_cents: intent.amount_received, currency: stripeMoneyCurrency(intent.currency) },
     })
   }
   return { paymentId: payment.id, invoiceId }

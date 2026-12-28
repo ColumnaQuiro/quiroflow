@@ -59,6 +59,11 @@ useShortcuts({
 })
 useGoShortcuts(() => ({ d: '/dashboard', m: '/practitioner', c: '/calendar', p: '/patients', i: '/inbox', b: '/billing', r: '/reports' }))
 
+// Tasks and notices behind the bell: counted from here for every screen.
+const { open: bellOpen, start: startBell } = useBell()
+onMounted(startBell)
+const { privacy } = useAppPrivacy()
+
 // Team messages and alerts: one subscription for the whole staff app, so an
 // alert reaches whatever screen a colleague is on (composables/useTeamChat).
 const teamChat = useTeamChat()
@@ -220,7 +225,7 @@ watch(supabaseFailure, (f) => {
         vertical space on every screen. -->
         <!-- As PracticeHub's (5 Dec 2026, canvas WpY2444XemkX7Rz3JaokXj): the
         screen's name on the left, and on the right plain icons -- "+" to
-        create, the magnifier for the search (⌘K) -- then appearance and the
+        create, the magnifier for the search (⌘K), the bell -- then the
         account. The search used to be a 256px field here, and "+ Nuevo" a
         filled button; Novedades moved into the account menu. -->
         <div class="relative flex h-12 shrink-0 items-center gap-1 border-b border-line bg-surface pl-4 pr-3 lg:pl-5">
@@ -250,15 +255,16 @@ watch(supabaseFailure, (f) => {
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><path d="M4.5 10.5a6 6 0 1 0 12 0a6 6 0 1 0 -12 0M15 15l4.5 4.5" /></svg>
             </button>
-            <AppPrivacyToggle />
+            <!-- Tasks and notices (28 Dec 2026): the panel beside the page. -->
+            <BellButton />
+            <!-- Privacy and appearance are in the account menu. The crossed-out
+            eye is back here only while names are hidden, so it can be seen
+            that they are, and undone at once. -->
+            <AppPrivacyToggle v-if="privacy" />
             <!-- The red "Ayuda" alarm (TeamAlertButton) was taken out of the
             top bar on 28 Nov 2026: it read as a help button. An alert is
             raised from the phone app (mobile/components/StaffHelpButton.vue)
             and still shows here on every screen (TeamAlertBanner). -->
-            <span class="mx-1.5 hidden h-5 w-px bg-line lg:block" aria-hidden="true" />
-            <!-- In the account menu below lg, to leave the phone's top bar to
-            the clinic, create, search and the account. -->
-            <AppThemeToggle class="hidden lg:block" />
             <AppAccountMenu />
           </div>
         </div>
@@ -275,9 +281,12 @@ watch(supabaseFailure, (f) => {
           <span>{{ t("You don't have access to that section.", 'No tienes acceso a esa sección.') }}</span>
           <UiBtn variant="link" tone="inherit" @click="dismissDenied">{{ t('Dismiss', 'Cerrar') }}</UiBtn>
         </div>
-        <main id="main-content" tabindex="-1" class="flex flex-1 flex-col overflow-hidden outline-none">
-          <slot />
-        </main>
+        <div class="relative flex min-h-0 flex-1">
+          <main id="main-content" tabindex="-1" class="flex min-w-0 flex-1 flex-col overflow-hidden outline-none">
+            <slot />
+          </main>
+          <LazyBellSidePanel v-if="bellOpen" />
+        </div>
         <AppBottomNav />
       </div>
     </div>

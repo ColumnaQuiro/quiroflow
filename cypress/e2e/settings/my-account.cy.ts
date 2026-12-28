@@ -71,13 +71,13 @@ describe('My account', () => {
     })
   })
 
-  it('has no theme picker, and the top-bar theme survives a reload', () => {
+  it('has no theme picker, and the account menu’s theme survives a reload', () => {
     cy.seedStaffAccount().then((account) => {
       openAccount(account)
       cy.get('main').should('not.contain.text', 'Appearance').and('not.contain.text', 'Dark')
 
-      cy.get('[data-cy=theme-toggle]').click()
-      cy.get('[data-cy=theme-option-dark]').click()
+      cy.get('[data-testid=account-menu-trigger]').click()
+      cy.get('[data-cy=account-theme-dark]').click()
       cy.get('html').should('have.attr', 'data-theme', 'dark')
       teamMember(account.teamMemberId).its('theme_preference').should('equal', 'dark')
 

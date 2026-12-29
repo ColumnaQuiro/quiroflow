@@ -140,6 +140,8 @@ export interface BonoSaleInput {
    */
   priceCents?: number | null
   method: string
+  /** Set only when what was paid came in on an earlier day; see utils/paymentDate. */
+  paidAt?: string
   /** Credit the patient can spend now, checked before anything is written. */
   spendableCreditCents: number
   creditLedgerCents: number
@@ -254,6 +256,7 @@ export async function recordBonoSale(supabase: any, deps: BonoSaleDeps, input: B
       installment: option ? installmentBeingPaid({ installments: option.installments, installmentCents: null, installmentAmounts: option.amountsCents }, 0, input.amountCents) : null,
     },
     creditLedgerCents: input.creditLedgerCents,
+    paidAt: input.paidAt,
   })
   return { purchase: sold, error: paymentProblem }
 }

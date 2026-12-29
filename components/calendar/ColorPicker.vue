@@ -60,7 +60,7 @@ watch(current, resetCode)
 function onCodeInput(e: Event) {
   const el = e.target as HTMLInputElement
   code.value = el.value.trim().replace(/^#/, '')
-  // A pasted "#24B357" loses its # even when the ref was already "24B357".
+  // A pasted code loses its leading # even when the ref does not change.
   if (el.value !== code.value) el.value = code.value
   codeLeft.value = false
   // Three characters are a colour too, but also the first half of six: those

@@ -151,11 +151,11 @@ db.t4g.small, from the app host, with the steps above:
 
 | | |
 |---|---|
-| Creating the instance | up to 15 min |
+| Creating the instance | about 6 min |
 | Download and checksum | 3 s |
 | `pg_restore`, one transaction | 48 s, no errors |
 | Rows | all 290 tables equal to the dump, row count by row count |
-| Structure | policies, triggers, indexes, constraints and table grants equal to production |
+| Structure | policies, triggers and table grants identical to production; same number of tables, indexes and constraints |
 | `verify_all_factura_chains()` | no problems |
 
 It found the missing role settings (step 3). It did **not** start the app,

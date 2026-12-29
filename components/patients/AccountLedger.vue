@@ -320,7 +320,7 @@ async function downloadStatement() {
         <div ref="menuRoot" class="relative">
           <button
             type="button"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-500 outline-none hover:border-line-controlHover hover:bg-surface-subtle focus-visible:shadow-focus touch:h-10 touch:w-10"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control bg-surface text-ink-700 outline-none hover:border-line-controlHover hover:bg-surface-subtle focus-visible:shadow-focus touch:h-10 touch:w-10"
             :class="menuOpen ? 'border-line-controlHover bg-chip-bg' : ''"
             data-cy="ledger-menu"
             :aria-label="t('Account ledger actions', 'Acciones del libro de cuenta')"

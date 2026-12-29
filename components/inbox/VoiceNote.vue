@@ -10,7 +10,7 @@ const round = 'flex h-[38px] w-[38px] shrink-0 items-center justify-center round
 
 <template>
   <div class="flex items-center gap-2 p-[5px]" data-cy="composer-recording">
-    <button type="button" :class="[round, 'text-ink-600 hover:bg-surface-subtle']" :aria-label="t('Discard the voice note', 'Descartar la nota de voz')" :title="t('Discard the voice note', 'Descartar la nota de voz')" data-cy="composer-recording-cancel" @click="$emit('cancel')">
+    <button type="button" :class="[round, 'text-ink-700 hover:bg-surface-subtle']" :aria-label="t('Discard the voice note', 'Descartar la nota de voz')" :title="t('Discard the voice note', 'Descartar la nota de voz')" data-cy="composer-recording-cancel" @click="$emit('cancel')">
       <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 13h9.4l.8-13M10 11v5.5M14 11v5.5" /></svg>
     </button>
     <span class="h-2 w-2 shrink-0 animate-pulse rounded-full bg-danger-text motion-reduce:animate-none" aria-hidden="true" />

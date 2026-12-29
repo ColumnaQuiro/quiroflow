@@ -311,7 +311,7 @@ function openWhatsApp() {
   navigateTo('/inbox')
 }
 
-const headIcon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-900 active:bg-surface-subtle'
+const headIcon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle'
 
 // Reservar: the Calendar tab, placing the visit on the real diary (8 Dec
 // 2026, canvas C4); it comes back here once it is booked.

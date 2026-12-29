@@ -2512,7 +2512,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <button
             v-if="showJumpToLatest"
             type="button"
-            class="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink-600 shadow-popover hover:bg-surface-subtle"
+            class="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-surface text-ink-700 shadow-popover hover:bg-surface-subtle"
             :aria-label="t('Jump to the latest message', 'Ir al último mensaje')"
             :title="t('Jump to the latest message', 'Ir al último mensaje')"
             @click="jumpToLatest"

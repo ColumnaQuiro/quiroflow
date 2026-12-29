@@ -4386,10 +4386,10 @@ function showNowLineOn(day: Date) {
         >
           {{ t('Today', 'Hoy') }}
         </UiBtn>
-        <button type="button" :aria-label="t('Previous period', 'Periodo anterior')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-500" @click="stepDate(-1)">
+        <button type="button" :aria-label="t('Previous period', 'Periodo anterior')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-700" @click="stepDate(-1)">
           <svg width="7" height="11" viewBox="0 0 7 11" fill="none"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
-        <button type="button" :aria-label="t('Next period', 'Periodo siguiente')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-500" @click="stepDate(1)">
+        <button type="button" :aria-label="t('Next period', 'Periodo siguiente')" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-700" @click="stepDate(1)">
           <svg width="7" height="11" viewBox="0 0 7 11" fill="none"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
         </button>
         <button
@@ -4397,7 +4397,7 @@ function showNowLineOn(day: Date) {
           :aria-label="t('More', 'Más')"
           :aria-expanded="phoneMenuOpen"
           data-cy="calendar-phone-more"
-          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-500"
+          class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-700"
           @click="phoneMenuOpen = !phoneMenuOpen"
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
@@ -5102,7 +5102,7 @@ function showNowLineOn(day: Date) {
                     >{{ day.getDate() }}</span>
                     <span v-if="!weekNarrow && !loading && dayTotal(day) > 0" class="ml-auto tabular-nums text-[11.5px] text-ink-faint" data-cy="day-header-total">{{ t(`${dayTotal(day)} appts`, `${dayTotal(day)} citas`) }}</span>
                   </button>
-                  <button v-if="!readOnly" type="button" :aria-label="t('New appointment on this day', 'Nueva cita este día')" :title="t('New appointment on this day', 'Nueva cita este día')" class="absolute right-0.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-faint hover:bg-surface-subtle hover:text-brand-text touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']" @click.stop="openCreateModalForDay(day)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg></button>
+                  <button v-if="!readOnly" type="button" :aria-label="t('New appointment on this day', 'Nueva cita este día')" :title="t('New appointment on this day', 'Nueva cita este día')" class="absolute right-0.5 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-ctlSm text-ink-700 hover:bg-surface-subtle hover:text-brand-text touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']" @click.stop="openCreateModalForDay(day)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3"><path stroke-linecap="round" d="M12 5v14M5 12h14" /></svg></button>
                   </div>
                   <!-- No per-day counts row any more: what still needs someone is
                        in the toolbar's filter (6 Dec 2026), and a visit not yet

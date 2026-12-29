@@ -244,8 +244,8 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
               <span class="relative flex shrink-0 items-start justify-end gap-1 self-start tabular-nums text-ink-muted" :class="metaSize">
                 <span class="whitespace-nowrap" :class="selecting ? '' : 'group-focus-within/row:opacity-0 group-hover/row:opacity-0 touch:!opacity-100'">{{ line.group ? line.tasks.length : taskWhen(line.tasks[0]!, clock, t) }}</span>
                 <span v-if="!selecting" class="absolute -right-1.5 -top-1 flex bg-surface opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:static touch:-my-2.5 touch:-mr-3 touch:bg-transparent touch:opacity-100">
-                  <UiIconBtn icon="trash" class="text-ink-500 touch:hidden" data-tip :title="t('Delete', 'Borrar')" :label="`${t('Delete', 'Borrar')}: ${line.title}`" data-cy="bell-task-delete" @click="bell.remove(ids(line.tasks))" />
-                  <UiIconBtn icon="more" class="text-ink-500" data-tip :title="t('More', 'Más')" :label="t(`More for ${line.title}`, `Más de ${line.title}`)" aria-haspopup="menu" data-cy="bell-task-more" @click="emit('menu', line.tasks, $event.currentTarget as HTMLElement)" />
+                  <UiIconBtn icon="trash" class="touch:hidden" data-tip :title="t('Delete', 'Borrar')" :label="`${t('Delete', 'Borrar')}: ${line.title}`" data-cy="bell-task-delete" @click="bell.remove(ids(line.tasks))" />
+                  <UiIconBtn icon="more" data-tip :title="t('More', 'Más')" :label="t(`More for ${line.title}`, `Más de ${line.title}`)" aria-haspopup="menu" data-cy="bell-task-more" @click="emit('menu', line.tasks, $event.currentTarget as HTMLElement)" />
                 </span>
                 <svg v-if="line.group" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" class="mt-0.5 transition-transform" :class="[opened.has(line.key) ? 'rotate-90' : '', selecting ? '' : 'group-focus-within/row:opacity-0 group-hover/row:opacity-0 touch:!opacity-100']" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
               </span>
@@ -271,7 +271,7 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
                   <li v-for="task in row.tasks" :key="task.id" class="flex items-start gap-3 border-b border-line-row pl-9" :class="pad" data-cy="bell-old-task">
                     <button type="button" class="pii min-w-0 flex-1 break-words text-left text-ink-900" :class="[titleSize, privacy ? 'select-none blur-sm' : '']" @click="taskTarget(task) && emit('go', taskTarget(task)!)">{{ bell.titleOf(task) }}</button>
                     <span class="shrink-0 tabular-nums text-ink-muted" :class="metaSize">{{ whenLabel(task.created_at, clock, t) }}</span>
-                    <UiIconBtn icon="more" class="-my-1 text-ink-500 touch:-my-2.5" data-tip :title="t('More', 'Más')" :label="t(`More for ${bell.titleOf(task)}`, `Más de ${bell.titleOf(task)}`)" aria-haspopup="menu" @click="emit('menu', [task], $event.currentTarget as HTMLElement)" />
+                    <UiIconBtn icon="more" class="-my-1 touch:-my-2.5" data-tip :title="t('More', 'Más')" :label="t(`More for ${bell.titleOf(task)}`, `Más de ${bell.titleOf(task)}`)" aria-haspopup="menu" @click="emit('menu', [task], $event.currentTarget as HTMLElement)" />
                   </li>
                 </template>
               </template>
@@ -292,7 +292,7 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
               <span class="relative flex shrink-0 items-start self-start text-ink-muted" :class="metaSize">
                 <span class="whitespace-nowrap tabular-nums group-focus-within/row:opacity-0 group-hover/row:opacity-0 touch:!opacity-100">{{ whenLabel(n.created_at, clock, t) }}</span>
                 <span class="absolute -right-1.5 -top-1 bg-surface opacity-0 group-focus-within/row:opacity-100 group-hover/row:opacity-100 touch:static touch:-my-2.5 touch:-mr-3 touch:bg-transparent touch:opacity-100">
-                  <UiIconBtn icon="trash" class="text-ink-500" data-tip :title="t('Delete', 'Borrar')" :label="`${t('Delete', 'Borrar')}: ${n.title}`" data-cy="bell-notice-delete" @click="bell.removeNotices([n.id])" />
+                  <UiIconBtn icon="trash" data-tip :title="t('Delete', 'Borrar')" :label="`${t('Delete', 'Borrar')}: ${n.title}`" data-cy="bell-notice-delete" @click="bell.removeNotices([n.id])" />
                 </span>
               </span>
             </li>

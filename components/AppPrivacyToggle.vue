@@ -9,7 +9,7 @@ const t = useT()
   <button
     type="button"
     class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl touch:h-11 touch:w-11"
-    :class="privacy ? 'bg-brand-tint text-brand' : 'text-ink-500 hover:bg-surface-sidebarHover'"
+    :class="privacy ? 'bg-brand-tint text-brand' : 'text-ink-700 hover:bg-surface-sidebarHover'"
     :aria-pressed="privacy"
     :title="privacy ? t('Show names', 'Mostrar nombres') : t('Privacy mode: hide names in the whole app', 'Modo privacidad: ocultar nombres en toda la aplicación')"
     :aria-label="t('Privacy mode', 'Modo privacidad')"

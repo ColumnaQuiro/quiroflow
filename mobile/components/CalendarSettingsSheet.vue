@@ -165,7 +165,7 @@ const row = 'flex min-h-12 w-full items-center gap-2.5 border-b border-line-row 
 <template>
   <AppSheet :label="title" :width="460" framed cy="agenda-settings-sheet" @close="emit('close')">
     <div class="flex shrink-0 items-center gap-2 border-b border-line px-4 pb-2.5 pt-1">
-      <button v-if="page !== 'view'" type="button" class="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900" :aria-label="t('Back', 'Atrás')" data-cy="agenda-settings-back" @click="page = 'view'">
+      <button v-if="page !== 'view'" type="button" class="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700" :aria-label="t('Back', 'Atrás')" data-cy="agenda-settings-back" @click="page = 'view'">
         <AppChevron dir="left" :size="20" />
       </button>
       <div class="min-w-0 flex-1">

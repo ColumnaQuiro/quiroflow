@@ -270,7 +270,7 @@ Flat by default, ruled rather than lifted. Cards are separated from the page by 
 
 Gently rounded, never bubbly. Controls (buttons, inputs, selects), small controls such as icon buttons and nav items (`ctlSm`), and cards, dialogs, popovers and empty-state tiles (`card`) all have 8px corners. Calendar tiles are 2px (`tile`): they are cells of a time grid, not cards, so they sit square on its lines. Pills and badges are fully rounded (`pill`, 20px), and status dots are circles of 5 to 6px. Borders are always 1px.
 
-Icons are stroked line icons (Heroicons outline style), 15 to 16px, stroke 1.3 to 1.6, inheriting the text colour.
+Icons are stroked line icons (Heroicons outline style), 15 to 16px, stroke 1.3 to 1.6. An icon beside a label takes the label's colour. **An icon that is a button on its own is always `ink-700`**, on the web and in the app, whatever bar, row or dialog it sits in; it darkens to `ink-900` on hover and turns brand only while what it opens is open (29 Dec 2026). The exceptions are not actions in their own right: a drag handle, the small × inside a chip, the magnifier inside a search field, and icons drawn over a photo or a solid fill.
 
 ## Components
 
@@ -283,7 +283,7 @@ Restrained and exact: a solid indigo for the one main action, outlined paper for
 - **Link:** no box. Indigo, underlined on hover, at 12.5, 13 or 14px (`sm`, `md`, `lg`). Its `tone`: `ink` is black and always underlined, `muted` is grey for the way out ("Cancel"), `danger` and `warning` say so, and `inherit` takes the colour and size of the message it ends ("Try again"). `inline` takes the size of the sentence it sits in.
 - **A link that is a button:** `UiBtn` with `to`: a page, a `tel:`, or a download (`external`). It looks the same as a button; while `disabled` it has no address.
 - **Disabled:** 50% opacity and a not-allowed cursor.
-- **Icon button** (`UiIconBtn`): 28px square (40px on touch), faint icon, subtle fill on hover; the `danger` tone turns the hover red. Its label is required and becomes the aria-label and tooltip.
+- **Icon button** (`UiIconBtn`): 28px square (40px on touch), `ink-700` icon, subtle fill on hover; the `danger` tone turns the hover red. Its label is required and becomes the aria-label and tooltip.
 - **Confirm dialogs** commit with a near-black `ink-900` button, or `danger-text` red when the action destroys something.
 
 ### Chips

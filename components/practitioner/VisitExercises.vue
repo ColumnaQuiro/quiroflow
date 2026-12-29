@@ -90,7 +90,7 @@ async function confirmEdit() {
         <button
           v-if="editable"
           type="button"
-          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-muted2 hover:bg-surface-subtle2 hover:text-ink-900"
+          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-700 hover:bg-surface-subtle2 hover:text-ink-900"
           :title="t('Take it off their app', 'Quitarlo de su app')"
           :aria-label="t(`Take ${a.exercises?.name ?? ''} off their app`, `Quitar ${a.exercises?.name ?? ''} de su app`)"
           data-cy="visit-exercise-remove"

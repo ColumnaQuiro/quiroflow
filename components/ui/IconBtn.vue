@@ -93,10 +93,10 @@ export type IconBtnIcon = keyof typeof PATHS
       props.size === 'sm'
         ? 'qf-hit h-7 w-7 rounded-ctlSm touch:h-10 touch:w-10'
         : ['rounded-ctl', props.size === 'md' ? 'h-9 w-9 touch:h-11 touch:w-11' : 'h-11 w-11'],
-      props.active ? 'bg-surface-subtle text-ink-900' : props.size === 'sm' ? 'text-ink-faint' : 'text-ink-500',
+      props.active ? 'bg-surface-subtle text-ink-900' : 'text-ink-700',
       props.tone === 'danger'
         ? 'hover:bg-danger-bg hover:text-danger-text'
-        : ['hover:bg-surface-subtle', props.size === 'sm' ? 'hover:text-ink-700' : 'hover:text-ink-900'],
+        : 'hover:bg-surface-subtle hover:text-ink-900',
     ]"
   >
     <svg v-if="props.loading" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true" data-cy="btn-spinner">

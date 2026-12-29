@@ -31,7 +31,7 @@ const dot = computed(() => (props.size === 'lg' ? 18 : 16))
   <div ref="root" class="relative shrink-0">
     <button
       type="button"
-      class="flex shrink-0 items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus active:bg-surface-subtle"
+      class="flex shrink-0 items-center justify-center rounded-ctl text-ink-700 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus active:bg-surface-subtle"
       :class="size === 'lg' ? 'h-11 w-11' : 'h-9 w-9 touch:h-11 touch:w-11'"
       :aria-label="label"
       :data-tip="tip && !open ? label : undefined"

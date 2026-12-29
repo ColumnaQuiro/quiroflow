@@ -72,7 +72,7 @@ function onDoubleClick(e: MouseEvent) {
   window.getSelection()?.removeAllRanges()
   emit('reply')
 }
-const tool = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus'
+const tool = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-700 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus'
 </script>
 
 <template>

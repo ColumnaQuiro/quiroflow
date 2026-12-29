@@ -74,7 +74,7 @@ async function remove(l: FamilyLink) {
           </span>
           <span v-if="accessLine(l)" class="text-[13px] text-ink-muted" data-cy="family-app-access-line">{{ accessLine(l) }}</span>
         </NuxtLink>
-        <button v-if="can('patients_edit') && l.related" type="button" class="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-muted active:bg-surface-subtle" :aria-label="t(`More for ${nameOf(l.related)}`, `Más de ${nameOf(l.related)}`)" data-cy="family-more" @click="openId = l.id">
+        <button v-if="can('patients_edit') && l.related" type="button" class="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink-700 active:bg-surface-subtle" :aria-label="t(`More for ${nameOf(l.related)}`, `Más de ${nameOf(l.related)}`)" data-cy="family-more" @click="openId = l.id">
           <svg class="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         </button>
       </li>

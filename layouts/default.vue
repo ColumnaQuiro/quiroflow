@@ -253,7 +253,7 @@ watch(supabaseFailure, (f) => {
               type="button"
               data-cy="top-bar-search"
               class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl touch:h-11 touch:w-11"
-              :class="paletteOpen ? 'bg-brand-tint text-brand' : 'text-ink-500 hover:bg-surface-sidebarHover'"
+              :class="paletteOpen ? 'bg-brand-tint text-brand' : 'text-ink-700 hover:bg-surface-sidebarHover'"
               :title="t('Search or jump to (⌘K)', 'Buscar o ir a (⌘K)')"
               :aria-label="t('Search or jump to', 'Buscar o ir a')"
               @click="paletteOpen = true"

@@ -144,7 +144,7 @@ function insertField(key: string) {
   onInput()
 }
 
-const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center justify-center rounded-ctlSm px-1.5 text-[13px] text-ink-600 hover:bg-line-faint'
+const toolbarBtn = 'flex h-7 min-w-7 touch:h-10 touch:min-w-10 items-center justify-center rounded-ctlSm px-1.5 text-[13px] text-ink-700 hover:bg-line-faint'
 </script>
 
 <template>

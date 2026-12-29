@@ -138,7 +138,7 @@ const visibleInvoices = computed(() => (showAll.value ? invoices.value : invoice
             </button>
             <button
               type="button"
-              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-600 disabled:opacity-50"
+              class="flex h-9 w-9 shrink-0 items-center justify-center rounded-ctlSm border border-line-control text-ink-700 disabled:opacity-50"
               :disabled="busyId === inv.id"
               :aria-label="t('Download PDF', 'Descargar PDF')"
               @click="download(inv)"

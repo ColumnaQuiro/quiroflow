@@ -44,6 +44,10 @@ const canDelete = computed(
   () => !counting.value && !countFailed.value && !blockedByFacturas.value && typed.value.trim().toLowerCase() === props.patientName.trim().toLowerCase(),
 )
 
+// Bonos of theirs that relatives also use: deleted with the record, so the
+// relatives lose the sessions still on them.
+const sharedBonos = ref<{ id: string; name: string; left: number; people: string }[]>([])
+
 async function count() {
   counting.value = true
   countFailed.value = false
@@ -51,7 +55,7 @@ async function count() {
   // No note count: visit_notes is keyed by appointment, not by patient, so
   // there is no single head-count for it. The copy covers them instead --
   // they go when their appointment does.
-  const [appointments, invoices, files, facturas, thirdPartyCharges] = await Promise.all([
+  const [appointments, invoices, files, facturas, thirdPartyCharges, shares] = await Promise.all([
     supabase.from('appointments').select('id', head).eq('patient_id', props.patientId),
     supabase.from('invoices').select('id', head).eq('patient_id', props.patientId),
     supabase.from('patient_files').select('id', head).eq('patient_id', props.patientId),
@@ -60,8 +64,17 @@ async function count() {
     // the delete itself).
     supabase.from('facturas').select('id', head).or(`patient_id.eq.${props.patientId},recipient_patient_id.eq.${props.patientId}`),
     supabase.from('third_party_charges').select('id', head).eq('patient_id', props.patientId),
+    supabase.from('package_purchases').select('id, package_name, sessions_total, sessions_used, package_purchase_shares!inner(patients(first_name, last_name))').eq('patient_id', props.patientId).eq('is_closed', false),
   ])
-  countFailed.value = [appointments, invoices, files, facturas, thirdPartyCharges].some((r) => r.error)
+  countFailed.value = [appointments, invoices, files, facturas, thirdPartyCharges, shares].some((r) => r.error)
+  sharedBonos.value = (shares.data ?? [])
+    .map((b) => ({
+      id: b.id,
+      name: b.package_name,
+      left: b.sessions_total - b.sessions_used,
+      people: b.package_purchase_shares.flatMap((s) => (s.patients ? [fullNameOf(s.patients)] : [])).join(', '),
+    }))
+    .filter((b) => b.left > 0)
   counts.value = {
     appointments: appointments.count ?? 0,
     invoices: invoices.count ?? 0,
@@ -172,6 +185,15 @@ const lines = computed(() =>
           t(
             'Visit notes go with their appointments, and payments, bonos, care plans, posture assessments, forms and letters go too. WhatsApp and email messages are kept, no longer linked to anyone.',
             'Las notas de visita se eliminan con sus citas, y también los pagos, bonos, planes de cuidados, análisis posturales, formularios y cartas. Los mensajes de WhatsApp y correo se conservan, sin vincular a nadie.',
+          )
+        }}
+      </p>
+
+      <p v-for="b in sharedBonos" :key="b.id" class="mt-2.5 text-[13px] leading-[1.55] text-danger-text" data-cy="delete-shared-bono">
+        {{
+          t(
+            `${b.name} is shared with ${b.people}, who will lose it too. Sessions left: ${b.left}.`,
+            `${b.name} está compartido con ${b.people}, y también se perderá para ellos. Sesiones que quedan: ${b.left}.`,
           )
         }}
       </p>

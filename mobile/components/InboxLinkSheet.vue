@@ -13,6 +13,7 @@ const emit = defineEmits<{ linked: [patientId: string]; close: [] }>()
 
 const supabase = useSupabaseClient()
 const createPatient = useCreatePatient()
+const { mayCreate } = usePatientDuplicates()
 const t = useT()
 const { context } = usePractitionerContext()
 
@@ -70,6 +71,10 @@ async function createAndLink() {
   if (!firstName.value.trim() || !context.value || busy.value) return
   busy.value = true
   error.value = ''
+  if (!(await mayCreate({ firstName: firstName.value, lastName: lastName.value }))) {
+    busy.value = false
+    return
+  }
   const own = context.value.permissions.patients_scope === 'own'
   // The number goes in with the patient, in one transaction, so a refused
   // number leaves no patient behind; link() then finds it already there.

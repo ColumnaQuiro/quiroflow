@@ -15,6 +15,8 @@ export interface PatientHoldings {
   docs: number
   files: number
   creditCents: number
+  /** They sign in to the app with this record. */
+  hasApp: boolean
 }
 
 export function usePatientMerge() {
@@ -31,17 +33,18 @@ export function usePatientMerge() {
       if (countError) failed = true
       return count ?? 0
     }
-    const [appointments, invoices, bonos, docs, files, credits] = await Promise.all([
+    const [appointments, invoices, bonos, docs, files, credits, patient] = await Promise.all([
       countOf('appointments'),
       countOf('invoices'),
       countOf('package_purchases'),
       countOf('patient_docs'),
       countOf('patient_files'),
       supabase.from('account_credits').select('amount_cents').eq('patient_id', patientId),
+      supabase.from('patients').select('user_id').eq('id', patientId).maybeSingle(),
     ])
-    if (failed || credits.error) return null
+    if (failed || credits.error || patient.error) return null
     const creditCents = (credits.data ?? []).reduce((sum, row) => sum + (row.amount_cents ?? 0), 0)
-    return { appointments, invoices, bonos, docs, files, creditCents }
+    return { appointments, invoices, bonos, docs, files, creditCents, hasApp: !!patient.data?.user_id }
   }
 
   /** Null once merged, or why it was not. */
@@ -60,5 +63,16 @@ export function usePatientMerge() {
     return null
   }
 
-  return { holdingsFor, merge }
+  // A record has one login. With one on each side the survivor's stays, and
+  // whoever signed in with the other finds no record behind it.
+  /** What to say when both records are used in the app, or null. */
+  function appLoginWarning(a: PatientHoldings | null, b: PatientHoldings | null): string | null {
+    if (!a?.hasApp || !b?.hasApp) return null
+    return t(
+      'Both records are used in the app. Only the login of the record that stays keeps working: tell the patient which one to use.',
+      'Las dos fichas tienen acceso a la app. Solo seguirá funcionando el de la ficha que se queda: dile al paciente cuál tiene que usar.',
+    )
+  }
+
+  return { holdingsFor, merge, appLoginWarning }
 }

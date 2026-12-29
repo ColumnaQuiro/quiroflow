@@ -24,7 +24,7 @@ interface Candidate {
 }
 
 // What each side holds, and the merge (composables/usePatientMerge.ts).
-const { holdingsFor, merge } = usePatientMerge()
+const { holdingsFor, merge, appLoginWarning } = usePatientMerge()
 
 const search = ref('')
 const results = ref<Candidate[]>([])
@@ -48,6 +48,7 @@ const holdingsFailed = ref(false)
 
 const survivor = computed(() => (keep.value === 'current' ? props.patient : selected.value))
 const duplicate = computed(() => (keep.value === 'current' ? selected.value : props.patient))
+const appWarning = computed(() => appLoginWarning(mine.value, theirs.value))
 const survivorHoldings = computed(() => (keep.value === 'current' ? mine.value : theirs.value))
 const duplicateHoldings = computed(() => (keep.value === 'current' ? theirs.value : mine.value))
 
@@ -239,6 +240,7 @@ onMounted(async () => {
         {{ t('The kept record keeps its own details; only its blank fields are filled in from the other. Tags and contact numbers from both are kept.', 'El registro conservado mantiene sus datos; solo se rellenan sus campos vacíos con los del otro. Se conservan las etiquetas y los teléfonos de ambos.') }}
       </p>
 
+      <p v-if="appWarning" class="mt-3 text-[13px] text-warning-text" data-cy="merge-app-warning">{{ appWarning }}</p>
       <p v-if="holdingsFailed" role="alert" class="mt-3 text-[13px] text-danger-text">
         {{ t('Could not read what each record holds, so they cannot be merged yet.', 'No se ha podido leer lo que tiene cada ficha, así que todavía no se pueden fusionar.') }}
       </p>

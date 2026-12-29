@@ -318,7 +318,12 @@ async function save() {
   } else if (props.block) {
     const next = { ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() }
     const id = props.block.id
-    result = moved ? await moveRows([{ id, ...next }], () => from(originalTable).delete().eq('id', id)) : await from(table.value).update(next).eq('id', id)
+    if (moved) result = await moveRows([{ id, ...next }], () => from(originalTable).delete().eq('id', id))
+    else {
+      // Removed on another screen meanwhile: no rows and no error, which used to read as saved.
+      const written = await from(table.value).update(next).eq('id', id).select('id')
+      result = written.error || written.data.length ? written : { error: { message: t('It was removed on another screen, so nothing was saved.', 'Se ha eliminado en otra pantalla, así que no se ha guardado nada.') } }
+    }
   } else if (repeatRule.value && repeatDays.value.length > 1) {
     const newSeries = crypto.randomUUID()
     result = await from(table.value).insert(repeatDays.value.map((day) => ({ ...fields, series_id: newSeries, ...rangeOn(day) })))

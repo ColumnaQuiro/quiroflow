@@ -85,6 +85,7 @@ const emit = defineEmits<{
 
 const supabase = useSupabaseClient()
 const createPatient = useCreatePatient()
+const { mayCreate } = usePatientDuplicates()
 const store = useAccountStore()
 const clinicId = computed(() => props.clinicId ?? store.currentClinicId)
 const clinic = computed(() => store.clinics.find((c) => c.id === clinicId.value) ?? null)
@@ -775,6 +776,10 @@ async function save() {
   if (patientMode.value === 'new') {
     newPatientPhoneError.value = emailLooksWrong(newPatientEmail.value) ? t('That email does not look right.', 'Ese correo no parece correcto.') : phoneProblem(newPatientPhone.value, newPatientPhoneCountry.value)
     if (newPatientPhoneError.value) return
+    saving.value = true
+    const go = await mayCreate({ firstName: newPatientFirstName.value, lastName: newPatientLastName.value, email: newPatientEmail.value, phone: newPatientPhone.value })
+    saving.value = false
+    if (!go) return
   }
   const starts = seriesStarts(startsAt.value, repeatRule())
   saving.value = true

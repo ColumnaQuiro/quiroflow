@@ -8,6 +8,7 @@ const props = defineProps<{ phoneNumber: string }>()
 const emit = defineEmits<{ linked: [patientId: string] }>()
 const supabase = useSupabaseClient()
 const createPatient = useCreatePatient()
+const { mayCreate } = usePatientDuplicates()
 const store = useAccountStore()
 const { scope } = usePermission()
 const t = useT()
@@ -88,8 +89,12 @@ const creating = ref(false)
 const firstName = ref('')
 const lastName = ref('')
 async function createAndLink() {
-  if (!firstName.value.trim() || !store.accountId) return
+  if (!firstName.value.trim() || !store.accountId || busy.value) return
   busy.value = true
+  if (!(await mayCreate({ firstName: firstName.value, lastName: lastName.value }))) {
+    busy.value = false
+    return
+  }
   // The number goes in with the patient, in one transaction, so a refused
   // number leaves no patient behind.
   const contact = numberToStore()

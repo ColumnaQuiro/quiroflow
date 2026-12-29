@@ -23,6 +23,7 @@ const emit = defineEmits<{ created: [{ id: string; firstName: string; lastName: 
 
 const supabase = useSupabaseClient()
 const createPatient = useCreatePatient()
+const { mayCreate } = usePatientDuplicates()
 const t = useT()
 const { phoneProblem } = usePhoneValidation()
 const { context } = usePractitionerContext()
@@ -83,6 +84,10 @@ async function save() {
     return
   }
   saving.value = true
+  if (!(await mayCreate({ firstName: firstName.value, lastName: lastName.value, email: email.value, phone: phone.value }))) {
+    saving.value = false
+    return
+  }
   const own = !context.value.isOwner && context.value.permissions.patients_scope === 'own'
   const first = firstName.value.trim()
   const last = lastName.value.trim() || null

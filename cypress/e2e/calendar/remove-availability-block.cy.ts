@@ -63,4 +63,30 @@ describe('Removing an availability block', () => {
       cy.contains('Blocked').should('not.exist')
     })
   })
+
+  // Nothing was updated and nothing was said: the dialog closed as if saved.
+  it('says so when the block being edited was removed on another screen', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.login(account.email, account.password)
+      cy.visit('/calendar')
+      cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
+      const monday = dateInputValue(mondayOfThisWeek())
+      chooseFromCalendarMore('block-time-open', '[role=dialog]:contains("Block time")')
+      cy.get('.fixed.inset-0.z-50').within(() => {
+        fieldByLabel('Start date').clear().type(monday)
+        fieldByLabel('End date').clear().type(monday)
+        fieldByLabel('Start time').clear().type('09:00')
+        fieldByLabel('End time').clear().type('10:00')
+        cy.contains('button', /^Save$/).click()
+      })
+      cy.get('.fixed.inset-0.z-50').should('not.exist')
+      cy.contains('Blocked').first().click()
+      cy.contains('h2', 'Edit block').should('be.visible')
+
+      cy.task('db:deleteRows', { table: 'availability_blocks', match: { account_id: account.accountId } })
+      fieldByLabel('End time').clear().type('11:00')
+      cy.contains('button', /^Save$/).click()
+      cy.contains('It was removed on another screen, so nothing was saved.').should('be.visible')
+    })
+  })
 })

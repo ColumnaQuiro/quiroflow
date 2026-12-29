@@ -6,7 +6,7 @@ definePageMeta({ layout: false })
 // What clinics ask before they put their patients in QuiroFlow: where the
 // data lives, who can see it, and who else touches it. Every line here is
 // something the system does today, checked against the code or the provider
-// on 29 Oct 2026 -- a clinic quotes this in its own register of processing,
+// on 29 Oct 2026, and again on 29 Dec 2026 after the move to AWS -- a clinic quotes this in its own register of processing,
 // so a claim the system does not keep would become the clinic's problem too.
 // Change the page with the thing it describes, never ahead of it.
 
@@ -25,16 +25,16 @@ const sections = computed(() => [
     title: t('Where your data is', 'Dónde están tus datos'),
     points: [
       t(
-        'The database and every file (clinical notes, documents, photos, invoices) are stored in the European Union, in Ireland, on Amazon Web Services infrastructure run by Supabase.',
-        'La base de datos y todos los archivos (notas clínicas, documentos, fotos, facturas) se guardan en la Unión Europea, en Irlanda, sobre la infraestructura de Amazon Web Services que gestiona Supabase.',
+        'The database and every file (clinical notes, documents, photos, invoices) are stored in the European Union, in Ireland, on Amazon Web Services.',
+        'La base de datos y todos los archivos (notas clínicas, documentos, fotos, facturas) se guardan en la Unión Europea, en Irlanda, en Amazon Web Services.',
       ),
       t(
         'The application servers that read and write that data run in the same region, Ireland.',
         'Los servidores de la aplicación, que leen y escriben esos datos, funcionan en la misma región: Irlanda.',
       ),
       t(
-        'Supabase holds SOC 2 Type 2 and ISO 27001 certifications for the platform our database runs on.',
-        'Supabase tiene las certificaciones SOC 2 Tipo 2 e ISO 27001 para la plataforma en la que funciona nuestra base de datos.',
+        'Until 19 December 2026 they were with Supabase, also in Ireland. A read-only copy from that date is still there until we delete it.',
+        'Hasta el 19 de diciembre de 2026 estaban en Supabase, también en Irlanda. Allí queda una copia de solo lectura de esa fecha hasta que la borremos.',
       ),
       t(
         'Some features the clinic chooses to use (email, WhatsApp, the AI receptionist) send the message itself through providers outside the EU. They are all listed below, with the legal safeguard each one uses.',
@@ -131,16 +131,16 @@ const sections = computed(() => [
     title: t('Backups and availability', 'Copias de seguridad y disponibilidad'),
     points: [
       t(
-        'The database is backed up automatically every day, and the last 7 days of backups are kept.',
-        'La base de datos se copia automáticamente cada día, y se conservan las copias de los últimos 7 días.',
+        'The database is backed up automatically every day. Copies are kept for up to 90 days, one set of them in a separate account.',
+        'La base de datos se copia automáticamente cada día. Las copias se conservan hasta 90 días, un juego de ellas en una cuenta aparte.',
       ),
       t(
         'Files are kept in Amazon Web Services object storage, which stores each one redundantly across several data centres in the region.',
         'Los archivos se guardan en el almacenamiento de objetos de Amazon Web Services, que guarda cada uno de forma redundante en varios centros de datos de la región.',
       ),
       t(
-        'Every night a second copy of all files is made to separate Amazon Web Services storage in the EU (Sweden). It keeps earlier versions, and the process that writes it cannot delete anything there.',
-        'Cada noche se hace una segunda copia de todos los archivos en un almacenamiento aparte de Amazon Web Services en la UE (Suecia). Conserva las versiones anteriores, y el proceso que la escribe no puede borrar nada allí.',
+        'Every file is also copied, as it is saved, to a separate Amazon Web Services account in the same region, where it is protected against deletion for 35 days. The copies made until December 2026 are in Sweden, also in the EU.',
+        'Cada archivo se copia además, al guardarse, en una cuenta aparte de Amazon Web Services en la misma región, donde queda protegido contra el borrado durante 35 días. Las copias hechas hasta diciembre de 2026 están en Suecia, también en la UE.',
       ),
       t(
         'Errors are reported to us automatically as they happen, without any patient data in them.',
@@ -163,6 +163,27 @@ const sections = computed(() => [
       t(
         'The clinic can export its patients at any time, and answer access, rectification and erasure requests from the patient\'s record.',
         'La clínica puede exportar sus pacientes cuando quiera, y atender las solicitudes de acceso, rectificación y supresión desde la ficha del paciente.',
+      ),
+    ],
+  },
+  {
+    // Art. 28 of the Data Act (Regulation (EU) 2023/2854) asks a provider to
+    // publish the jurisdiction of its servers and what it does about access by
+    // governments outside the EU; the Terms link here for it.
+    id: 'jurisdiction',
+    title: t('Jurisdiction and requests from authorities', 'Jurisdicción y peticiones de autoridades'),
+    points: [
+      t(
+        'The servers and the storage are in Ireland and subject to EU and Irish law. Amazon Web Services belongs to a US group, and some of the providers below are US companies.',
+        'Los servidores y el almacenamiento están en Irlanda, sujetos al Derecho de la Unión y al irlandés. Amazon Web Services pertenece a un grupo estadounidense, y algunos de los proveedores de más abajo son empresas de Estados Unidos.',
+      ),
+      t(
+        'If an authority outside the EU asks us for a clinic\'s data, we hand it over only when EU or Spanish law allows it. We ask for the request in writing, check it, give the minimum it requires and tell the clinic first, unless the law forbids it.',
+        'Si una autoridad de fuera de la UE nos pide datos de una clínica, solo los entregamos cuando el Derecho de la Unión o el español lo permiten. Exigimos la petición por escrito, la comprobamos, damos lo mínimo que exija y avisamos antes a la clínica, salvo que la ley lo prohíba.',
+      ),
+      t(
+        'Encryption, the isolation of each clinic and the limits on technical access, described above, also protect the data from access nobody has authorised.',
+        'El cifrado, el aislamiento de cada clínica y los límites al acceso técnico, descritos arriba, también protegen los datos de accesos que nadie ha autorizado.',
       ),
     ],
   },
@@ -196,7 +217,7 @@ const sections = computed(() => [
       </div>
 
       <h1 class="mt-8 text-2xl font-semibold text-ink-900">{{ t('Security & data protection', 'Seguridad y protección de datos') }}</h1>
-      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 27 November 2026', 'Última actualización: 27 de noviembre de 2026') }}</p>
+      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 29 December 2026', 'Última actualización: 29 de diciembre de 2026') }}</p>
 
       <p class="mt-6 text-[14px] leading-relaxed text-ink-700">
         {{
@@ -260,8 +281,8 @@ const sections = computed(() => [
           <p class="mt-2">
             {{
               t(
-                'Write to us at hola@quiroflow.com, for questions about this page, for the data processing agreement, or if you believe you have found a security problem. We answer security reports first.',
-                'Escríbenos a hola@quiroflow.com si tienes preguntas sobre esta página, si necesitas el contrato de encargado del tratamiento o si crees haber encontrado un problema de seguridad. Los avisos de seguridad los atendemos primero.',
+                'Write to us at hola@quiroflow.com, for questions about this page, or if you believe you have found a security problem. We answer security reports first.',
+                'Escríbenos a hola@quiroflow.com si tienes preguntas sobre esta página o si crees haber encontrado un problema de seguridad. Los avisos de seguridad los atendemos primero.',
               )
             }}
           </p>
@@ -269,6 +290,7 @@ const sections = computed(() => [
           <p class="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
             <NuxtLink to="/legal/privacy" class="text-brand-text hover:text-brand-hover">{{ t('Privacy policy', 'Política de privacidad') }}</NuxtLink>
             <NuxtLink to="/legal/terms" class="text-brand-text hover:text-brand-hover">{{ t('Terms of service', 'Condiciones del servicio') }}</NuxtLink>
+            <NuxtLink to="/legal/dpa" class="text-brand-text hover:text-brand-hover">{{ t('Data processing agreement', 'Contrato de encargado del tratamiento') }}</NuxtLink>
           </p>
         </div>
       </section>

@@ -59,4 +59,24 @@ describe('Security and privacy pages', () => {
     cy.contains('a', 'Seguridad y protección de datos').click()
     cy.location('pathname').should('eq', '/legal/security')
   })
+
+  // The Terms were a draft full of brackets, and pointed at a data processing
+  // agreement that did not exist, until 29 Dec 2026.
+  it('give the terms and the data processing agreement in full, in both languages', () => {
+    const pages: [string, string, string, number][] = [
+      ['/legal/terms', 'Terms of service', 'Condiciones del servicio', 15],
+      ['/legal/dpa', 'Data processing agreement', 'Contrato de encargado del tratamiento', 15],
+    ]
+    for (const [path, en, es, sections] of pages) {
+      for (const [browser, title] of [[inEnglish, en], [inSpanish, es]] as const) {
+        cy.visit(path, browser)
+        cy.contains('h1', title).should('be.visible')
+        cy.contains('B16365504').should('be.visible')
+        cy.get('[data-cy=legal-section]').should('have.length', sections)
+        cy.get('section').invoke('text').should('not.match', /\[[^\]]*\]/)
+      }
+    }
+    cy.get('[data-cy=subprocessors] li').should('have.length.at.least', 8)
+    cy.get('[data-cy=subprocessors]').should('contain', 'Amazon Web Services').and('contain', 'Daily').and('contain', 'Twilio')
+  })
 })

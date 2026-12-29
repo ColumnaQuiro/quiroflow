@@ -24,13 +24,8 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
         <AuthLangToggle />
       </div>
 
-      <div class="mt-6 rounded-card border border-warning-border bg-warning-bg px-4 py-3 text-[13px] text-warning-text">
-        <strong>{{ t('Pending legal review.', 'Pendiente de revisión legal.') }}</strong>
-        {{ t('This policy has not yet been reviewed by a lawyer.', 'Esta política todavía no la ha revisado un abogado.') }}
-      </div>
-
       <h1 class="mt-8 text-2xl font-semibold text-ink-900">{{ t('Privacy policy', 'Política de privacidad') }}</h1>
-      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 27 December 2026', 'Última actualización: 27 de diciembre de 2026') }}</p>
+      <p class="mt-1 text-[13px] text-ink-faint">{{ t('Last updated: 29 December 2026', 'Última actualización: 29 de diciembre de 2026') }}</p>
 
       <div class="mt-8 rounded-card border border-line bg-surface p-5 text-[13.5px] leading-relaxed text-ink-700">
         <p class="font-normal text-ink-900">{{ t('Who this policy covers, and who it doesn\'t', 'A quién se aplica esta política, y a quién no') }}</p>
@@ -41,13 +36,15 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
               'QuiroFlow ("nosotros") es el programa que usan las clínicas para gestionar su consulta. De los datos de pacientes de cada clínica (citas, notas clínicas, facturación, mensajes) la clínica es la responsable del tratamiento y QuiroFlow es su encargado según el art. 28 del RGPD, y solo actúa siguiendo sus instrucciones. Esta política describe lo que hace QuiroFlow como empresa: los datos de cuentas y del personal que tratamos directamente, y nuestro papel como encargado. No sustituye a la información de privacidad que cada clínica da a sus propios pacientes; eso es responsabilidad de cada clínica.',
             )
           }}
+          {{ t('The terms of that role are in the', 'Las condiciones de ese papel están en el') }}
+          <NuxtLink to="/legal/dpa" class="text-brand-text hover:text-brand-hover">{{ t('data processing agreement', 'contrato de encargado del tratamiento') }}</NuxtLink>.
         </p>
       </div>
 
       <section class="mt-8 space-y-6 text-[13.5px] leading-relaxed text-ink-700">
         <div>
           <h2 class="text-[15px] font-semibold text-ink-900">{{ t('1. Who we are', '1. Quiénes somos') }}</h2>
-          <p class="mt-2">Columnaquiro S.L., NIF B16365504, Calle Vivons 29, Bajo Izquierdo, 46006 Valencia, {{ t('Spain', 'España') }}. {{ t('Contact', 'Contacto') }}: hola@quiroflow.com.</p>
+          <p class="mt-2">Columnaquiro S.L., NIF B16365504, Calle Vivons 29, Bajo Izquierdo, 46006 Valencia, {{ t('Spain', 'España') }}. {{ t('Contact', 'Contacto') }}: hola@quiroflow.com{{ t(', also for data protection matters.', ', también para asuntos de protección de datos.') }}</p>
         </div>
 
         <div>
@@ -58,12 +55,16 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
               {{ t('(name, email, role): to provide the service and manage access, under our contract with the clinic (GDPR Art. 6(1)(b)).', '(nombre, email, rol): para prestar el servicio y gestionar los accesos, en virtud de nuestro contrato con la clínica (art. 6.1.b RGPD).') }}
             </li>
             <li>
+              <strong>{{ t('Contract and billing data', 'Datos del contrato y de facturación') }}</strong>
+              {{ t('(the account holder\'s contact and tax details, plan, payments, and which version of our terms was accepted and when): to manage the contract (GDPR Art. 6(1)(b)) and meet our tax and accounting obligations (Art. 6(1)(c)). Stripe processes the card details; we do not store them.', '(datos de contacto y fiscales del titular de la cuenta, plan, pagos, y qué versión de nuestras condiciones se aceptó y cuándo): para gestionar el contrato (art. 6.1.b RGPD) y cumplir nuestras obligaciones fiscales y contables (art. 6.1.c). Los datos de la tarjeta los trata Stripe; nosotros no los guardamos.') }}
+            </li>
+            <li>
               <strong>{{ t('Patient data entered by clinics', 'Datos de pacientes que introducen las clínicas') }}</strong>
               {{ t('(appointments, clinical notes, billing, messages, uploaded files): processed strictly on each clinic\'s instructions, as its processor. We do not decide why this data is collected or how it is used.', '(citas, notas clínicas, facturación, mensajes, archivos): tratados estrictamente según las instrucciones de cada clínica, como su encargado. No decidimos para qué se recogen ni cómo se usan.') }}
             </li>
             <li>
               <strong>{{ t('Device and usage data', 'Datos del dispositivo y de uso') }}</strong>
-              {{ t('(app opens, push-notification tokens): to operate and improve the mobile app.', '(aperturas de la app, identificadores de notificaciones): para hacer funcionar y mejorar la app móvil.') }}
+              {{ t('(app opens, push-notification tokens): to operate and improve the mobile app, which is our legitimate interest (GDPR Art. 6(1)(f)).', '(aperturas de la app, identificadores de notificaciones): para hacer funcionar y mejorar la app móvil, que es nuestro interés legítimo (art. 6.1.f RGPD).') }}
             </li>
             <li data-cy="privacy-location">
               <strong>{{ t('Location, in the patient app', 'Ubicación, en la app del paciente') }}</strong>
@@ -98,11 +99,11 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
             </li>
             <li>
               <strong>{{ t('Error reports', 'Informes de errores') }}</strong>
-              {{ t('(the page and code location where the app failed, the browser, and the clinic and staff account IDs): to find and fix faults. Request bodies, search terms, cookies and IP addresses are removed before sending; no patient data is included.', '(la página y el punto del código donde falló la app, el navegador y los identificadores de la clínica y del usuario): para encontrar y corregir fallos. Antes de enviarlos se quitan los cuerpos de petición, las búsquedas, las cookies y las direcciones IP; no incluyen datos de pacientes.') }}
+              {{ t('(the page and code location where the app failed, the browser, and the clinic and staff account IDs): to find and fix faults. Request bodies, search terms, cookies and IP addresses are removed before sending; no patient data is included. Legal basis: our legitimate interest in a service that works (GDPR Art. 6(1)(f)).', '(la página y el punto del código donde falló la app, el navegador y los identificadores de la clínica y del usuario): para encontrar y corregir fallos. Antes de enviarlos se quitan los cuerpos de petición, las búsquedas, las cookies y las direcciones IP; no incluyen datos de pacientes. Base jurídica: nuestro interés legítimo en que el servicio funcione (art. 6.1.f RGPD).') }}
             </li>
             <li>
               <strong>{{ t('Support communications:', 'Comunicaciones de soporte:') }}</strong>
-              {{ t('to answer clinics that contact us.', 'para responder a las clínicas que nos escriben.') }}
+              {{ t('to answer clinics that contact us, under the contract or, before there is one, at their request (GDPR Art. 6(1)(b)).', 'para responder a las clínicas que nos escriben, en virtud del contrato o, antes de que exista, a petición suya (art. 6.1.b RGPD).') }}
             </li>
           </ul>
         </div>
@@ -112,8 +113,8 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
           <p class="mt-2">
             {{
               t(
-                'The database and all files are hosted in the EU (Ireland), and the application servers run in the same region. Static parts of the web app (code, images) are delivered through Netlify\'s global network. How the data is protected is described in',
-                'La base de datos y todos los archivos se alojan en la UE (Irlanda), y los servidores de la aplicación funcionan en la misma región. Las partes estáticas de la web (código, imágenes) se entregan a través de la red global de Netlify. Cómo se protegen los datos se explica en',
+                'The database and all files are hosted in the EU (Ireland), and the application servers run in the same region. The web app is delivered through Amazon CloudFront, whose network has points outside the EU: a connection made from there passes through the nearest one. How the data is protected is described in',
+                'La base de datos y todos los archivos se alojan en la UE (Irlanda), y los servidores de la aplicación funcionan en la misma región. La aplicación web se entrega a través de Amazon CloudFront, cuya red tiene puntos fuera de la UE: una conexión hecha desde allí pasa por el más cercano. Cómo se protegen los datos se explica en',
               )
             }}
             <NuxtLink to="/legal/security" class="text-brand-text hover:text-brand-hover">{{ t('Security & data protection', 'Seguridad y protección de datos') }}</NuxtLink>.
@@ -142,8 +143,8 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
           <p class="mt-2">
             {{
               t(
-                'Staff account data is kept while the clinic\'s account is active. When the contract ends, we delete or return the clinic\'s data as the clinic instructs, except what the law requires to be kept (such as VeriFactu billing records). Patient data retention is set by each clinic in Settings › Privacy, in line with health-records law (Spain\'s Ley 41/2002 sets a minimum of 5 years for clinical records, longer in some regions); nothing is deleted without an owner deciding to.',
-                'Los datos de las cuentas del personal se conservan mientras la cuenta de la clínica esté activa. Al terminar el contrato, borramos o devolvemos los datos de la clínica según nos indique, salvo lo que la ley obliga a conservar (como los registros de facturación VeriFactu). El plazo de conservación de los datos de pacientes lo fija cada clínica en Ajustes › Privacidad, conforme a la normativa sanitaria (la Ley 41/2002 exige al menos 5 años para la historia clínica, más en algunas comunidades); nada se borra sin que lo decida un propietario.',
+                'Staff account data is kept while the clinic\'s account is active. Our own invoices and accounting records are kept for 6 years (art. 30 of the Spanish Commercial Code), and the record that our terms were accepted for as long as claims can arise from the contract. When the contract ends, we delete or return the clinic\'s data as the clinic instructs and the data processing agreement sets out, except what the law requires to be kept. Patient data retention is set by each clinic in Settings › Privacy, in line with health-records law (Spain\'s Ley 41/2002 sets a minimum of 5 years for clinical records, longer in some regions); nothing is deleted without an owner deciding to.',
+                'Los datos de las cuentas del personal se conservan mientras la cuenta de la clínica esté activa. Nuestras propias facturas y registros contables se conservan 6 años (art. 30 del Código de Comercio), y la constancia de que se aceptaron nuestras condiciones, mientras puedan surgir reclamaciones del contrato. Al terminar el contrato, borramos o devolvemos los datos de la clínica según nos indique y como establece el contrato de encargado del tratamiento, salvo lo que la ley obliga a conservar. El plazo de conservación de los datos de pacientes lo fija cada clínica en Ajustes › Privacidad, conforme a la normativa sanitaria (la Ley 41/2002 exige al menos 5 años para la historia clínica, más en algunas comunidades); nada se borra sin que lo decida un propietario.',
               )
             }}
           </p>
@@ -154,8 +155,8 @@ useHead({ title: () => t('Privacy policy — QuiroFlow', 'Política de privacida
           <p class="mt-2">
             {{
               t(
-                'If you are a clinic staff member, write to hola@quiroflow.com to access, correct or delete your account data. If you are a patient, please contact your clinic: it is the controller of your health data and handles your request, and we assist it as its processor.',
-                'Si eres parte del personal de una clínica, escribe a hola@quiroflow.com para acceder a tus datos de cuenta, corregirlos o borrarlos. Si eres paciente, dirígete a tu clínica: es la responsable de tus datos de salud y atiende tu solicitud, y nosotros la ayudamos como su encargado.',
+                'If you are a clinic staff member or an account holder, write to hola@quiroflow.com to access, correct or delete the data we hold as controller, receive a copy to take elsewhere, or object to or restrict its use. If something relies on your consent, you can withdraw it at any time. We answer within one month, and may ask for what is strictly needed to check who you are. If you are a patient, please contact your clinic: it is the controller of your health data and handles your request, and we assist it as its processor.',
+                'Si formas parte del personal de una clínica o eres titular de una cuenta, escribe a hola@quiroflow.com para acceder a los datos que tratamos como responsables, corregirlos, borrarlos, recibir una copia para llevártela, u oponerte a su uso o limitarlo. Si algo se basa en tu consentimiento, puedes retirarlo en cualquier momento. Respondemos en un mes, y podemos pedirte lo estrictamente necesario para comprobar quién eres. Si eres paciente, dirígete a tu clínica: es la responsable de tus datos de salud y atiende tu solicitud, y nosotros la ayudamos como su encargado.',
               )
             }}
           </p>

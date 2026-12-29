@@ -24,6 +24,7 @@ describe('Signup and onboarding', () => {
     signUp(email, password)
     // What is being agreed to is linked before the button is pressed.
     cy.get('[data-cy=signup-legal] a[href="/legal/terms"]').should('be.visible')
+    cy.get('[data-cy=signup-legal] a[href="/legal/dpa"]').should('be.visible')
     cy.get('[data-cy=signup-legal] a[href="/legal/privacy"]').should('be.visible')
     cy.contains('button', 'Create account').click()
 

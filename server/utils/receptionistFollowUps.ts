@@ -191,7 +191,7 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
   // their last message; the clinic's own app does not mind.
   let windowOpen = row.channel === 'app'
   if (!windowOpen) {
-    const { data: last } = await scope(supabase.from('whatsapp_messages').select('created_at').eq('account_id', row.account_id).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1))
+    const { data: last } = await scope(supabase.from('whatsapp_messages').select('created_at').eq('account_id', row.account_id).eq('direction', 'inbound').neq('channel', 'sms').order('created_at', { ascending: false }).limit(1))
     windowOpen = isWithin24hWindow(((last ?? []) as { created_at: string }[])[0]?.created_at ?? null)
   }
 

@@ -97,6 +97,7 @@ onBeforeUnmount(() => clearTimeout(searchTimer))
 
 const CHANNELS = computed(() => [
   { id: 'whatsapp', name: 'WhatsApp' },
+  { id: 'sms', name: 'SMS' },
   { id: 'instagram', name: 'Instagram' },
   { id: 'messenger', name: 'Messenger' },
   { id: 'webchat', name: t('Website chat', 'Chat de la web') },

@@ -10605,6 +10605,64 @@ export type Database = {
           },
         ]
       }
+      sms_connections: {
+        Row: {
+          account_id: string
+          created_at: string
+          phone_number: string
+          status: string
+        }
+        Insert: {
+          account_id: string
+          created_at?: string
+          phone_number: string
+          status?: string
+        }
+        Update: {
+          account_id?: string
+          created_at?: string
+          phone_number?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_connections_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: true
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sms_opt_outs: {
+        Row: {
+          account_id: string
+          opted_out_at: string
+          phone_number: string
+          source: string
+        }
+        Insert: {
+          account_id: string
+          opted_out_at?: string
+          phone_number: string
+          source?: string
+        }
+        Update: {
+          account_id?: string
+          opted_out_at?: string
+          phone_number?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_opt_outs_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       staff_absences: {
         Row: {
           account_id: string
@@ -12768,6 +12826,7 @@ export type Database = {
           updated_at: string
           wamid: string | null
           sent_by_ai: boolean
+          sms_segments: number | null
           origin: string | null
         }
         Insert: {
@@ -12800,6 +12859,7 @@ export type Database = {
           updated_at?: string
           wamid?: string | null
           sent_by_ai?: boolean
+          sms_segments?: number | null
           origin?: string | null
         }
         Update: {
@@ -12832,6 +12892,7 @@ export type Database = {
           updated_at?: string
           wamid?: string | null
           sent_by_ai?: boolean
+          sms_segments?: number | null
           origin?: string | null
         }
         Relationships: [
@@ -13787,6 +13848,10 @@ export type Database = {
           p_sessions_to?: string | null
         }
         Returns: Json
+      }
+      sms_monthly_usage: {
+        Args: { p_account_id: string; p_month?: string | null }
+        Returns: { sent_messages: number; sent_segments: number; received_messages: number; received_segments: number }[]
       }
       start_exercise_schedule_for: {
         Args: {

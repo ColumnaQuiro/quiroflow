@@ -1444,15 +1444,15 @@ watch(thread, async (msgs) => {
 // the thread used. In-app has no 24h session-window restriction (that's a
 // WhatsApp-specific rule) and staff can't cold-start one -- a patient has
 // to have sent at least one in-app message first -- so an empty thread
-// (a brand-new conversation from "+ New") always defaults to whatsapp.
-const replyChannel = computed(() => (thread.value.length === 0 ? 'whatsapp' : thread.value[thread.value.length - 1].channel))
+// (a brand-new conversation from "+ New") always defaults to whatsapp, or to
+// a text message in a US clinic that sends them (useClinicSms).
+const { sendsSms } = useClinicSms(() => store.accountId)
+const replyChannel = computed(() => (thread.value.length === 0 ? (sendsSms.value ? 'sms' : 'whatsapp') : thread.value[thread.value.length - 1].channel))
 const within24h = computed(() => {
   // Unknown until the thread has loaded -- no "more than 24h" warning, no
   // template prompt, for a conversation that has not arrived yet.
   if (!threadReady.value) return true
-  // None has a window: the app's thread and the help one are ours, and a
-  // website visitor reads the answer whenever they next open the chat.
-  if (replyChannel.value === 'in_app' || replyChannel.value === 'webchat' || replyChannel.value === 'support') return true
+  if (!inboxChannelHasWindow(replyChannel.value)) return true
   // Whichever channel the reply goes out on -- not always WhatsApp. An
   // Instagram thread's inbound messages carry channel 'instagram', so looking
   // only at WhatsApp ones found nothing and every Instagram conversation read
@@ -2431,7 +2431,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           </UiIconBtn>
         </div>
 
-        <InboxFileStage ref="fileStage" :conversation="selected.key" :name="contactName" :enabled="threadReady && within24h && !noteMode && !ID_CHANNELS.has(replyChannel)" @send="sendFile" @error="(message) => (sendError = message)">
+        <InboxFileStage ref="fileStage" :conversation="selected.key" :name="contactName" :enabled="threadReady && within24h && !noteMode && inboxChannelTakesFiles(replyChannel)" @send="sendFile" @error="(message) => (sendError = message)">
         <div class="relative min-h-0 flex-1">
           <div ref="threadScrollEl" class="h-full space-y-3 overflow-y-auto overflow-x-hidden px-4 py-5 sm:px-6" @scroll="onThreadScroll">
           <!-- Nothing of this conversation's to show yet: a placeholder, never
@@ -2533,7 +2533,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             :sending="sending"
             :disabled="!threadReady"
             :can-write="within24h"
-            :media="!ID_CHANNELS.has(replyChannel)"
+            :media="inboxChannelTakesFiles(replyChannel)"
             :channel="replyChannel"
             :account-id="store.accountId!"
             :patient-id="selected.patientId"
@@ -2562,7 +2562,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             @cancel-note="noteMode = false"
           >
             <template #closed>
-              <InboxReplyClosed :name="selected.name" :channel="replyChannel" :channel-label="channelName(replyChannel)" :is-new="isNewConversation" :template="!!(selected.patientId || selected.phoneNumber) && !ID_CHANNELS.has(replyChannel)" data-cy="thread-window-closed" @template="templateModalOpen = true" />
+              <InboxReplyClosed :name="selected.name" :channel="replyChannel" :channel-label="channelName(replyChannel)" :is-new="isNewConversation" :template="!!(selected.patientId || selected.phoneNumber) && inboxChannelTakesFiles(replyChannel)" data-cy="thread-window-closed" @template="templateModalOpen = true" />
             </template>
           </InboxComposer>
         </div>

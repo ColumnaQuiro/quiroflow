@@ -613,6 +613,34 @@ a patient has to say which clinic it is for -- `accountId` on
 goes the old way. The domain, DKIM, MAIL FROM `ses.quiroflow.com` and the
 host role's `ses-send-quiroflow` policy were set up by hand, not in CDK.
 
+## Text messages (SMS) are for US clinics, from a number of their own
+
+One Twilio account, QuiroFlow's, for every clinic
+(`NUXT_TWILIO_ACCOUNT_SID`, `NUXT_TWILIO_AUTH_TOKEN`); each clinic has one
+toll-free number in it, verified in the clinic's name. Which clinic has which
+number is a row of `sms_connections`, written by hand with the service role:
+`pending` keeps what arrives and sends nothing, `active` sends. The number's
+incoming-message webhook in Twilio is
+`https://app.quiroflow.com/api/sms/webhook` (POST); sends name their own status
+callback. Both check Twilio's signature against that configured address, so a
+wrong one there is a 403, not a lost setting.
+
+A text is a row of `whatsapp_messages` with `channel = 'sms'`, in the same
+conversation as the person's WhatsApps. So **anything that asks "did they write
+in the last 24 hours" for WhatsApp has to filter the channel**: a text does not
+open Meta's window.
+
+**Every text goes through `sendSms`, after `automaticSmsPhone`** (automatic) or
+the checks of `/api/sms/send` (a person at the desk). Automatic ones need
+`patients.sms_consent_at`; nobody who answered STOP (`sms_opt_outs`, kept by
+phone number) is texted at all, and only a START from that phone undoes it. A
+text says the clinic, the day and the hour (`appointmentSms`): never the reason
+for the visit, and always in English, which is the wording the number was
+verified with. "CANCEL" is one of the words for STOP, so a text never cancels a
+visit, and the AI receptionist does not answer texts.
+
+`sms_monthly_usage(account, month)` counts what a clinic is charged for.
+
 ## Automation triggers are atoms; `trigger_event` is only kept for old code
 
 What starts an automation is `automation_rules.trigger`

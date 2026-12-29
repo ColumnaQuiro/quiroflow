@@ -89,7 +89,7 @@ async function clinicTimeZone(service: any, accountId: string, clinicId: string 
 async function whatsAppWindowOpen(service: any, accountId: string, patientId: string): Promise<boolean> {
   const { data: leads } = await service.from('leads').select('id').eq('account_id', accountId).eq('patient_id', patientId).limit(5)
   const leadIds = ((leads ?? []) as { id: string }[]).map((l) => l.id)
-  const inbound = (query: any) => query.eq('account_id', accountId).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1)
+  const inbound = (query: any) => query.eq('account_id', accountId).eq('direction', 'inbound').neq('channel', 'sms').order('created_at', { ascending: false }).limit(1)
   const reads = [inbound(service.from('whatsapp_messages').select('created_at').eq('patient_id', patientId))]
   if (leadIds.length) reads.push(inbound(service.from('whatsapp_messages').select('created_at').in('lead_id', leadIds)))
   const results = (await Promise.all(reads)) as { data: { created_at: string }[] | null }[]

@@ -334,6 +334,7 @@ describe('A reply held while the owner was talking to them, picked up again', ()
         select: (columns: string) => { state.select = columns; return chain },
         update: () => { state.update = true; return chain },
         eq: (c: string, v: unknown) => { state.filters.push(['eq', c, v]); return chain },
+        neq: () => chain,
         in: (c: string, v: unknown) => { state.filters.push(['in', c, v]); return chain },
         is: (c: string, v: unknown) => { state.filters.push(['is', c, v]); return chain },
         or: () => chain,

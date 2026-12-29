@@ -130,10 +130,12 @@ function clinicName(id: string | null) {
 function languageLabel(code: string) {
   return LANGUAGES.find((l) => l.code === code)?.label ?? code
 }
-// A stored 'sms' reads as WhatsApp, which is what it has always been sent
-// (utils/channels.ts).
+// A stored 'sms' is a text message in the US and WhatsApp everywhere else,
+// which is what it has always been sent there (utils/channels.ts).
+const usChannels = store.region === 'us'
+const channelOptions = usChannels ? CHANNEL_OPTIONS_WITH_SMS : CHANNEL_OPTIONS
 function channelLabel(value: string) {
-  const option = CHANNEL_OPTIONS.find((c) => c.value === patientMessageChannel(value))!
+  const option = channelOptions.find((c) => c.value === patientMessageChannel(value, usChannels))!
   return t(option.en, option.es)
 }
 
@@ -142,9 +144,10 @@ function channelLabel(value: string) {
 // "Email" is not chosen in the belief that it will be sent.
 const clinicChannels = ref<{ reminder: string[]; confirmation: string[] } | null>(null)
 function unusedChannelNote(chosen: string, message: 'reminder' | 'confirmation') {
-  const clinic: string[] | undefined = clinicChannels.value?.[message].filter((c) => c === 'whatsapp' || c === 'email')
+  const clinic: string[] | undefined = clinicChannels.value?.[message].filter((c) => c === 'whatsapp' || c === 'email' || (usChannels && c === 'sms'))
   if (!clinic?.length || chosen === 'none' || clinic.includes(chosen)) return ''
   const by = channelLabel(clinic[0])
+  if (chosen === 'sms') return t(`The clinic does not send by text message (Settings > Messages): it goes by ${by}.`, `La clínica no envía por SMS (Ajustes > Mensajes): le llegará por ${by}.`)
   return chosen === 'email'
     ? t(`The clinic does not send by email (Settings > Messages): it goes by ${by}.`, `La clínica no envía por email (Ajustes > Mensajes): le llegará por ${by}.`)
     : t(`The clinic does not send by WhatsApp (Settings > Messages): it goes by ${by}.`, `La clínica no envía por WhatsApp (Ajustes > Mensajes): le llegará por ${by}.`)
@@ -212,8 +215,8 @@ const referralSource = ref(props.patient.referral_source ?? '')
 const preferredLanguage = ref(props.patient.preferred_language)
 const defaultPractitionerId = ref(props.patient.default_practitioner_id ?? '')
 const invoiceEmailEnabled = ref(props.patient.invoice_email_enabled)
-const reminderChannel = ref<string>(patientMessageChannel(props.patient.reminder_channel))
-const confirmationChannel = ref<string>(patientMessageChannel(props.patient.confirmation_channel))
+const reminderChannel = ref<string>(patientMessageChannel(props.patient.reminder_channel, usChannels))
+const confirmationChannel = ref<string>(patientMessageChannel(props.patient.confirmation_channel, usChannels))
 const reminderHours = ref<number | null>(props.patient.appointment_reminder_hours_before)
 const marketingChannels = ref<string[]>([...props.patient.marketing_channels])
 const status = ref(props.patient.status)
@@ -226,7 +229,6 @@ const doNotContact = ref(props.patient.do_not_contact)
 // given at the desk, today; unticked, it is withdrawn. Agreement given on the
 // booking page or a form keeps its own date and source until then.
 const offersSms = computed(() => store.region === 'us')
-const { preference: langPreference } = useLang()
 const smsConsent = ref(!!props.patient.sms_consent_at)
 function smsConsentChange(): { sms_consent_at?: string | null; sms_consent_source?: string | null } {
   if (!offersSms.value) return {}
@@ -234,17 +236,7 @@ function smsConsentChange(): { sms_consent_at?: string | null; sms_consent_sourc
   if (!smsConsent.value && props.patient.sms_consent_at) return { sms_consent_at: null, sms_consent_source: null }
   return {}
 }
-const SMS_CONSENT_SOURCES: Record<string, [string, string]> = {
-  booking: ['online booking', 'reserva online'],
-  form: ['patient form', 'formulario'],
-  desk: ['front desk', 'recepción'],
-}
-function smsConsentLabel(p: Tables<'patients'>): string {
-  if (!p.sms_consent_at) return t('Not agreed', 'No aceptado')
-  const when = new Date(p.sms_consent_at).toLocaleDateString(uiLocaleTag(langPreference.value), { day: 'numeric', month: 'short', year: 'numeric' })
-  const source = SMS_CONSENT_SOURCES[p.sms_consent_source ?? '']
-  return [t('Agreed', 'Aceptado'), when, source ? `· ${t(source[0], source[1])}` : ''].filter(Boolean).join(' ')
-}
+const { stoppedAt: smsStoppedAt, consentLabel: smsConsentLabel } = usePatientSms(() => props.patient.id, () => offersSms.value)
 
 // Closing with unsaved edits asks first (as AddPatientModal): the scrim does
 // nothing once the form is dirty, and Escape, the X and Cancel ask. Compared
@@ -294,8 +286,8 @@ async function startEditing() {
   preferredLanguage.value = props.patient.preferred_language
   defaultPractitionerId.value = props.patient.default_practitioner_id ?? ''
   invoiceEmailEnabled.value = props.patient.invoice_email_enabled
-  reminderChannel.value = patientMessageChannel(props.patient.reminder_channel)
-  confirmationChannel.value = patientMessageChannel(props.patient.confirmation_channel)
+  reminderChannel.value = patientMessageChannel(props.patient.reminder_channel, usChannels)
+  confirmationChannel.value = patientMessageChannel(props.patient.confirmation_channel, usChannels)
   smsConsent.value = !!props.patient.sms_consent_at
   reminderHours.value = props.patient.appointment_reminder_hours_before
   marketingChannels.value = [...props.patient.marketing_channels]
@@ -764,14 +756,14 @@ const formId = useId()
             <div>
               <label :for="`${fieldId}-reminderChannel`" :class="labelClass">{{ t('Reminder type', 'Tipo de recordatorio') }}</label>
               <UiSelect :id="`${fieldId}-reminderChannel`" v-model="reminderChannel" class="mt-1 w-full" data-cy="patient-reminder-channel">
-                <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
+                <option v-for="opt in channelOptions" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
               </UiSelect>
               <p v-if="unusedChannelNote(reminderChannel, 'reminder')" class="mt-1 text-[11px] text-ink-muted2">{{ unusedChannelNote(reminderChannel, 'reminder') }}</p>
             </div>
             <div>
               <label :for="`${fieldId}-confirmationChannel`" :class="labelClass">{{ t('Confirmation type', 'Tipo de confirmación') }}</label>
               <UiSelect :id="`${fieldId}-confirmationChannel`" v-model="confirmationChannel" class="mt-1 w-full" data-cy="patient-confirmation-channel">
-                <option v-for="opt in CHANNEL_OPTIONS" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
+                <option v-for="opt in channelOptions" :key="opt.value" :value="opt.value">{{ t(opt.en, opt.es) }}</option>
               </UiSelect>
               <p v-if="unusedChannelNote(confirmationChannel, 'confirmation')" class="mt-1 text-[11px] text-ink-muted2">{{ unusedChannelNote(confirmationChannel, 'confirmation') }}</p>
             </div>
@@ -782,6 +774,7 @@ const formId = useId()
             <span>
               {{ t('Agrees to appointment text messages', 'Acepta recibir SMS de sus citas') }}
               <span class="block text-[11px] text-ink-muted2">{{ t('Tick only when the patient has agreed: in person, on paper, or by phone.', 'Márquelo solo si el paciente lo ha aceptado: en persona, por escrito o por teléfono.') }}</span>
+              <span v-if="smsStoppedAt" class="block text-[11px] text-warning-text" data-cy="patient-sms-stopped">{{ t('They replied STOP, so nothing is texted to them. They can text START to the clinic’s number to get messages again.', 'Respondió STOP, así que no se le envía ningún SMS. Para volver a recibirlos tiene que enviar START al número de la clínica.') }}</span>
             </span>
           </label>
 

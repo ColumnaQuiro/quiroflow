@@ -1,12 +1,13 @@
 import { readLeadThread } from '~/utils/leadThread'
 import type { InboxOutgoingFile } from '~/utils/inboxMessageActions'
 
-// Where a reply to a lead goes when it is not WhatsApp: each of these
-// addresses the person by the id the lead carries, not by a phone number.
+// Where a reply to a lead goes when it is not WhatsApp. All but SMS address
+// the person by the id the lead carries, not by a phone number.
 const LEAD_REPLY_ROUTES: Record<string, string> = {
   instagram: '/api/instagram/send',
   messenger: '/api/messenger/send',
   webchat: '/api/webchat/send',
+  sms: '/api/sms/send',
 }
 
 // One lead conversation: its messages, and the context beside them.

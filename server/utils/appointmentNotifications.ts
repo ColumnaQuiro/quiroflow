@@ -14,6 +14,8 @@ import { sendWhatsAppTemplate, sendWhatsAppText } from './whatsappSend'
 import { fillTemplateComponents, templateSendValues } from './whatsappTemplateFill'
 import { sendPushToPatients } from './pushNotifications'
 import { contactableTutor, tutorEmailNote } from './minorTutor'
+import { automaticSmsPhone, sendSms } from './smsSend'
+import { appointmentSms } from '~/utils/smsText'
 
 // The server runs in UTC, so formatting a UTC Date with toLocaleString and no
 // timeZone renders the UTC wall-clock time, not the clinic's -- a booking at
@@ -479,16 +481,31 @@ async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'co
   const recipient = ctx?.recipient
   if (!ctx || !recipient) return false
 
+  // Where a text may go: the recipient's phone, once they have agreed and not
+  // answered STOP (smsSend.ts). A tutor's own agreement, for a minor.
+  const smsPhone = settings.channels.includes('sms') ? await automaticSmsPhone(supabase, ctx.accountId, recipient.patientId) : null
+
   // The patient's own channel for this message, out of what the clinic has on
   // and set up (utils/channels.ts). "None" stops here: nothing, push included.
   const channels = channelsForPatient(
     settings.channels.filter((c) => (c === 'whatsapp' ? !!settings.whatsappTemplateName : c === 'email' ? !!(settings.emailSubject && settings.emailBody) : true)),
     purpose === 'reminder' ? ctx.reminderChannel : ctx.confirmationChannel,
-    { whatsapp: await hasContactNumber(supabase, recipient.patientId), email: !!recipient.email },
+    { whatsapp: await hasContactNumber(supabase, recipient.patientId), email: !!recipient.email, sms: !!smsPhone },
   )
   if (!channels.length) return false
 
   let sent = false
+  if (channels.includes('sms') && smsPhone) {
+    try {
+      // Filed under whoever it went to, as WhatsApp's is. It asks for no
+      // answer, so it does not leave the visit waiting for one.
+      const text = appointmentSms(purpose, { clinicName: ctx.clinicName, clinicPhone: ctx.clinicPhone, startsAt: ctx.startsAt, timeZone: ctx.clinicTimezone, videoUrl: ctx.videoUrl })
+      const result = await sendSms(supabase, { accountId: ctx.accountId, ...smsPhone, text, patientId: recipient.patientId, appointmentId: ctx.id, purpose })
+      if (result.sent) sent = true
+    } catch {
+      // Best-effort: a failed channel shouldn't block the other one.
+    }
+  }
   if (channels.includes('whatsapp') && settings.whatsappTemplateName) {
     try {
       // Only what reached someone counts. A patient with no number, WhatsApp
@@ -781,7 +798,8 @@ export async function sendSeriesConfirmation(
   const recipient = ctx?.recipient
   if (!ctx || !recipient) return out
   // The list goes where the first visit's confirmation went: the patient's
-  // channel, or nowhere for "None".
+  // channel, or nowhere for "None". Not by text, which a list of dates does
+  // not fit in: somebody on SMS gets theirs by email.
   const channels = channelsForPatient(account.appointment_confirmation_channels ?? [], ctx.confirmationChannel, {
     whatsapp: await hasContactNumber(supabase, recipient.patientId),
     email: !!recipient.email,

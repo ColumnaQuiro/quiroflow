@@ -440,6 +440,19 @@ export default defineNuxtConfig({
     // everyone. See server/utils/sesEmail.ts. Leave it empty until SES is out
     // of its sandbox, which only delivers to verified addresses.
     emailSesRegions: '',
+    // Text messages for US clinics (server/utils/twilioSms.ts), from
+    // QuiroFlow's own Twilio account: NUXT_TWILIO_ACCOUNT_SID and
+    // NUXT_TWILIO_AUTH_TOKEN. The token also proves that a request to our
+    // webhooks is Twilio's. Either one unset: nothing is sent, and the
+    // webhooks refuse everything. Which clinic sends from which number is
+    // sms_connections.
+    twilioAccountSid: '',
+    twilioAuthToken: '',
+    // Blank in production, where they are Twilio's API and
+    // https://app.quiroflow.com. Set in tests: a local stand-in for the first,
+    // and the address Twilio would have signed for the second.
+    twilioApiBaseUrl: '',
+    twilioWebhookOrigin: '',
     // Shared secret for /api/webhooks/brevo (Brevo does not sign webhooks).
     // Unset means that endpoint refuses everything.
     brevoWebhookSecret: '',

@@ -4,6 +4,7 @@ import type { EditedTemplateResult } from '~/utils/whatsappTemplateDraft'
 import { clampReminderDays, REMINDER_SEND_HOUR } from '~/utils/appointmentReminderDue'
 import { DEFAULT_TEMPLATES, DEFAULT_TEMPLATE_GROUPS, defaultTemplateBody, type DefaultTemplate, type DefaultTemplateKey, type DefaultTemplateResult } from '~/utils/whatsappDefaultTemplates'
 import { readWhatsappTemplateUses, type TemplateUse } from '~/utils/automationUses'
+import { usPhoneDisplay } from '~/utils/smsText'
 import { AUTO_MESSAGE_COLUMNS, autoMessageState, messagesUsingTemplates, type AutoMessageAccount, type ListedTemplate, type TemplateUses } from '~/utils/autoMessages'
 
 // Settings › Mensajes («lujo y simplicidad», canvas 3, 11 Dec 2026): every
@@ -59,6 +60,19 @@ async function load() {
   openFromQuery()
 }
 onMounted(load)
+
+// Text messages, for a US clinic with a number of its own: which one, and how
+// many this month, which is what they are charged by.
+const { connection: sms } = useClinicSms(() => store.accountId)
+const smsUsage = ref<{ sent_messages: number; sent_segments: number; received_messages: number } | null>(null)
+watch(sms, async (c) => {
+  if (!c || !store.accountId) return
+  const { data } = await supabase.rpc('sms_monthly_usage', { p_account_id: store.accountId })
+  smsUsage.value = data?.[0] ?? null
+})
+const smsStatus = computed(() =>
+  sms.value?.status === 'active' ? t('Active', 'Activo') : sms.value?.status === 'pending' ? t('Not switched on yet', 'Sin activar todavía') : t('Off', 'Apagado'),
+)
 
 async function loadTemplates() {
   templatesFailed.value = false
@@ -143,7 +157,7 @@ function alertOf(d: DefaultTemplate) {
     ? { email: account.value.online_booking_notify_email?.trim() ?? '', whatsapp: account.value.online_booking_notify_whatsapp?.trim() ?? '' }
     : { email: account.value.new_lead_notify_email?.trim() ?? '', whatsapp: account.value.new_lead_notify_whatsapp?.trim() ?? '' }
 }
-const CHANNEL_WORD = computed<Record<string, string>>(() => ({ whatsapp: 'WhatsApp', email: t('Email', 'Correo'), push: t('App', 'App') }))
+const CHANNEL_WORD = computed<Record<string, string>>(() => ({ whatsapp: 'WhatsApp', sms: 'SMS', email: t('Email', 'Correo'), push: t('App', 'App') }))
 function channelWords(d: DefaultTemplate) {
   const list = channelsOf(d)
   return list.length ? list.map((c) => CHANNEL_WORD.value[c] ?? c).join(' · ') : t('Nobody', 'Nadie')
@@ -387,6 +401,29 @@ const hint = 'text-[13px] leading-snug text-ink-500'
               </div>
             </section>
 
+            <section v-if="sms" class="flex flex-col gap-4" aria-labelledby="h-sms" data-cy="sms-settings" :data-status="sms.status">
+              <div class="flex flex-col gap-1">
+                <h3 id="h-sms" class="text-[16px] font-medium text-ink-900">{{ t('Text messages', 'SMS') }}</h3>
+                <p :class="hint">{{ t('Confirmations and reminders from the clinic’s own number. Replies arrive in the Inbox.', 'Confirmaciones y recordatorios desde el número de la clínica. Las respuestas llegan al Inbox.') }}</p>
+              </div>
+              <dl class="flex flex-col text-[14.5px]">
+                <div class="flex min-h-[52px] items-center justify-between gap-4 border-t border-line-row py-2">
+                  <dt class="text-ink-900">{{ t('Number', 'Número') }}</dt>
+                  <dd class="flex items-center gap-[7px] text-[13.5px] text-ink-700">
+                    <span class="h-[7px] w-[7px] shrink-0 rounded-full" :class="sms.status === 'active' ? 'bg-success-accent' : 'bg-toggle-off'" aria-hidden="true" />
+                    {{ usPhoneDisplay(sms.phone_number) }} · {{ smsStatus }}
+                  </dd>
+                </div>
+                <div v-if="smsUsage" class="flex min-h-[52px] items-center justify-between gap-4 border-y border-line-row py-2">
+                  <dt class="flex flex-col gap-0.5 text-ink-900">
+                    {{ t('This month', 'Este mes') }}
+                    <span :class="hint">{{ t('Texts over 160 characters count as more than one.', 'Los de más de 160 caracteres cuentan como más de uno.') }}</span>
+                  </dt>
+                  <dd class="text-right text-[13.5px] text-ink-700" data-cy="sms-usage">{{ t(`${smsUsage.sent_segments} sent · ${smsUsage.received_messages} received`, `${smsUsage.sent_segments} enviados · ${smsUsage.received_messages} recibidos`) }}</dd>
+                </div>
+              </dl>
+            </section>
+
             <p v-if="notice" class="text-[13.5px] text-ink-700" :data-cy="notice.cy" aria-live="polite">{{ notice.text }}</p>
 
             <SettingsWhatsAppCalendar :connected="connected" :save="write" />
@@ -417,6 +454,7 @@ const hint = 'text-[13px] leading-snug text-ink-500'
       :in-review="inReview"
       :loaded="templatesLoaded"
       :connected="connected"
+      :sms="sms"
       @close="openKey = null"
       @write="write"
       @state="panelState"

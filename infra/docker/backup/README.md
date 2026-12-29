@@ -40,6 +40,7 @@ A systemd timer, not a cron container, for four reasons:
 | `db-backup.sh` | The job. Reads `infra.env` (`AWS_REGION`, `BACKUPS_BUCKET`, `DB_HOST`, `DB_PORT`, `DB_MASTER_SECRET_ID`) and the master secret. |
 | `quiroflow-db-backup.service` / `.timer` | The units. The service runs the script from `/opt/quiroflow/compose/backup/`, so a release updates the script without reinstalling the units. |
 | `install.sh` | Installs or updates the units and enables the timer. Idempotent. |
+| `restore-roles.sql` / `restore-role-settings.sql` | What a dump leaves out, for a full restore: run before and after `pg_restore`. |
 | `rehearse-local.sh` | The round trip on a laptop (see below). |
 | `testing/aws`, `testing/docker` | Stand-ins used by `tests/unit/db-backup-script.test.ts` and the rehearsal. |
 
@@ -91,19 +92,28 @@ pg_restore -h localhost -U postgres -d restore_check --no-owner --no-privileges 
 Errors about `pg_cron`, `pg_net`, `supabase_vault` or `cron`/`net`/`vault`
 objects are expected on a plain PostgreSQL. The tables are all there.
 
-**Full disaster recovery, into a new, empty RDS instance.** First create the
-stack's roles and extensions. This is the role prelude of
-`scripts/aws-migration/dump-db.mjs` (PR #1722, `docs/aws/migration-runbook.md`):
-`authenticator`, `anon`, `authenticated`, `service_role` with BYPASSRLS,
-`supabase_auth_admin`, `supabase_storage_admin`, the Realtime user, each
-granted to the master. Then restore with owners and grants kept, in one
-transaction, and stop at the first error:
+**Full disaster recovery, into a new, empty RDS instance.** Create it with
+production's parameter group (it preloads `pg_cron`), subnet group and
+security group, and reach it from the app host. A dump carries neither roles
+nor their settings, so there is a file for each:
 
 ```bash
-pg_restore --exit-on-error --single-transaction \
-  -d "postgresql://postgres@<rds-endpoint>:5432/postgres?sslmode=require" \
-  "$(basename "$KEY")"
+URL="postgresql://postgres@<rds-endpoint>:5432/postgres?sslmode=require"
+# 1. The roles that own things, before the restore
+psql "$URL" -v ON_ERROR_STOP=1 -f restore-roles.sql
+# 2. Everything, owners and grants kept, in one transaction
+pg_restore --exit-on-error --single-transaction -d "$URL" "$(basename "$KEY")"
+# 3. Per-role settings, which no dump contains
+psql "$URL" -v ON_ERROR_STOP=1 -f restore-role-settings.sql
 ```
+
+4. Give `authenticator`, `supabase_auth_admin`, `supabase_storage_admin` and
+   `realtime_admin` their passwords from `quiroflow/prod/app-env`. No dump
+   contains those either, and none of the services can log in without them.
+
+For a copy that is only for looking at, run
+`update cron.job set active = false;` first: the restored pg_cron jobs start
+on their own.
 
 Then point the stack at it (`DB_HOST` in the SSM parameter), run
 `deploy.sh`, and check `verify_all_factura_chains()`. Rows written after the
@@ -133,6 +143,26 @@ Result on 18 Dec 2026: a 4.2 MB dump (3,904 TOC entries) of the 95 MB local
 database in 27 s. 206 tables and 28,312 rows had identical counts. There were
 35 restore errors, all from `pg_cron`, `pg_net` and `supabase_vault`, which a
 plain PostgreSQL does not have.
+
+## Restore drill on RDS
+
+29 Dec 2026, that night's production dump (184 MB) into a new, empty
+db.t4g.small, from the app host, with the steps above:
+
+| | |
+|---|---|
+| Creating the instance | about 6 min |
+| Download and checksum | 3 s |
+| `pg_restore`, one transaction | 48 s, no errors |
+| Rows | all 290 tables equal to the dump, row count by row count |
+| Structure | policies, triggers and table grants identical to production; same number of tables, indexes and constraints |
+| `verify_all_factura_chains()` | no problems |
+
+It found the missing role settings (step 3). It did **not** start the app,
+GoTrue, Storage or Realtime against the restored database, nor set the
+passwords (step 4), and it did not restore the files in S3. The instance and
+the downloaded dump were deleted afterwards. Repeat it twice a year and after
+a PostgreSQL major upgrade.
 
 ## Database prerequisite
 

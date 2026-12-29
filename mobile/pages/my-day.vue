@@ -464,7 +464,7 @@ const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-r
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface">
-    <header class="shrink-0 border-b border-line pl-5 pr-2 pt-1" data-cy="myday-header">
+    <header class="shrink-0" data-cy="myday-header">
       <StaffTopBar :title="t('My Day', 'Mi día')" />
     </header>
 

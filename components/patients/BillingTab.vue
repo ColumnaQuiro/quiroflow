@@ -283,13 +283,12 @@ const OWED_SHOWN = 3
           </li>
         </ul>
         <p v-else-if="outstandingCents <= 0" class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Nothing outstanding.', 'Nada pendiente.') }}</p>
-        <div v-if="canTakePayments || canManagePackages" class="mt-3 flex flex-wrap gap-2">
+        <div v-if="canTakePayments || canManagePackages || owedReceipts.length" class="mt-3 flex flex-wrap gap-2">
           <UiBtn v-if="canTakePayments" variant="primary" size="sm" @click="activePanel === 'payment' ? (activePanel = null) : openTakePayment()">
             {{ t('Take payment', 'Cobrar') }}
           </UiBtn>
-          <UiBtn v-if="canManagePackages" variant="secondary" size="sm" data-cy="sell-bono-open" @click="openSellBono">
-            {{ t('Sell bono', 'Vender bono') }}
-          </UiBtn>
+          <PatientsPaymentLinkButton v-if="owedReceipts.length" :receipts="owedReceipts" :format-date="formatShortDate" @done="showToast" />
+          <UiBtn v-if="canManagePackages" variant="secondary" size="sm" data-cy="sell-bono-open" @click="openSellBono">{{ t('Sell bono', 'Vender bono') }}</UiBtn>
           <UiBtn v-if="canTakePayments && hasProducts" variant="secondary" size="sm" data-cy="sell-product-open" @click="activePanel = activePanel === 'product' ? null : 'product'">
             {{ t('Sell product', 'Vender producto') }}
           </UiBtn>

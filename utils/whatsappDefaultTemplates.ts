@@ -3,7 +3,7 @@
 // WhatsApp › Plantillas). Each one is sent to Meta under a fixed name, in
 // Spanish and English, category Utility, and is used as soon as Meta approves
 // it: the six with an account column are put in it when they are submitted,
-// the deposit ones are found by name (DEPOSIT_TEMPLATES).
+// the deposit ones and the payment link are found by name.
 //
 // What each {{n}} carries is NOT chosen here. It is the order the sender
 // already fills, which is positional and fixed per use:
@@ -13,14 +13,16 @@
 //   staff booking           resolveStaffNotifyVariables
 //   new lead                resolveLeadNotifyVariables (leadNotifications.ts)
 //   deposits                DEPOSIT_TEMPLATE_BODIES.sources
+//   payment link            paymentLinkVariables (paymentLinkMessage.ts)
 // So a default can use its slots in any order, but each slot means one thing.
 // In the editor a slot is shown as its name in brackets, "[Nombre]", and
 // turned back into its {{n}} on the way to Meta.
 
 import { DEPOSIT_TEMPLATES, DEPOSIT_TEMPLATE_BODIES } from '~/utils/depositRelease'
+import { PAYMENT_LINK_TEMPLATE, PAYMENT_LINK_WORDING } from '~/utils/paymentLinkMessage'
 import { templateDraftProblems, type Bilingual, type TemplateDraft, type TemplateHeaderKind } from '~/utils/whatsappTemplateDraft'
 
-export type DefaultTemplateKey = 'confirmation' | 'reminder' | 'recall' | 'invoice' | 'deposit_pending' | 'deposit_released' | 'deposit_paid' | 'staff_booking' | 'staff_lead'
+export type DefaultTemplateKey = 'confirmation' | 'reminder' | 'recall' | 'invoice' | 'payment_link' | 'deposit_pending' | 'deposit_released' | 'deposit_paid' | 'staff_booking' | 'staff_lead'
 
 export type DefaultTemplateGroup = 'appointments' | 'payments' | 'staff'
 
@@ -68,7 +70,7 @@ export interface DefaultTemplate {
   name: string
   title: Bilingual
   when: Bilingual
-  /** null for the deposit ones, which are found by name rather than chosen. */
+  /** null for the deposit ones and the payment link, which are found by name rather than chosen. */
   columns: TemplateUseColumns | null
   header: Extract<TemplateHeaderKind, 'none' | 'document'>
   /** Slot i is {{i+1}}. */
@@ -142,6 +144,13 @@ const SLOT = {
     example: {
       es: 'https://pay.quiroflow.com/abc123',
       en: 'https://pay.quiroflow.com/abc123',
+    },
+  },
+  payFor: {
+    label: { en: 'What for', es: 'Para qué' },
+    example: {
+      es: 'pagar tu visita del 12 de enero, 45,00 €',
+      en: 'pay for your visit on 12 January, €45.00',
     },
   },
   deadline: {
@@ -242,6 +251,21 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
       es: 'Hola {{1}}, te enviamos tu {{2}} de {{3}} de {{4}}. Lo tienes arriba, en PDF.',
       en: 'Hi {{1}}, here is your {{2}} for {{3}} from {{4}}. It is attached above as a PDF.',
     },
+  },
+  {
+    key: 'payment_link',
+    group: 'payments',
+    name: PAYMENT_LINK_TEMPLATE,
+    title: { en: 'Payment link', es: 'Enlace de pago' },
+    when: {
+      en: 'When the team presses “Send payment link” in a patient’s record.',
+      es: 'Al pulsar «Enviar enlace de pago» en la ficha del paciente.',
+    },
+    columns: null,
+    header: 'none',
+    // paymentLinkVariables: first name, what for, the link, the clinic.
+    slots: [SLOT.firstName, SLOT.payFor, SLOT.payLink, SLOT.clinic],
+    body: PAYMENT_LINK_WORDING.body,
   },
   {
     key: 'deposit_pending',

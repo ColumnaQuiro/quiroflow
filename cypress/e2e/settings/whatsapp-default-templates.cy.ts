@@ -33,10 +33,10 @@ describe('QuiroFlow’s own WhatsApp templates', () => {
       ready()
 
       // Nothing at Meta yet: every message says so, and one button sends them all.
-      cy.get('[data-cy="whatsapp-defaults-count"]').should('contain', '0 of 9')
-      cy.get('[data-cy="whatsapp-default-row"][data-state="missing"]').should('have.length', 9)
+      cy.get('[data-cy="whatsapp-defaults-count"]').should('contain', '0 of 10')
+      cy.get('[data-cy="whatsapp-default-row"][data-state="missing"]').should('have.length', 10)
       row('invoice').find('[data-cy="whatsapp-default-status"]').should('contain', 'Not created')
-      cy.get('[data-cy="whatsapp-defaults-send-missing"]').should('contain', 'Send the 9 to Meta')
+      cy.get('[data-cy="whatsapp-defaults-send-missing"]').should('contain', 'Send the 10 to Meta')
 
       // The recall's text, changed before it goes: the blank is its name in brackets.
       row('recall').find('[data-cy="message-open"]').click()
@@ -60,13 +60,13 @@ describe('QuiroFlow’s own WhatsApp templates', () => {
       cy.reload()
       ready()
       cy.intercept('POST', '/api/whatsapp/default-templates').as('send')
-      cy.get('[data-cy="whatsapp-defaults-send-missing"]').should('contain', 'Send the 8 to Meta').click()
+      cy.get('[data-cy="whatsapp-defaults-send-missing"]').should('contain', 'Send the 9 to Meta').click()
       cy.wait('@send').its('response.statusCode').should('eq', 200)
       cy.get('[data-cy="whatsapp-defaults-sent"]').should('contain', 'templates sent to Meta')
 
       creates().then(({ creates: sent }) => {
         const names = sent.map((c) => `${c.name}.${c.language}`)
-        for (const expected of ['confirmacion_cita.en', 'confirmacion_cita.es', 'recordatorio_cita.en', 'recordatorio_cita.es', 'revision_paciente.en', 'revision_paciente.es', 'documento_cobro.es', 'aviso_reserva.es', 'aviso_lead.es']) {
+        for (const expected of ['confirmacion_cita.en', 'confirmacion_cita.es', 'recordatorio_cita.en', 'recordatorio_cita.es', 'revision_paciente.en', 'revision_paciente.es', 'documento_cobro.es', 'enlace_de_pago_o_tarjeta.es', 'aviso_reserva.es', 'aviso_lead.es']) {
           expect(names).to.include(expected)
         }
         for (const c of sent.filter((x) => ['confirmacion_cita', 'recordatorio_cita', 'revision_paciente'].includes(x.name))) expect(c.category).to.eq('UTILITY')

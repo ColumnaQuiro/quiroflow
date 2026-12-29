@@ -8,7 +8,7 @@
 // No Meta stub runs here: the page has to work without Meta's list, saying
 // it does not know rather than guessing. The staff UI runs in English.
 
-const ORDER = ['confirmation', 'reminder', 'recall', 'invoice', 'deposit_pending', 'deposit_released', 'deposit_paid', 'staff_booking', 'staff_lead']
+const ORDER = ['confirmation', 'reminder', 'recall', 'invoice', 'payment_link', 'deposit_pending', 'deposit_released', 'deposit_paid', 'staff_booking', 'staff_lead']
 
 function ready() {
   cy.get('[data-cy="messages-settings"][data-ready="true"]')
@@ -88,7 +88,7 @@ describe('Settings › Messages, merged', () => {
       cy.contains('h4', 'To patients · payments and deposits').should('exist')
       cy.contains('h4', 'To the team').should('exist')
       // Meta's list is not read without a connection: no claim about any template.
-      cy.get('[data-cy="whatsapp-default-row"][data-state="unknown"]').should('have.length', 9)
+      cy.get('[data-cy="whatsapp-default-row"][data-state="unknown"]').should('have.length', 10)
       row('reminder').find('[data-cy="whatsapp-default-status"]').should('contain', 'WhatsApp not connected')
       cy.get('[data-cy="whatsapp-defaults-send-missing"]').should('not.exist')
       cy.get('[data-cy="whatsapp-own-templates"]').should('exist')

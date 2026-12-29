@@ -6,6 +6,7 @@ import { accountCurrency } from '~/server/utils/accountMoney'
 import { overdueWindow } from '~/utils/invoiceReminders'
 import { rulesOnMoment } from '~/server/utils/automationAtomRules'
 import { isDateAtom } from '~/utils/automationTrigger'
+import { invoicePayToken } from '~/server/utils/invoicePayLink'
 
 const SEND_CONCURRENCY = 5
 
@@ -85,17 +86,7 @@ export async function runInvoiceReminders(service: any, origin: string, now = ne
       .select('rule_id')
     if (!claimed || claimed.length === 0) return false
 
-    let token = invoice.pay_token
-    if (!token) {
-      token = crypto.randomUUID()
-      const { error } = await service.from('invoices').update({ pay_token: token }).eq('id', invoice.id).is('pay_token', null)
-      if (error) token = null
-      else {
-        // Another run may have set one first; read back whichever won.
-        const { data: fresh } = await service.from('invoices').select('pay_token').eq('id', invoice.id).maybeSingle()
-        token = fresh?.pay_token ?? token
-      }
-    }
+    const token = await invoicePayToken(service, invoice)
 
     await dispatchPatientRule(service, service, rule.account_id, rule.id, patient as any, origin, undefined, undefined, {
       invoiceNumber: invoice.invoice_number,

@@ -22,7 +22,7 @@ import {
   aws_ssm as ssm,
 } from 'aws-cdk-lib'
 import type { Construct } from 'constructs'
-import { ALARM_EMAIL, DATABASE, DOMAINS, GITHUB_OIDC_SUBJECTS, GITHUB_REPO, HOST, NAMES, ORG } from './config'
+import { ACCESS_LOGS, ALARM_EMAIL, DATABASE, DOMAINS, GITHUB_OIDC_SUBJECTS, GITHUB_REPO, HOST, NAMES, ORG } from './config'
 import { CRON_JOBS, cronMessage, toEventBridgeCron } from './crons'
 import { Edge } from './edge'
 import { hostUserData } from './host-bootstrap'
@@ -144,6 +144,30 @@ export class ProdStack extends Stack {
       bucketName: NAMES.deployBucket,
       lifecycleRules: [{ id: 'old-versions', noncurrentVersionExpiration: Duration.days(30) }],
     })
+
+    // CloudFront's access logs (README.md, "Access logs"). Nothing is written
+    // until bin/access-logs.ts turns the delivery on. Not versioned, so 30 days
+    // means gone, and not replicated to the vault, which keeps things longer.
+    const accessLogsBucket = new s3.Bucket(this, 'AccessLogsBucket', {
+      ...s3Common,
+      bucketName: NAMES.accessLogsBucket,
+      versioned: false,
+      lifecycleRules: [
+        { id: 'keep-30-days', expiration: Duration.days(ACCESS_LOGS.retentionDays), abortIncompleteMultipartUploadAfter: Duration.days(1) },
+      ],
+    })
+    accessLogsBucket.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'AWSLogsDeliveryWrite',
+        principals: [new iam.ServicePrincipal('delivery.logs.amazonaws.com')],
+        actions: ['s3:PutObject'],
+        resources: [accessLogsBucket.arnForObjects(`AWSLogs/${ORG.prodAccount}/*`)],
+        conditions: {
+          StringEquals: { 's3:x-amz-acl': 'bucket-owner-full-control', 'aws:SourceAccount': ORG.prodAccount },
+          ArnLike: { 'aws:SourceArn': `arn:aws:logs:${ORG.edgeRegion}:${ORG.prodAccount}:delivery-source:${NAMES.accessLogs}` },
+        },
+      }),
+    )
 
     // Everything replication needs, granted here because CDK grants nothing
     // to a replication role it is handed (it only does so for one it creates

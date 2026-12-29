@@ -16,9 +16,9 @@ export const ORG = {
    */
   region: 'eu-west-1',
   /**
-   * Where CloudFront reads its certificate from. The certificate is the only
-   * thing in us-east-1, and it is requested by hand (README.md): no stack, no
-   * CDK bootstrap, no Lambda and nothing regional there.
+   * Where CloudFront reads its certificate from, and where the delivery of its
+   * access logs is set up. Those are the only two things in us-east-1, both
+   * made by hand (README.md): no stack, no CDK bootstrap, no Lambda.
    */
   edgeRegion: 'us-east-1',
 } as const
@@ -123,6 +123,21 @@ export const DATABASE = {
  */
 export const ORIGIN_VERIFY = { header: 'X-Origin-Verify', secretField: 'ORIGIN_VERIFY' } as const
 
+/**
+ * What CloudFront writes down about each request (README.md, "Access logs"),
+ * and for how long. An allow-list: cs-uri-query, cs-uri-stem, cs(Referer) and
+ * cs(Cookie) are left out on purpose, because they can carry patients' names,
+ * private links and sessions. The path comes from viewer-request-log-data,
+ * which lib/cloudfront-functions.ts writes with those parts hidden.
+ */
+export const ACCESS_LOGS = {
+  retentionDays: 30,
+  fields: [
+    'date', 'time', 'c-ip', 'cs-method', 'x-host-header', 'viewer-request-log-data',
+    'cache-behavior-path-pattern', 'sc-status', 'x-edge-result-type',
+  ],
+} as const
+
 /** Tags on every resource, for Cost Explorer and for knowing what is what. */
 export const TAGS = {
   project: 'quiroflow',
@@ -138,6 +153,9 @@ export const NAMES = {
   storageBucket: `quiroflow-prod-storage-${ORG.prodAccount}`,
   backupsBucket: `quiroflow-prod-backups-${ORG.prodAccount}`,
   deployBucket: `quiroflow-prod-deploy-${ORG.prodAccount}`,
+  accessLogsBucket: `quiroflow-prod-access-logs-${ORG.prodAccount}`,
+  /** CloudWatch Logs delivery source and destination (us-east-1, bin/access-logs.ts). */
+  accessLogs: 'quiroflow-prod-access-logs',
   vaultBackupsBucket: `quiroflow-vault-backups-${ORG.backupsAccount}`,
   vaultStorageBucket: `quiroflow-vault-storage-${ORG.backupsAccount}`,
   vaultTrailBucket: `quiroflow-vault-trail-${ORG.backupsAccount}`,

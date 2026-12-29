@@ -6,7 +6,7 @@ import { App } from 'aws-cdk-lib'
 import { Match, Template } from 'aws-cdk-lib/assertions'
 import { BackupVaultStack } from '../lib/backup-vault-stack'
 import { ManagementTrailStack } from '../lib/management-trail-stack'
-import { DATABASE, HOST, ORG } from '../lib/config'
+import { ACCESS_LOGS, DATABASE, HOST, NAMES, ORG } from '../lib/config'
 import { CRON_JOBS } from '../lib/crons'
 import { ProdStack } from '../lib/prod-stack'
 import { TrailReviewStack } from '../lib/trail-review-stack'
@@ -125,6 +125,30 @@ test('buckets block public access and refuse plain HTTP', () => {
     ObjectLockEnabled: true,
     ObjectLockConfiguration: { ObjectLockEnabled: 'Enabled', Rule: { DefaultRetention: { Mode: 'GOVERNANCE', Days: 35 } } },
   })
+})
+
+test('access logs are gone after 30 days, and only their delivery can write them', () => {
+  const [[id, bucket]] = Object.entries(t.prod.findResources('AWS::S3::Bucket', { Properties: { BucketName: NAMES.accessLogsBucket } })) as [[string, any]]
+  assert.equal(bucket.Properties.VersioningConfiguration, undefined, 'an old version would outlive the 30 days')
+  assert.equal(bucket.Properties.ReplicationConfiguration, undefined)
+  assert.equal(bucket.Properties.LifecycleConfiguration.Rules[0].ExpirationInDays, 30)
+  t.prod.hasResourceProperties('AWS::S3::BucketPolicy', {
+    Bucket: { Ref: id },
+    PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+      Effect: 'Allow',
+      Principal: { Service: 'delivery.logs.amazonaws.com' },
+      Action: 's3:PutObject',
+      Condition: Match.objectLike({ StringEquals: Match.objectLike({ 'aws:SourceAccount': ORG.prodAccount }) }),
+    })]) },
+  })
+  // Not the host, not a release.
+  assert.ok(!JSON.stringify(t.prod.findResources('AWS::IAM::Policy')).includes(id))
+})
+
+test('access logs leave out what can name a patient or open a session', () => {
+  for (const field of ['cs-uri-query', 'cs-uri-stem', 'cs(Referer)', 'cs(Cookie)']) {
+    assert.ok(!(ACCESS_LOGS.fields as readonly string[]).includes(field), field)
+  }
 })
 
 test('one schedule per cron job, disabled until cutover', () => {

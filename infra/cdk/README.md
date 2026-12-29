@@ -28,8 +28,9 @@ Four stacks, all in **eu-west-1**:
 | `QuiroflowManagementTrail` | the organization's management account `881777829440` | The record of what is done there, and nothing else |
 | `QuiroflowTrailReview` | quiroflow-backups `901869887818` | The daily look at both audit trails |
 
-The only thing in **us-east-1** is CloudFront's ACM certificate. You request it
-once by hand (step 5). It is not in a stack, because a CloudFormation stack in
+Two things live in **us-east-1**: CloudFront's ACM certificate, which you request
+once by hand (step 5), and the delivery of its [access logs](#access-logs), which
+`bin/access-logs.ts` turns on. Neither is in a stack, because a CloudFormation stack in
 us-east-1 needs a CDK bootstrap there. That bootstrap is an S3 bucket and an
 ECR repository, which are regional resources the org's SCP keeps out of
 us-east-1. CloudFront itself is global, so it is declared in the eu-west-1
@@ -50,6 +51,7 @@ checks this), and there is no Lambda@Edge and no cross-Region anything.
 | `StorageBucket` | Patient files (Supabase Storage's S3 backend): versioned, SSE-S3, TLS only, public access blocked, old versions kept 30 days, replicated to the vault | |
 | `BackupsBucket` | Nightly `pg_dump` ([`infra/docker/backup`](../docker/backup), a systemd timer on the host): kept 35 days, replicated to the vault. The host can write and read here but **not delete**. | |
 | `DeployBucket` | What a release ships, under `compose/`. Versioned, so a bad bundle can be put back. | |
+| `AccessLogsBucket` | CloudFront's [access logs](#access-logs): kept 30 days, not versioned, not replicated. Only the log delivery can write to it, and neither the host nor a release can read it. Empty until the delivery is turned on. | |
 | `ReplicationRole` | S3 replication to the vault, with no other permissions | |
 | `AppRepository` | ECR `quiroflow/app`, scan on push, keeps the last 20 images | Third-party images are pulled from their own registries. |
 | `CronQueue` and `CronDeadLetterQueue` | SQS, SSE, TLS only. Ticks live for 1 hour; after 3 failed tries a tick moves to the DLQ (kept 14 days) | |
@@ -149,6 +151,50 @@ viewer-request functions, not Lambda@Edge.
   per browser. The rule is `bookingLanguageFromAcceptLanguage` in
   `utils/bookingLanguage.ts`, and a test runs both on the same headers,
   because the page and the cache must agree on who shares a copy.
+
+### Access logs
+
+One line for each request that reaches CloudFront, so that "who tried this, and
+what did they get?" has an answer. Kept **30 days** in
+`quiroflow-prod-access-logs-353744712717`, then deleted (S3 does it once a day,
+so a file can last a day more).
+
+Each line has the date and time, the IP address, the method, the host, the path
+and the result. It has no query string, `Referer` or cookies, and the path is
+not CloudFront's own field: the two functions above write it with `*` in place
+of a file's name in Storage, the code of a private link (`/doc/*`, `/v/*`), and
+anything encoded or that looks like a key. A new route with a `[token]` or
+`[code]` has to be added to `PRIVATE_LINKS` in
+[`lib/cloudfront-functions.ts`](lib/cloudfront-functions.ts); a test fails until
+it is. `/_nuxt/*` runs no function, and neither does a request CloudFront
+answers itself (http to https), so those have no path (`-`).
+
+The stack makes the bucket and the functions. The delivery is separate, because
+its API exists only in us-east-1, where the SCP refuses CloudFormation. So a
+`cdk deploy` alone records nothing. With the owner's go-ahead, in this order:
+
+```bash
+npx tsx bin/access-logs.ts check
+```
+
+runs both functions in AWS on a temporary copy that no visitor reaches, and
+deletes it. A function that fails there would fail on every request. Then deploy
+`QuiroflowProd` (read the warning about `Host` in [Deploying](#deploying)), and:
+
+```bash
+npx tsx bin/access-logs.ts on
+```
+
+`status` says whether it is on, and `off` stops it; what is already written goes
+within the 30 days. Changes can take up to 12 hours to apply. To read a day:
+
+```bash
+aws s3 cp --recursive s3://quiroflow-prod-access-logs-353744712717/AWSLogs/353744712717/CloudFront/2027/01/15/ ./access-logs --profile quiroflow-prod
+```
+
+The files are gzipped, one JSON object per line. The path is in
+`viewer-request-log-data`, percent-encoded (`%2F` is `/`). They hold IP
+addresses, so delete the copy when you are done.
 
 ## Interface with the compose files (`infra/docker`)
 
@@ -516,6 +562,7 @@ Prices are from the AWS Price List API on 17 Dec 2026.
 | Public IPv4 (Elastic IP in use) | $0.005/h | $3.65 |
 | Secrets Manager, 2 secrets | $0.40 each | $0.80 |
 | S3: files, dumps, deploy bundles, plus the vault copies (a few GB each) | $0.023/GB-month + requests | ~$1–2 |
+| S3: CloudFront access logs, 30 days (delivery to S3 is free) | $0.023/GB-month + requests | cents |
 | ECR, ~3 GB of app images | $0.10/GB-month | ~$0.30 |
 | SQS, ~0.7 M requests (ticks, long polls, deletes) | first 1 M free | $0 |
 | EventBridge Scheduler, ~0.2 M invocations | first 14 M free | $0 |
@@ -527,7 +574,7 @@ Prices are from the AWS Price List API on 17 Dec 2026.
 | **Total** | | **≈ $50–52** |
 
 What would change it: Multi-AZ RDS (+~$28), WAF (+$5 plus $1 per rule), RDS
-log exports or CloudFront logs to CloudWatch (per GB), and a NAT gateway
+log exports (per GB), and a NAT gateway
 (+~$35, deliberately avoided). A one-year reservation of the database and a
 Compute Savings Plan on the host would take roughly a quarter off the two
 biggest lines, once the size has proven right.
@@ -538,8 +585,7 @@ biggest lines, once the size has proven right.
   now is one stack. Each is a small change later.
 - **WAF.** It costs at least ~$6 a month. CloudFront plus an origin that only
   CloudFront can reach is the baseline.
-- **VPC flow logs, S3 access logs, RDS log exports and CloudFront logs.**
-  They cost money per GB. Add them when someone will read them.
+- **VPC flow logs, S3 access logs and RDS log exports.** They cost money per GB. Add them when someone will read them.
 - **Restricting origin traffic to this one distribution** (a secret header
   from CloudFront that Caddy checks). The prefix list admits any CloudFront
   distribution. A header would close that gap, and its value belongs in

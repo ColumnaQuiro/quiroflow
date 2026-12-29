@@ -50,6 +50,26 @@ describe('The Cypress command layer', () => {
     cy.get('#out').should('have.text', 'yes')
   })
 
+  it('gives the page a value, and refuses a getter that would keep stopping it', () => {
+    open()
+    cy.document().then((doc) => {
+      Object.defineProperty(doc, 'visibilityState', { configurable: true, value: 'hidden' })
+      expect(doc.visibilityState).to.eq('hidden')
+      expect(() => Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => 'visible' })).to.throw('a value, not a getter')
+    })
+  })
+
+  // Chromium answers nothing about a page while it is being replaced, and the
+  // answer to an intercepted page comes from here: asking for the window has to
+  // leave this side free to give it.
+  it('reads the window while the page is being replaced', () => {
+    open()
+    cy.intercept('GET', '/next', { headers: { 'content-type': 'text/html' }, body: '<title>Next</title>', delay: 300 })
+    cy.window().then((win: any) => { win.before = true; win.location.href = '/next' })
+    cy.window().its('before').should('be.undefined')
+    cy.document().its('title').should('eq', 'Next')
+  })
+
   it('lets a callback read the page', () => {
     open({ onBeforeLoad: (win: any) => win.localStorage.setItem('k', 'v') })
     cy.window().its('seenAtStart').should('eq', 'v')

@@ -6,6 +6,7 @@ import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { accountRegion } from '~/utils/money'
 import { regionalLocale } from '~/utils/uiLanguage'
 import { clockHourOptions } from '~/utils/regionalClock'
+import { isRoomBlock } from '~/server/utils/clinicClosures'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
 
 export { WAITLIST_OFFER_TTL_HOURS } from '~/utils/waitlistOffer'
@@ -41,9 +42,14 @@ export async function classHasPlace(supabase: any, sessionId: string): Promise<b
 }
 
 /**
- * Whether nothing now occupies this slot: no live appointment for its
- * practitioner or in its room, and no blocked time -- the practitioner's own,
- * at any clinic, or the whole clinic's. Cancelled and deleted appointments hold no time.
+ * Whether nothing now occupies this slot, and the room it would be booked in:
+ * no live appointment for its practitioner or in its room, and no blocked time
+ * -- the practitioner's own, at any clinic, or the whole clinic's. Cancelled
+ * and deleted appointments hold no time.
+ *
+ * A block on the slot's own room does not lose the slot while another room is
+ * free then: `roomId` is that one. With none it is taken. A slot with no room
+ * is lost only when every room of the clinic is blocked.
  *
  * A slot is offered when it is freed, but the offer then sits for up to two
  * hours, and staff book and block the calendar without any idea it exists.
@@ -51,10 +57,12 @@ export async function classHasPlace(supabase: any, sessionId: string): Promise<b
  * more under the booking lock, save_appointment_if_free), and the expiry
  * sweep before it hands the slot to the next person in line.
  */
-export async function waitlistSlotIsFree(
+export async function waitlistSlotRoom(
   supabase: any,
   slot: { accountId: string; clinicId: string; roomId: string | null; practitionerId: string | null; startsAt: string; endsAt: string },
-): Promise<boolean> {
+): Promise<{ free: boolean; roomId: string | null }> {
+  const taken = { free: false, roomId: null }
+  const time = { p_clinic_id: slot.clinicId, p_starts_at: slot.startsAt, p_ends_at: slot.endsAt }
   const busy = (column: 'practitioner_id' | 'room_id', id: string) =>
     supabase
       .from('appointments')
@@ -69,7 +77,7 @@ export async function waitlistSlotIsFree(
 
   let blocks = supabase
     .from('availability_blocks')
-    .select('id', { count: 'exact', head: true })
+    .select('practitioner_id, room_id')
     .eq('account_id', slot.accountId)
     .lt('starts_at', slot.endsAt)
     .gt('ends_at', slot.startsAt)
@@ -80,12 +88,27 @@ export async function waitlistSlotIsFree(
     ? blocks.or(`and(clinic_id.eq.${slot.clinicId},practitioner_id.is.null),practitioner_id.eq.${slot.practitionerId}`)
     : blocks.eq('clinic_id', slot.clinicId).is('practitioner_id', null)
 
-  const checks = await Promise.all([
+  const [practitionerBusy, roomBusy, { data: blocked, error: blocksError }] = await Promise.all([
+    // The slot's practitioner, and its room.
     slot.practitionerId ? busy('practitioner_id', slot.practitionerId) : false,
     slot.roomId ? busy('room_id', slot.roomId) : false,
-    blocks.then(({ count }: { count: number | null }) => (count ?? 0) > 0),
+    blocks,
   ])
-  return !checks.some(Boolean)
+  if (blocksError) throw new Error(`the blocked times could not be read: ${blocksError.message}`)
+  const rows = (blocked ?? []) as { practitioner_id: string | null; room_id: string | null }[]
+  if (practitionerBusy || rows.some((b) => !isRoomBlock(b))) return taken
+
+  const roomBlocks = rows.filter(isRoomBlock)
+  if (!slot.roomId) {
+    if (!roomBlocks.length) return { free: true, roomId: null }
+    const { data: closed, error } = await supabase.rpc('clinic_closed_for', time)
+    if (error) throw new Error(`clinic_closed_for could not be read: ${error.message}`)
+    return closed ? taken : { free: true, roomId: null }
+  }
+  if (!roomBlocks.some((b) => b.room_id === slot.roomId)) return roomBusy ? taken : { free: true, roomId: slot.roomId }
+  const { data: other, error } = await supabase.rpc('booking_room_for', time)
+  if (error) throw new Error(`booking_room_for could not be read: ${error.message}`)
+  return other ? { free: true, roomId: other as string } : taken
 }
 
 /**
@@ -133,7 +156,7 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
   // have been booked or blocked since; offering it would send somebody a link
   // to a time that is not there. (Straight after a cancellation it is free,
   // and this costs one look.)
-  if (slot.classSessionId ? !(await classHasPlace(supabase, slot.classSessionId)) : !(await waitlistSlotIsFree(supabase, slot))) return 0
+  if (slot.classSessionId ? !(await classHasPlace(supabase, slot.classSessionId)) : !(await waitlistSlotRoom(supabase, slot)).free) return 0
 
   // A class's place goes to that class's queue; any other slot to the
   // entries that name no class.

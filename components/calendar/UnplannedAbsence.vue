@@ -128,11 +128,11 @@ const name = (v: Visit) => fullNameOf(v.patients)
 const when = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
 interface Taken { starts_at: string; ends_at: string }
-/** The colleague's own visits and blocks across the days, or null when they could not be read. */
+/** The colleague's own visits and blocks across the days (a room's own block is not theirs), or null when they could not be read. */
 async function readColleague(): Promise<Taken[] | null> {
   const [theirs, blocks] = await Promise.all([
     supabase.from('appointments').select('starts_at, ends_at').eq('practitioner_id', substitute.value).neq('status', 'cancelled').is('deleted_at', null).lt('starts_at', range.value.end.toISOString()).gt('ends_at', range.value.start.toISOString()),
-    supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id').or(`practitioner_id.eq.${substitute.value},practitioner_id.is.null`).lt('starts_at', range.value.end.toISOString()).gt('ends_at', range.value.start.toISOString()),
+    supabase.from('availability_blocks').select('starts_at, ends_at, practitioner_id').or(`practitioner_id.eq.${substitute.value},and(practitioner_id.is.null,room_id.is.null)`).lt('starts_at', range.value.end.toISOString()).gt('ends_at', range.value.start.toISOString()),
   ])
   if (theirs.error || blocks.error) return null
   return [...((theirs.data as Taken[] | null) ?? []), ...((blocks.data as Taken[] | null) ?? [])]

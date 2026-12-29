@@ -1,6 +1,6 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
-import { classHasPlace, releaseOffersForSlot, waitlistSlotIsFree } from '~/server/utils/waitlistOffer'
+import { classHasPlace, releaseOffersForSlot, waitlistSlotRoom } from '~/server/utils/waitlistOffer'
 
 const SLOT_TAKEN = 'This slot was just taken. Please contact the clinic.'
 // What appointments_class_place says when a class place cannot be had.
@@ -38,7 +38,8 @@ export default defineEventHandler(async (event) => {
   if (!startsAt || !endsAt) throw createError({ statusCode: 410, statusMessage: 'This offer is no longer available.' })
   // A group class: a place left, rather than nobody booked at that time (the
   // other places are booked at that time by design).
-  const free = row.class_session_id ? await classHasPlace(supabase, row.class_session_id) : await waitlistSlotIsFree(supabase, {
+  // The slot's room, or another one if that one has been blocked since.
+  const { free, roomId } = row.class_session_id ? { free: await classHasPlace(supabase, row.class_session_id), roomId: row.offered_room_id } : await waitlistSlotRoom(supabase, {
     accountId: row.account_id,
     clinicId: row.clinic_id,
     roomId: row.offered_room_id,
@@ -92,7 +93,7 @@ export default defineEventHandler(async (event) => {
     p_values: {
       clinic_id: row.clinic_id,
       patient_id: row.patient_id,
-      room_id: row.offered_room_id,
+      room_id: roomId,
       practitioner_id: row.offered_practitioner_id,
       appointment_type_id: row.offered_appointment_type_id,
       starts_at: startsAt,

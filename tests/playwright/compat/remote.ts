@@ -79,8 +79,11 @@ export class Remote {
   }
 
   private receive(m: any) {
-    if (m.closed) this.closed = true
-    else if (m.id) {
+    if (m.closed) {
+      this.closed = true
+      for (const answer of this.waiting.values()) answer({ error: { message: 'the page is gone' } })
+      this.waiting.clear()
+    } else if (m.id) {
       this.waiting.get(m.id)?.(m)
       this.waiting.delete(m.id)
     } else if (m.method === 'Debugger.paused') this.paused()
@@ -106,6 +109,7 @@ export class Remote {
   }
 
   private sendAsync(method: string, params: object): Promise<any> {
+    if (this.closed) return Promise.reject(new Error('the page is gone'))
     const id = ++this.seq
     return new Promise((resolve, reject) => {
       this.waiting.set(id, (m) => (m.error ? reject(new Error(m.error.message)) : resolve(m.result)))
@@ -167,6 +171,22 @@ export class Remote {
 
   evaluate(expression: string): any {
     return this.value(this.send('Runtime.evaluate', { expression }))
+  }
+
+  /**
+   * The same, without putting this thread to sleep. Chromium holds what it is
+   * asked about a page until a navigation under way is over, and with a
+   * cy.intercept() in place the new page itself waits for an answer from this
+   * thread: asleep, neither ever came, and the test hung for 15 s.
+   */
+  async ask(expression: string): Promise<any> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error(`the page did not answer ${expression}`)), 15_000) })
+    try {
+      return this.value(await Promise.race([this.sendAsync('Runtime.evaluate', { expression }), late]))
+    } finally {
+      clearTimeout(timer)
+    }
   }
 
   call(fn: string, self: any, args: unknown[]): any {
@@ -306,6 +326,10 @@ export class Remote {
       },
       has: (_t, key) => typeof key === 'string' && this.call('function (k) { return k in this }', me, [key]),
       defineProperty: (_t, key, d) => {
+        // It would stop the page at every read for as long as the page lives,
+        // the ones made while it is being left included. Now and then an event
+        // never reached its listener, or the test hung for 15 s.
+        if (d.get || d.set) throw new Error(`Object.defineProperty(…, '${String(key)}'): give the page a value, not a getter, which would stop it at every read`)
         this.call('function (k, d) { Object.defineProperty(this, k, d) }', me, [key as string, d])
         return true
       },

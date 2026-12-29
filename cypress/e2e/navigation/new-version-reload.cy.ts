@@ -15,10 +15,12 @@ function openDashboard() {
 }
 
 // A headless run's document can report itself 'hidden', which the plugin
-// rightly ignores -- so say it is in front, then say it changed.
+// rightly ignores -- so say it is in front, then say it changed. A value, not
+// a getter: the app reads this on every navigation, and a getter of ours stops
+// the page each time to come and ask the test (compat/remote.ts).
 function returnToTab() {
   cy.document().then((doc) => {
-    Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => 'visible' })
+    Object.defineProperty(doc, 'visibilityState', { configurable: true, value: 'visible' })
     doc.dispatchEvent(new Event('visibilitychange'))
   })
 }

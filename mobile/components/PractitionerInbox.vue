@@ -2018,8 +2018,8 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
            search field only while open; then the views as separate chips.
            Above the list only, so an open conversation still covers the
            whole screen on a phone. -->
-      <div v-if="!selectionMode" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-1" data-cy="inbox-chips">
-        <StaffTopBar :title="t('Inbox', 'Bandeja')" class="-mr-2 pl-1" />
+      <div v-if="!selectionMode" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4" data-cy="inbox-chips">
+        <StaffTopBar :title="t('Inbox', 'Bandeja')" class="-mx-4" />
         <div class="-mr-2 flex items-center">
           <div class="min-w-0 flex-1"><slot name="list-top" /></div>
           <button

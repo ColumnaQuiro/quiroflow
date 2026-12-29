@@ -169,8 +169,8 @@ watch(search, () => {
     <!-- The head (assets/css/main.css): the bar every tab has, the
          search on a grey fill, and who the list shows. A new patient and
          scanning a bono are in the «+» on a phone, and here on an iPad. -->
-    <div class="qf-plane qf-lip shrink-0 pl-5 pr-2 pt-1">
-      <StaffTopBar :title="t('Patients', 'Pacientes')" class="mb-1" />
+    <div class="qf-plane qf-lip shrink-0 pl-5 pr-2">
+      <StaffTopBar :title="t('Patients', 'Pacientes')" class="-ml-5 -mr-2 mb-1" />
       <div class="flex items-center">
         <input
           v-model="search"

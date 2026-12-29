@@ -1397,12 +1397,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
     <!-- Day bar, white like the page (assets/css/main.css): the date where the
          other tabs have their name, then the corner they share. Booking and
          blocking are in the «+» on a phone, buttons on an iPad; so the arrows, but for the month. -->
-    <!-- On its side a phone keeps the same inset on both long edges (the
-         island can be on either), so the right one is padded row by row here:
-         each row's own colour runs to the edge. The side menu pads the left.
-         md:short:, not short:, where md: sets the same property: the plain
-         short: rules come earlier in the CSS than md:'s and would lose. -->
-    <div class="qf-plane flex shrink-0 items-center gap-0.5 pb-1 pl-5 pr-2 pt-1 md:pr-5 md:pt-2.5 short:pr-[calc(env(safe-area-inset-right)+0.75rem)] short:pt-1 md:short:pr-[calc(env(safe-area-inset-right)+1.25rem)]">
+    <StaffTopBar class="qf-plane">
       <div class="relative flex min-w-0 flex-1">
         <button type="button" class="flex max-w-full items-center gap-1 rounded-ctl py-1 text-left" :aria-label="t(`${title}. Choose a date`, `${title}. Elegir fecha`)" data-cy="agenda-day" @click="openPicker">
           <span class="truncate text-[18px] font-semibold tracking-[-0.01em] text-ink-900 md:text-[22px] md:short:text-[19px]">{{ title }}</span>
@@ -1429,8 +1424,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
           <span class="hidden text-[13.5px] font-normal md:inline">{{ t('New visit', 'Nueva cita') }}</span>
         </button>
       </template>
-      <StaffTopIcons />
-    </div>
+    </StaffTopBar>
 
     <!-- On a phone on its side (short:) this folds to one row: the week strip
          goes (the date and the arrows above still move the day), and whose

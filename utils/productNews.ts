@@ -69,6 +69,18 @@ export const NEWS_AREAS: Record<NewsArea, NewsText> = {
 // Any order: sorted newest first below.
 const ENTRIES: NewsEntry[] = [
   {
+    id: 'calendar-color-code',
+    date: '2026-12-29',
+    kind: 'improvement',
+    area: 'calendar',
+    title: ['Paste a colour code for the calendar', 'Pega un código de color para el calendario'],
+    body: [
+      'Next to the colours there is now a "Code" field: paste the code of the exact colour you want, or copy the one you are using.',
+      'Al lado de los colores hay ahora una casilla «Código»: pega el código del color exacto que quieras, o copia el que estás usando.',
+    ],
+    where: { label: ['Settings › Appointment types', 'Ajustes › Tipos de cita'], to: '/settings/appointment-types' },
+  },
+  {
     id: 'clocking-corrections',
     date: '2026-12-28',
     kind: 'improvement',

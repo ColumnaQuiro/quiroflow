@@ -62,7 +62,6 @@ describe('A payment link by WhatsApp', () => {
       cy.get('[data-cy="payment-link-message"]').should('contain', 'pagar el recibo INV-2041, 45,00')
       cy.contains('[data-cy="payment-link-dialog"] label', 'INV-2042').click()
       cy.get('[data-cy="payment-link-message"]').should('contain', 'Hola Marta').and('contain', 'pagar el recibo INV-2042, 20,00').and('contain', '/api/pay/')
-      cy.screenshot('payment-link-dialog', { capture: 'viewport' })
 
       cy.get('[data-cy="payment-link-send"]').click()
       cy.get('[data-cy="payment-link-dialog"]').should('not.exist')

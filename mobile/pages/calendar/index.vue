@@ -39,6 +39,7 @@ import { formatMoney } from '../../../utils/money'
 import { printShortName } from '../../../utils/calendarPrint'
 import { calendarNoteSource, practitionerBadgeLabels, shortPatientName } from '../../../utils/appointmentBlock'
 import { gridLinearTops, gridMinuteAt, gridRowHeights, gridRowsPerHour, gridStackRows, gridStretchedTops, gridYAt, type HourTops } from '../../../utils/calendarRows'
+import { packLanes } from '../../../utils/calendarLayout'
 import type { EditedBlock } from '~/utils/blockRows'
 import type { BlockView, PractitionerBadgeView } from '../../../components/calendar/AppointmentBlock.vue'
 
@@ -881,7 +882,7 @@ const closedRects = computed<Record<string, { top: number; height: number }[]>>(
 })
 
 const MIN_TILE = 22
-interface Placed { a: Appointment; top: number; height: number; lane: number; lanes: number }
+interface Placed { a: Appointment; top: number; height: number; left: number; width: number }
 // What the timeline draws: every visit, except that a group class's places
 // are one tile for the class -- "Escuela de espalda · 6/8" -- opening the
 // class's own screen (pages/class/[id].vue), as the web calendar does.
@@ -925,42 +926,22 @@ function stack(list: Appointment[], date: string): Placed[] {
   const rowTops = gridStackRows(starts, tops.value, ROW.value)
   const ends = sorted.map((a, i) => gridYAt(tops.value, starts[i] + (Date.parse(a.ends_at) - Date.parse(a.starts_at)) / 60_000))
   const heights = gridRowHeights(rowTops, ends, rowTops, ROW.value)
-  return sorted.map((a, i) => ({ a, top: rowTops[i], height: heights[i], lane: 0, lanes: 1 }))
+  return sorted.map((a, i) => ({ a, top: rowTops[i], height: heights[i], left: 0, width: 1 }))
 }
 function layout(list: Appointment[], date: string): Placed[] {
   const sorted = [...list].sort((x, y) => Date.parse(x.starts_at) - Date.parse(y.starts_at))
   if (rowsMode.value) return stack(sorted, date)
-  const out: Placed[] = []
-  let cluster: Placed[] = []
-  let clusterEnd = -1
-  let laneEnds: number[] = []
-  const flush = () => {
-    const lanes = laneEnds.length || 1
-    for (const p of cluster) p.lanes = lanes
-    cluster = []
-    laneEnds = []
-  }
   // Lanes go by how tall a tile is DRAWN, not by the visit's minutes: a tile is
   // never shorter than MIN_TILE px, which on a phone is ~20 minutes, so three
   // back-to-back 15-minute visits shared a lane and each covered the next.
   const drawnMinutes = (MIN_TILE * 60) / HOUR.value
-  for (const a of sorted) {
-    const s = minuteOfDay(a.starts_at, date)
-    const e = Math.max(s + 10, minuteOfDay(a.ends_at, date))
-    const drawnEnd = Math.max(e, s + drawnMinutes)
-    if (s >= clusterEnd) flush()
-    let lane = laneEnds.findIndex((end) => end <= s)
-    if (lane === -1) {
-      lane = laneEnds.length
-      laneEnds.push(drawnEnd)
-    } else laneEnds[lane] = drawnEnd
-    clusterEnd = Math.max(clusterEnd, drawnEnd)
-    const p: Placed = { a, top: yOf(s), height: Math.max(MIN_TILE, yOf(e) - yOf(s)), lane, lanes: 1 }
-    cluster.push(p)
-    out.push(p)
-  }
-  flush()
-  return out
+  const spans = sorted.map((a) => {
+    const start = minuteOfDay(a.starts_at, date)
+    const visitEnd = Math.max(start + 10, minuteOfDay(a.ends_at, date))
+    return { start, visitEnd, end: Math.max(visitEnd, start + drawnMinutes) }
+  })
+  const boxes = packLanes(spans)
+  return sorted.map((a, i) => ({ a, top: yOf(spans[i].start), height: Math.max(MIN_TILE, yOf(spans[i].visitEnd) - yOf(spans[i].start)), ...boxes[i] }))
 }
 // What each column holds; rows mode's scale counts from it.
 const listsByColumn = computed(() => {
@@ -1609,7 +1590,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
                   data-appt
                   class="absolute text-left"
                   :class="[p.a._class ? 'flex flex-col items-start overflow-hidden rounded-tile border border-brand bg-brand px-2 py-1 text-[12px] leading-tight text-brand-on shadow-card' : '', p.a._class && selectedId === p.a.id ? 'ring-2 ring-brand ring-offset-2' : '', drag?.a.id === p.a.id ? 'opacity-30' : '']"
-                  :style="{ top: `${p.top + 1}px`, height: `${p.height - 2}px`, left: `calc(${(p.lane / p.lanes) * 100}% + ${tileInset}px)`, width: `calc(${100 / p.lanes}% - ${tileInset * 2}px)` }"
+                  :style="{ top: `${p.top + 1}px`, height: `${p.height - 2}px`, left: `calc(${p.left * 100}% + ${tileInset}px)`, width: `calc(${p.width * 100}% - ${tileInset * 2}px)` }"
                   data-cy="agenda-item"
                   :data-appt-id="p.a.id"
                   @pointerdown.stop="onApptDown($event, p.a, c)"

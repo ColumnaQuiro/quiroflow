@@ -4292,6 +4292,12 @@ watch([() => stripPatient.value?.id ?? null, stripMonth, monthCount], async ([pa
 function isMarkedPatient(appt: AppointmentRow) {
   return showMonths.value && !!stripPatient.value && appt.patient_id === stripPatient.value.id
 }
+// A ringed visit goes over its neighbours: the ring is drawn outside the block,
+// and every block shares one z-index (laneStyle), so the visit under it covered
+// the ring's bottom edge.
+function isRaised(appt: AppointmentRow) {
+  return isMarkedPatient(appt) || overPlaces(appt) || selectedApptId.value === appt.id
+}
 let nowTimer: ReturnType<typeof setInterval> | null = null
 // A tab left in the background can go minutes without its timers firing;
 // catch up the moment it is looked at again.
@@ -4922,11 +4928,11 @@ function showNowLineOn(day: Date) {
                       :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                       class="absolute scroll-mt-10 select-none"
-                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : overPlaces(appt) ? 'rounded-tile ring-2 ring-warning-accent' : '']"
+                      :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-1 ring-brand ring-offset-1 ring-offset-surface' : overPlaces(appt) ? 'rounded-tile ring-2 ring-warning-accent' : '']"
                       :data-marked-patient="isMarkedPatient(appt) || undefined"
                       :data-over-places="overPlaces(appt) || undefined"
                       :title="overPlaces(appt) ? t('More than this time takes', 'Sobre cupo') : undefined"
-                      :style="apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2)"
+                      :style="[apptStyle(appt, dayTops, DAY_MIN_BLOCK_PX, 1, 2), isRaised(appt) ? { zIndex: 13 } : {}]"
                       @pointerdown="startAppointmentDrag(appt, 'move', $event)"
                       @click.stop="handleAppointmentClick(appt, $event)"
                       @pointerenter="onBlockPointerEnter(appt, $event)"
@@ -5249,9 +5255,9 @@ function showNowLineOn(day: Date) {
                         :data-stage="stageOf(appt)"
                       :data-dimmed="isDimmed(appt) || undefined"
                         class="absolute select-none"
-                        :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-2 ring-brand ring-offset-1 ring-offset-surface' : '']"
+                        :class="[appt.status === 'booked' ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer', isMarkedPatient(appt) ? 'rounded-tile ring-1 ring-brand ring-offset-1 ring-offset-surface' : '']"
                         :data-marked-patient="isMarkedPatient(appt) || undefined"
-                        :style="apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2)"
+                        :style="[apptStyle(appt, weekTops, WEEK_MIN_BLOCK_PX, 0, 2), isRaised(appt) ? { zIndex: 13 } : {}]"
                         @pointerdown="startAppointmentDrag(appt, 'move', $event)"
                         @click.stop="handleAppointmentClick(appt, $event)"
                         @pointerenter="onBlockPointerEnter(appt, $event)"

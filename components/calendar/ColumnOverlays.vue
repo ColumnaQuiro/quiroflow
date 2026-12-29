@@ -34,6 +34,9 @@ function slotBox(min: number) {
   const height = gridYAt(props.tops, min + props.slotMin) - top
   return { top: `${top + inset.value.top}px`, height: `${height - inset.value.height}px` }
 }
+// The mark fills the strip beside the block: the gutter and the 2px a block
+// keeps clear of it (blockInsetPx), from the visit's edge to the column's line.
+const gutterMarkWidth = computed(() => `${props.gutterPx + 2}px`)
 const weekSide = computed(() => (props.alignEnd ? 'right-0.5' : 'left-0.5'))
 </script>
 
@@ -68,11 +71,11 @@ const weekSide = computed(() => (props.alignEnd ? 'right-0.5' : 'left-0.5'))
       v-if="gutter"
       data-cy="gutter-ghost"
       :data-solid="gutter.solid || undefined"
-      class="pointer-events-none absolute right-0.5 z-[15] flex items-center justify-center rounded-tile border-2 border-brand text-[13px] font-normal leading-none"
+      class="pointer-events-none absolute right-0 z-[15] flex items-center justify-center rounded-[4px] border-[1.5px] border-brand"
       :class="gutter.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
-      :style="{ ...slotBox(gutter.min), width: `${gutterPx - 3}px` }"
+      :style="{ ...slotBox(gutter.min), width: gutterMarkWidth }"
     >
-      +
+      <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" class="shrink-0"><path d="M4 1v6M1 4h6" /></svg>
     </div>
   </template>
 
@@ -112,11 +115,11 @@ const weekSide = computed(() => (props.alignEnd ? 'right-0.5' : 'left-0.5'))
       v-if="gutter"
       data-cy="gutter-ghost"
       :data-solid="gutter.solid || undefined"
-      class="pointer-events-none absolute right-px z-[15] flex items-center justify-center rounded-[4px] border-2 border-brand text-[11px] font-normal leading-none"
+      class="pointer-events-none absolute right-0 z-[15] flex items-center justify-center rounded-[4px] border-[1.5px] border-brand"
       :class="gutter.solid ? 'bg-brand text-brand-on' : 'bg-surface text-brand-text'"
-      :style="{ ...slotBox(gutter.min), width: `${gutterPx - 2}px` }"
+      :style="{ ...slotBox(gutter.min), width: gutterMarkWidth }"
     >
-      +
+      <svg aria-hidden="true" width="8" height="8" viewBox="0 0 8 8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" class="shrink-0"><path d="M4 1v6M1 4h6" /></svg>
     </div>
   </template>
 </template>

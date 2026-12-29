@@ -25,6 +25,8 @@ import { assignOverlapLayout, assignPlaceLayout, assignRowLayout, laneStyle, run
 import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
 import { dutyStartsOf, foldDuty, mainDutySlots, planDuty, practitionerColumn, practitionerOfColumn, shortHours, DUTY_COLUMN, type DutyPlan } from '~/utils/openRoom'
 import type { MoveClash } from '~/utils/moveClash'
+import type { PendingReschedule, ReschedulingAppointment } from '~/utils/calendarMove'
+import { ifStillAsSeen, type VisitAsSeen } from '~/utils/visitUnchanged'
 import type { CalendarDragState } from '~/composables/useCalendarDrag'
 import type { BlockView, VisitMarkerView } from '~/components/calendar/AppointmentBlock.vue'
 import type { ShowKey } from '~/components/calendar/SettingsPanel.vue'
@@ -3075,21 +3077,6 @@ function startAppointmentDrag(appt: AppointmentRow, mode: 'move' | 'resize', e: 
   startDrag(appt, mode, e)
 }
 
-interface PendingReschedule {
-  appointmentId: string
-  patientId: string
-  patientName: string
-  appointmentTypeName: string | null
-  origStartsAt: string
-  newStartsAt: string
-  newEndsAt: string
-  newRoomId: string | null
-  /** Set when the visit moves to another clinic's column («Todas las clínicas»). */
-  newClinicId?: string | null
-  /** Set when it moves to another practitioner's column («Sala abierta»). */
-  newPractitionerId?: string
-  revert: () => void
-}
 const pendingReschedule = ref<PendingReschedule | null>(null)
 
 // A move, resize or slot pick that lands in blocked time asks first
@@ -3140,13 +3127,15 @@ function moveFailed(error: { message: string } | null) {
   showToast(
     error
       ? t(`The appointment wasn't moved: ${error.message}`, `La cita no se ha movido: ${error.message}`)
-      : t("The appointment wasn't moved. You don't have permission to change it, or it was deleted meanwhile.", 'La cita no se ha movido. No tienes permiso para cambiarla, o se ha eliminado mientras tanto.'),
+      : t("The appointment wasn't moved. It was changed or deleted on another screen, or you don't have permission to change it.", 'La cita no se ha movido. Se ha cambiado o eliminado desde otra pantalla, o no tienes permiso para cambiarla.'),
     'error',
   )
+  // What is on screen is old: show what is really there.
+  if (!error) void reloadAfterChange()
 }
 
-async function saveInPlace(appointmentId: string, values: { ends_at: string; room_id: string | null; clinic_id?: string; practitioner_id?: string }, revert: () => void) {
-  const { data, error } = await supabase.from('appointments').update(values).eq('id', appointmentId).select('id')
+async function saveInPlace(seen: VisitAsSeen & { id: string }, values: { ends_at: string; room_id: string | null; clinic_id?: string; practitioner_id?: string }, revert: () => void) {
+  const { data, error } = await ifStillAsSeen(supabase.from('appointments').update(values).eq('id', seen.id), seen).select('id')
   if (error || !data?.length) {
     revert()
     moveFailed(error)
@@ -3166,23 +3155,6 @@ async function saveInPlace(appointmentId: string, values: { ends_at: string; roo
 // click on an empty slot (any day, any view, once you've navigated there)
 // builds the same PendingReschedule object the drag flow does, reusing its
 // confirm dialog/audit-row/fee/resend-confirmation logic unchanged.
-interface ReschedulingAppointment {
-  id: string
-  patientId: string
-  patientName: string
-  appointmentTypeName: string | null
-  startsAt: string
-  endsAt: string
-  // Whose hours the slot about to be picked has to be checked against. The
-  // drag path reads it off the appointment row it is moving; this path has
-  // navigated away from that row, so it is carried.
-  practitionerId: string | null
-  /** Where it is now, to tell a move to another clinic's column. */
-  clinicId: string | null
-  /** Kept when the column picked is not a room («Sala abierta»). */
-  roomId: string | null
-  onDuty: boolean
-}
 const reschedulingAppointment = ref<ReschedulingAppointment | null>(null)
 
 function startReschedule(appt: {
@@ -3191,6 +3163,7 @@ function startReschedule(appt: {
   clinic_id?: string | null
   room_id?: string | null
   appointment_type_id?: string | null
+  status: string
   practitioner_id: string | null
   starts_at: string
   ends_at: string
@@ -3207,6 +3180,7 @@ function startReschedule(appt: {
     appointmentTypeName: appt.appointment_types?.name ?? null,
     startsAt: appt.starts_at,
     endsAt: appt.ends_at,
+    status: appt.status,
     practitionerId: appt.practitioner_id,
     clinicId: appt.clinic_id ?? store.currentClinicId,
     roomId: appt.room_id ?? null,
@@ -3284,6 +3258,7 @@ function placeRescheduled(src: ReschedulingAppointment, newStartsAt: Date, newEn
     patientName: src.patientName,
     appointmentTypeName: src.appointmentTypeName,
     origStartsAt: src.startsAt,
+    origStatus: src.status,
     newStartsAt: newStartsAt.toISOString(),
     newEndsAt: newEndsAt.toISOString(),
     newRoomId: roomId,
@@ -3332,7 +3307,7 @@ async function dropAppointment(s: CalendarDragState) {
 
   function proceed() {
     if (sameStart) {
-      saveInPlace(appt!.id, { ends_at: next.ends_at, room_id: next.room_id, ...(movesClinic ? { clinic_id: next.clinic_id! } : {}), ...(movesTo ? { practitioner_id: movesTo } : {}) }, revert)
+      saveInPlace({ id: appt!.id, status: appt!.status, starts_at: orig.starts_at }, { ends_at: next.ends_at, room_id: next.room_id, ...(movesClinic ? { clinic_id: next.clinic_id! } : {}), ...(movesTo ? { practitioner_id: movesTo } : {}) }, revert)
       return
     }
     holdDraggedRow(appt!)
@@ -3342,6 +3317,7 @@ async function dropAppointment(s: CalendarDragState) {
       patientName: appt!.patients ? `${appt!.patients.first_name} ${appt!.patients.last_name ?? ''}`.trim() : '',
       appointmentTypeName: appt!.appointment_types?.name ?? null,
       origStartsAt: orig.starts_at,
+      origStatus: appt!.status,
       newStartsAt: next.starts_at,
       newEndsAt: next.ends_at,
       newRoomId: next.room_id,
@@ -3369,11 +3345,11 @@ async function confirmReschedule(payload: { reasonId: string | null; note: strin
   const pending = pendingReschedule.value
   if (!pending) return
 
-  const { data: moved, error } = await supabase
+  const update = supabase
     .from('appointments')
     .update({ starts_at: pending.newStartsAt, ends_at: pending.newEndsAt, room_id: pending.newRoomId, rescheduled: true, ...(pending.newClinicId ? { clinic_id: pending.newClinicId } : {}), ...(pending.newPractitionerId ? { practitioner_id: pending.newPractitionerId } : {}) })
     .eq('id', pending.appointmentId)
-    .select('id')
+  const { data: moved, error } = await ifStillAsSeen(update, { status: pending.origStatus, starts_at: pending.origStartsAt }).select('id')
   if (error || !moved?.length) {
     pending.revert()
     moveFailed(error)
@@ -4325,6 +4301,10 @@ function tickNow() {
 function onVisible() {
   if (document.visibilityState === 'visible') tickNow()
 }
+// And what other desks did meanwhile, unless a move waits for its answer: a reload would undo its preview.
+useBackAfterAway(() => {
+  if (!pendingReschedule.value && !moveClash.value && !outOfHoursAsk.value) void reloadAfterChange()
+})
 onMounted(() => {
   nowTimer = setInterval(tickNow, 30000)
   document.addEventListener('visibilitychange', onVisible)

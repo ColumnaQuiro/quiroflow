@@ -10,6 +10,7 @@
 // Relative imports, not `~/`: the mobile build reaches this file too.
 import { computed, type Ref } from 'vue'
 import { rangeBounds, type DateRange } from './useDateRangePresets'
+import { shiftPeriodEnd } from '../utils/periodShift'
 import { regionalLocale } from '../utils/uiLanguage'
 
 export interface ReportStatisticsAppointment {
@@ -147,7 +148,7 @@ export function useReportStatistics(opts: {
 
   const previousRange = computed(() => ({
     from: shiftMonths(rangeStart.value, -1),
-    to: shiftMonths(rangeEnd.value, -1),
+    to: shiftPeriodEnd(rangeEnd.value, -1),
   }))
 
   const inPreviousRange = computed(() => {

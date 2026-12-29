@@ -7,6 +7,7 @@ import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/busi
 import { effectiveDuration, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { hasArrived, isUnconfirmedStage, nextStepWithin, pendingFormsLabel, stageTrackFor, trackIndex } from '~/utils/appointmentStage'
 import { CHANGE_REQUESTED, statusWithoutChangeRequest } from '~/utils/changeRequest'
+import { ifStillAsSeen } from '~/utils/visitUnchanged'
 import { matchingMove, parseActivitySummary, type ActivityChange } from '~/utils/appointmentActivity'
 import type { VisitPayment } from '~/utils/visitPayment'
 import type { MoveClash } from '~/utils/moveClash'
@@ -182,8 +183,8 @@ onBeforeUnmount(() => clearTimeout(holdTimer))
 // success. Every write here reads its row back and says so when there is none.
 const NOT_CHANGED = () =>
   t(
-    "Nothing was changed. You don't have permission to change this appointment, or it was deleted meanwhile.",
-    'No se ha cambiado nada. No tienes permiso para cambiar esta cita, o se ha eliminado mientras tanto.',
+    "Nothing was changed. The appointment was changed or deleted on another screen, or you don't have permission to change it. Close it and open it again.",
+    'No se ha cambiado nada. La cita se ha cambiado o eliminado desde otra pantalla, o no tienes permiso para cambiarla. Ciérrala y vuelve a abrirla.',
   )
 
 const stage = computed(() => props.view.stage)
@@ -290,7 +291,7 @@ async function commitEdit() {
   // not -- the patient is still expected when they were told.
   const timeChanged = new Date(props.appointment.starts_at).getTime() !== startsAt.getTime()
   busy.value = true
-  const { data: changedRows, error: e } = await supabase
+  const edit = supabase
     .from('appointments')
     .update({
       starts_at: startsAt.toISOString(),
@@ -301,12 +302,9 @@ async function commitEdit() {
       ...(timeChanged ? { rescheduled: true } : {}),
     })
     .eq('id', props.appointment.id)
-    .select('id')
+  const { data: changedRows, error: e } = await ifStillAsSeen(edit, props.appointment).select('id')
   busy.value = false
-  if (e || !changedRows?.length) {
-    error.value = e ? e.message : NOT_CHANGED()
-    return
-  }
+  if (e || !changedRows?.length) return void (error.value = e ? e.message : NOT_CHANGED())
   if (timeChanged) {
     // Logged as a drag or "Mover…" logs it (pages/calendar.vue,
     // confirmReschedule): without the row the move was missing from the
@@ -403,7 +401,7 @@ async function update(values: AppointmentUpdate) {
   if (busy.value) return false
   busy.value = true
   error.value = ''
-  const { data, error: e } = await supabase.from('appointments').update(values).eq('id', props.appointment.id).select('id')
+  const { data, error: e } = await ifStillAsSeen(supabase.from('appointments').update(values).eq('id', props.appointment.id), props.appointment).select('id')
   if (e || !data?.length) {
     busy.value = false
     error.value = e ? e.message : NOT_CHANGED()

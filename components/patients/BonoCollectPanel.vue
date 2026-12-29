@@ -38,6 +38,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const { issueFactura } = useFacturas()
 const { methods: paymentMethods } = usePaymentMethods()
+const { owingPackages, spendableCreditCents: spendableNow, creditLedgerCents: ledgerNow, refresh: refreshSummary } = usePatientFinancialSummary(() => props.patientId, { manual: true })
 
 // A bono in plazos is collected a plazo at a time (utils/bonoInstallments).
 const amount = ref((bonoCollectPrefillCents(props.position) / 100).toFixed(2))
@@ -61,6 +62,24 @@ async function submit() {
   }
   error.value = ''
   collecting.value = true
+  // Again from the database: the bono may have been paid, or the credit spent,
+  // on another screen since this one opened (as utils/receiptNow for receipts).
+  // A bono shared with this patient is its owner's, and not in their figures.
+  const owedBefore = props.owedCents
+  const own = owingPackages.value.some((p) => p.id === props.purchase.id)
+  await refreshSummary()
+  const owedNow = owingPackages.value.find((p) => p.id === props.purchase.id)?.owedCents ?? 0
+  const refusal = own && owedNow < owedBefore && amountCents > owedNow
+    ? t(`This bono changed while you had it open: ${formatMoney(owedNow)} is left to pay. Nothing was recorded.`, `Este bono ha cambiado mientras lo tenías abierto: quedan ${formatMoney(owedNow)} por pagar. No se ha registrado nada.`)
+    : method.value === 'credit' && amountCents > spendableNow.value
+      ? t(`That is more than the ${formatMoney(spendableNow.value)} of credit available.`, `Supera los ${formatMoney(spendableNow.value)} de crédito disponibles.`)
+      : ''
+  if (refusal) {
+    error.value = refusal
+    collecting.value = false
+    emit('recorded', true)
+    return
+  }
   const { purchase } = props
   const problem = await recordBonoPayment(supabase, { issueFactura, t }, {
     accountId: store.accountId!,
@@ -79,7 +98,7 @@ async function submit() {
         amountCents,
       ),
     },
-    creditLedgerCents: props.creditLedgerCents,
+    creditLedgerCents: ledgerNow.value,
     paidAt: backdatedPaidAt(date.value),
   })
   collecting.value = false

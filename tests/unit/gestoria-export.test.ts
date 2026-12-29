@@ -53,6 +53,7 @@ describe('gestoría export', () => {
       { paid_at: '', amount_cents: 2000, method: 'cash', factura_number: null },
       { paid_at: '', amount_cents: 4500, method: 'card', factura_number: null },
       { paid_at: '', amount_cents: 4500, method: 'credit', factura_number: null },
+      { paid_at: '', amount_cents: 4500, method: 'write_off', factura_number: null },
     ])).toEqual([{ method: 'card', count: 2, cents: 9000 }, { method: 'cash', count: 1, cents: 2000 }])
   })
 

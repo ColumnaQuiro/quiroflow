@@ -6,7 +6,8 @@ import { generateInvoicePdf } from '~/server/utils/invoiceData'
 import { mapWithConcurrency } from '~/server/utils/concurrency'
 import { DEFAULT_CLINIC_TIMEZONE, nextDate, startOfLocalDate } from '~/utils/clinicClock'
 import { eurPlain, facturaBookRows, ivaSummary, ivaSummaryRows, paymentsByMethod, type GestoriaFactura, type GestoriaPayment } from '~/utils/gestoriaExport'
-import { visitRows, visitsSummary } from '~/utils/visitsExport'
+import { isReceipt } from '~/utils/paymentReceipts'
+import { methodLabelEs, visitRows, visitsSummary } from '~/utils/visitsExport'
 import { loadPeriodVisits } from '~/server/utils/periodVisits'
 
 // Reports > Gestoría: a period's facturas for the clinic's accountant
@@ -107,15 +108,18 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const { data: methodRows } = await supabase.from('payment_methods').select('key, name').eq('account_id', accountId)
+  const methodName = new Map((methodRows ?? []).map((m) => [m.key, m.name]))
+
   const entries: ZipEntry[] = part !== null ? [] : [
     { name: 'libro-facturas-expedidas.csv', data: toCsv(facturaBookRows(facturas, tz)) },
     { name: 'resumen-iva.csv', data: toCsv(ivaSummaryRows(facturas)) },
     {
       name: 'cobros.csv',
-      data: toCsv(payments.filter((p) => p.method !== 'credit').map((p) => ({
+      data: toCsv(payments.filter((p) => isReceipt(p.method)).map((p) => ({
         Fecha: new Date(p.paid_at).toLocaleDateString('es-ES', { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' }),
         Importe: eurPlain(p.amount_cents),
-        'Forma de pago': p.method,
+        'Forma de pago': methodLabelEs(p.method, methodName.get(p.method)),
         Factura: p.factura_number ?? '',
       }))),
     },

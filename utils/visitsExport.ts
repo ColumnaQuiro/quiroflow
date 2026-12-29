@@ -84,6 +84,7 @@ const SEEDED_ES: Record<string, { name: string; es: string }> = {
   card: { name: 'Card', es: 'Tarjeta' },
   transfer: { name: 'Bank transfer', es: 'Transferencia bancaria' },
   bizum: { name: 'Bizum', es: 'Bizum' },
+  direct_debit: { name: 'Direct debit', es: 'Domiciliación' },
   other: { name: 'Other', es: 'Otro' },
   credit: { name: 'Credit on account', es: 'Crédito en cuenta' },
   write_off: { name: 'Write-off', es: 'Baja contable' },

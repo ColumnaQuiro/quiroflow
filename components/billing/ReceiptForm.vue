@@ -78,9 +78,12 @@ function removeLine(index: number) {
   lines.value.splice(index, 1)
 }
 
-const totalCents = computed(() =>
-  lines.value.reduce((sum, l) => sum + Math.round((parseFloat(l.priceEuros) || 0) * 100) * (l.quantity || 0), 0),
-)
+const centsOf = (l: LineItem) => Math.round((parseFloat(l.priceEuros) || 0) * 100)
+const totalCents = computed(() => lines.value.reduce((sum, l) => sum + centsOf(l) * (l.quantity || 0), 0))
+// A row nobody filled in is ignored; one filled in by half is asked about. It
+// used to be left out of the receipt while its price stayed in the total.
+const isBlank = (l: LineItem) => !l.description.trim() && !String(l.priceEuros ?? '').trim()
+const isComplete = (l: LineItem) => !!l.description.trim() && parseFloat(l.priceEuros) >= 0 && Number.isInteger(l.quantity) && l.quantity > 0
 
 // Creates the receipt and its lines. Returns what was made, or null with the
 // reason shown in the form; the caller decides where to go next.
@@ -92,9 +95,13 @@ async function save(): Promise<{ invoiceId: string; invoiceNumber: string; patie
     error.value = t('Select a patient.', 'Selecciona un paciente.')
     return null
   }
-  const validLines = lines.value.filter((l) => l.description.trim() && parseFloat(l.priceEuros) >= 0)
+  const validLines = lines.value.filter((l) => !isBlank(l))
   if (validLines.length === 0) {
     error.value = t('Add at least one line item.', 'Añade al menos un concepto.')
+    return null
+  }
+  if (!validLines.every(isComplete)) {
+    error.value = t('Every line needs a description, a whole quantity of 1 or more, and a price of 0 or more.', 'Cada concepto necesita una descripción, una cantidad entera de 1 o más y un precio de 0 o más.')
     return null
   }
   saving.value = true
@@ -129,10 +136,12 @@ async function save(): Promise<{ invoiceId: string; invoiceNumber: string; patie
         service_id: l.serviceId || null,
         description: l.description.trim(),
         quantity: l.quantity,
-        price_cents: Math.round(parseFloat(l.priceEuros) * 100),
+        price_cents: centsOf(l),
       })),
     )
     if (linesError) {
+      // Not left behind as a charge with a total and nothing on it.
+      await supabase.from('invoices').delete().eq('id', invoice.id)
       error.value = linesError.message
       return null
     }

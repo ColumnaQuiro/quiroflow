@@ -88,10 +88,13 @@ watch(packageId, () => {
 })
 watch(installments, prefillAmount)
 
+const { spendableCreditCents: spendableNow, creditLedgerCents: ledgerNow, refresh: refreshSummary } = usePatientFinancialSummary(() => props.patientId, { manual: true })
 async function sell() {
   if (!packageId.value) return
   error.value = ''
   selling.value = true
+  // Read again: the credit may have been spent on another screen since.
+  if (method.value === 'credit') await refreshSummary()
   const { purchase, error: saleError, optionGone } = await recordBonoSale(supabase, { issueFactura, t }, {
     accountId: store.accountId!,
     patientId: props.patientId,
@@ -101,8 +104,8 @@ async function sell() {
     amountCents: Math.round((parseFloat(amountPaid.value) || 0) * 100),
     priceCents: specialPriceCents.value,
     method: method.value,
-    spendableCreditCents: props.spendableCreditCents,
-    creditLedgerCents: props.creditLedgerCents,
+    spendableCreditCents: spendableNow.value,
+    creditLedgerCents: ledgerNow.value,
   })
   selling.value = false
   if (optionGone) {

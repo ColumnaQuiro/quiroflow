@@ -1,11 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import Papa from 'papaparse'
 import {
+  decodeImportText,
   firstFilledRow,
+  guessImportColumns,
   headersMissing,
   importDate,
   importDateOrder,
   importErrorReason,
+  patientWithEmail,
   skipBlankLeadingLines,
 } from '../../utils/patientImportFile'
 
@@ -124,5 +127,41 @@ describe('why a row was not saved', () => {
 
   it('still says what to do about anything else', () => {
     expect(importErrorReason('something nobody has seen').es).toContain('revisa esta fila')
+  })
+})
+
+describe('decodeImportText', () => {
+  it('reads a CSV Excel saved in Windows-1252', () => {
+    // "Íñigo Peña" as Windows-1252 bytes.
+    expect(decodeImportText(new Uint8Array([0xcd, 0xf1, 0x69, 0x67, 0x6f, 0x20, 0x50, 0x65, 0xf1, 0x61]))).toBe('Íñigo Peña')
+  })
+  it('reads UTF-8, with or without a BOM', () => {
+    expect(decodeImportText(new TextEncoder().encode('Íñigo Peña'))).toBe('Íñigo Peña')
+    expect(decodeImportText(new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('Peña')]))).toBe('Peña')
+  })
+})
+
+describe('guessImportColumns', () => {
+  const fields = [
+    { key: 'first_name', guesses: ['first name', 'nombre', 'name'] },
+    { key: 'last_name', guesses: ['last name', 'apellido'] },
+    { key: 'phone', guesses: ['phone', 'telefono', 'movil'] },
+  ]
+  it('does not take the surname for the first name', () => {
+    expect(guessImportColumns(['Last name', 'First name'], fields)).toEqual({ first_name: 'First name', last_name: 'Last name', phone: '' })
+    expect(guessImportColumns(['Last name', 'Name'], fields)).toMatchObject({ first_name: 'Name', last_name: 'Last name' })
+  })
+  it('knows «Móvil» and headers that only contain a name', () => {
+    expect(guessImportColumns(['Nombre del paciente', 'Apellidos', 'Móvil'], fields)).toEqual({ first_name: 'Nombre del paciente', last_name: 'Apellidos', phone: 'Móvil' })
+  })
+})
+
+describe('patientWithEmail', () => {
+  const family = [{ id: 'parent', first_name: 'Clara' }, { id: 'child', first_name: 'Íñigo Luis' }]
+  it('tells apart a family that shares one address', () => {
+    expect(patientWithEmail(family, 'iñigo')?.id).toBe('child')
+    expect(patientWithEmail(family, 'Clara')?.id).toBe('parent')
+    expect(patientWithEmail(family, 'Mateo')).toBeUndefined()
+    expect(patientWithEmail(undefined, 'Clara')).toBeUndefined()
   })
 })

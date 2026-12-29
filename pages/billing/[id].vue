@@ -3,6 +3,7 @@ import { formatMoney } from '~/utils/money'
 import type { Tables } from '~/types/database.types'
 import { invoiceDueCents, settleInvoiceIfCovered } from '~/utils/settleInvoice'
 import { creditTheExcess, paymentRowsOf, splitAtDue } from '~/utils/paymentExcess'
+import { receiptRefusal } from '~/utils/receiptNow'
 import { openWhenReady } from '~/utils/openWhenReady'
 import { practiceHubInvoicePdfReferenceForInvoice } from '~/utils/practicehubWebPages'
 
@@ -172,6 +173,18 @@ async function recordPayment() {
     return
   }
   savingPayment.value = true
+  // Again from the database: it may have been paid, or the credit spent, on
+  // another screen since this one opened (utils/receiptNow).
+  if (paymentMethod.value === 'credit') await refreshCreditSummary()
+  const refusal = paymentMethod.value === 'credit' && amountCents > spendableCreditCents.value
+    ? t('Amount exceeds available credit.', 'El importe supera el crédito disponible.')
+    : await receiptRefusal(supabase, invoiceId, split.receipt.reduce((sum, r) => sum + r.cents, 0), t)
+  if (refusal) {
+    await load()
+    error.value = refusal
+    savingPayment.value = false
+    return
+  }
 
   const { data: inserted, error: paymentError } = await supabase
     .from('payments')
@@ -275,31 +288,41 @@ function goToRefund() {
 
 const { showToast } = useToast()
 async function voidInvoice() {
-  if (hasPayments.value) {
-    // A re-check: the button is disabled with a tooltip while there are
-    // payments, so this is only reached if that state is stale. A toast, not
-    // a dialog -- there is nothing to choose.
-    showToast(
-      t(
-        'This invoice has payments recorded against it and cannot be voided. Refund or remove the payments first, then void it.',
-        'Esta factura tiene pagos registrados y no se puede anular. Reembolsa o elimina primero los pagos y después anúlala.',
-      ),
-      'error',
-      8000,
-    )
-    return
-  }
-  confirmingVoid.value = true
+  // A re-check: the button is disabled with a tooltip while there are
+  // payments, so this is only reached if that state is stale.
+  if (hasPayments.value) sayHasPayments()
+  else confirmingVoid.value = true
+}
+// A toast, not a dialog -- there is nothing to choose.
+function sayHasPayments() {
+  showToast(
+    t(
+      'This invoice has payments recorded against it and cannot be voided. Refund or remove the payments first, then void it.',
+      'Esta factura tiene pagos registrados y no se puede anular. Reembolsa o elimina primero los pagos y después anúlala.',
+    ),
+    'error',
+    8000,
+  )
 }
 // window.confirm() could not be translated, styled or put in dark mode.
 const confirmingVoid = ref(false)
 const voiding = ref(false)
 async function confirmVoid() {
   voiding.value = true
-  await supabase.from('invoices').update({ status: 'void' }).eq('id', invoiceId)
+  // Read now: a payment taken on another screen since this one opened would
+  // be left on a void receipt, the very state described above.
+  const { data: paid, error: paidError } = await supabase.from('payments').select('id').eq('invoice_id', invoiceId).limit(1)
+  let problem = paidError?.message ?? ''
+  if (!problem && !paid?.length) {
+    // Checked for a row: a policy refuses an update by matching nothing.
+    const { data: voided, error: voidError } = await supabase.from('invoices').update({ status: 'void' }).eq('id', invoiceId).select('id')
+    if (voidError || !voided?.length) problem = voidError?.message ?? t('your role may not allow it', 'puede que tu rol no lo permita')
+  }
   voiding.value = false
   confirmingVoid.value = false
   await load()
+  if (problem) showToast(t('This receipt was not voided', 'No se ha anulado este recibo') + `: ${problem}`, 'error', 10000)
+  else if (paid?.length) sayHasPayments()
 }
 
 // The same receipt, by WhatsApp: disabled, saying why, until the clinic has

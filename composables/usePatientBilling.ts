@@ -7,6 +7,7 @@ import { bonoCardExpiryNote, bonoExpiryButtonLabel, bonoIsExpired, bonoLocalToda
 import { bonoOwedCents } from '../utils/bonoOwed'
 import { bonoDueCents, bonoInstallmentLine, installmentPlanOf, type BonoOwedPosition } from '../utils/bonoInstallments'
 import { settleInvoiceIfCovered } from '../utils/settleInvoice'
+import { receiptRefusal } from '../utils/receiptNow'
 import { appliedCreditNote, owedByInvoice, owedReceiptsOf, receiptCoveredElsewhereCents } from '../utils/owing'
 import type { FacturaAnnulQuestion, FacturaPerson, FacturaRow } from '../types/patientFacturas'
 import { cardExpiryText, cardLabelText } from '../utils/cardDetails'
@@ -504,6 +505,8 @@ export function usePatientBilling(props: { readonly patientId: string }) {
         'error',
         10000,
       )
+      // The ledger on screen may still show it unpaid.
+      await loadAll()
       return
     }
     pendingAsk.value = {
@@ -703,6 +706,13 @@ export function usePatientBilling(props: { readonly patientId: string }) {
     }
   }
   async function writeOffInvoiceNow(invoiceId: string, openCents: number, coveredCents: number) {
+    // Paid on another screen since this one opened: nothing left to condone.
+    const refusal = await receiptRefusal(supabase, invoiceId, openCents, t)
+    if (refusal) {
+      showToast(refusal, 'error', 10000)
+      await loadAll()
+      return
+    }
     const { error } = await supabase.from('payments').insert({ account_id: store.accountId!, patient_id: props.patientId, invoice_id: invoiceId, amount_cents: openCents, method: 'write_off', purpose: 'visit' })
     if (error) {
       showToast(t('This receipt was not written off. Try again.', 'No se ha condonado este recibo. Inténtalo de nuevo.') + ` (${error.message})`, 'error')

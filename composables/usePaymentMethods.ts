@@ -78,6 +78,7 @@ const SEEDED_LABELS: Record<string, { name: string; es: string }> = {
   card: { name: 'Card', es: 'Tarjeta' },
   transfer: { name: 'Bank transfer', es: 'Transferencia bancaria' },
   bizum: { name: 'Bizum', es: 'Bizum' },
+  direct_debit: { name: 'Direct debit', es: 'Domiciliación' },
   other: { name: 'Other', es: 'Otro' },
 }
 

@@ -16,6 +16,67 @@ export function skipBlankLeadingLines(text: string): { text: string; skipped: nu
   return { text: lines.slice(skipped).join('\n'), skipped }
 }
 
+/**
+ * The text of a CSV, whichever way it was saved. Excel in Spanish writes
+ * "CSV (delimitado por comas)" in Windows-1252, and read as UTF-8 every
+ * accent in it became "\uFFFD" and was stored like that. A file that is not
+ * valid UTF-8 is that one.
+ */
+export function decodeImportText(bytes: ArrayBuffer | Uint8Array): string {
+  const data = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes)
+  if (data[0] === 0xff && data[1] === 0xfe) return new TextDecoder('utf-16le').decode(data)
+  if (data[0] === 0xfe && data[1] === 0xff) return new TextDecoder('utf-16be').decode(data)
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(data)
+  } catch {
+    return new TextDecoder('windows-1252').decode(data)
+  }
+}
+
+/** A header as it is compared: lower case, no accents, no spaces around it. */
+export function normalizeImportHeader(header: string): string {
+  return header.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+/**
+ * Which column of the file each field most likely is ('' for none). A header
+ * that IS one of a field's names wins over one that only contains it, across
+ * every field first: in "Last name, First name" the bare "name" that first
+ * name also answers to used to take the surname's column.
+ */
+export function guessImportColumns(headers: string[], fields: { key: string; guesses: string[] }[]): Record<string, string> {
+  const guessed: Record<string, string> = Object.fromEntries(fields.map((f) => [f.key, '']))
+  const used = new Set<string>()
+  const matches = [(header: string, guess: string) => header === guess, (header: string, guess: string) => header.includes(guess)]
+  for (const matching of matches) {
+    for (const field of fields) {
+      if (guessed[field.key]) continue
+      for (const guess of field.guesses.map(normalizeImportHeader)) {
+        const header = headers.find((h) => !used.has(h) && matching(normalizeImportHeader(h), guess))
+        if (!header) continue
+        guessed[field.key] = header
+        used.add(header)
+        break
+      }
+    }
+  }
+  return guessed
+}
+
+/** The first word of a name, compared without case or accents. */
+export function importFirstWord(value: string | null | undefined): string {
+  return normalizeImportHeader(value ?? '').split(/\s+/)[0] ?? ''
+}
+
+/**
+ * The patient a row's email belongs to: the one with that email AND that
+ * first name. A family shares one address, and by the email alone a child's
+ * row replaced their parent's name and date of birth.
+ */
+export function patientWithEmail<P extends { first_name: string | null }>(sameEmail: P[] | undefined, firstName: string): P | undefined {
+  return sameEmail?.find((p) => importFirstWord(p.first_name) === importFirstWord(firstName))
+}
+
 /** Index of the first spreadsheet row with any cell filled in (0 when there is none). */
 export function firstFilledRow(rows: unknown[][]): number {
   const index = rows.findIndex((row) => row.some((cell) => cell !== null && cell !== undefined && String(cell).trim() !== ''))

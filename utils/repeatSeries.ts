@@ -132,10 +132,13 @@ export interface SeriesProblem {
  * `overlapAllowedAt` lists positions where an overlap was booked on purpose
  * ("Book it anyway, overlapping" in the panel answers for the one time it was
  * shown, the first), so a clash there is not reported again.
+ *
+ * `durationMin` is one length for them all, or one per visit: a re-exam inside
+ * the series lasts what a re-exam lasts.
  */
 export function seriesProblems(
   starts: Date[],
-  durationMin: number,
+  durationMin: number | number[],
   busy: Busy[],
   outside: (start: Date, end: Date) => boolean,
   opts: { overlapAllowedAt?: number[] } = {},
@@ -144,7 +147,7 @@ export function seriesProblems(
   const out: SeriesProblem[] = []
   starts.forEach((start, index) => {
     const s = start.getTime()
-    const e = s + durationMin * 60000
+    const e = s + (typeof durationMin === 'number' ? durationMin : durationMin[index]) * 60000
     const clash = allowed.has(index) ? null : firstClash(s, e, busy)
     const outOfHours = outside(start, new Date(e))
     if (clash || outOfHours) out.push({ index, start, clash, outOfHours })

@@ -138,7 +138,7 @@ function invoiceStatusLabel(status: string | undefined) {
           <tbody class="divide-y divide-line-row">
             <ReportsTableSkeletonRows v-if="loading" :cols="5" />
             <tr v-else-if="debtors.length === 0">
-              <td colspan="5" class="px-4 py-6 text-center text-ink-faint2">{{ t("No debtors — everyone's paid up.", 'Sin deudores: todo el mundo ha pagado.') }}</td>
+              <td colspan="5" class="px-4 py-6 text-center text-ink-faint2">{{ t('No bonos left to pay.', 'No hay bonos pendientes de pago.') }}</td>
             </tr>
             <tr v-for="p in loading ? [] : debtors" :key="p.id">
               <td class="px-4 py-2.5 text-ink-900">

@@ -20,7 +20,7 @@ const t = useT()
       <button
         v-if="back"
         type="button"
-        class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle"
+        class="-ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle"
         :class="backHiddenClass"
         :aria-label="t('Back', 'Atrás')"
         data-cy="page-back"

@@ -175,7 +175,7 @@ onBeforeUnmount(() => { homeReady.value = false })
                they were sitting in the top bar of every visit to the app. -->
           <NuxtLink
             to="/account"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-900"
+            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface text-ink-700"
             :aria-label="t('Account', 'Cuenta')"
           >
             <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">

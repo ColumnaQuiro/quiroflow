@@ -303,7 +303,7 @@ function timeOnly(a: When) {
             </span>
             <button
               type="button"
-              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-600 disabled:opacity-50"
+              class="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl border border-line-control text-ink-700 disabled:opacity-50"
               :disabled="downloadingId === inv.id"
               :aria-label="t(`Download ${inv.invoice_number ?? 'invoice'} as PDF`, `Descargar ${inv.invoice_number ?? 'factura'} en PDF`)"
               @click="download(inv)"

@@ -475,7 +475,7 @@ watch(
     <!-- Back and the record; then who -->
     <header class="shrink-0 px-1.5 pt-1">
       <div class="flex items-center gap-0.5">
-        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-900 active:bg-surface-subtle" :aria-label="t('Back', 'Volver')" data-cy="visit-back" @click="goBack">
+        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :aria-label="t('Back', 'Volver')" data-cy="visit-back" @click="goBack">
           <AppChevron dir="left" :size="22" />
         </button>
         <span class="flex-1" />

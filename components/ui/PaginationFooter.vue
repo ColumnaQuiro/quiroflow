@@ -21,7 +21,7 @@ defineProps<{
 const emit = defineEmits<{ goToPage: [page: number] }>()
 const t = useT()
 const btn =
-  'flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-600 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent touch:h-11 touch:w-11'
+  'flex h-[34px] w-[34px] items-center justify-center rounded-ctl text-ink-700 outline-none hover:bg-surface-subtle hover:text-ink-900 focus-visible:shadow-focus disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent touch:h-11 touch:w-11'
 </script>
 
 <template>

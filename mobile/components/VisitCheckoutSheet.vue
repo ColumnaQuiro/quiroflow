@@ -1243,7 +1243,7 @@ async function run() {
               <select v-model="p.method" :disabled="busy" :aria-label="t('Method', 'Método')" data-cy="checkout-split-method" class="h-11 min-w-0 flex-1 rounded-[12px] border border-line-control bg-surface px-3 text-[14px] text-ink-700">
                 <option v-for="m in paymentMethods" :key="m.key" :value="m.key">{{ m.name }}</option>
               </select>
-              <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :aria-label="t('Take off this part', 'Quitar esta parte')" data-cy="checkout-split-remove" @click="removePart(i)">
+              <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :aria-label="t('Take off this part', 'Quitar esta parte')" data-cy="checkout-split-remove" @click="removePart(i)">
                 <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
               </button>
             </div>
@@ -1273,7 +1273,7 @@ async function run() {
               <li v-for="(s, i) in extras" :key="`${s.id}-${i}`" class="flex min-h-11 items-center gap-2 border-b border-line-row text-[14px] text-ink-900" data-cy="checkout-extra">
                 <span class="min-w-0 flex-1 truncate">{{ s.name }}</span>
                 <span class="shrink-0 text-[13px] tabular-nums text-ink-700">{{ formatMoney(s.price_cents) }}</span>
-                <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-muted active:bg-surface-subtle" :title="t(`Take off ${s.name}`, `Quitar ${s.name}`)" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
+                <button type="button" :disabled="busy" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :title="t(`Take off ${s.name}`, `Quitar ${s.name}`)" :aria-label="t(`Take off ${s.name}`, `Quitar ${s.name}`)" data-cy="checkout-extra-off" @click="takeOffExtra(i)">
                   <svg class="h-4 w-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
                 </button>
               </li>

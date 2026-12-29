@@ -102,7 +102,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
           </UiBtn>
           <button
             type="button"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-muted2 md:hidden touch:h-10 touch:w-10"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-700 md:hidden touch:h-10 touch:w-10"
             :aria-label="tr('Search the docs', 'Buscar en la documentación')"
             @click="searchOpen = true"
           >
@@ -113,7 +113,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onShortcut))
           </button>
           <button
             type="button"
-            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-muted2 lg:hidden touch:h-10 touch:w-10"
+            class="inline-flex h-8 w-8 items-center justify-center rounded-ctl border border-line-control text-ink-700 lg:hidden touch:h-10 touch:w-10"
             :aria-expanded="mobileNavOpen"
             :aria-label="tr('Toggle documentation navigation', 'Mostrar u ocultar la navegación')"
             @click="mobileNavOpen = !mobileNavOpen"

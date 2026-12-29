@@ -23,7 +23,7 @@ const t = useT()
         <p class="flex-1 text-[17px] font-semibold text-ink-900">{{ t(`Unprocessed · ${rows.length}`, `Sin procesar · ${rows.length}`) }}</p>
         <span class="text-[12.5px] text-ink-muted">{{ when }}</span>
         <button type="button" class="-mr-1.5 flex h-11 w-11 items-center justify-center rounded-full" :aria-label="t('Close', 'Cerrar')" data-cy="agenda-unprocessed-close" @click="emit('close')">
-          <span class="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-900"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></span>
+          <span class="flex h-9 w-9 items-center justify-center rounded-full border border-line text-ink-700"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg></span>
         </button>
       </div>
       <ul class="flex max-h-[40vh] flex-col gap-2 overflow-y-auto px-3">

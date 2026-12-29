@@ -141,7 +141,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       :aria-label="t('Months at the left', 'Meses a la izquierda')"
       :title="months > 0 ? t('Hide the months', 'Ocultar los meses') : t('Show the months at the left', 'Mostrar los meses a la izquierda')"
       class="hidden h-8 w-8 shrink-0 items-center justify-center rounded-ctl xl:flex touch:h-11 touch:w-11"
-      :class="months > 0 ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
+      :class="months > 0 ? 'bg-brand-tint text-brand-text' : 'text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
       @click="toggleMonths"
     >
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2" /><path d="M6 2.5v11" /></svg>
@@ -149,11 +149,11 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
 
     <div class="relative flex shrink-0 items-center gap-0.5" data-pop="date">
       <!-- ui-primitives-ok: the toolbar's 32px row -->
-      <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="emit('step', -1)">
+      <button type="button" data-cy="calendar-prev" :aria-label="t('Previous', 'Anterior')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-700 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="emit('step', -1)">
         <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M6 1L1 5.5L6 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <!-- ui-primitives-ok: the toolbar's 32px row -->
-      <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="emit('step', 1)">
+      <button type="button" data-cy="calendar-next" :aria-label="t('Next', 'Siguiente')" class="flex h-8 w-8 items-center justify-center rounded-ctlSm text-ink-700 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11" @click="emit('step', 1)">
         <svg width="7" height="11" viewBox="0 0 7 11" fill="none" aria-hidden="true"><path d="M1 1L6 5.5L1 10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" /></svg>
       </button>
       <button
@@ -347,7 +347,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       :aria-label="cashLabel"
       :title="cashLabel"
       class="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-      :class="cashOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
+      :class="cashOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
       @click="emit('toggle-cash')"
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><rect x="2" y="6" width="20" height="12" rx="2" /><circle cx="12" cy="12" r="2.5" /></svg>
@@ -361,7 +361,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       :aria-label="todayLabel"
       :title="todayLabel"
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-      :class="[todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900', monthsColumn ? 'xl:hidden' : '']"
+      :class="[todayOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-700 hover:bg-surface-subtle hover:text-ink-900', monthsColumn ? 'xl:hidden' : '']"
       @click="emit('toggle-today')"
     >
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M15 4v16" /></svg>
@@ -375,7 +375,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       :aria-label="t('Calendar settings', 'Ajustes del calendario')"
       :title="t('Calendar settings', 'Ajustes del calendario')"
       class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-      :class="settingsOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
+      :class="settingsOpen ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
       @click="fromToolbarMenu(() => emit('open-settings'))"
     >
       <!-- The same drawing as the sidebar's "Ajustes" (utils/navIcons.ts). -->
@@ -393,7 +393,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
         :aria-label="t('More actions', 'Más acciones')"
         :title="t('More actions', 'Más acciones')"
         class="flex h-8 w-8 items-center justify-center rounded-ctl border touch:h-11 touch:w-11"
-        :class="openPop === 'more' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-muted hover:bg-surface-subtle hover:text-ink-900'"
+        :class="openPop === 'more' ? 'border-brand-tintBorder bg-brand-tint text-brand-text' : 'border-transparent text-ink-700 hover:bg-surface-subtle hover:text-ink-900'"
         @click="togglePop('more')"
       >
         <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="3" cy="8" r="1.3" /><circle cx="8" cy="8" r="1.3" /><circle cx="13" cy="8" r="1.3" /></svg>

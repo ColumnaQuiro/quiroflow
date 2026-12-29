@@ -114,7 +114,7 @@ function onEnd(e: TouchEvent, days: number) {
 <template>
   <AppSheet :label="t('Next visit', 'Próxima cita')" :width="520" framed tall stacked no-swipe-back cy="next-visit-agenda" @close="emit('close')">
     <div class="flex shrink-0 items-start gap-1 px-2">
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-900 active:bg-surface-subtle" :aria-label="t('Back', 'Volver')" data-cy="next-visit-agenda-back" @click="emit('close')">
+      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle" :aria-label="t('Back', 'Volver')" data-cy="next-visit-agenda-back" @click="emit('close')">
         <AppChevron dir="left" :size="22" />
       </button>
       <div class="min-w-0 flex-1 py-1">

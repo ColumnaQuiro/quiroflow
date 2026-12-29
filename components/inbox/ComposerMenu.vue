@@ -71,7 +71,7 @@ const row = 'flex h-10 w-full items-center gap-3 rounded-lg px-2.5 text-left tex
   <div ref="root" class="relative shrink-0">
     <button
       type="button"
-      class="flex h-[38px] w-[38px] items-center justify-center rounded-full text-ink-600 outline-none hover:bg-surface-subtle focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
+      class="flex h-[38px] w-[38px] items-center justify-center rounded-full text-ink-700 outline-none hover:bg-surface-subtle focus-visible:shadow-focus disabled:opacity-50 touch:h-11 touch:w-11"
       :class="open && 'bg-chip-bg'"
       :disabled="disabled"
       :aria-label="t('Add to the message', 'Añadir al mensaje')"

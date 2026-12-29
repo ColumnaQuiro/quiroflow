@@ -544,7 +544,7 @@ const tools: { key: Tool; label: [string, string]; path: string }[] = [
               :key="tl.key"
               type="button"
               class="inline-flex h-11 w-11 items-center justify-center rounded-[10px]"
-              :class="tool === tl.key ? 'bg-surface-subtle text-ink-900' : 'text-ink-600 hover:bg-surface-subtle'"
+              :class="tool === tl.key ? 'bg-surface-subtle text-ink-900' : 'text-ink-700 hover:bg-surface-subtle'"
               :aria-label="t(tl.label[0], tl.label[1])"
               :title="t(tl.label[0], tl.label[1])"
               :aria-pressed="tool === tl.key"

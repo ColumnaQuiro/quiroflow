@@ -19,7 +19,7 @@ const t = useT()
     <ul class="flex overflow-x-auto px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
       <li v-for="(p, i) in picks" :key="p.key" class="flex shrink-0 items-center" :class="i ? 'ml-3 border-l border-line pl-3' : ''" data-cy="place-pick">
         <span class="whitespace-nowrap text-[15px] tabular-nums text-ink-900 first-letter:uppercase">{{ p.label }}</span>
-        <button type="button" class="-mr-2 flex h-11 w-11 items-center justify-center text-ink-muted" :aria-label="t(`Remove ${p.label}`, `Quitar ${p.label}`)" data-cy="place-pick-remove" @click="emit('remove', i)">
+        <button type="button" class="-mr-2 flex h-11 w-11 items-center justify-center text-ink-700" :aria-label="t(`Remove ${p.label}`, `Quitar ${p.label}`)" data-cy="place-pick-remove" @click="emit('remove', i)">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
         </button>
       </li>

@@ -186,7 +186,7 @@ watch(search, () => {
         <button v-if="passScan.available" type="button" class="hidden h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle disabled:opacity-60 md:flex" :aria-label="t('Scan', 'Escanear')" :disabled="passScan.scanning.value" data-cy="patients-scan" @click="passScan.scan()">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M2.5 8h11" /></svg>
         </button>
-        <button type="button" class="hidden h-11 w-11 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle md:flex" :title="t('New patient', 'Nuevo paciente')" :aria-label="t('New patient', 'Nuevo paciente')" data-cy="patients-new" @click="adding = true">
+        <button type="button" class="hidden h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex" :title="t('New patient', 'Nuevo paciente')" :aria-label="t('New patient', 'Nuevo paciente')" data-cy="patients-new" @click="adding = true">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>

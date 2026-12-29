@@ -66,7 +66,7 @@ function follow() {
       <span class="min-w-0 flex-1 truncate">{{ banner.title }}</span>
       <a v-if="action?.href" :href="action.href" target="_blank" rel="noopener" class="shrink-0 font-normal text-brand-text" @click="follow">{{ banner.button_label }}</a>
       <NuxtLink v-else-if="action?.to" :to="action.to" class="shrink-0 font-normal text-brand-text" @click="follow">{{ banner.button_label }}</NuxtLink>
-      <button type="button" class="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center text-ink-muted" :aria-label="t('Close', 'Cerrar')" @click="close">
+      <button type="button" class="-mr-2 flex h-9 w-9 shrink-0 items-center justify-center text-ink-700" :aria-label="t('Close', 'Cerrar')" @click="close">
         <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
       </button>
     </div>
@@ -74,7 +74,7 @@ function follow() {
     <!-- Ventana -->
     <div v-else-if="shape === 'modal'" class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6" data-cy="patient-banner-modal" role="dialog" aria-modal="true" :aria-label="banner.title">
       <div class="relative w-full max-w-sm overflow-hidden rounded-card bg-surface shadow-popover">
-        <button type="button" class="absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-surface/90 text-ink-900" :aria-label="t('Close', 'Cerrar')" @click="close">
+        <button type="button" class="absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-surface/90 text-ink-700" :aria-label="t('Close', 'Cerrar')" @click="close">
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
         </button>
         <img v-if="imageUrl" :src="imageUrl" alt="" class="aspect-[16/9] w-full object-cover" />

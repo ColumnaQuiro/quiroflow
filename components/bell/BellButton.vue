@@ -15,7 +15,7 @@ const said = computed(() => {
     type="button"
     data-cy="top-bar-bell"
     class="mr-1.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl touch:h-11 touch:w-11"
-    :class="open ? 'bg-brand-tint text-brand' : 'text-ink-500 hover:bg-surface-sidebarHover'"
+    :class="open ? 'bg-brand-tint text-brand' : 'text-ink-700 hover:bg-surface-sidebarHover'"
     :title="t('Tasks and notices', 'Tareas y avisos')"
     :aria-label="said"
     :aria-expanded="open"

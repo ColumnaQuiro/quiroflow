@@ -47,7 +47,7 @@ async function goBack() {
         {{ t(`Back to ${from.name}`, `Volver a ${from.name}`) }}
       </button>
     </p>
-    <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center text-ink-muted" :aria-label="t('Close', 'Cerrar')" @click="dismiss">
+    <button type="button" class="flex h-9 w-9 shrink-0 items-center justify-center text-ink-700" :aria-label="t('Close', 'Cerrar')" @click="dismiss">
       <svg viewBox="0 0 24 24" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
     </button>
   </div>

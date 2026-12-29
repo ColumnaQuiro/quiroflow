@@ -10,6 +10,6 @@ export function useSettingsAppStyles() {
     h1: 'flex items-center gap-1.5 text-[20px] font-medium tracking-tightTitle text-ink-900',
     h2: 'flex items-center gap-1 pb-1.5 text-[17px] font-medium tracking-tightTitle text-ink-900',
     group: 'pb-1.5 pt-2 text-[13.5px] text-ink-500',
-    iconBtn: 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-500 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11',
+    iconBtn: 'inline-flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-ctl text-ink-700 hover:bg-surface-subtle hover:text-ink-900 touch:h-11 touch:w-11',
   }
 }

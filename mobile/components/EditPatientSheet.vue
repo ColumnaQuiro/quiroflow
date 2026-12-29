@@ -306,7 +306,7 @@ const field = 'rounded-ctl border border-line-control bg-surface px-3 text-[15px
             <button type="button" role="switch" :aria-checked="r.is_whatsapp" :disabled="r.removed" class="flex h-11 shrink-0 items-center gap-1.5 rounded-ctl border px-2.5 text-[12.5px] font-normal disabled:opacity-40" :class="r.is_whatsapp ? 'border-success-border bg-success-bg text-success-text' : 'border-line-control text-ink-muted'" data-cy="edit-phone-whatsapp" @click="r.is_whatsapp = !r.is_whatsapp">
               WhatsApp
             </button>
-            <button type="button" class="flex h-11 w-10 shrink-0 items-center justify-center rounded-ctl text-ink-muted" :aria-label="r.removed ? t('Keep this number', 'Mantener este número') : t('Remove this number', 'Quitar este número')" data-cy="edit-phone-remove" @click="removeRow(i)">
+            <button type="button" class="flex h-11 w-10 shrink-0 items-center justify-center rounded-ctl text-ink-700" :aria-label="r.removed ? t('Keep this number', 'Mantener este número') : t('Remove this number', 'Quitar este número')" data-cy="edit-phone-remove" @click="removeRow(i)">
               <svg v-if="!r.removed" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
               <span v-else class="text-[12px] font-normal text-brand-text">{{ t('Undo', 'Deshacer') }}</span>
             </button>

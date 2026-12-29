@@ -123,10 +123,11 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
    * special price for this sale (utils/bonoSale specialBonoPriceCents), null
    * for the bono's own. `installments` is 1 for at once, or one of the bono's
    * split options (utils/bonoInstallments); `optionGone` when the clinic has
-   * removed that option since the list was read. The same steps as the
+   * removed that option since the list was read. `paidAt` only when the money
+   * came in on an earlier day (utils/paymentDate). The same steps as the
    * web's Billing tab and the visit checkout: utils/bonoSale.
    */
-  async function sellBono(packageId: string, amountCents: number, method: string, priceCents: number | null = null, installments = 1): Promise<{ error: string | null; sold: boolean; optionGone?: boolean }> {
+  async function sellBono(packageId: string, amountCents: number, method: string, priceCents: number | null = null, installments = 1, paidAt?: string): Promise<{ error: string | null; sold: boolean; optionGone?: boolean }> {
     const accountId = opts.accountId()
     if (!accountId) return { error: refused(null), sold: false }
     const { purchase, error, optionGone } = await recordBonoSale(supabase, { issueFactura, t }, {
@@ -140,6 +141,7 @@ export function useRecordMoney(opts: { patientId: () => string; accountId: () =>
       // own. At once only: a split option has its own price.
       priceCents,
       method,
+      paidAt,
       // Never 'credit' here (see the header), so nothing to check or draw.
       spendableCreditCents: 0,
       creditLedgerCents: 0,

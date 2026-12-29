@@ -1,7 +1,9 @@
 <script setup lang="ts">
 // The calendar colour of an appointment type or a team member: the presets
 // from utils/calendarPalette, and a "Custom" swatch that opens the system
-// colour picker for anything deeper or louder than them. A free colour can
+// colour picker for anything deeper or louder than them. The "Code" field
+// beside it shows the hex of whatever is chosen and takes a pasted one, for a
+// clinic copying its colours from the program it had. A free colour can
 // read as red or vanish into one theme's surface, so the picker says so
 // underneath -- it warns, it does not refuse.
 import { CALENDAR_PALETTE, CALENDAR_PALETTE_ROWS, calendarBlockColors, calendarColorWarnings, isPaletteColor, normalizeCalendarColor } from '~/utils/calendarPalette'
@@ -44,6 +46,50 @@ function onPick(e: Event) {
   if (v) emit('update:modelValue', v)
 }
 
+// The code as typed: a finished one is applied at once, a half-written one
+// leaves the colour as it was and only complains once the field is left.
+const codeText = (hex: string) => (normalizeCalendarColor(hex) ?? '').slice(1).toUpperCase()
+const code = ref(codeText(current.value))
+const codeLeft = ref(false)
+const codeErrorId = useId()
+function resetCode() {
+  code.value = codeText(current.value)
+  codeLeft.value = false
+}
+watch(current, resetCode)
+function onCodeInput(e: Event) {
+  const el = e.target as HTMLInputElement
+  code.value = el.value.trim().replace(/^#/, '')
+  // A pasted code loses its leading # even when the ref does not change.
+  if (el.value !== code.value) el.value = code.value
+  codeLeft.value = false
+  // Three characters are a colour too, but also the first half of six: those
+  // wait until the field is left.
+  if (code.value.length === 6) applyCode()
+}
+function applyCode() {
+  const hex = normalizeCalendarColor(code.value)
+  if (!hex) return
+  code.value = codeText(hex)
+  if (hex !== current.value) emit('update:modelValue', hex)
+}
+function onCodeLeave() {
+  if (!code.value) return resetCode()
+  applyCode()
+  codeLeft.value = true
+}
+// Going back to the colour already chosen changes nothing for the watcher, so
+// a half-written code is cleared here.
+function pickPreset(hex: string) {
+  resetCode()
+  emit('update:modelValue', hex)
+}
+const codeError = computed(() => {
+  if (/[^0-9a-f]/i.test(code.value)) return t('Only numbers and letters from A to F, like 24B357.', 'Solo números y letras de la A a la F, como 24B357.')
+  if (code.value.length > 6 || (codeLeft.value && !normalizeCalendarColor(code.value))) return t('The code has 6 characters, like 24B357.', 'El código tiene 6 caracteres, como 24B357.')
+  return ''
+})
+
 const warnings = computed(() =>
   calendarColorWarnings(current.value).map((w) =>
     w === 'red'
@@ -72,57 +118,84 @@ const blockMetaStyle = computed(() => (block.value ? { color: 'rgb(var(--sample-
 
 <template>
   <div class="flex flex-col gap-2.5">
-    <div role="radiogroup" :aria-label="label" class="flex max-w-[432px] flex-wrap gap-1.5" data-cy="color-picker">
-      <button
-        v-for="c in CALENDAR_PALETTE_ROWS.flat()"
-        :key="c.hex"
-        type="button"
-        role="radio"
-        :aria-checked="current === c.hex"
-        :aria-label="t(c.en, c.es)"
-        :title="t(c.en, c.es)"
-        :data-cy="swatchCy"
-        :data-color="c.hex"
-        class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-full border-2"
-        :class="current === c.hex ? 'border-ink-900' : 'border-transparent hover:border-line-controlHover'"
-        @click="emit('update:modelValue', c.hex)"
-      >
-        <span class="h-7 w-7 touch:h-9 touch:w-9 rounded-full" :style="{ background: c.hex }" />
-      </button>
-
-      <!-- Custom: a radio like the rest, with the system picker under it so
-           it opens where the swatch is. -->
-      <span class="relative">
+    <div class="flex max-w-[432px] flex-wrap gap-1.5">
+      <!-- `contents`: the code field sits on the swatches' last row without
+           being one of the radios. -->
+      <div role="radiogroup" :aria-label="label" class="contents" data-cy="color-picker">
         <button
+          v-for="c in CALENDAR_PALETTE_ROWS.flat()"
+          :key="c.hex"
           type="button"
           role="radio"
-          :aria-checked="isCustom"
-          :aria-label="t('Custom', 'Personalizado')"
-          :title="t('Choose any colour', 'Elige cualquier color')"
-          :data-color="isCustom ? current : undefined"
-          data-cy="color-custom"
-          class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border-2 pl-1 pr-3 text-[13px] font-normal text-ink-700"
-          :class="isCustom ? 'border-ink-900' : 'border-line-control hover:border-line-controlHover'"
-          @click="openPicker"
+          :aria-checked="current === c.hex"
+          :aria-label="t(c.en, c.es)"
+          :title="t(c.en, c.es)"
+          :data-cy="swatchCy"
+          :data-color="c.hex"
+          class="flex h-9 touch:h-11 w-9 touch:w-11 items-center justify-center rounded-full border-2"
+          :class="current === c.hex ? 'border-ink-900' : 'border-transparent hover:border-line-controlHover'"
+          @click="pickPreset(c.hex)"
         >
-          <span class="flex h-7 w-7 touch:h-9 touch:w-9 items-center justify-center rounded-full" :style="{ background: rainbow }" aria-hidden="true">
-            <span v-if="lastCustom" class="h-4 w-4 touch:h-5 touch:w-5 rounded-full border-2 border-surface" :style="{ background: lastCustom }" />
-          </span>
-          {{ t('Custom', 'Personalizado') }}
-          <span v-if="isCustom" class="tabular-nums text-[12px] font-normal uppercase text-ink-muted">{{ current }}</span>
+          <span class="h-7 w-7 touch:h-9 touch:w-9 rounded-full" :style="{ background: c.hex }" />
         </button>
+
+        <!-- Custom: a radio like the rest, with the system picker under it so
+             it opens where the swatch is. -->
+        <span class="relative">
+          <button
+            type="button"
+            role="radio"
+            :aria-checked="isCustom"
+            :aria-label="t('Custom', 'Personalizado')"
+            :title="t('Choose any colour', 'Elige cualquier color')"
+            :data-color="isCustom ? current : undefined"
+            data-cy="color-custom"
+            class="flex h-9 touch:h-11 items-center gap-2 rounded-ctl border-2 pl-1 pr-3 text-[13px] font-normal text-ink-700"
+            :class="isCustom ? 'border-ink-900' : 'border-line-control hover:border-line-controlHover'"
+            @click="openPicker"
+          >
+            <span class="flex h-7 w-7 touch:h-9 touch:w-9 items-center justify-center rounded-full" :style="{ background: rainbow }" aria-hidden="true">
+              <span v-if="lastCustom" class="h-4 w-4 touch:h-5 touch:w-5 rounded-full border-2 border-surface" :style="{ background: lastCustom }" />
+            </span>
+            {{ t('Custom', 'Personalizado') }}
+          </button>
+          <input
+            ref="input"
+            type="color"
+            :value="pickerValue"
+            tabindex="-1"
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-0 h-full w-full opacity-0"
+            data-cy="color-custom-input"
+            @input="onPick"
+          />
+        </span>
+      </div>
+
+      <label
+        class="sm:ml-1.5 flex h-9 touch:h-11 items-center gap-2 rounded-ctl border px-3 text-[13px] font-normal text-ink-muted focus-within:border-brand"
+        :class="codeError ? 'border-danger-text' : 'border-line-control hover:border-line-controlHover'"
+      >
+        {{ t('Code', 'Código') }}
+        <span aria-hidden="true">#</span>
         <input
-          ref="input"
-          type="color"
-          :value="pickerValue"
-          tabindex="-1"
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-0 h-full w-full opacity-0"
-          data-cy="color-custom-input"
-          @input="onPick"
+          :value="code"
+          type="text"
+          autocomplete="off"
+          autocapitalize="characters"
+          spellcheck="false"
+          :aria-invalid="codeError ? true : undefined"
+          :aria-describedby="codeError ? codeErrorId : undefined"
+          class="w-[72px] bg-transparent text-[14px] uppercase tabular-nums text-ink-900 outline-none touch:text-[16px]"
+          data-cy="color-code"
+          @input="onCodeInput"
+          @focus="($event.target as HTMLInputElement).select()"
+          @blur="onCodeLeave"
+          @keydown.enter.prevent="onCodeLeave"
         />
-      </span>
+      </label>
     </div>
+    <p v-if="codeError" :id="codeErrorId" role="alert" class="text-[12.5px] font-normal text-danger-text" data-cy="color-code-error">{{ codeError }}</p>
 
     <p v-for="w in warnings" :key="w" class="text-[12.5px] font-normal text-warning-text" data-cy="color-warning">{{ w }}</p>
 

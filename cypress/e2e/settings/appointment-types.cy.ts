@@ -90,11 +90,22 @@ describe('Appointment types', () => {
         // input sits invisible under the Custom swatch (pointer-events: none),
         // standing in for the system picker, hence force.
         cy.get('[data-cy=color-custom-input]').invoke('val', '#e11d48').trigger('input', { force: true })
-        cy.get('[data-cy=color-custom]').should('have.attr', 'aria-checked', 'true').and('contain.text', '#e11d48')
+        cy.get('[data-cy=color-custom]').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=color-code]').should('have.value', 'E11D48')
         cy.get('[data-cy=color-warning]').should('contain.text', 'money owed')
         cy.get('[data-cy=type-color][data-color="#14b8a6"]').click().should('have.attr', 'aria-checked', 'true')
         cy.get('[data-cy=color-warning]').should('not.exist')
         cy.get('[data-cy=color-custom]').should('have.attr', 'aria-checked', 'false')
+        // The code field follows the swatch, takes a pasted code with or
+        // without its #, and leaves the colour alone while it is unfinished.
+        cy.get('[data-cy=color-code]').should('have.value', '14B8A6')
+        cy.get('[data-cy=color-code]').clear().type('24B3').blur()
+        cy.get('[data-cy=color-code-error]').should('contain.text', '6 characters')
+        cy.get('[data-cy=type-color][data-color="#14b8a6"]').should('have.attr', 'aria-checked', 'true')
+        cy.get('[data-cy=color-code]').invoke('val', '#24b357').trigger('input')
+        cy.get('[data-cy=color-code-error]').should('not.exist')
+        cy.get('[data-cy=color-code]').should('have.value', '24B357')
+        cy.get('[data-cy=color-custom]').should('have.attr', 'aria-checked', 'true').and('have.attr', 'data-color', '#24b357')
         cy.get('[data-cy=type-stage]').select('first_visit')
         cy.get('[data-cy=type-tab-online]').click()
         cy.get('[data-cy=type-online]').click().should('have.attr', 'aria-checked', 'true')
@@ -113,7 +124,7 @@ describe('Appointment types', () => {
           expect(row.name).to.equal('Primera visita completa')
           expect(row.duration_minutes).to.equal(50)
           expect(row.default_price_cents).to.equal(7000)
-          expect(row.color).to.equal('#14b8a6')
+          expect(row.color).to.equal('#24b357')
           expect(row.stage).to.equal('first_visit')
           expect(row.online_booking_enabled).to.equal(true)
           expect(row.online_bookable_by).to.equal('new_patients')

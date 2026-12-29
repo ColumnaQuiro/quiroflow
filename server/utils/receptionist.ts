@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
+import { isRoomBlock, readClinicRoomsClosed } from '~/server/utils/clinicClosures'
 import { readOpenRoomNeeds, readOpenRoomSlots } from '~/server/utils/openRoomSlots'
 import { escalationSection } from '~/utils/receptionistBaseRules'
 import { separateWork, type PromptClinic, type SeparateWork } from '~/utils/receptionistClinic'
@@ -986,7 +987,7 @@ export async function loadReceptionistCalendar(
       readAll((range) =>
         supabase
           .from('availability_blocks')
-          .select('id, clinic_id, practitioner_id, starts_at, ends_at')
+          .select('id, clinic_id, practitioner_id, room_id, starts_at, ends_at')
           .eq('account_id', accountId)
           .lt('starts_at', to)
           .gt('ends_at', from)
@@ -994,6 +995,13 @@ export async function loadReceptionistCalendar(
           .range(range.from, range.to),
       ),
     ])
+
+    // A room's own block closes the clinic only while every room is blocked.
+    const roomsClosed = (await Promise.all(
+      [...new Set(blocks.filter(isRoomBlock).map((b) => b.clinic_id))].map(async (clinicId) =>
+        (await readClinicRoomsClosed(supabase, clinicId, from, to)).map((r) => ({ clinic_id: clinicId, practitioner_id: null, ...r })),
+      ),
+    )).flat()
 
     // Held for somebody else who is deciding: busy for everyone, since a hold
     // does not know whose diary the time would land in. A read that fails
@@ -1071,7 +1079,7 @@ export async function loadReceptionistCalendar(
         ...needed,
         ...held.flatMap((h) => practitioners.map((p) => ({ practitionerId: p.id, starts_at: h.starts_at, ends_at: h.ends_at }))),
       ],
-      blocks: blocks.map((b): SlotBlock => ({ clinicId: b.clinic_id, practitionerId: b.practitioner_id, starts_at: b.starts_at, ends_at: b.ends_at })),
+      blocks: [...blocks.filter((b) => !isRoomBlock(b)), ...roomsClosed].map((b): SlotBlock => ({ clinicId: b.clinic_id, practitionerId: b.practitioner_id, starts_at: b.starts_at, ends_at: b.ends_at })),
       bookingWindowDays: windowDays,
       minimumNoticeMinutes: config.minimumNoticeMinutes,
       from: window?.from,

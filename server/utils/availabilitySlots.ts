@@ -1,5 +1,6 @@
 import { practitionerHoursAt, practitionerWindowsForDay, withDayHours, type BusinessHours, type DayHoursRow } from '~/utils/businessHours'
 import { clinicDateOf, nextDate, wallClockToUtc } from '~/utils/clinicClock'
+import { isRoomBlock, readClinicRoomsClosed } from '~/server/utils/clinicClosures'
 import { readOpenRoomNeeds, readOpenRoomSlots } from '~/server/utils/openRoomSlots'
 import { ApiError, badRequest } from '~/server/utils/publicApi'
 import { assertBelongsToAccount } from '~/server/utils/publicApiHandlers'
@@ -125,7 +126,7 @@ export async function computeAvailability(supabase: SupabaseClient<Database>, ac
     // they are not here either. Another clinic's closure is its own.
     supabase
       .from('availability_blocks')
-      .select('practitioner_id, starts_at, ends_at')
+      .select('practitioner_id, room_id, starts_at, ends_at')
       .eq('account_id', accountId)
       .or(`clinic_id.eq.${clinicId},practitioner_id.not.is.null`)
       .lt('starts_at', rangeEnd.toISOString())
@@ -145,12 +146,19 @@ export async function computeAvailability(supabase: SupabaseClient<Database>, ac
   // Needed on duty by people already booked with whoever is there («Sala
   // abierta»), at whichever clinic: not free for a visit of their own.
   for (const row of await readOpenRoomNeeds(supabase, (practitioners ?? []).map((p) => p.id), rangeStart.toISOString(), rangeEnd.toISOString())) push(busyByPractitioner, row.practitionerId, row)
-  // A block with no practitioner_id closes the clinic for everyone (a bank
-  // holiday, say), so it applies to every practitioner rather than none.
+  // A block with no practitioner_id and no room closes the clinic for everyone
+  // (a bank holiday, say), so it applies to every practitioner rather than
+  // none. A room's own takes that room away, and closes the clinic only while
+  // every room is blocked.
   const clinicWideBlocks: BusyInterval[] = []
+  if ((blocks ?? []).some(isRoomBlock)) {
+    for (const row of await readClinicRoomsClosed(supabase, clinicId, rangeStart.toISOString(), rangeEnd.toISOString())) {
+      clinicWideBlocks.push({ start: Date.parse(row.starts_at), end: Date.parse(row.ends_at) })
+    }
+  }
   for (const row of blocks ?? []) {
     if (row.practitioner_id) push(busyByPractitioner, row.practitioner_id, row)
-    else clinicWideBlocks.push({ start: Date.parse(row.starts_at), end: Date.parse(row.ends_at) })
+    else if (!isRoomBlock(row)) clinicWideBlocks.push({ start: Date.parse(row.starts_at), end: Date.parse(row.ends_at) })
   }
 
   const overrideDuration = new Map<string, number>()

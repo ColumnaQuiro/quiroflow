@@ -2739,11 +2739,12 @@ async function settingsWriteAsStaff(opts: {
 async function writeAsStaff(opts: {
   email: string
   password: string
-  op: 'deleteAppointment' | 'softDeleteAppointment' | 'setPatientTags' | 'insertPackagePurchase' | 'setPaymentMethod' | 'setPaymentAmount' | 'setPaymentPaidAt' | 'changePaymentDate'
+  op: 'deleteAppointment' | 'softDeleteAppointment' | 'setPatientTags' | 'insertPackagePurchase' | 'insertPayment' | 'setPaymentMethod' | 'setPaymentAmount' | 'setPaymentPaidAt' | 'changePaymentDate'
   appointmentId?: string
   patientId?: string
   tags?: string[]
   purchase?: Record<string, unknown>
+  payment?: Record<string, unknown>
   paymentId?: string
   method?: string
   amountCents?: number
@@ -2760,6 +2761,8 @@ async function writeAsStaff(opts: {
     result = await userClient.from('appointments').update({ deleted_at: new Date().toISOString() }).eq('id', opts.appointmentId!).select('id')
   } else if (opts.op === 'setPatientTags') {
     result = await userClient.from('patients').update({ tags: opts.tags ?? [] }).eq('id', opts.patientId!).select('id')
+  } else if (opts.op === 'insertPayment') {
+    result = await userClient.from('payments').insert(opts.payment as never).select('id')
   } else if (opts.op === 'setPaymentMethod') {
     result = await userClient.from('payments').update({ method: opts.method! }).eq('id', opts.paymentId!).select('id')
   } else if (opts.op === 'setPaymentAmount') {

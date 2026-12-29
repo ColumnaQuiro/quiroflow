@@ -104,6 +104,10 @@ async function save(): Promise<{ invoiceId: string; invoiceNumber: string; patie
     error.value = t('Every line needs a description, a whole quantity of 1 or more, and a price of 0 or more.', 'Cada concepto necesita una descripción, una cantidad entera de 1 o más y un precio de 0 o más.')
     return null
   }
+  if (totalCents.value > MAX_AMOUNT_CENTS || validLines.some((l) => centsOf(l) > MAX_AMOUNT_CENTS)) {
+    error.value = t('That amount is too high. Check the prices and the quantities.', 'Ese importe es demasiado alto. Revisa los precios y las cantidades.')
+    return null
+  }
   saving.value = true
   try {
     const { data: invoiceNumber, error: numberError } = await supabase.rpc('next_invoice_number', { p_account_id: store.accountId! })

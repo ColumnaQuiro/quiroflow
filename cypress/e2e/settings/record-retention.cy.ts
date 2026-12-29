@@ -79,6 +79,33 @@ describe('Record retention', () => {
     })
   })
 
+  // Words somebody typed beside the money, the plan, a moved visit or the
+  // conversation outlived the record they were about, and so did the names of
+  // the patient's files in the access log (20261229100000).
+  it('leaves none of what was written about the person elsewhere', () => {
+    cy.seedStaffAccount().then((account) => {
+      oldPatient(account, 'Rosa', 9).then((rosa) => {
+        const own = { account_id: account.accountId, patient_id: rosa.id }
+        const at = yearsAgo(9)
+        cy.task('db:insertRows', { table: 'account_credits', rows: [{ ...own, amount_cents: 1000, reason: 'Secreto', created_at: at }] })
+        cy.task('db:insertRows', { table: 'package_purchases', rows: [{ ...own, package_name: 'Bono 5', sessions_total: 5, price_cents: 0, gift_reason: 'Secreto', gifted_at: at, purchased_at: at }] })
+        cy.task('db:insertRows', { table: 'care_plans', rows: [{ ...own, name: 'Secreto', frequency_value: 1, frequency_unit: 'week', started_at: at.slice(0, 10), created_at: at }] })
+        cy.task('db:insertRows', { table: 'patient_access_log', rows: [{ ...own, kind: 'file_viewed', detail: { file: 'Secreto.pdf' }, created_at: at }] })
+        cy.task('db:insertRows', { table: 'appointment_reschedules', rows: [{ account_id: account.accountId, appointment_id: rosa.appointmentId, from_starts_at: at, to_starts_at: at, note: 'Secreto', created_at: at }] })
+        cy.task<string>('db:accessTokenFor', { email: account.email, password: account.password }).then((token) => {
+          cy.request({ method: 'POST', url: '/api/patients/anonymize', headers: { Authorization: `Bearer ${token}` }, body: { patientIds: [rosa.id] } }).its('body.done').should('deep.equal', [rosa.id])
+        })
+        for (const table of ['account_credits', 'package_purchases', 'care_plans', 'patient_access_log', 'audit_logs']) {
+          cy.task<unknown[]>('db:selectRows', { table, columns: '*', match: { patient_id: rosa.id } }).then((rows) => {
+            expect(rows, table).to.have.length.greaterThan(0)
+            expect(JSON.stringify(rows), table).not.to.contain('Secreto')
+          })
+        }
+        cy.task('db:selectRows', { table: 'appointment_reschedules', columns: 'note', match: { appointment_id: rosa.appointmentId } }).should('deep.equal', [{ note: null }])
+      })
+    })
+  })
+
   it('refuses a record inside its period, and anyone but an owner', () => {
     cy.seedStaffAccount().then((account) => {
       oldPatient(account, 'Dentro', 3).then((inside) => {

@@ -12,6 +12,9 @@
 // formatMoney is always told the currency (server/utils/accountMoney.ts), and
 // without it falls back to euros.
 
+/** The largest amount the database holds (an integer of cents, some 21 million). */
+export const MAX_AMOUNT_CENTS = 2_147_483_647
+
 export type AccountRegion = 'eu' | 'us'
 export type MoneyCurrency = 'EUR' | 'USD'
 

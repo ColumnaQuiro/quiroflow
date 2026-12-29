@@ -33,6 +33,10 @@ export function isReceipt(method: string): boolean {
  * panel as if the money had been taken, or -- worse -- writing the paired
  * account_credits row with nothing behind it.
  */
-export function paymentRefusedMessage(error: { message?: string } | null, t: (en: string, es: string) => string): string {
+export function paymentRefusedMessage(error: { message?: string; hint?: string | null } | null, t: (en: string, es: string) => string): string {
+  // payments_not_twice (20261229101000): somebody else's payment got in first.
+  if (error?.hint === 'already_paid') return t('This was paid on another screen a moment ago. Nothing more was recorded.', 'Esto se acaba de cobrar en otra pantalla. No se ha registrado nada más.')
+  // payments_month_closed (20261228131500) says it in Spanish whoever reads it.
+  if (error?.hint === 'month_closed') return t('That month is closed: its payments can no longer be changed.', 'Ese mes está cerrado: sus cobros ya no se pueden cambiar.')
   return t('The payment could not be recorded', 'No se pudo registrar el pago') + (error?.message ? `: ${error.message}` : '.')
 }

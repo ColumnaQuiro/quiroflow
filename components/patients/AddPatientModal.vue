@@ -8,6 +8,7 @@ const emit = defineEmits<{ close: []; created: [id: string] }>()
 
 const supabase = useSupabaseClient()
 const createPatient = useCreatePatient()
+const { mayCreate } = usePatientDuplicates()
 const store = useAccountStore()
 const t = useT()
 
@@ -136,6 +137,10 @@ async function onSubmit() {
     return
   }
   saving.value = true
+  if (!(await mayCreate({ firstName: firstName.value, lastName: lastName.value, email: email.value, phone: phoneNumber.value }))) {
+    saving.value = false
+    return
+  }
 
   const tags = tagsInput.value
     .split(',')

@@ -23,7 +23,7 @@ const t = useT()
 const { formatShortDateYear } = useDates()
 const { showToast } = useToast()
 const confirm = useAppConfirm()
-const { holdingsFor, merge } = usePatientMerge()
+const { holdingsFor, merge, appLoginWarning } = usePatientMerge()
 
 const other = ref<MergePerson | null>(null)
 const keep = ref<string>('current')
@@ -35,6 +35,7 @@ const error = ref('')
 
 const survivor = computed(() => (keep.value === 'current' ? props.patient : other.value))
 const duplicate = computed(() => (keep.value === 'current' ? other.value : props.patient))
+const appWarning = computed(() => appLoginWarning(mine.value, theirs.value))
 const kept = computed(() => (keep.value === 'current' ? mine.value : theirs.value))
 const moving = computed(() => (keep.value === 'current' ? theirs.value : mine.value))
 
@@ -133,6 +134,7 @@ function close() {
         </tbody>
       </table>
       <p class="text-[13px] leading-snug text-ink-muted">{{ t('The kept record keeps its own details; only its blank fields are filled in from the other. Tags and contact numbers from both are kept.', 'El registro conservado mantiene sus datos; solo se rellenan sus campos vacíos con los del otro. Se conservan las etiquetas y los teléfonos de ambos.') }}</p>
+      <p v-if="appWarning" class="text-[13px] leading-snug text-warning-text" data-cy="merge-app-warning">{{ appWarning }}</p>
       <p v-if="holdingsFailed" role="alert" class="text-[13px] text-danger-text">{{ t('Could not read what each record holds, so they cannot be merged yet.', 'No se ha podido leer lo que tiene cada ficha, así que todavía no se pueden fusionar.') }}</p>
       <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
     </template>

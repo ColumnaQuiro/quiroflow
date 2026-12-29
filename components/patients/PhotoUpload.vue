@@ -86,7 +86,8 @@ async function useYourPhone() {
     qrOpen.value = true
     startPolling()
   } catch (e: any) {
-    error.value = e?.data?.statusMessage ?? t('Could not create the QR link.', 'No se pudo crear el enlace QR.')
+    // A read-only account has its own dialog (plugins/read-only.client.ts).
+    error.value = e?.statusCode === 423 ? '' : e?.data?.statusMessage ?? t('Could not create the QR link.', 'No se pudo crear el enlace QR.')
   }
 }
 

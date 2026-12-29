@@ -42,6 +42,8 @@ describe('The months at the left of the calendar', () => {
       cy.get('[data-cy=month-column-patient]').should('contain.text', 'Marcada Varias Veces').invoke('text').should('match', /\d+ visits? left|No visits left/)
       cy.get('[data-cy=month-column-day][data-marked]').should('have.length', 2)
       cy.contains('[data-cy=appt-block]', 'Marcada').should('have.attr', 'data-marked-patient', 'true')
+      // Its ring goes over the visit right under it, not behind.
+      cy.contains('[data-cy=appt-block]', 'Marcada').should('have.css', 'z-index', '13')
 
       // Everything the hover marked goes when the pointer leaves the visit.
       cy.contains('[data-cy=appt-block]', 'Marcada').trigger('pointerleave', { pointerType: 'mouse' })

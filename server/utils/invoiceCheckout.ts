@@ -4,26 +4,21 @@ import type { Database } from '~/types/database.types'
 import { stripeClientFor } from '~/server/utils/stripe'
 import { currencyForRegion, stripeCurrency } from '~/utils/money'
 
-// A Stripe-hosted Checkout page for what is still owed on one unpaid invoice:
-// the patient's own "Pagar" in the portal and the app, and the payment link
-// the front desk sends from an Inbox conversation. The same page either way.
-//
-// Recording the money is NOT done here. The PaymentIntent carries
-// metadata.invoice_id, exactly as online booking's does
-// (public-booking/create-payment-intent.post.ts), so the webhook's existing
-// payment_intent.succeeded branch (server/utils/stripeWebhookHandlers.ts)
-// records the payment, issues its factura and marks the invoice paid once
-// covered -- one path for a card payment against an invoice, not two.
-// source 'patient_pay' is what tells the clinic a patient paid on their own
-// (pushPatientAction), which is true of a sent link too.
-//
-// The caller reads the invoice through the signed-in person's own client, so
-// RLS decides whether they may; the amount is always derived here from the
-// invoice and its payments, never taken from the client.
-export async function invoiceCheckoutUrl(
-  event: H3Event,
-  invoice: { id: string; account_id: string; invoice_number: string; status: string; total_cents: number; is_refund: boolean | null },
-): Promise<{ url: string; remainingCents: number }> {
+export interface PayableInvoice {
+  id: string
+  account_id: string
+  invoice_number: string
+  status: string
+  total_cents: number
+  is_refund: boolean | null
+}
+
+/**
+ * What is left to pay on an invoice, and the account it is paid to: refuses
+ * one with nothing owed, and a clinic that takes no card payments. Stripe is
+ * not asked, so a link can be checked without opening a Checkout page.
+ */
+export async function invoiceToPay(event: H3Event, invoice: PayableInvoice) {
   if (invoice.is_refund || invoice.status !== 'unpaid') {
     throw createError({ statusCode: 400, statusMessage: 'This invoice is already settled.' })
   }
@@ -42,7 +37,27 @@ export async function invoiceCheckoutUrl(
   if (!account?.stripe_publishable_key) {
     throw createError({ statusCode: 400, statusMessage: 'Online payment is not configured for this clinic.' })
   }
+  return { account, remainingCents }
+}
 
+// A Stripe-hosted Checkout page for what is still owed on one unpaid invoice:
+// the patient's own "Pagar" in the portal and the app, and the payment link
+// the front desk sends from an Inbox conversation. The same page either way.
+//
+// Recording the money is NOT done here. The PaymentIntent carries
+// metadata.invoice_id, exactly as online booking's does
+// (public-booking/create-payment-intent.post.ts), so the webhook's existing
+// payment_intent.succeeded branch (server/utils/stripeWebhookHandlers.ts)
+// records the payment, issues its factura and marks the invoice paid once
+// covered -- one path for a card payment against an invoice, not two.
+// source 'patient_pay' is what tells the clinic a patient paid on their own
+// (pushPatientAction), which is true of a sent link too.
+//
+// The caller reads the invoice through the signed-in person's own client, so
+// RLS decides whether they may; the amount is always derived here from the
+// invoice and its payments, never taken from the client.
+export async function invoiceCheckoutUrl(event: H3Event, invoice: PayableInvoice): Promise<{ url: string; remainingCents: number }> {
+  const { account, remainingCents } = await invoiceToPay(event, invoice)
   const { stripe, options } = await stripeClientFor(event, account.id, account)
   const origin = getRequestURL(event).origin
   const session = await stripe.checkout.sessions.create(

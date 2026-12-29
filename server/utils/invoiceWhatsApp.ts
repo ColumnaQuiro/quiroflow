@@ -54,6 +54,40 @@ interface Readiness {
 }
 
 /**
+ * The number a patient is written to, or why they are not: the same rule for
+ * a receipt and for a payment link (paymentLinkMessage.ts). `supabase` is the
+ * caller's own client, so their patient scope decides who exists.
+ */
+export async function patientWhatsAppNumber(
+  supabase: SupabaseClient<Database>,
+  accountId: string,
+  patientId: string | null,
+): Promise<{ patient: Readiness['patient']; to: string | null; blocker: Extract<InvoiceWhatsAppBlocker, 'minor' | 'no_phone' | 'bad_phone'> | null }> {
+  if (!patientId) return { patient: null, to: null, blocker: 'no_phone' }
+  const { data: patient } = await supabase
+    .from('patients')
+    .select('id, account_id, first_name, preferred_language, is_minor')
+    .eq('id', patientId)
+    .eq('account_id', accountId)
+    .maybeSingle()
+  if (!patient) return { patient: null, to: null, blocker: 'no_phone' }
+  // As every other staff send treats a minor (whatsapp/send.post.ts).
+  if (patient.is_minor) return { patient, to: null, blocker: 'minor' }
+
+  const { data: numbers } = await supabase
+    .from('patient_contact_numbers')
+    .select('number, country_code, is_whatsapp')
+    .eq('patient_id', patient.id)
+    // Oldest first, so a patient with two numbers is always sent to the same
+    // one -- the rule whatsapp/send.post.ts uses for a template.
+    .order('created_at')
+  const target = numbers?.find((n) => n.is_whatsapp) ?? numbers?.[0]
+  if (!target) return { patient, to: null, blocker: 'no_phone' }
+  const to = toE164(target.number, target.country_code)
+  return to ? { patient, to, blocker: null } : { patient, to: null, blocker: 'bad_phone' }
+}
+
+/**
  * Whether a document of this patient's can go by WhatsApp, and to which
  * number. One answer for the button's tooltip and for the send itself, so
  * the button is never enabled for a send the server then refuses.
@@ -72,31 +106,9 @@ export async function invoiceWhatsAppReadiness(supabase: SupabaseClient<Database
   const none = { account: account ?? null, patient: null, to: null }
   if (!account?.whatsapp_phone_number_id || !account?.whatsapp_access_token) return { ...none, blocker: 'not_connected' }
   if (!account.whatsapp_invoice_template_name?.trim()) return { ...none, blocker: 'no_template' }
-  if (!patientId) return { ...none, blocker: 'no_phone' }
 
-  const { data: patient } = await supabase
-    .from('patients')
-    .select('id, account_id, first_name, preferred_language, is_minor')
-    .eq('id', patientId)
-    .eq('account_id', accountId)
-    .maybeSingle()
-  if (!patient) return { ...none, blocker: 'no_phone' }
-  // As every other staff send treats a minor (whatsapp/send.post.ts).
-  if (patient.is_minor) return { ...none, patient, blocker: 'minor' }
-
-  const { data: numbers } = await supabase
-    .from('patient_contact_numbers')
-    .select('number, country_code, is_whatsapp')
-    .eq('patient_id', patient.id)
-    // Oldest first, so a patient with two numbers is always sent to the same
-    // one -- the rule whatsapp/send.post.ts uses for a template.
-    .order('created_at')
-  const target = numbers?.find((n) => n.is_whatsapp) ?? numbers?.[0]
-  if (!target) return { ...none, patient, blocker: 'no_phone' }
-  const to = toE164(target.number, target.country_code)
-  if (!to) return { ...none, patient, blocker: 'bad_phone' }
-
-  return { blocker: null, account, patient, to }
+  const { patient, to, blocker } = await patientWhatsAppNumber(supabase, accountId, patientId)
+  return { blocker, account, patient, to }
 }
 
 /**

@@ -10,6 +10,7 @@ const emit = defineEmits<{ paymentTriggerConsumed: [] }>()
 
 const t = useT()
 const store = useAccountStore()
+const supabase = useSupabaseClient()
 const { preference: lang } = useLang()
 // The data, the rules and the writes: shared with the app's Pagos tab.
 const {
@@ -193,6 +194,20 @@ async function onPaymentTaken(keepOpen: boolean) {
   await Promise.all([loadAll(), loadFacturas()]) // its factura too, for «Corregir importe»
 }
 
+// "Send payment link" beside Cobrar: only with something owed that Stripe can
+// take (its minimum is 50 cents), in a clinic that takes cards.
+const payingLink = ref(false)
+const takesCards = ref(false)
+const linkableReceipts = computed(() => (takesCards.value ? owedReceipts.value.filter((r) => r.leftCents >= 50) : []))
+async function loadTakesCards() {
+  const { data } = await supabase.from('accounts').select('stripe_publishable_key').eq('id', store.accountId!).maybeSingle()
+  takesCards.value = !!data?.stripe_publishable_key
+}
+function onPaymentLinkDone(message: string) {
+  payingLink.value = false
+  showToast(message)
+}
+
 const showCardModal = ref(false)
 const copyingCardLink = ref(false)
 async function copyCardLink() {
@@ -210,6 +225,7 @@ onMounted(async () => {
   loadAll()
   loadFacturas()
   loadHasProducts()
+  loadTakesCards()
   maybeOpenPaymentFromTrigger()
   // The clinic's own payment methods, which the bono panels list.
   await ensurePaymentMethodsLoaded()
@@ -283,9 +299,12 @@ const OWED_SHOWN = 3
           </li>
         </ul>
         <p v-else-if="outstandingCents <= 0" class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Nothing outstanding.', 'Nada pendiente.') }}</p>
-        <div v-if="canTakePayments || canManagePackages" class="mt-3 flex flex-wrap gap-2">
+        <div v-if="canTakePayments || canManagePackages || linkableReceipts.length" class="mt-3 flex flex-wrap gap-2">
           <UiBtn v-if="canTakePayments" variant="primary" size="sm" @click="activePanel === 'payment' ? (activePanel = null) : openTakePayment()">
             {{ t('Take payment', 'Cobrar') }}
+          </UiBtn>
+          <UiBtn v-if="linkableReceipts.length" variant="secondary" size="sm" data-cy="payment-link-open" @click="payingLink = true">
+            {{ t('Send payment link', 'Enviar enlace de pago') }}
           </UiBtn>
           <UiBtn v-if="canManagePackages" variant="secondary" size="sm" data-cy="sell-bono-open" @click="openSellBono">
             {{ t('Sell bono', 'Vender bono') }}
@@ -836,6 +855,14 @@ const OWED_SHOWN = 3
       </div>
     </div>
 
+    <PatientsPaymentLinkDialog
+      v-if="payingLink"
+      :receipts="linkableReceipts"
+      :format-date="formatShortDate"
+      @close="payingLink = false"
+      @sent="onPaymentLinkDone(t('Payment link sent by WhatsApp', 'Enlace de pago enviado por WhatsApp'))"
+      @copied="onPaymentLinkDone(t('Payment link copied', 'Enlace de pago copiado'))"
+    />
     <PatientsPaymentAmountDialog
       v-if="correctingAmount"
       :current-cents="correctingAmount.currentCents"

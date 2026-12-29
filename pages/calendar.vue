@@ -2475,9 +2475,9 @@ const cashToggleLabel = computed(() => {
 function dayTotal(day: Date) {
   return (appointmentsByDay.value.get(toDateKey(day)) ?? []).filter((a) => !a.deleted_at && !a._class && stageOf(a) !== 'cancelled').length
 }
-// Equal-width column positioning for an overlapping block: each lane gets
-// an even fraction of the column's width (_totalCols-wide), at its natural
-// time-based top/height -- unlike a cascade, lanes never overlap each
+// Side-by-side positioning for an overlapping block: each gets its share of
+// the column's width (_left, _width: packLanes), at its natural time-based
+// top/height -- unlike a cascade, lanes never overlap each
 // other, so there's no need to crop height or stack z-index to keep a
 // block from hiding the one behind it.
 // The lanes share what is left of the column beside its gutter.

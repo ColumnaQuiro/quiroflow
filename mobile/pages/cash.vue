@@ -101,6 +101,7 @@ async function loadOpenShift() {
     .eq('account_id', context.value!.accountId)
     .is('closed_at', null)
     .order('opened_at', { ascending: false })
+    .order('id') // two screens opening the day at once leave two: always the same one
     .limit(1)
     .maybeSingle()
   if (error) throw error
@@ -372,6 +373,7 @@ async function completePaidOpen(): Promise<boolean> {
 const closeNote = ref('')
 const closing = ref(false)
 const closed = ref(false)
+const CLOSED_BY_ANOTHER = () => t('Someone else has just closed this cash. Their count was kept.', 'Otra persona acaba de cerrar esta caja. Se ha guardado su recuento.')
 async function closeShift() {
   if (pastKey.value) return closeDayLate(pastKey.value)
   if (!shift.value || !context.value || closing.value) return
@@ -381,11 +383,19 @@ async function closeShift() {
     return
   }
   closing.value = true
-  if (!(await completePaidOpen())) {
+  error.value = ''
+  // Read again first, as on the web (useCashClose.closeShift): a colleague may
+  // have closed this cash, or taken a payment, since the screen opened.
+  const closingId = shift.value.id
+  const expectedShown = expectedToday.value
+  await load()
+  const changed = loadError.value ? loadError.value : (shift.value as Shift | null)?.id !== closingId ? CLOSED_BY_ANOTHER() : countCash.value && expectedToday.value !== expectedShown ? t('Cash came in or went out while you were counting. Check the expected amount and close again.', 'Ha entrado o salido efectivo mientras contabas. Revisa lo esperado y vuelve a cerrar.') : ''
+  if (changed || blockedByUnprocessed.value || !(await completePaidOpen())) {
+    if (changed) error.value = changed
     closing.value = false
     return
   }
-  const { error: e } = await supabase
+  const { data: closedRows, error: e } = await supabase
     .from('cash_shifts')
     .update({
       closed_at: new Date().toISOString(),
@@ -393,10 +403,12 @@ async function closeShift() {
       note: closeNote.value.trim() || null,
       ...(countCash.value ? { counted_cash_cents: countedCents.value, expected_cash_cents: expectedToday.value } : {}),
     } as never)
-    .eq('id', shift.value.id)
+    .eq('id', closingId)
+    .is('closed_at', null)
+    .select('id')
   closing.value = false
-  if (e) {
-    error.value = e.message
+  if (e || !closedRows?.length) {
+    error.value = e?.message ?? CLOSED_BY_ANOTHER()
     return
   }
   closed.value = true
@@ -431,12 +443,12 @@ async function closeDayLate(key: string) {
   const s = shift.value
   // A shift still open from that day (nobody has opened the cash since) is
   // ended now too, so today's can open.
-  const { error: e } = s
-    ? await supabase.from('cash_shifts').update({ ...values, ...(s.closed_at ? {} : { closed_at: now, closed_by: me }) } as never).eq('id', s.id)
-    : await supabase.from('cash_shifts').insert({ account_id: context.value.accountId, opened_by: me, opened_at: dayStartIso(key), closed_at: now, closed_by: me, ...values } as never)
+  const { data: lateRows, error: e } = s
+    ? await supabase.from('cash_shifts').update({ ...values, ...(s.closed_at ? {} : { closed_at: now, closed_by: me }) } as never).eq('id', s.id).is('late_closed_at', null).select('id')
+    : await supabase.from('cash_shifts').insert({ account_id: context.value.accountId, opened_by: me, opened_at: dayStartIso(key), closed_at: now, closed_by: me, ...values } as never).select('id')
   closing.value = false
-  if (e) {
-    error.value = e.message
+  if (e || !lateRows?.length) {
+    error.value = e?.message ?? CLOSED_BY_ANOTHER()
     return
   }
   closeNote.value = ''

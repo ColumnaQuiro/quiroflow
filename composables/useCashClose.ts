@@ -70,6 +70,7 @@ export function useCashClose(day?: Ref<Date | null>) {
       .eq('account_id', store.accountId!)
       .is('closed_at', null)
       .order('opened_at', { ascending: false })
+      .order('id') // two screens opening the day at once leave two: always the same one
       .limit(1)
       .maybeSingle()
     shift.value = data
@@ -237,6 +238,8 @@ export function useCashClose(day?: Ref<Date | null>) {
     return true
   }
 
+  const CLOSED_BY_ANOTHER = () => t('Someone else has just closed this cash. Their count was kept.', 'Otra persona acaba de cerrar esta caja. Se ha guardado su recuento.')
+
   /** Close the open shift -- or, for a past day, close that day late. Returns true when it closed. */
   async function closeShift(): Promise<boolean> {
     error.value = ''
@@ -250,12 +253,20 @@ export function useCashClose(day?: Ref<Date | null>) {
       return false
     }
     closing.value = true
-    if (!(await completePaidOpen())) {
+    // This screen may have been open since before a colleague closed the cash,
+    // or took a payment: read it again, so nobody's count is written over and
+    // the difference is worked out against what is in the drawer now.
+    const closingId = shift.value.id
+    const expectedShown = expectedTodayCents.value
+    await load()
+    const changed = shift.value?.id !== closingId ? CLOSED_BY_ANOTHER() : countCash.value && expectedTodayCents.value !== expectedShown ? t('Cash came in or went out while you were counting. Check the expected amount and close again.', 'Ha entrado o salido efectivo mientras contabas. Revisa lo esperado y vuelve a cerrar.') : ''
+    if (changed || blockedByUnprocessed.value || !(await completePaidOpen())) {
+      if (changed) error.value = changed
       closing.value = false
       return false
     }
     const closedAt = new Date().toISOString()
-    const { error: e } = await supabase
+    const { data: closedRows, error: e } = await supabase
       .from('cash_shifts')
       .update({
         closed_at: closedAt,
@@ -263,10 +274,12 @@ export function useCashClose(day?: Ref<Date | null>) {
         note: closeNote.value.trim() || null,
         ...(countCash.value ? { counted_cash_cents: countedCents.value, expected_cash_cents: expectedTodayCents.value } : {}),
       })
-      .eq('id', shift.value.id)
+      .eq('id', closingId)
+      .is('closed_at', null)
+      .select('id')
     closing.value = false
-    if (e) {
-      error.value = e.message
+    if (e || !closedRows?.length) {
+      error.value = e?.message ?? CLOSED_BY_ANOTHER()
       return false
     }
     lastClosedAt.value = closedAt
@@ -300,12 +313,12 @@ export function useCashClose(day?: Ref<Date | null>) {
     const s = shift.value
     // A shift still open from that day (nobody has opened the cash since) is
     // ended now too, so today's can open.
-    const { error: e } = s
-      ? await supabase.from('cash_shifts').update({ ...values, ...(s.closed_at ? {} : { closed_at: now, closed_by: store.teamMember.id }) }).eq('id', s.id)
-      : await supabase.from('cash_shifts').insert({ account_id: store.accountId!, opened_by: store.teamMember.id, opened_at: pastDay.value.toISOString(), closed_at: now, closed_by: store.teamMember.id, ...values })
+    const { data: lateRows, error: e } = s
+      ? await supabase.from('cash_shifts').update({ ...values, ...(s.closed_at ? {} : { closed_at: now, closed_by: store.teamMember.id }) }).eq('id', s.id).is('late_closed_at', null).select('id')
+      : await supabase.from('cash_shifts').insert({ account_id: store.accountId!, opened_by: store.teamMember.id, opened_at: pastDay.value.toISOString(), closed_at: now, closed_by: store.teamMember.id, ...values }).select('id')
     closing.value = false
-    if (e) {
-      error.value = e.message
+    if (e || !lateRows?.length) {
+      error.value = e?.message ?? CLOSED_BY_ANOTHER()
       return false
     }
     lastClosedAt.value = now

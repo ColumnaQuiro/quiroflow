@@ -134,7 +134,7 @@ function removeRow(i: number) {
   else rows.value.splice(i, 1)
 }
 
-const emailProblem = computed(() => (email.value.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim()) ? t('That email does not look right.', 'Ese correo no parece correcto.') : ''))
+const emailProblem = computed(() => (emailLooksWrong(email.value) ? t('That email does not look right.', 'Ese correo no parece correcto.') : ''))
 const numberChanged = (r: Row) => !r.original || r.number.trim() !== r.original.number
 const rowChanged = (r: Row) => !r.original || numberChanged(r) || r.is_whatsapp !== r.original.is_whatsapp
 
@@ -148,6 +148,10 @@ async function save() {
   }
   if (emailProblem.value) {
     error.value = emailProblem.value
+    return
+  }
+  if (birthDateCheck.value === 'future' && form.date_of_birth !== (stored.value.date_of_birth ?? '')) {
+    error.value = t('The date of birth is after today. Check the year.', 'La fecha de nacimiento es posterior a hoy. Revisa el año.')
     return
   }
   // Refused only when it was typed now: a stored ID that fails the check is

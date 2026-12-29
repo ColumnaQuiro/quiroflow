@@ -111,6 +111,20 @@ export async function waitlistSlotRoom(
   return other ? { free: true, roomId: other as string } : taken
 }
 
+/**
+ * Who gave this very slot up: whoever cancelled a visit at that
+ * time, or moved one away from it. They may be waiting for another time, and
+ * were offered the one they had just said they could not make.
+ */
+async function whoGaveUpSlot(supabase: any, slot: SlotToOffer): Promise<Set<string>> {
+  const mine = (q: any) => (slot.practitionerId ? q.eq('practitioner_id', slot.practitionerId) : q.is('practitioner_id', null))
+  const [{ data: cancelled }, { data: moved }] = await Promise.all([
+    mine(supabase.from('appointments').select('patient_id').eq('account_id', slot.accountId).eq('clinic_id', slot.clinicId).eq('starts_at', slot.startsAt).eq('status', 'cancelled')),
+    supabase.from('appointment_reschedules').select('appointments!inner(patient_id, clinic_id)').eq('account_id', slot.accountId).eq('from_starts_at', slot.startsAt).eq('appointments.clinic_id', slot.clinicId),
+  ])
+  return new Set<string>([...(cancelled ?? []).map((a: any) => a.patient_id), ...(moved ?? []).map((m: any) => m.appointments.patient_id)])
+}
+
 // Offers a freed slot to the waitlist. Shared by every way a slot frees up --
 // offer-next.post.ts (staff cancel or move), the portal's cancellation, a
 // cancellation by WhatsApp reply or the public API -- and by
@@ -154,12 +168,14 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
     .eq('status', 'waiting')
     .order('created_at', { ascending: true })
   entries = slot.classSessionId ? entries.eq('class_session_id', slot.classSessionId) : entries.is('class_session_id', null)
-  const [{ data: account }, { data: candidates }, { data: clinic }] = await Promise.all([
+  const [{ data: account }, { data: waiting }, { data: clinic }, gaveUp] = await Promise.all([
     supabase.from('accounts').select('waitlist_offer_mode, region').eq('id', slot.accountId).maybeSingle(),
     entries,
     // The hours an entry names (preferred_time_*) are the clinic's clock.
     supabase.from('clinics').select('timezone').eq('id', slot.clinicId).maybeSingle(),
+    whoGaveUpSlot(supabase, slot),
   ])
+  const candidates = (waiting ?? []).filter((c: { patient_id: string }) => !gaveUp.has(c.patient_id))
   const toAll = account?.waitlist_offer_mode === 'all_at_once'
   const timeZone: string = clinic?.timezone || DEFAULT_CLINIC_TIMEZONE
 
@@ -169,8 +185,8 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
   // for a 9:00 slot, not offered it; the next in line gets it instead. A
   // class's own queue already names its class (and its time).
   const matching = slot.classSessionId
-    ? (candidates ?? [])
-    : (candidates ?? []).filter((c: { appointment_type_id: string | null; practitioner_id: string | null } & WaitlistTimeWindow) => waitlistEntryMatches(c, { ...slot, timeZone }))
+    ? candidates
+    : candidates.filter((c: { appointment_type_id: string | null; practitioner_id: string | null } & WaitlistTimeWindow) => waitlistEntryMatches(c, { ...slot, timeZone }))
   const chosen = toAll ? matching.slice(0, MAX_OFFERED_TOGETHER) : matching.slice(0, 1)
   if (chosen.length === 0) return 0
 

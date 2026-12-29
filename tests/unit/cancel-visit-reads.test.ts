@@ -5,7 +5,7 @@ import { readCancelVisit } from '../../utils/cancelVisitReads'
 // A read that fails has to come back as "not known": taken for a zero, the
 // visit is cancelled with its payment or its bono session still on it.
 
-const visit = { id: 'v1', appointment_type_id: 'aj', practitioner_id: 'marta', starts_at: '2026-12-28T09:00:00Z', ends_at: '2026-12-28T09:30:00Z' }
+const visit = { id: 'v1', patient_id: 'p1', appointment_type_id: 'aj', practitioner_id: 'marta', starts_at: '2026-12-28T09:00:00Z', ends_at: '2026-12-28T09:30:00Z' }
 const opts = { accountId: 'a1', clinicId: 'c1', canSeeMoney: true }
 const entry = (id: string, extra: Record<string, unknown> = {}) => ({
   id,
@@ -62,6 +62,14 @@ describe('readCancelVisit', () => {
   it('does not hold the cancellation up over the waitlist', async () => {
     const { supabase } = client({ waitlist_waiting_in_clinic: { error: { message: 'down' } } })
     expect(await readCancelVisit(supabase, visit, opts)).toMatchObject({ failed: false, waitlistFailed: true, fitting: [] })
+  })
+
+  it('leaves out the patient giving the slot up, as the server does', async () => {
+    const { supabase } = client({
+      waitlist_waiting_in_clinic: { data: [entry('w1'), entry('w2')] },
+      waitlist_entries: { data: [{ id: 'w1', patient_id: 'p1' }] },
+    })
+    expect((await readCancelVisit(supabase, visit, opts)).fitting.map((w) => w.id)).toEqual(['w2'])
   })
 
   it('keeps the queue in order, and names only who may be seen', async () => {

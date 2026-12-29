@@ -73,6 +73,7 @@ describe('Closing the cash', () => {
       cy.get('[data-cy=shift-counted]').type('25')
       cy.get('[data-cy=shift-difference]').should('contain', 'Missing').and('contain', '5,00 €')
       cy.get('[data-cy=shift-close]').click()
+      cy.get('[data-cy=shift-closed-at]').should('be.visible')
 
       cy.task<{ closed_at: string | null; counted_cash_cents: number | null; expected_cash_cents: number | null }[]>('db:selectRows', {
         table: 'cash_shifts',
@@ -83,6 +84,34 @@ describe('Closing the cash', () => {
         expect(closed).to.have.length(1)
         expect(closed[0]!.counted_cash_cents).to.eq(2500)
         expect(closed[0]!.expected_cash_cents).to.eq(3000)
+      })
+    })
+  })
+
+  it('keeps the first count when a second screen closes the same cash', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:updateRows', { table: 'accounts', values: { cash_close_requires_processed: false, cash_close_count_cash: true }, match: { id: account.accountId } })
+
+      cy.login(account.email, account.password)
+      openCash()
+      cy.get('[data-cy=shift-counted]').type('10')
+      // Meanwhile a colleague counts and closes it from another screen.
+      cy.task('db:updateRows', {
+        table: 'cash_shifts',
+        values: { closed_at: new Date().toISOString(), closed_by: account.teamMemberId, counted_cash_cents: 6500, expected_cash_cents: 6500 },
+        match: { account_id: account.accountId },
+      })
+      cy.get('[data-cy=shift-close]').click()
+      cy.get('[data-cy=shift-error]').should('contain', 'Someone else has just closed this cash')
+
+      cy.task<{ closed_at: string | null; counted_cash_cents: number | null }[]>('db:selectRows', {
+        table: 'cash_shifts',
+        columns: 'closed_at, counted_cash_cents',
+        match: { account_id: account.accountId },
+      }).then((rows) => {
+        const closed = rows.filter((r) => r.closed_at !== null)
+        expect(closed).to.have.length(1)
+        expect(closed[0]!.counted_cash_cents).to.eq(6500)
       })
     })
   })

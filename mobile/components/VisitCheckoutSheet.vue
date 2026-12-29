@@ -729,6 +729,7 @@ const stillOpen = computed(() => a.value.status === 'booked' && !readOnly.value 
 const canNoShow = computed(() => stillOpen.value && !hasArrived(stage.value) && !markedAt('arrived'))
 const canMove = stillOpen
 const canCancel = computed(() => stillOpen.value && !hasArrived(stage.value))
+const canUndoNoShow = computed(() => a.value.status === 'no_show' && !readOnly.value)
 const canUndo = computed(() => a.value.status === 'completed' && !readOnly.value && !charged.value)
 
 // The web's "No-show" (AppointmentPanel.markNoShow): the status, the
@@ -781,6 +782,27 @@ function onCancelled(message: string) {
   cancelOpen.value = false
   emit('changed')
   emit('done', message, [])
+}
+// Undo «No vino» marked by mistake, as on the web (AppointmentPanel.undoNoShow).
+async function undoNoShow() {
+  moreOpen.value = false
+  if (busy.value) return
+  const ok = await ask({
+    title: t('Undo the no-show?', '¿Deshacer «No vino»?'),
+    body: t('The visit goes back to booked. A missed-appointment fee already added stays on their balance.', 'La cita vuelve a quedar reservada. Si ya se añadió un cargo por no presentarse, sigue en su saldo.'),
+    confirmLabel: t('Undo no-show', 'Deshacer «No vino»'),
+  })
+  if (!ok) return
+  working.value = true
+  error.value = ''
+  const { data, error: err } = await supabase.from('appointments').update({ status: 'booked' } as never).eq('id', a.value.id).eq('status', 'no_show').select('id')
+  working.value = false
+  if (err || !(data ?? []).length) {
+    error.value = err?.message ?? t('Could not save the change.', 'No se ha podido guardar el cambio.')
+    return
+  }
+  emit('changed')
+  emit('done', t('No-show undone.', 'Ya no consta como «No vino».'), [])
 }
 // Undo a visit finished by mistake -- the web's undo_visit: reopens it, gives
 // the bono session back and voids that session's charge, all or nothing. A
@@ -1017,6 +1039,7 @@ async function run() {
         <button v-if="canCancel" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-cancel" @click="moreOpen = false; cancelOpen = true">{{ t('Cancel the visit', 'Cancelar la cita') }}</button>
         <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-undo" @click="undoVisit">{{ t('Undo visit', 'Deshacer visita') }}</button>
         <button v-if="canUndo" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-charged-no-show" @click="moreOpen = false; chargedNoShowOpen = true">{{ t('No-show', 'No vino') }}</button>
+        <button v-if="canUndoNoShow" type="button" role="menuitem" class="flex min-h-11 w-full items-center px-4 text-left text-[15px] text-ink-900 active:bg-surface-subtle" data-cy="visit-checkout-undo-no-show" @click="undoNoShow">{{ t('Undo no-show', 'Deshacer «No vino»') }}</button>
       </div>
     </template>
 

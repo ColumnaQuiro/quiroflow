@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { creditRowCountsInBalance } from '~/utils/owing'
 import type { MoneyCurrency } from '~/utils/money'
 import { regionalLocale } from '~/utils/uiLanguage'
+import { pdfFitOnPage, pdfRowHeight } from '~/server/utils/pdfTable'
 import { accountCurrency } from '~/server/utils/accountMoney'
 
 // PracticeHub's "Download/Send Statement" -- a PDF of the patient's whole
@@ -166,16 +167,14 @@ export async function generateStatementPdf(data: StatementDocumentData): Promise
     y += 20
     doc.font('Helvetica').fillColor('#333').fontSize(8.5)
     for (const row of data.rows) {
-      if (y > 740) {
-        doc.addPage()
-        y = 50
-      }
+      const rowHeight = pdfRowHeight(doc, [{ text: row.description, width: 185 }, { text: row.ref, width: 60 }], 16)
+      y = pdfFitOnPage(doc, y, rowHeight)
       doc.text(row.ref, col.ref, y, { width: 60 })
       doc.text(new Date(row.date).toLocaleDateString(dateLocale, { day: 'numeric', month: 'short', year: 'numeric' }), col.date, y, { width: 75 })
       doc.text(row.description, col.desc, y, { width: 185 })
       doc.text(row.debitCents > 0 ? statementAmount(row.debitCents, data.currency) : '', col.debit, y, { width: 70, align: 'right' })
       doc.text(row.creditCents > 0 ? statementAmount(row.creditCents, data.currency) : '', col.credit, y, { width: 80, align: 'right' })
-      y += 16
+      y += rowHeight
     }
 
     if (y > 740) {

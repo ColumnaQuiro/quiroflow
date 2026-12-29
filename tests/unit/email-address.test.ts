@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { sendableEmailAddress } from '../../utils/emailAddress'
+import { emailLooksWrong, sendableEmailAddress } from '../../utils/emailAddress'
 
 describe('sendableEmailAddress', () => {
   it('passes ordinary addresses, trimmed', () => {
@@ -19,5 +19,14 @@ describe('sendableEmailAddress', () => {
     expect(sendableEmailAddress(null)).toBeNull()
     expect(sendableEmailAddress(undefined)).toBeNull()
     expect(sendableEmailAddress('   ')).toBeNull()
+  })
+})
+
+describe('emailLooksWrong', () => {
+  it('says so for an address no email could reach', () => {
+    for (const typed of ['maria@gmail', 'maria', 'maria@', 'a@b.es, c@d.es']) expect(emailLooksWrong(typed), typed).toBe(true)
+  })
+  it('leaves a real address and an empty box alone', () => {
+    for (const typed of ['maria@example.com', ' maria@example.co.uk ', '', '  ', null]) expect(emailLooksWrong(typed), String(typed)).toBe(false)
   })
 })

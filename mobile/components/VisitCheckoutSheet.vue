@@ -476,7 +476,9 @@ const planName = computed(() => renewal.name.value.trim() || renewal.maintenance
 const next = useNextVisitProposals({ visit: () => a.value, gapDays: () => (planFollows.value ? carePlanGapDays(renewal.shape.value) : null) })
 const { planLabel, futures, proposals, loading: proposalsLoading, team, who: nextWho, proposalWho, rooms: nextRooms } = next
 // Several can be picked at once (8 Dec 2026): each is booked, with one
-// confirmation for them all (useNextVisitProposals bookMany).
+// confirmation for them all (useNextVisitProposals bookMany). None is to start
+// with, as on the web: a time ticked for them was booked by a press meant only
+// to charge.
 const picked = ref<number[]>([])
 const booked = ref<Date[]>([])
 // Times chosen in the sheet's agenda, shown beside the proposals.
@@ -512,19 +514,11 @@ function slotInitials(ms: number): string {
 // The times on screen: this tab's, the agenda's, and every one already picked
 // (on another tab too, so it can be seen and unticked).
 const slots = computed(() => [...new Set([...proposals.value.map((d) => d.getTime()), ...agendaTimes.value, ...picked.value])].sort((x, y) => x - y).map((ms) => new Date(ms)))
-// Ticked to start with when nothing is booked after today; already booked,
-// nothing is, so the button only charges.
-function pickFirst() {
-  const first = proposals.value[0]
-  picked.value = !futures.value.length && canBook.value && !discharging.value && first ? [first.getTime()] : []
-  pickedWho.value = first && picked.value.length ? { [first.getTime()]: whoFor(first.getTime()) } : {}
-}
 async function chooseWho(id: string) {
   await next.setWho(id)
 }
 onMounted(async () => {
   await next.load()
-  pickFirst()
   void readPlanEnding()
 })
 watch(
@@ -532,8 +526,6 @@ watch(
   async (gap, before) => {
     if (gap === before) return
     await next.repropose()
-    picked.value = picked.value.filter((ms) => slots.value.some((d) => d.getTime() === ms))
-    if (!picked.value.length) pickFirst()
   },
 )
 // "en 4 semanas" beside the title: the plan chosen above, else the current one.

@@ -173,7 +173,7 @@ const blockMetaStyle = computed(() => (block.value ? { color: 'rgb(var(--sample-
       </div>
 
       <label
-        class="ml-1.5 flex h-9 touch:h-11 items-center gap-2 rounded-ctl border px-3 text-[13px] font-normal text-ink-muted focus-within:border-brand"
+        class="sm:ml-1.5 flex h-9 touch:h-11 items-center gap-2 rounded-ctl border px-3 text-[13px] font-normal text-ink-muted focus-within:border-brand"
         :class="codeError ? 'border-danger-text' : 'border-line-control hover:border-line-controlHover'"
       >
         {{ t('Code', 'Código') }}

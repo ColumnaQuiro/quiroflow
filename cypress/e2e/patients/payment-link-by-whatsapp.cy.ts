@@ -112,6 +112,20 @@ describe('A payment link by WhatsApp', () => {
     })
   })
 
+  it('says which visit the receipt is for, on the clinic’s calendar', () => {
+    cy.task('db:startMetaGraphStub', { templates: approved })
+    connect(account)
+    cy.task('db:setStripePublishableKey', { accountId: account.accountId, key: 'pk_test_payment_link' })
+    cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nora', lastName: 'Prueba', phone: localNumber() }).then((patient) => {
+      cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, startsAt: '2026-03-10T10:00:00Z' }).then((visit) => {
+        cy.task<{ id: string }>('db:createInvoice', { accountId: account.accountId, patientId: patient.id, appointmentId: visit.id, totalCents: 4500, status: 'unpaid' }).then((invoice) => {
+          cy.login(account.email, account.password)
+          cy.request({ method: 'POST', url: `/api/invoices/${invoice.id}/payment-link` }).its('body.text').should('contain', 'puedes pagar tu visita del 10 de marzo, 45,00')
+        })
+      })
+    })
+  })
+
   it('does not make a link for another clinic’s receipt', () => {
     cy.seedStaffAccount().then((seeded) => {
       owing(seeded as Account).then(({ first }) => {

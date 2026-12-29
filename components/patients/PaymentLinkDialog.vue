@@ -100,7 +100,7 @@ async function send() {
     </div>
 
     <template #footer>
-      <UiBtn :variant="prepared && !prepared.text ? 'primary' : 'ghost'" class="mr-auto" :disabled="!prepared || sending" data-cy="payment-link-copy" @click="copy">{{ t('Copy link', 'Copiar enlace') }}</UiBtn>
+      <UiBtn :variant="prepared && !prepared.text ? 'primary' : 'ghost'" :class="prepared && !prepared.text ? 'order-last' : 'mr-auto'" :disabled="!prepared || sending" data-cy="payment-link-copy" @click="copy">{{ t('Copy link', 'Copiar enlace') }}</UiBtn>
       <UiBtn :disabled="sending" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       <UiBtn v-if="!prepared || prepared.text" variant="primary" :loading="sending" :disabled="!prepared" data-cy="payment-link-send" @click="send">{{ t('Send', 'Enviar') }}</UiBtn>
     </template>

@@ -29,6 +29,15 @@
 //   gocardless.com/privacy/details names GoCardless SAS (France) as the
 //   entity serving the EU and the United Kingdom as where most data is
 //   processed. It states no transfer mechanism, so none is claimed here.
+// Changed 29 Dec 2026, for the move to AWS of 19 Dec and a review of the code:
+// - Amazon Web Services runs everything (infra/cdk). Supabase stays only while
+//   the old project still holds its frozen copy: take it off the list the day
+//   that project is deleted, and "Sweden" off AWS the day the eu-north-1
+//   backup bucket is.
+// - Netlify is gone: it holds DNS and quiroflow.com, no clinic's data.
+// - Daily (server/utils/dailyVideo.ts, rooms pinned to Frankfurt) and Twilio
+//   (server/utils/twilioSms.ts) were in use and missing. daily.co/security
+//   states its DPF certification; twilio.com/legal/bcr its approved BCRs.
 // A provider added to the app belongs here in the same change, and one whose
 // region or certification changes has to be corrected here too.
 
@@ -51,16 +60,27 @@ const SCC: LegalText = { en: 'Standard Contractual Clauses (EU 2021/914)', es: '
 
 export const LEGAL_SUBPROCESSORS: Subprocessor[] = [
   {
-    name: 'Supabase',
-    purpose: { en: 'Database, file storage and sign-in', es: 'Base de datos, archivos e inicio de sesión' },
-    location: { en: 'EU (Ireland), on Amazon Web Services', es: 'UE (Irlanda), sobre Amazon Web Services' },
-    basis: { en: `Data stays in the EU · ${SCC.en}`, es: `Los datos se quedan en la UE · ${SCC.es}` },
+    name: 'Amazon Web Services',
+    purpose: {
+      en: 'Servers, database, files, backups and delivery of the web app; email for some clinics',
+      es: 'Servidores, base de datos, archivos, copias de seguridad y entrega de la web; email de algunas clínicas',
+    },
+    location: { en: 'EU (Ireland); older file copies in the EU (Sweden)', es: 'UE (Irlanda); copias antiguas de archivos en la UE (Suecia)' },
+    basis: { en: `Data stored in the EU · ${DPF.en}`, es: `Los datos se guardan en la UE · ${DPF.es}` },
+    note: {
+      en: 'A connection from outside the EU passes through the nearest point of its delivery network',
+      es: 'Una conexión desde fuera de la UE pasa por el punto más cercano de su red de entrega',
+    },
   },
   {
-    name: 'Netlify',
-    purpose: { en: 'Application servers and delivery of the web app', es: 'Servidores de la aplicación y entrega de la web' },
-    location: { en: 'EU (Ireland) for the servers; global network for static files', es: 'UE (Irlanda) para los servidores; red global para los archivos estáticos' },
-    basis: DPF,
+    name: 'Supabase',
+    purpose: { en: 'Previous hosting of the database and files', es: 'Alojamiento anterior de la base de datos y los archivos' },
+    location: { en: 'EU (Ireland)', es: 'UE (Irlanda)' },
+    basis: { en: `Data stays in the EU · ${SCC.en}`, es: `Los datos se quedan en la UE · ${SCC.es}` },
+    note: {
+      en: 'Only a read-only copy from before 19 December 2026, until it is deleted',
+      es: 'Solo una copia de solo lectura anterior al 19 de diciembre de 2026, hasta que se borre',
+    },
   },
   {
     name: 'Resend',
@@ -79,17 +99,11 @@ export const LEGAL_SUBPROCESSORS: Subprocessor[] = [
     },
   },
   {
-    name: 'Amazon Web Services',
-    purpose: { en: 'Nightly backup copy of the files', es: 'Copia de seguridad nocturna de los archivos' },
-    location: { en: 'EU (Sweden)', es: 'UE (Suecia)' },
-    basis: { en: `Data stays in the EU · ${DPF.en}`, es: `Los datos se quedan en la UE · ${DPF.es}` },
-  },
-  {
     name: 'Meta Platforms (WhatsApp)',
-    purpose: { en: 'WhatsApp messages and Facebook lead ads', es: 'Mensajes de WhatsApp y anuncios de captación de Facebook' },
+    purpose: { en: 'WhatsApp, Messenger and Instagram messages, and Facebook lead ads', es: 'Mensajes de WhatsApp, Messenger e Instagram, y anuncios de captación de Facebook' },
     location: { en: 'United States', es: 'Estados Unidos' },
     basis: DPF,
-    note: { en: 'Only if the clinic connects WhatsApp or Facebook', es: 'Solo si la clínica conecta WhatsApp o Facebook' },
+    note: { en: 'Only if the clinic connects them', es: 'Solo si la clínica los conecta' },
   },
   {
     name: 'Stripe',
@@ -109,23 +123,37 @@ export const LEGAL_SUBPROCESSORS: Subprocessor[] = [
   },
   {
     name: 'Anthropic',
-    purpose: { en: 'AI receptionist and AI reply drafts', es: 'Recepcionista IA y borradores de respuesta con IA' },
+    purpose: { en: 'AI receptionist, drafts and translations, and the help assistant', es: 'Recepcionista IA, borradores y traducciones, y el asistente de ayuda' },
     location: { en: 'United States', es: 'Estados Unidos' },
     basis: SCC,
     note: {
-      en: 'Only if the clinic turns these features on. Anthropic may not train models on this data, and deletes it within 30 days',
-      es: 'Solo si la clínica activa estas funciones. Anthropic no puede entrenar modelos con estos datos y los borra en un máximo de 30 días',
+      en: 'Only when the clinic turns on or uses these features. Anthropic may not train models on this data, and deletes it within 30 days',
+      es: 'Solo cuando la clínica activa o usa estas funciones. Anthropic no puede entrenar modelos con estos datos y los borra en un máximo de 30 días',
     },
   },
   {
     name: 'Mistral AI',
-    purpose: { en: 'Transcribing WhatsApp voice notes for the AI receptionist', es: 'Transcripción de notas de voz de WhatsApp para la recepcionista IA' },
+    purpose: { en: 'Transcribing WhatsApp voice notes and what staff dictate to the help assistant', es: 'Transcripción de notas de voz de WhatsApp y de lo que el personal dicta al asistente de ayuda' },
     location: { en: 'EU (European Economic Area)', es: 'UE (Espacio Económico Europeo)' },
     basis: SCC,
     note: {
-      en: 'Only voice notes, and only if the clinic turns the AI receptionist on',
-      es: 'Solo las notas de voz, y solo si la clínica activa la recepcionista IA',
+      en: 'Patients\' voice notes, only if the clinic turns the AI receptionist on',
+      es: 'Las notas de voz de pacientes, solo si la clínica activa la recepcionista IA',
     },
+  },
+  {
+    name: 'Daily',
+    purpose: { en: 'Video consultations', es: 'Videoconsultas' },
+    location: { en: 'Calls through the EU (Germany); company in the United States', es: 'Llamadas a través de la UE (Alemania); empresa en Estados Unidos' },
+    basis: DPF,
+    note: { en: 'Only if the clinic offers online visits. Calls are not recorded', es: 'Solo si la clínica ofrece visitas en línea. Las llamadas no se graban' },
+  },
+  {
+    name: 'Twilio',
+    purpose: { en: 'Text messages (SMS)', es: 'Mensajes de texto (SMS)' },
+    location: { en: 'United States', es: 'Estados Unidos' },
+    basis: { en: 'Binding corporate rules', es: 'Normas corporativas vinculantes' },
+    note: { en: 'Only for clinics in the United States', es: 'Solo para clínicas de Estados Unidos' },
   },
   {
     name: 'Google (Firebase, Google Wallet)',

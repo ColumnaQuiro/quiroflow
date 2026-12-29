@@ -210,7 +210,8 @@ async function onSubmit() {
         <p class="text-center text-[12.5px] leading-relaxed text-ink-muted" data-cy="signup-legal">
           {{ t('By creating an account you accept the', 'Al crear la cuenta aceptas las') }}
           <NuxtLink to="/legal/terms" target="_blank" class="text-ink-900 underline decoration-line-control underline-offset-2 hover:decoration-ink-900">{{ t('Terms of service', 'Condiciones del servicio') }}</NuxtLink>
-          {{ t('and the', 'y la') }}
+          {{ t('and the', 'y el') }}
+          <NuxtLink to="/legal/dpa" target="_blank" class="text-ink-900 underline decoration-line-control underline-offset-2 hover:decoration-ink-900">{{ t('Data processing agreement', 'Contrato de encargado del tratamiento') }}</NuxtLink>{{ t(', and confirm you have read the', ', y confirmas que has leído la') }}
           <NuxtLink to="/legal/privacy" target="_blank" class="text-ink-900 underline decoration-line-control underline-offset-2 hover:decoration-ink-900">{{ t('Privacy policy', 'Política de privacidad') }}</NuxtLink>.
         </p>
 

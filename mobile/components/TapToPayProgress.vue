@@ -13,7 +13,7 @@ watch(
     if (v != null) reached.value = Math.max(v, reached.value ?? 0)
   },
 )
-const percent = computed(() => (reached.value == null ? null : Math.round(reached.value * 100)))
+const filled = computed(() => (reached.value == null ? null : Math.round(reached.value * 100)))
 </script>
 
 <template>
@@ -23,10 +23,10 @@ const percent = computed(() => (reached.value == null ? null : Math.round(reache
     :aria-label="label"
     aria-valuemin="0"
     aria-valuemax="100"
-    :aria-valuenow="percent ?? undefined"
+    :aria-valuenow="filled ?? undefined"
     data-cy="tap-to-pay-progress"
   >
-    <div v-if="percent != null" class="h-full rounded-full bg-brand transition-[width] duration-300" :style="{ width: `${percent}%` }" />
+    <div v-if="filled != null" class="h-full rounded-full bg-brand transition-[width] duration-300" :style="{ width: `${filled}%` }" />
     <div v-else class="moving h-full w-2/5 rounded-full bg-brand" />
   </div>
 </template>

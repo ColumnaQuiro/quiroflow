@@ -30,5 +30,7 @@ const { results, searching } = usePatientSearch<T>(query, { select: props.select
       </li>
     </ul>
     <p v-else-if="query.trim() && !searching" class="pt-3 text-[14px] text-ink-muted">{{ t('Nobody found.', 'No se ha encontrado a nadie.') }}</p>
+    <!-- Before anything is typed: whoever the caller thinks it will be. -->
+    <slot v-else-if="!query.trim()" />
   </div>
 </template>

@@ -122,7 +122,8 @@ const pageSwipe = useSwipeBack(
   {
     canStart: (e) => {
       // Team is the Inbox's other side, with its own swipe for an open thread.
-      if (route.path === '/team-chat' || items.value.some((i) => route.path === i.to)) return false
+      // Informes and Perfil are sections on an iPad but have a back on a phone.
+      if (route.path === '/team-chat' || (items.value.some((i) => route.path === i.to) && !visibleBackButton())) return false
       if (document.querySelector('[role="dialog"]')) return false
       if ((e.target as Element | null)?.closest('[data-no-swipe-back]')) return false
       return !!visibleBackButton() || !!window.history.state?.back
@@ -175,7 +176,12 @@ const initials = computed(() => nameInitials(context.value?.fullName ?? ''))
         <slot />
       </div>
     </div>
-    <AppTabBar v-if="keyboardHeight === 0 && !threadOpen" class="md:hidden" />
+    <template v-if="keyboardHeight === 0 && !threadOpen">
+      <StaffVisitStrip class="md:hidden" />
+      <AppTabBar class="md:hidden" />
+    </template>
+    <StaffQuickActions />
+    <StaffAccountSheet />
     <AppToastHost />
     <TapToPayOverlay />
   </div>

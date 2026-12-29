@@ -139,14 +139,12 @@ function bubbleTime(iso: string) {
     <!-- With the Inbox, Team is one side of its tab and this bar switches
          between them; without it, this page is the tab itself. -->
     <!-- The same title and tabs as the Inbox's (components/PractitionerInbox.vue). -->
-    <div v-if="context && can('inbox_access')" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-2 md:px-5">
-      <div class="flex min-h-[52px] items-center gap-2">
-        <h1 class="sr-only">{{ t('Inbox', 'Bandeja') }}</h1>
-      </div>
+    <div v-if="context && can('inbox_access')" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-1 md:px-5">
+      <StaffTopBar :title="t('Inbox', 'Bandeja')" class="-mr-2 pl-1" />
       <InboxTeamSwitch current="team" />
     </div>
-    <!-- Without the Inbox this is the tab itself: no big title (8 Dec 2026). -->
-    <h1 v-else class="sr-only">{{ t('Team', 'Equipo') }}</h1>
+    <!-- Without the Inbox this is the tab itself. -->
+    <div v-else class="shrink-0 border-b border-line pl-5 pr-2 pt-1"><StaffTopBar :title="t('Team', 'Equipo')" /></div>
 
     <AppSkeletonList v-if="contextLoading || (context && !loaded)" avatar class="min-h-0 flex-1" />
     <p v-else-if="!context" class="flex min-h-0 flex-1 items-center justify-center px-6 text-center text-sm text-ink-muted">

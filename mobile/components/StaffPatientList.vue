@@ -31,7 +31,7 @@ const VIEWS = computed<{ value: View; label: string }[]>(() => [
   { value: 'inactive', label: t('Inactive', 'Inactivos') },
   { value: 'all', label: t('Everyone', 'Todos') },
 ])
-// Scanning a bono pass at the desk (usePassScan).
+// Scanning a bono pass at the desk (usePassScan): in the «+» on a phone.
 const passScan = usePassScan()
 // Kept across remounts: on a wide iPad this list sits inside the record page,
 // which Nuxt rebuilds for every patient tapped -- the search used to clear
@@ -166,60 +166,51 @@ watch(search, () => {
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface">
-    <!-- The head (assets/css/main.css): title, scan and new as ink icons, and
-         the search on a grey fill. -->
-    <div class="qf-plane qf-lip shrink-0 pl-5 pr-2 pt-3">
-      <div class="mb-2 flex min-h-11 items-center gap-0.5">
-        <!-- No big title on a tab's own screen (8 Dec 2026). -->
-        <h1 class="sr-only">{{ t('Patients', 'Pacientes') }}</h1>
-        <span class="flex-1" />
-        <!-- A bono pass's QR: straight to today's visit, or the record
-        (usePassScan). Only in the app, where there is a camera to ask for. -->
-        <button
-          v-if="passScan.available"
-          type="button"
-          class="flex h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle disabled:opacity-60"
-          :title="t('Scan', 'Escanear')"
-          :aria-label="t('Scan', 'Escanear')"
-          :disabled="passScan.scanning.value"
-          data-cy="patients-scan"
-          @click="passScan.scan()"
-        >
+    <!-- The head (assets/css/main.css): the bar every tab has, the
+         search on a grey fill, and who the list shows. A new patient and
+         scanning a bono are in the «+» on a phone, and here on an iPad. -->
+    <div class="qf-plane qf-lip shrink-0 pl-5 pr-2 pt-1">
+      <StaffTopBar :title="t('Patients', 'Pacientes')" class="mb-1" />
+      <div class="flex items-center">
+        <input
+          v-model="search"
+          :aria-label="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
+          type="search"
+          autocomplete="off"
+          name="search"
+          data-1p-ignore
+          data-lpignore="true"
+          :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
+          class="mr-3 block h-11 min-w-0 flex-1 rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
+        />
+        <button v-if="passScan.available" type="button" class="hidden h-11 w-11 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle disabled:opacity-60 md:flex" :aria-label="t('Scan', 'Escanear')" :disabled="passScan.scanning.value" data-cy="patients-scan" @click="passScan.scan()">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3M2.5 8h11" /></svg>
         </button>
-        <button type="button" class="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full text-[14px] tabular-nums text-ink-900 active:bg-surface-subtle" :class="filterCount ? 'bg-chip-bg px-3.5' : ''" :title="t('Filter patients', 'Filtrar pacientes')" :aria-label="filterCount ? t(`Filter patients: ${filterCount} on`, `Filtrar pacientes: ${filterCount} puestos`) : t('Filter patients', 'Filtrar pacientes')" data-cy="patients-filter" @click="filtering = true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
-          <template v-if="filterCount">{{ filterCount }}</template>
-        </button>
-        <button type="button" class="flex h-11 w-11 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle" :title="t('New patient', 'Nuevo paciente')" :aria-label="t('New patient', 'Nuevo paciente')" data-cy="patients-new" @click="adding = true">
+        <button type="button" class="hidden h-11 w-11 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle md:flex" :title="t('New patient', 'Nuevo paciente')" :aria-label="t('New patient', 'Nuevo paciente')" data-cy="patients-new" @click="adding = true">
           <svg width="20" height="20" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
         </button>
       </div>
-      <input
-        v-model="search"
-        :aria-label="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
-        type="search"
-        autocomplete="off"
-        name="search"
-        data-1p-ignore
-        data-lpignore="true"
-        :placeholder="t('Name, phone, email or ID', 'Nombre, teléfono, correo o DNI')"
-        class="mr-3 block h-10 w-[calc(100%-0.75rem)] rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
-      />
       <p v-if="passScan.error.value" role="alert" class="mt-2 text-[12.5px] text-danger-text" data-cy="patients-scan-error">{{ passScan.error.value }}</p>
-      <div v-glide role="tablist" :aria-label="t('Status', 'Estado')" class="-ml-2 mt-2 flex gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="patients-views">
-        <button
-          v-for="v in VIEWS"
-          :key="v.value"
-          type="button"
-          role="tab"
-          :aria-selected="view === v.value"
-          class="h-9 shrink-0 whitespace-nowrap rounded-pill px-3.5 text-[14px]"
-          :class="view === v.value ? 'bg-chip-bg font-medium text-ink-900' : 'font-normal text-ink-700'"
-          :data-cy="`patients-view-${v.value}`"
-          @click="view = v.value"
-        >
-          {{ v.label }}
+      <!-- The filter beside the views. -->
+      <div class="flex items-center py-1">
+        <div v-glide role="tablist" :aria-label="t('Status', 'Estado')" class="-ml-2 flex min-w-0 flex-1 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="patients-views">
+          <button
+            v-for="v in VIEWS"
+            :key="v.value"
+            type="button"
+            role="tab"
+            :aria-selected="view === v.value"
+            class="h-9 shrink-0 whitespace-nowrap rounded-pill px-3.5 text-[14px]"
+            :class="view === v.value ? 'bg-chip-bg font-medium text-ink-900' : 'font-normal text-ink-700'"
+            :data-cy="`patients-view-${v.value}`"
+            @click="view = v.value"
+          >
+            {{ v.label }}
+          </button>
+        </div>
+        <button type="button" class="flex h-11 min-w-11 items-center justify-center gap-1.5 rounded-full text-[14px] tabular-nums text-ink-900 active:bg-surface-subtle" :class="filterCount ? 'bg-chip-bg px-3.5' : ''" :title="t('Filter patients', 'Filtrar pacientes')" :aria-label="filterCount ? t(`Filter patients: ${filterCount} on`, `Filtrar pacientes: ${filterCount} puestos`) : t('Filter patients', 'Filtrar pacientes')" data-cy="patients-filter" @click="filtering = true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16l-6 7.5V19l-4 2v-8.5z" /></svg>
+          <template v-if="filterCount">{{ filterCount }}</template>
         </button>
       </div>
     </div>

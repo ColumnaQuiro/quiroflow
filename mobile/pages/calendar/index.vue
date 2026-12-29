@@ -641,12 +641,12 @@ function dismissGutterTip() {
 // A day inside the week already shown needs no new read.
 watch([() => clinicIds.value.join(), () => (isMonth.value ? 'month' : isWeek.value ? `w${weekStart.value}` : isThree.value ? `3${day.value}` : day.value)], () => load(), { immediate: true })
 
-// Kept current while it is open: a booking at the desk or online shows up
-// without leaving the tab.
+// Kept current while it is open: a booking made elsewhere shows up here.
 let poll: ReturnType<typeof setInterval> | undefined
 function onVisible() {
   if (document.visibilityState === 'visible' && active.value) load(true)
 }
+watch(useStaffQuick().changed, onVisible)
 onMounted(() => {
   poll = setInterval(() => {
     if (active.value) load(true)
@@ -1033,7 +1033,7 @@ watch([loading, day, view], async ([l]) => {
 })
 
 const timeLabel = (iso: string) => clockLabel(clinicTimeLabel(new Date(iso), tz.value))
-const { privacy, shown, togglePrivacy } = usePrivacyMode()
+const { privacy, shown } = usePrivacyMode()
 const practitionerName = (id: string | null) => practitioners.value.find((p) => p.id === id)?.full_name ?? null
 // On the whole clinic each tile carries its practitioner's initials in their
 // colour, and each tab carries the same badge, so the tab row is the legend,
@@ -1172,12 +1172,19 @@ function columnPractitioner(c: Column) {
   if (c.practitionerId || who.value === UNASSIGNED_PRACTITIONER || openRoom.value) return c.practitionerId
   return amPractitioner.value ? context.value!.teamMemberId : null
 }
-// A free time pressed in Help (pages/help.vue): that day, with the visit's sheet.
+// A free time pressed in Help (pages/help.vue): that day, with the visit's
+// sheet. With no time, "Nueva cita" from the «+»; ?block=1 is its "Bloquear tiempo".
 useNewVisitLink(() => true, (link) => {
-  if (!link || readOnly.value) return
+  if (readOnly.value) return
+  if (!link) return startNew()
   day.value = link.date
   newVisit.value = { ...link, preferredStart: new Date(wallClockToUtc(link.date, link.time, tz.value)).toISOString(), practitionerId: link.practitionerId ?? null }
 })
+watch(() => route.query.block, async (wanted) => {
+  if (wanted !== '1') return
+  await navigateTo({ query: { ...route.query, block: undefined } }, { replace: true })
+  if (!readOnly.value) blockAt.value = { time: null, practitionerId: scopePractitioner.value }
+}, { immediate: true })
 function startNew() {
   newVisit.value = { preferredStart: null, practitionerId: scopePractitioner.value }
 }
@@ -1387,60 +1394,42 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       </div>
       <button type="button" class="h-11 shrink-0 rounded-ctl px-3 text-[15px] font-medium text-brand-text active:bg-surface/60" data-cy="agenda-placing-cancel" @click="leavePlacing()">{{ t('Cancel', 'Cancelar') }}</button>
     </div>
-    <!-- Day bar, white like the page (assets/css/main.css): the date and four
-         buttons on one line, as design E1 lays it out. Privacy mode and "En
-         filas" moved into the gear, blocking time into the new-visit sheet
-         (still a button here on an iPad, where there is room). -->
+    <!-- Day bar, white like the page (assets/css/main.css): the date where the
+         other tabs have their name, then the corner they share. Booking and
+         blocking are in the «+» on a phone, buttons on an iPad; so the arrows, but for the month. -->
     <!-- On its side a phone keeps the same inset on both long edges (the
          island can be on either), so the right one is padded row by row here:
          each row's own colour runs to the edge. The side menu pads the left.
          md:short:, not short:, where md: sets the same property: the plain
          short: rules come earlier in the CSS than md:'s and would lose. -->
-    <div class="qf-plane flex shrink-0 items-center gap-0.5 px-3 pb-1 pt-2.5 md:px-5 short:pr-[calc(env(safe-area-inset-right)+0.75rem)] short:pt-1 md:short:pr-[calc(env(safe-area-inset-right)+1.25rem)]">
+    <div class="qf-plane flex shrink-0 items-center gap-0.5 pb-1 pl-5 pr-2 pt-1 md:pr-5 md:pt-2.5 short:pr-[calc(env(safe-area-inset-right)+0.75rem)] short:pt-1 md:short:pr-[calc(env(safe-area-inset-right)+1.25rem)]">
       <div class="relative flex min-w-0 flex-1">
         <button type="button" class="flex max-w-full items-center gap-1 rounded-ctl py-1 text-left" :aria-label="t(`${title}. Choose a date`, `${title}. Elegir fecha`)" data-cy="agenda-day" @click="openPicker">
-          <span class="truncate text-[22px] font-semibold tracking-[-0.02em] text-ink-900 short:text-[19px]">{{ title }}</span>
+          <span class="truncate text-[18px] font-semibold tracking-[-0.01em] text-ink-900 md:text-[22px] md:short:text-[19px]">{{ title }}</span>
           <AppChevron dir="down" class="shrink-0 text-ink-muted" />
         </button>
         <!-- Over the title, invisible: a tap on it is a tap on the native picker
              wherever showPicker() is not supported. -->
         <input ref="datePicker" type="date" :value="day" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" tabindex="-1" aria-hidden="true" data-cy="agenda-date-input" @change="jumpTo" />
       </div>
-      <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-ctl px-3 text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="isMonth ? t('Previous month', 'Mes anterior') : isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
+      <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-ctl px-2 md:px-3 text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
+      <button type="button" class="h-11 w-9 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex md:w-11" :class="isMonth ? 'flex' : 'hidden'" :aria-label="isMonth ? t('Previous month', 'Mes anterior') : isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
-      <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle" :aria-label="isMonth ? t('Next month', 'Mes siguiente') : isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
+      <button type="button" class="h-11 w-9 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex md:w-11" :class="isMonth ? 'flex' : 'hidden'" :aria-label="isMonth ? t('Next month', 'Mes siguiente') : isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
-      <!-- Privacy mode, while it is on: one tap turns it off again. -->
-      <button v-if="privacy" type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-ink-900" :aria-label="t('Privacy mode', 'Modo privacidad')" aria-pressed="true" data-cy="agenda-privacy-on" @click="togglePrivacy">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 10.6a2 2 0 0 0 2.8 2.8M9.4 5.2A10 10 0 0 1 12 5c5 0 9 4.5 10 7a13 13 0 0 1-3 4.1M6.1 6.1A13 13 0 0 0 2 12c1 2.5 5 7 10 7a9.8 9.8 0 0 0 4-.9" /></svg>
-      </button>
-      <!-- The cash: on a past day, that day's close (closed late if nobody closed it). -->
-      <AgendaMoreMenu
-        :privacy="privacy"
-        :all-clinics="offersAllClinics ? allClinics : null"
-        :can-share="view === 'day' && !loading"
-        :cash-to="!can('payments_allocate') ? null : view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'"
-        :can-block="!readOnly"
-        @filter="filterOpen = true"
-        @privacy="togglePrivacy()"
-        @all-clinics="toggleAllClinics"
-        @share="shareShownDay"
-        @block="blockAt = { time: null, practitionerId: scopePractitioner }"
-        @settings="settingsOpen = true"
-      />
       <template v-if="!readOnly">
         <button type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-ctl px-3.5 text-ink-700 active:bg-surface-subtle md:flex" :aria-label="t('Block time', 'Bloquear tiempo')" data-cy="agenda-block" @click="blockAt = { time: null, practitionerId: scopePractitioner }">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg>
           <span class="text-[13px] font-normal">{{ t('Block', 'Bloquear') }}</span>
         </button>
-        <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle md:w-auto md:gap-1.5 md:rounded-ctl md:border md:border-line md:px-4" :aria-label="t('New visit', 'Nueva cita')" data-cy="agenda-new" @click="startNew">
+        <button type="button" class="hidden h-11 shrink-0 items-center justify-center rounded-full text-ink-900 active:bg-surface-subtle md:flex md:gap-1.5 md:rounded-ctl md:border md:border-line md:px-4" :aria-label="t('New visit', 'Nueva cita')" data-cy="agenda-new" @click="startNew">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
           <span class="hidden text-[13.5px] font-normal md:inline">{{ t('New visit', 'Nueva cita') }}</span>
         </button>
       </template>
+      <StaffTopIcons />
     </div>
 
     <!-- On a phone on its side (short:) this folds to one row: the week strip
@@ -1509,7 +1498,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         </div>
         <label v-else-if="showWhoTabs" class="relative flex h-11 min-w-0 flex-1 items-center short:order-1 short:w-[170px] short:flex-none" data-cy="agenda-who">
           <span class="flex h-[34px] w-full min-w-0 items-center justify-start gap-1.5 px-2 text-[15px] font-normal text-ink-900">
-            <span class="truncate">{{ whoLabel }}</span>
+            <span class="truncate">{{ wide || practitionerName(who) !== whoLabel ? whoLabel : whoLabel.split(' ')[0] }}</span>
             <AppChevron dir="down" :size="14" class="shrink-0 text-ink-muted" />
           </span>
           <select :value="who" :aria-label="t('Whose diary', 'De quién')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="agenda-who-select" @change="setWho(($event.target as HTMLSelectElement).value)">
@@ -1526,6 +1515,17 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
             </button>
           </div>
         </div>
+        <!-- The cash: on a past day, that day's close (closed late if nobody closed it). -->
+        <AgendaMoreMenu
+          class="-mr-2 short:order-4 short:ml-auto"
+          :all-clinics="offersAllClinics ? allClinics : null"
+          :can-share="view === 'day' && !loading"
+          :cash-to="!can('payments_allocate') ? null : view === 'day' && day < todayDate ? { path: '/cash', query: { day } } : '/cash'"
+          @filter="filterOpen = true"
+          @all-clinics="toggleAllClinics"
+          @share="shareShownDay"
+          @settings="settingsOpen = true"
+        />
       </div>
     </div>
 

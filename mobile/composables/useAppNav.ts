@@ -9,8 +9,8 @@ export interface AppNavItem {
   /** A count drawn on the item (the Inbox's unread conversations, Team's unread messages). */
   badge?: number
   /**
-   * False: in the iPad side menu only. Five tabs fit a phone's bar at a size
-   * a thumb can hit; Profile is reached from the avatar on My Day instead.
+   * False: in the iPad side menu only. On the staff side a phone's bar holds
+   * four tabs and the «+»; the rest is behind the photo at the top.
    */
   inTabBar?: boolean
   /** Marks the item for the patient tour (components/PatientAppTour.vue). */
@@ -46,11 +46,9 @@ export function useStaffNav() {
     withInbox.value
       ? { label: t('Inbox', 'Bandeja'), to: '/inbox', icon: 'M2 3.5h12v9h-8l-3 2.5v-2.5h-1z', badge: unread.value + teamUnread.value }
       : { label: t('Team', 'Equipo'), to: '/team-chat', icon: 'M5.6 7.2a2.3 2.3 0 100-4.6 2.3 2.3 0 000 4.6zM1.6 13.4c0-2.1 1.8-3.4 4-3.4s4 1.3 4 3.4M10.9 7.1a2 2 0 100-4M11.6 10.1c1.6.3 2.8 1.4 2.8 3.3', badge: teamUnread.value },
-    // Shown while the role is still loading, as the Inbox is, so the bar
-    // does not shift sideways when it arrives; the hub says so if it's not theirs.
-    ...(!context.value || hasReports.value || seesNumbers.value ? [{ label: t('Reports', 'Informes'), to: '/reports', icon: 'M2.5 13.5h11M4 11V8M7 11V4.5M10 11V6.5M13 11V3' }] : []),
+    ...(!context.value || hasReports.value || seesNumbers.value ? [{ label: t('Reports', 'Informes'), to: '/reports', inTabBar: false, icon: 'M2.5 13.5h11M4 11V8M7 11V4.5M10 11V6.5M13 11V3' }] : []),
     // Personal: owners only, as on the web's sidebar. In the iPad's side menu;
-    // on a phone the five tabs are taken, so it opens from the Reports hub.
+    // on a phone, behind the photo.
     ...(context.value?.isOwner ? [{ label: t('Staff', 'Personal'), to: '/personal', inTabBar: false, icon: 'M2.5 3h11v10h-11zM6 6.6a1.4 1.4 0 102.8 0 1.4 1.4 0 00-2.8 0M4.6 11c.3-1.2 1.3-1.9 2.8-1.9s2.5.7 2.8 1.9M10.8 5.6h1.4M10.8 7.6h1.4' }] : []),
     { label: t('Profile', 'Perfil'), to: '/profile', inTabBar: false, icon: 'M8 8a2.6 2.6 0 100-5.2A2.6 2.6 0 008 8zM3.2 13.4c0-2.3 2.1-3.6 4.8-3.6s4.8 1.3 4.8 3.6' },
   ])

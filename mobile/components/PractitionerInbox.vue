@@ -1460,7 +1460,6 @@ const boxText = computed({
     else composerText.value = text
   },
 })
-const draftBox = useInboxDraftBox({ key: () => selectedKey.value, draft: () => openDraft.value, text: composerText })
 const sendError = ref('')
 
 // A reply the receptionist wrote for a patient without being asked, or one
@@ -1476,6 +1475,8 @@ const openDraft = computed<string | null | undefined>(() => {
   if (c.leadId) return leadDraftRead.value === c.leadId ? leadDraft.value?.body ?? null : undefined
   return patientDraft.body.value
 })
+// After openDraft: it reads it at once.
+const draftBox = useInboxDraftBox({ key: () => selectedKey.value, draft: () => openDraft.value, text: composerText })
 /** Dealt with -- sent, answered some other way, or thrown away: never shown again. */
 async function dismissDraft(target: Conversation) {
   if (target.leadId) return discardLeadDraft(target.leadId)
@@ -2011,17 +2012,16 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     <!-- Conversation list: always mounted underneath the thread overlay. On a
          wide iPad (lg) it keeps a 340px column and the thread opens beside it. -->
     <div class="absolute inset-0 flex min-h-0 flex-col bg-surface lg:right-auto lg:w-[340px] lg:border-r lg:border-line">
-      <!-- The head (assets/css/main.css): a title like every other
-           screen, with search, select and filters as icons; under it the
-           Conversations | Team tabs (pages/inbox.vue fills list-top); the
+      <!-- The head (assets/css/main.css): the bar every tab
+           has; under it the Conversations | Team tabs (pages/inbox.vue fills
+           list-top) with the search and the «···» (select, filters); the
            search field only while open; then the views as separate chips.
            Above the list only, so an open conversation still covers the
            whole screen on a phone. -->
-      <div v-if="!selectionMode" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-2" data-cy="inbox-chips">
-        <div class="flex min-h-[52px] items-center gap-2">
-          <!-- No big title on a tab's own screen (8 Dec 2026). -->
-          <h1 class="sr-only">{{ t('Inbox', 'Bandeja') }}</h1>
-          <span class="flex-1" />
+      <div v-if="!selectionMode" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4 pt-1" data-cy="inbox-chips">
+        <StaffTopBar :title="t('Inbox', 'Bandeja')" class="-mr-2 pl-1" />
+        <div class="-mr-2 flex items-center">
+          <div class="min-w-0 flex-1"><slot name="list-top" /></div>
           <button
             type="button"
             class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
@@ -2033,27 +2033,8 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
           </button>
-          <button
-            type="button"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle"
-            :aria-label="t('Select', 'Seleccionar')"
-            data-cy="inbox-select"
-            @click="selectionMode = true"
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="5" /><path d="M8.5 12.2l2.4 2.4 4.6-5" /></svg>
-          </button>
-          <button
-            type="button"
-            class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle"
-            :aria-label="activeFilterChips.length ? t(`Filters, ${activeFilterChips.length} on`, `Filtros, ${activeFilterChips.length} activos`) : t('Filters', 'Filtros')"
-            data-cy="inbox-filters-open"
-            @click="filtersOpen = true"
-          >
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M3 5.5h14M5.5 10h9M8 14.5h4" /></svg>
-            <span v-if="activeFilterChips.length" class="absolute right-0.5 top-0.5 text-[11px] font-semibold tabular-nums text-brand-text">{{ activeFilterChips.length }}</span>
-          </button>
+          <InboxMoreMenu :filters="activeFilterChips.length" @select="selectionMode = true" @filters="filtersOpen = true" />
         </div>
-        <slot name="list-top" />
         <Transition name="qf-search">
           <input
             v-if="searchShown" ref="searchInput" v-model="search"

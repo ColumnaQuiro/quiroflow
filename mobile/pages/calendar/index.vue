@@ -1396,7 +1396,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
     </div>
     <!-- Day bar, white like the page (assets/css/main.css): the date where the
          other tabs have their name, then the corner they share. Booking and
-         blocking are in the «+» on a phone, buttons on an iPad; so the arrows. -->
+         blocking are in the «+» on a phone, buttons on an iPad; so the arrows, but for the month. -->
     <!-- On its side a phone keeps the same inset on both long edges (the
          island can be on either), so the right one is padded row by row here:
          each row's own colour runs to the edge. The side menu pads the left.
@@ -1413,10 +1413,10 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         <input ref="datePicker" type="date" :value="day" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" tabindex="-1" aria-hidden="true" data-cy="agenda-date-input" @change="jumpTo" />
       </div>
       <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-ctl px-3 text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
-      <button type="button" class="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex" :aria-label="isMonth ? t('Previous month', 'Mes anterior') : isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
+      <button type="button" class="h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex" :class="isMonth ? 'flex' : 'hidden'" :aria-label="isMonth ? t('Previous month', 'Mes anterior') : isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
-      <button type="button" class="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex" :aria-label="isMonth ? t('Next month', 'Mes siguiente') : isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
+      <button type="button" class="h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex" :class="isMonth ? 'flex' : 'hidden'" :aria-label="isMonth ? t('Next month', 'Mes siguiente') : isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
       <template v-if="!readOnly">

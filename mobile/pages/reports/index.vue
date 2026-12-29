@@ -19,6 +19,11 @@ const user = useSupabaseUser()
 watch(user, (u) => { if (!u) navigateTo('/login') }, { immediate: true })
 
 const t = useT()
+const router = useRouter()
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else navigateTo('/my-day')
+}
 const supabase = useSupabaseClient()
 const { context, loading, canOpen, hasReports, reportsPractitionerId } = useReportAccess()
 
@@ -105,9 +110,8 @@ const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface-page">
-    <!-- No big title on a tab's own screen (8 Dec 2026). -->
-    <h1 class="sr-only">{{ t('Reports', 'Informes') }}</h1>
-    <div class="h-2 shrink-0" />
+    <!-- Opened from the photo on a phone, so with a way back; a section of its own on an iPad. -->
+    <AppPageHeader :title="t('Reports', 'Informes')" back back-hidden-class="md:hidden" @back="goBack" />
 
     <AppSkeletonList v-if="loading" :rows="6" class="min-h-0 flex-1" />
     <p v-else-if="!context || (!hasReports && !seesNumbers)" class="m-4 rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="reports-none">

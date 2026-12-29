@@ -57,9 +57,6 @@ const { preference: lang } = useLang()
 const supabase = useSupabaseClient()
 const { context, loading: contextLoading, can, restricted, ownDiaryOnly } = usePractitionerContext()
 const { showToast } = useToast()
-// The avatar in the header, which is where Profile lives on a phone now.
-const profileInitials = computed(() => nameInitials(context.value?.fullName ?? '?') || '?')
-const profilePhotoUrl = computed(() => (context.value?.photoStoragePath ? supabase.storage.from('team-member-photos').getPublicUrl(context.value.photoStoragePath).data.publicUrl : null))
 
 const appointments = ref<Appointment[]>([])
 const charted = ref<Set<string>>(new Set())
@@ -89,9 +86,7 @@ const clinicSteps = useCalendarClinicSettings(computed(() => context.value?.acco
 watch(() => context.value?.accountId, (id) => { if (id) void clinicSteps.ensure() }, { immediate: true })
 const marksArrival = computed(() => (clinicSteps.settings.value.flowSteps as readonly string[]).includes('arrived'))
 
-// The ones on duty nobody has yet («Sala abierta») are on everybody's day
-// until somebody presses «Empezar visita», or signs the note.
-const onDuty = useOnDuty(supabase, () => context.value?.accountId)
+const { keepMine, startVisit: start, starting } = useMyVisits()
 
 let run = 0
 async function load({ silent = false } = {}) {
@@ -135,14 +130,7 @@ async function load({ silent = false } = {}) {
       if (error) throw error
       return (data as unknown as Row[]) ?? []
     })
-    .then(async (rows) => {
-      await onDuty.ensure()
-      if (!rows.some((r) => onDuty.awaits(r, ctx.teamMemberId))) return rows.filter((r) => r.practitioner_id === ctx.teamMemberId)
-      // Only at the locations this person works at, and only for practitioners.
-      const { data: mine } = await supabase.rpc('my_on_duty_slots' as never)
-      const here = new Set(((mine as unknown as { clinic_id: string }[] | null) ?? []).map((m) => m.clinic_id))
-      return rows.filter((r) => r.practitioner_id === ctx.teamMemberId || (here.has(r.clinic_id ?? '') && onDuty.awaits(r, ctx.teamMemberId)))
-    })
+    .then(keepMine)
 
   // This person's own patients, as the birthday automation reads the date:
   // month and day, in the clinic's calendar (utils/birthday). An archived
@@ -289,6 +277,7 @@ function onVisible() {
 }
 onMounted(() => document.addEventListener('visibilitychange', onVisible))
 onBeforeUnmount(() => document.removeEventListener('visibilitychange', onVisible))
+watch(useStaffQuick().changed, onVisible)
 useKeptAlive({ onReturn: () => { if (context.value) void load({ silent: true }) } })
 
 const scroller = ref<HTMLElement | null>(null)
@@ -316,7 +305,7 @@ function messagePatient(patientId: string) {
   navigateTo('/inbox')
 }
 
-const { privacy, togglePrivacy, shown } = usePrivacyMode()
+const { privacy, shown } = usePrivacyMode()
 
 // The home-screen widget: asked afresh whenever this list changes.
 const homeWidget = useStaffHomeWidget()
@@ -329,7 +318,12 @@ const now = ref(new Date())
 let tick: ReturnType<typeof setInterval> | null = null
 onMounted(() => (tick = setInterval(() => (now.value = new Date()), 60_000)))
 onBeforeUnmount(() => { if (tick) clearInterval(tick) })
-const board = computed(() => myDayBoard(appointments.value, { marksArrival: marksArrival.value, charted: charted.value, now: now.value }))
+// The visit left open is on the strip above the phone's tabs (StaffVisitStrip),
+// so there the card goes on to whoever is next.
+const { openVisit } = useOpenVisit()
+const phone = useMediaQuery('(max-width: 767px)')
+const openId = computed(() => (phone.value ? openVisit.value?.id : undefined))
+const board = computed(() => myDayBoard(appointments.value, { marksArrival: marksArrival.value, charted: openId.value ? new Set([...charted.value, openId.value]) : charted.value, now: now.value }))
 const nowVisit = computed(() => board.value.now)
 const dense = computed(() => myDayIsDense(appointments.value))
 const restRows = computed(() => board.value.rest)
@@ -397,7 +391,7 @@ watch(
 )
 const nowPlanLine = computed(() => (nowVisit.value ? myDayPlanLine(nowPlan.value, nowPlanVisits.value, nowVisit.value.starts_at, t) : ''))
 // Who else is in the room, by arrival order, when more than one is waiting.
-const roomQueue = computed(() => (marksArrival.value && board.value.waiting.length >= 2 ? board.value.waiting.filter((w) => w.id !== nowVisit.value?.id) : []))
+const roomQueue = computed(() => (marksArrival.value && board.value.waiting.length >= 2 ? board.value.waiting.filter((w) => w.id !== nowVisit.value?.id && w.id !== openId.value) : []))
 
 // --- Antes, the now-line and the hours ------------------------------------------------
 const showBefore = ref(false)
@@ -436,20 +430,8 @@ const groupSummary = (rows: Appointment[]) => {
 // "Detalles de la cita" and "No ha venido" open the same window the agenda
 // does (VisitCheckoutSheet): "No vino" is its footer's, asked there.
 const windowFor = ref<Appointment | null>(null)
-// «Empezar visita» on one nobody has yet is «Atender»: it becomes theirs.
-const starting = ref(false)
 async function startVisit(a: Appointment) {
-  if (starting.value) return
-  if (canAct.value && !a.practitioner_id) {
-    starting.value = true
-    const { row, error } = await attendVisit(supabase, a.id)
-    starting.value = false
-    if (!row && !error) {
-      showToast(t('Somebody else is already seeing them.', 'Ya le está atendiendo otra persona.'), 'info')
-      return void load({ silent: true })
-    }
-  }
-  await navigateTo(`/calendar/${a.id}`)
+  if (!(await start(a))) void load({ silent: true })
 }
 function openWindow(a: Appointment) {
   windowFor.value = a
@@ -475,48 +457,15 @@ const seenNoNext = computed(() => {
   return [...byPatient.values()]
 })
 const showNoNext = ref(false)
-const { counts: bellCounts } = useBell()
-const { unread: helpUnread } = useHelp()
-const bellLabel = computed(() => (bellCounts.value.todo ? `${t('Tasks and notices', 'Tareas y avisos')}: ${t(`${bellCounts.value.todo} to do`, `${bellCounts.value.todo} por hacer`)}` : t('Tasks and notices', 'Tareas y avisos')))
 const birthdayNames = computed(() => birthdays.value.map((p) => shown(fullNameOf(p))).join(', '))
 
-const iconBtn = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-[12px] text-ink-700 active:bg-surface-subtle'
 const quietRow = 'flex min-h-12 w-full items-center gap-3 border-b border-line-row text-left text-[15px] text-ink-900'
 </script>
 
 <template>
   <div class="flex h-full min-h-0 flex-col bg-surface">
-    <header class="flex shrink-0 items-center gap-1 border-b border-line pb-1 pl-5 pr-2 pt-1" data-cy="myday-header">
-      <!-- No big title on a tab's own screen (8 Dec 2026): the bar already
-           says where you are. Kept for screen readers. -->
-      <h1 class="sr-only">{{ t('My Day', 'Mi día') }}</h1>
-      <span class="min-h-[52px] flex-1" />
-      <button
-        type="button"
-        :class="[iconBtn, privacy ? 'bg-surface-subtle text-ink-900' : '']"
-        role="switch"
-        :aria-checked="privacy"
-        :title="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')"
-        :aria-label="t('Privacy mode: names as initials', 'Modo privacidad: nombres como iniciales')"
-        data-cy="myday-privacy"
-        @click="togglePrivacy"
-      >
-        <svg class="h-5 w-5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <template v-if="!privacy"><path d="M1.5 8S4 3.5 8 3.5 14.5 8 14.5 8 12 12.5 8 12.5 1.5 8 1.5 8z" /><circle cx="8" cy="8" r="2" /></template>
-          <template v-else><path d="M2 2l12 12M6.6 3.7A6.6 6.6 0 0 1 8 3.5c4 0 6.5 4.5 6.5 4.5a11 11 0 0 1-1.9 2.4M4.2 4.9C2.5 6.1 1.5 8 1.5 8S4 12.5 8 12.5a6 6 0 0 0 3.2-.9M6.6 6.6a2 2 0 0 0 2.8 2.8" /></template>
-        </svg>
-      </button>
-      <!-- The help assistant, its own screen too. -->
-      <NuxtLink v-if="context" to="/help?from=/my-day" :class="iconBtn" :aria-label="helpUnread ? t('Help: the QuiroFlow team has answered', 'Ayuda: ha respondido el equipo de QuiroFlow') : t('Help', 'Ayuda')" data-cy="myday-help"><HelpMark :unread="helpUnread" :size="22" /></NuxtLink>
-      <!-- Tasks and notices, their own screen since 28 Dec 2026. -->
-      <NuxtLink v-if="context" to="/bell" :class="iconBtn" :aria-label="bellLabel" data-cy="myday-bell"><BellMark :todo="bellCounts.todo" :unread="bellCounts.unread" :size="22" /></NuxtLink>
-      <!-- Profile, which is no longer a tab of its own on a phone -->
-      <NuxtLink v-if="context" to="/profile" :class="[iconBtn, 'md:hidden']" :title="t('Profile', 'Perfil')" :aria-label="t('Profile', 'Perfil')" data-cy="myday-profile">
-        <span class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface-subtle text-[12px] font-medium text-ink-700">
-          <img v-if="profilePhotoUrl" :src="profilePhotoUrl" alt="" class="h-full w-full object-cover" />
-          <template v-else>{{ profileInitials }}</template>
-        </span>
-      </NuxtLink>
+    <header class="shrink-0 border-b border-line pl-5 pr-2 pt-1" data-cy="myday-header">
+      <StaffTopBar :title="t('My Day', 'Mi día')" />
     </header>
 
     <div ref="scroller" class="min-h-0 flex-1 overflow-y-auto" @touchstart="onTouchStart" @touchmove="onTouchMove" @touchend="onTouchEnd">

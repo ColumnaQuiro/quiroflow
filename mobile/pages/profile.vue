@@ -10,28 +10,14 @@ const { context, loading, clinics, setClinic, can } = usePractitionerContext()
 // Tap to Pay on this phone (pages/tap-to-pay.vue): to anyone who charges
 // visits, on a phone that can take it.
 const tapToPay = computed(() => tapToPayPlatform(useRuntimeConfig().public.tapToPayIphone === true) && can('billing_access'))
-const { unregister: unregisterPush } = usePushNotifications()
+const { signOut, leaveDevice } = useStaffSignOut()
 const { ask, notify } = useAppConfirm()
 const authedFetch = useAuthedFetch()
 
-async function signOut() {
-  await unregisterPush()
-  clearVisitNoteDrafts()
-  // A patient's habit reminders are local to the phone (useHabitReminders).
-  await useHabitReminders().clear()
-  // This device only. The default, scope 'global', also signed the person
-  // out of every other phone and browser; the web's Account page keeps a
-  // separate "sign out of other devices".
-  // Signing out forgets Face ID on this device (composables/useAppLock.ts).
-  await useAppLock().forget()
-  await useHomeWidget().clear()
-  // Off this phone's kept logins (composables/useSavedLogins.ts); any others
-  // stay, and /login offers them.
-  forgetSavedLoginFor(user.value?.sub)
-  await supabase.auth.signOut({ scope: 'local' })
-  ;(document.activeElement as HTMLElement | null)?.blur()
-  await new Promise((resolve) => setTimeout(resolve, 350))
-  await navigateTo('/login')
+const router = useRouter()
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else navigateTo('/my-day')
 }
 
 const photoError = ref('')
@@ -63,24 +49,14 @@ async function deleteAccount() {
     notify(err?.data?.statusMessage ?? t('Failed to delete account.', 'No se pudo eliminar la cuenta.'))
     return
   }
-  await unregisterPush()
-  clearVisitNoteDrafts()
-  // A patient's habit reminders are local to the phone (useHabitReminders).
-  await useHabitReminders().clear()
-  // Signing out forgets Face ID on this device (composables/useAppLock.ts).
-  await useAppLock().forget()
-  await useHomeWidget().clear()
-  // Off this phone's kept logins (composables/useSavedLogins.ts); any others
-  // stay, and /login offers them.
-  forgetSavedLoginFor(user.value?.sub)
-  await supabase.auth.signOut({ scope: 'local' })
+  await leaveDevice()
   await navigateTo('/login')
 }
 </script>
 
 <template>
   <div class="flex h-full min-h-0 flex-col">
-    <AppPageHeader :title="t('Profile', 'Perfil')" />
+    <AppPageHeader :title="t('Profile', 'Perfil')" back back-hidden-class="md:hidden" @back="goBack" />
 
     <AppSkeletonList v-if="loading" :rows="4" class="flex-1" />
 

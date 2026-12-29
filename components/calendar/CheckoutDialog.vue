@@ -57,7 +57,7 @@ export interface CheckoutPanelProps {
 // and this one has not been, the main button is "Marcar llegada" instead and
 // "Procesar" sits beside it (salidaLeadsWith).
 //
-// The header carries the visit's tools as icons (Ficha, its history, the
+// The header carries the visit's tools as icons (Inbox, Ficha, its history, the
 // certificate of attendance, more actions, close) and the footer's left the
 // ones that end it another way (no-show, move, cancel, delete). When the care
 // plan ends with this visit, "Próxima cita" asks what comes next --
@@ -1329,9 +1329,7 @@ watch(billingOpen, (isOpen) => {
             <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="4" width="9" height="8" rx="1.5" /><path d="M10.5 7l4-2.5v7l-4-2.5" stroke-linejoin="round" /></svg>
             {{ t('Video call', 'Videoconsulta') }}
           </UiBtn>
-          <UiIconBtn size="md" :to="`/patients/${a.patient_id}`" :label="t('Chart', 'Ficha')" data-cy="checkout-dialog-chart">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="5.5" r="2.75" /><path d="M2.75 13.5c.7-2.6 2.8-4 5.25-4s4.55 1.4 5.25 4" /></svg>
-          </UiIconBtn>
+          <CalendarCheckoutPatientLinks :patient-id="a.patient_id" />
           <UiIconBtn
             v-if="historyAll.length"
             size="md"

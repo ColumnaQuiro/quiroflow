@@ -1168,6 +1168,7 @@ function selectConversation(c: Conversation) {
 // conversation may not be on the first page of the list, so it is fetched on
 // its own and opened the same way a click on its row would.
 const route = useRoute()
+const { patientToOpen, conversationKeyForLead } = useInboxLinkTargets()
 onMounted(() => watch(() => [route.query.open, route.query.again], ([key]) => openFromQuery(key), { immediate: true }))
 async function openFromQuery(key: unknown) {
   if (typeof key !== 'string') return
@@ -1208,22 +1209,12 @@ async function openFromQuery(key: unknown) {
 async function openConversationByKey(key: string) {
   const { data, error } = await supabase.from('inbox_conversations').select('*').eq('conversation_key', key).maybeSingle()
   if (error) throw error
-  if (!data) return
+  if (!data) {
+    const patient = await patientToOpen(key)
+    return patient ? startConversationWith(patient) : undefined
+  }
   openedRow.value = data as unknown as InboxRow
   selectConversation(toConversation(openedRow.value))
-}
-
-/** The key a lead's messages go by in an account without Growth. */
-async function conversationKeyForLead(leadId: string): Promise<string | null> {
-  const { data, error } = await supabase
-    .from('whatsapp_messages')
-    .select('patient_id, phone_number, external_contact_id')
-    .eq('lead_id', leadId)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  if (error) throw error
-  return data ? keyOf(data) : null
 }
 
 // --- Archive, unread, assign (single and bulk) ------------------------------------

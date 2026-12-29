@@ -508,4 +508,25 @@ describe('The one-screen checkout', () => {
       })
     })
   })
+
+  // Straight to the patient's conversation, and to a new one when nobody has
+  // written yet: the link used to open an empty Inbox for them.
+  it('opens the Inbox on this patient, with or without messages', () => {
+    cy.seedStaffAccount().then((account) => {
+      seedVisit(account, null, 'Con', 'Mensajes', 10, 0, { startsAt: justStarted(), durationMinutes: 45 }).then(({ patientId }) => {
+        cy.login(account.email, account.password)
+        openSalida('Con Mensajes')
+        cy.get('[data-cy=checkout-dialog-inbox]', { timeout: 15000 }).click()
+        cy.location('pathname', { timeout: 20000 }).should('eq', '/inbox')
+        cy.location('search').should('contain', `open=${patientId}`)
+        cy.contains("Con Mensajes hasn't written to you on WhatsApp yet", { timeout: 20000 }).should('be.visible')
+
+        cy.task('db:createWhatsappMessage', { accountId: account.accountId, patientId, phoneNumber: '+34600000001', direction: 'inbound', bodyPreview: 'Llego cinco minutos tarde' })
+        openSalida('Con Mensajes')
+        cy.get('[data-cy=checkout-dialog-inbox]', { timeout: 15000 }).click()
+        cy.location('pathname', { timeout: 20000 }).should('eq', '/inbox')
+        cy.get('[data-cy=composer-text]', { timeout: 20000 }).should('be.visible')
+      })
+    })
+  })
 })

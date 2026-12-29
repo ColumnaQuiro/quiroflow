@@ -124,6 +124,16 @@ describe('recordBonoSale', () => {
     expect(writes).toHaveLength(0)
   })
 
+  it('dates the payment on the day it was made, and leaves today to the database', async () => {
+    const past = fakeSupabase()
+    await recordBonoSale(past.client, { issueFactura: async () => null, t }, { ...base, paidAt: '2026-06-16T10:00:00.000Z' })
+    expect(past.writes.find((w) => w.table === 'payments')!.row).toMatchObject({ paid_at: '2026-06-16T10:00:00.000Z' })
+
+    const today = fakeSupabase()
+    await recordBonoSale(today.client, { issueFactura: async () => null, t }, base)
+    expect(today.writes.find((w) => w.table === 'payments')!.row).not.toHaveProperty('paid_at')
+  })
+
   it('takes no payment when nothing is paid now', async () => {
     const { client, writes } = fakeSupabase()
     const result = await recordBonoSale(client, { issueFactura: async () => null, t }, { ...base, amountCents: 0 })

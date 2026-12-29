@@ -2,6 +2,7 @@
 import { formatMoney } from '../../utils/money'
 import { recordBonoSale, specialBonoPriceCents } from '../../utils/bonoSale'
 import { installmentOptionLabel, optionFirstCents, optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
+import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '../../utils/paymentDate'
 
 // Sell a bono on the Billing tab. The sale itself is utils/bonoSale
 // recordBonoSale, the same function the visit checkout sells through: the
@@ -44,6 +45,9 @@ function toggleDiscount() {
   if (!discounting.value) prefillAmount()
 }
 const method = ref<string>('cash')
+// The day the money came in. A bono sold weeks ago is often only written down
+// now, and its first payment landed in today's cash whatever day it was paid.
+const date = ref(todayPaymentDate())
 // Said under the form. It was written into the credit panel's message, which
 // is only on screen while that panel is open: a sale refused with it closed
 // said nothing at all.
@@ -91,6 +95,11 @@ watch(installments, prefillAmount)
 const { spendableCreditCents: spendableNow, creditLedgerCents: ledgerNow, refresh: refreshSummary } = usePatientFinancialSummary(() => props.patientId, { manual: true })
 async function sell() {
   if (!packageId.value) return
+  // Only while the field is on screen: with nothing paid now there is no date.
+  if (Number(amountPaid.value) > 0 && isFuturePaymentDate(date.value)) {
+    error.value = futurePaymentDateMessage(t)
+    return
+  }
   error.value = ''
   selling.value = true
   // Read again: the credit may have been spent on another screen since.
@@ -104,6 +113,7 @@ async function sell() {
     amountCents: Math.round((parseFloat(amountPaid.value) || 0) * 100),
     priceCents: specialPriceCents.value,
     method: method.value,
+    paidAt: backdatedPaidAt(date.value),
     spendableCreditCents: spendableNow.value,
     creditLedgerCents: ledgerNow.value,
   })
@@ -130,6 +140,7 @@ async function sell() {
   price.value = ''
   discounting.value = false
   method.value = 'cash'
+  date.value = todayPaymentDate()
   emit('sold')
 }
 
@@ -186,6 +197,10 @@ const fieldId = useId()
             ({{ spendableCreditCents > 0 ? `${formatMoney(spendableCreditCents)} ${t('available', 'disponible')}` : t('none available', 'sin crédito') }})
           </option>
         </UiSelect>
+      </div>
+      <div v-if="packageId && Number(amountPaid) > 0">
+        <label :for="`${fieldId}-sellDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
+        <UiInput :id="`${fieldId}-sellDate`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="sell-package-date" size="sm" class="mt-0.5" />
       </div>
       <UiBtn size="sm" variant="secondary" :disabled="!packageId || selling || specialPriceInvalid" @click="sell">{{ selling ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
     </form>

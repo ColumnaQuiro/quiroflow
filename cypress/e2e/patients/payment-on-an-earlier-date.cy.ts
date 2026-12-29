@@ -47,4 +47,38 @@ describe('A payment taken on an earlier day', () => {
       })
     })
   })
+
+  it('dates the first payment of a bono on the day it was paid, not the day it is sold in the app', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createPackageTemplate', { accountId: account.accountId, name: 'Bono 12', sessionCount: 12, priceCents: 52800 })
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Berta', lastName: 'Bonolate' }).then((patient: any) => {
+        cy.login(account.email, account.password)
+        cy.visit(`/patients/${patient.id}?tab=money`)
+
+        cy.get('[data-cy=sell-bono-open]', { timeout: 20000 }).click()
+        cy.focused().should('have.attr', 'data-cy', 'sell-package-search')
+        cy.focused().type('12{enter}')
+        cy.get('[data-cy=sell-package-date]').should('have.value', localDate(0))
+
+        // Refused before anything is written: no bono, no payment.
+        cy.get('[data-cy=sell-package-date]').clear().type(localDate(1))
+        cy.get('[data-cy=sell-package-form]').contains('button', /^Sell$/).click()
+        cy.get('[data-cy=sell-package-error]').should('contain.text', 'The payment date cannot be in the future.')
+        cy.get('[data-cy=bono-card]').should('not.exist')
+
+        const earlier = localDate(-12)
+        cy.get('[data-cy=sell-package-date]').clear().type(earlier)
+        cy.get('[data-cy=sell-package-form]').contains('button', /^Sell$/).click()
+        cy.get('[data-cy=bono-card]').should('have.length', 1)
+
+        cy.task('db:paymentsFor', { patientId: patient.id }).then((rows: any) => {
+          expect(rows, 'one payment').to.have.length(1)
+          expect(rows[0].amount_cents).to.eq(52800)
+          const paidAt = new Date(rows[0].paid_at)
+          const paidOn = `${paidAt.getFullYear()}-${String(paidAt.getMonth() + 1).padStart(2, '0')}-${String(paidAt.getDate()).padStart(2, '0')}`
+          expect(paidOn, 'stamped on the day the money came in').to.eq(earlier)
+        })
+      })
+    })
+  })
 })

@@ -2,6 +2,7 @@
 import { formatMoney } from '../../utils/money'
 import { specialBonoPriceCents } from '../../utils/bonoSale'
 import { installmentOptionLabel, optionFirstCents, optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
+import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '../../utils/paymentDate'
 import type { OwedReceipt } from '../composables/useRecordMoney'
 // "Cobrar" and "Vender bono" from a patient's record (useRecordMoney: the web
 // Billing tab's own steps). Cobrar lists their unpaid charges, oldest first,
@@ -45,6 +46,9 @@ const price = ref('')
 // at half price with nothing owed (26 Nov 2026).
 const discounting = ref(false)
 const method = ref('cash')
+// The day a bono's first payment came in, as on the web's sale form: one sold
+// earlier and only written down now belongs in that day's cash, not today's.
+const paidOn = ref(todayPaymentDate())
 const saving = ref(false)
 const error = ref('')
 // Asking "¿Condonar X?" before doing it, as the web does: it settles the
@@ -140,8 +144,13 @@ async function save() {
     error.value = t('That is more than the bono costs.', 'Es más de lo que cuesta el bono.')
     return
   }
+  // Only while the field is on screen: with nothing paid now there is no date.
+  if (cents.value > 0 && isFuturePaymentDate(paidOn.value)) {
+    error.value = futurePaymentDateMessage(t)
+    return
+  }
   saving.value = true
-  const { error: problem, sold, optionGone } = await sellBono(selectedBono.value.id, cents.value, method.value, specialCents.value, installments.value)
+  const { error: problem, sold, optionGone } = await sellBono(selectedBono.value.id, cents.value, method.value, specialCents.value, installments.value, backdatedPaidAt(paidOn.value))
   saving.value = false
   // The clinic changed how this bono is paid since the list was read.
   if (optionGone) {
@@ -261,6 +270,10 @@ async function writeOff() {
           </select>
         </label>
       </div>
+      <label v-if="tab === 'sell' && cents > 0" class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-muted">
+        {{ t('Date paid', 'Fecha del pago') }}
+        <input v-model="paidOn" type="date" :max="todayPaymentDate()" class="h-11 w-full min-w-0 rounded-ctl border border-line-control bg-surface px-3 text-[16px] text-ink-900 focus:border-brand focus:outline-none" data-cy="money-date" />
+      </label>
       <p v-if="tab === 'sell' && selectedBono && !specialInvalid && cents < salePriceCents" class="-mt-1 text-[12px] text-ink-muted">
         {{ t(`${formatMoney(salePriceCents - cents)} stays owed on the bono.`, `Quedan ${formatMoney(salePriceCents - cents)} pendientes en el bono.`) }}
         <template v-if="option">{{ t('Each further plazo falls due once the sessions already paid for are used.', 'Cada plazo siguiente vence al gastar las sesiones ya pagadas.') }}</template>

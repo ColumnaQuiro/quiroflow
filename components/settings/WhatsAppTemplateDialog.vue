@@ -13,7 +13,6 @@ import {
   HEADER_TEXT_MAX,
   TEMPLATE_LANGUAGES,
   draftFromTemplate,
-  exampleCount,
   headerFileProblem,
   headerHasVariable,
   isMediaHeader,
@@ -199,9 +198,7 @@ const placeholder = computed(() =>
   ),
 )
 
-// One taken out leaves its number unused; the server renumbers the rest for Meta.
-const present = computed(() => keptVariables(body.value))
-const needed = computed(() => exampleCount(body.value))
+const needed = computed(() => Math.max(0, ...keptVariables(body.value)))
 watch(needed, (n) => {
   const next = examples.value.slice(0, n)
   while (next.length < n) next.push(next.length === 0 ? 'Ana' : '')
@@ -506,7 +503,7 @@ const HEADER_CHOICES: { kind: TemplateHeaderKind; en: string; es: string }[] = [
 
         <div v-if="needed > 0" class="flex flex-col gap-2">
           <span :class="SECTION">{{ t('Examples for Meta', 'Ejemplos para Meta') }}</span>
-          <div v-for="i in present.map((n) => n - 1)" :key="i" class="flex items-center gap-2" :data-cy="`template-example-${i + 1}`">
+          <div v-for="i in keptVariables(body).map((n) => n - 1)" :key="i" class="flex items-center gap-2" :data-cy="`template-example-${i + 1}`">
             <span class="w-10 shrink-0 tabular-nums text-[12px] text-ink-muted" v-text="slot(i + 1)" />
             <UiInput v-model="examples[i]" class="w-full min-w-0" :aria-label="t(`Example for variable ${i + 1}`, `Ejemplo para la variable ${i + 1}`)" />
           </div>

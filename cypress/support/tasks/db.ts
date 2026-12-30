@@ -1332,7 +1332,7 @@ async function stripeScheduleState(opts: { subscriptionId: string }) {
 async function facturasFor(opts: { patientId: string }) {
   const { data, error } = await admin
     .from('facturas')
-    .select('id, number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_nif, payment_id, created_by, rectifies_factura_id, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, annulled_at, annulment_reason, issued_at')
+    .select('id, number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, tax_type, recipient_nif, payment_id, created_by, rectifies_factura_id, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, annulled_at, annulment_reason, issued_at')
     .eq('patient_id', opts.patientId)
     .order('issued_at')
   if (error) throw error

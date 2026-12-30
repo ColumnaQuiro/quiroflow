@@ -2,6 +2,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import type Stripe from 'stripe'
 import { stripeForPlatformBilling } from '~/server/utils/platformBillingStripe'
+import { paysSubscriptionIva } from '~/server/utils/platformBillingTax'
 import { resolveBillingPaymentMethod } from '~/server/utils/billingPaymentMethod'
 
 // Read-only view of the platform billing (QuiroFlow's own subscription of the
@@ -29,7 +30,7 @@ export default defineEventHandler(async (event) => {
     .eq('account_id', teamMember.account_id)
     .maybeSingle()
   if (!subscription?.stripe_customer_id) {
-    return { hasCustomer: false as const }
+    return { hasCustomer: false as const, paysIva: await paysSubscriptionIva(supabase, teamMember.account_id, null) }
   }
 
   const stripe = await stripeForPlatformBilling()
@@ -37,7 +38,7 @@ export default defineEventHandler(async (event) => {
     expand: ['invoice_settings.default_payment_method'],
   })
   if (customer.deleted) {
-    return { hasCustomer: false as const }
+    return { hasCustomer: false as const, paysIva: await paysSubscriptionIva(supabase, teamMember.account_id, null) }
   }
 
   // The NIF a Spanish clinic needs on its invoices. A customer can carry more
@@ -153,6 +154,7 @@ export default defineEventHandler(async (event) => {
   const address = customer.address
   return {
     hasCustomer: true as const,
+    paysIva: await paysSubscriptionIva(supabase, teamMember.account_id, customer),
     name: customer.name ?? null,
     email: customer.email ?? null,
     country: address?.country ?? null,

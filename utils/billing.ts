@@ -32,16 +32,24 @@ export const MONTHS_PER_YEAR = 12
  */
 export const SUBSCRIPTION_IVA_RATE = 0.21
 
+let resolvePaysIva: () => boolean = () => true
+
+/** plugins/money-currency.ts sets it from useSubscriptionIva(). */
+export function setSubscriptionIvaResolver(fn: () => boolean) {
+  resolvePaysIva = fn
+}
+
 /**
  * The tax QuiroFlow adds to its own subscription: Spanish IVA for a clinic in
  * Europe, none for one in the United States (a service sold from Spain to a
- * business outside the EU carries no IVA).
+ * business outside the EU carries no IVA) or in the Canaries, which are
+ * outside the IVA's territory (utils/subscriptionTax.ts).
  */
 export function subscriptionTaxRate(currency: MoneyCurrency = moneyCurrency()): number {
-  return currency === 'USD' ? 0 : SUBSCRIPTION_IVA_RATE
+  return currency === 'USD' || !resolvePaysIva() ? 0 : SUBSCRIPTION_IVA_RATE
 }
 
-/** A price ex-IVA with IVA added, to the cent; unchanged for a US clinic, which pays none. */
+/** A price ex-IVA with IVA added, to the cent; unchanged for a clinic that pays none. */
 export function withIva(cents: number, currency: MoneyCurrency = moneyCurrency()): number {
   return Math.round(cents * (1 + subscriptionTaxRate(currency)))
 }
@@ -90,10 +98,10 @@ export function formatBilling(cents: number, opts: { whole?: boolean; trimZeroCe
 /**
  * A subscription label as a clinic that pays no IVA reads it: "/mo + IVA"
  * becomes "/mo", "IVA included" goes. Lets the strings keep one wording, and
- * their Portuguese and German entries, for both regions.
+ * their Portuguese and German entries, for everyone.
  */
 export function withoutIva(text: string, currency: MoneyCurrency = moneyCurrency()): string {
-  if (currency !== 'USD') return text
+  if (subscriptionTaxRate(currency) > 0) return text
   return text
     .replace(/\s*(Amounts include IVA\.|Los importes incluyen IVA\.)/g, '')
     .replace(/,?\s*(IVA included|IVA incluido|incl\. IVA|con IVA)/g, '')

@@ -2,6 +2,7 @@
 import { planIncludesGrowth } from '~/utils/growthPlans'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
 import { receptionistOnTrialAllowance } from '~/utils/receptionistAllowance'
+import type { BillingInfo } from '~/types/billingInfo'
 import { annualSavingPercent, clinicAllowance, limitsGrandfathered, meterPercent, planLimitsWaived, checkoutTrialEnd, formatBilling, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, trialGraceEndsAt, withIva, billingPrices } from '~/utils/billing'
 import type { PaymentEntry } from '~/components/subscription/PaymentsTable.vue'
 import type { PlanMeter } from '~/components/subscription/PlanCard.vue'
@@ -75,26 +76,6 @@ interface AddonRow {
   stripe_monthly_price_id?: string | null
 }
 
-interface BillingInfo {
-  hasCustomer: boolean
-  name?: string | null
-  email?: string | null
-  country?: string | null
-  taxId?: string | null
-  address?: { line1: string | null; line2: string | null; postalCode: string | null; city: string | null } | null
-  card?: { brand: string; last4: string | null; expMonth: number | null; expYear: number | null } | null
-  nextPaymentDate?: string | null
-  upcoming?: { totalCents: number; subtotalCents: number; taxCents: number; currency: string } | null
-  pastDue?: {
-    amountCents: number
-    attemptedAt: string | null
-    nextAttemptAt: string | null
-    declineReason: string | null
-    invoiceUrl: string | null
-    cancelAt: string | null
-  } | null
-}
-
 const route = useRoute()
 const router = useRouter()
 const store = useAccountStore()
@@ -133,6 +114,7 @@ const verifactuFeePricing = computed(() =>
 )
 const practitioners = ref<{ full_name: string | null }[]>([])
 const billingInfo = ref<BillingInfo | null>(null)
+const subscriptionIva = useSubscriptionIva()
 const loading = ref(true)
 
 const contactHref = computed(() => {
@@ -168,6 +150,7 @@ async function loadBillingInfo() {
   if (!store.isOwner) return
   try {
     billingInfo.value = await $fetch<BillingInfo>('/api/billing/billing-info')
+    subscriptionIva.value = billingInfo.value.paysIva ?? true
   } catch {
     billingInfo.value = { hasCustomer: false }
   }

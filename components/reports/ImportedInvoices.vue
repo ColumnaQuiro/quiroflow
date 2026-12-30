@@ -117,7 +117,7 @@ const td = 'px-3 py-2 text-[13px] text-ink-700 whitespace-nowrap'
             <td :class="td"><NuxtLink :to="`/patients/${r.patient_id}?tab=billing`" class="block max-w-[260px] truncate hover:underline"><span class="pii">{{ r.patient || '—' }}</span></NuxtLink></td>
             <td :class="td" class="text-right tabular-nums text-ink-900">{{ formatMoney(r.cents) }}</td>
             <td v-if="b.withoutOriginal !== null" :class="td" class="text-right" data-pdf-skip>
-              <button v-if="r.file" type="button" class="text-[12.5px] text-brand-text hover:underline" :aria-label="t(`Original PDF of ${r.number}`, `PDF original de ${r.number}`)" data-cy="imported-original" @click="openOriginal(r)">PDF</button>
+              <UiBtn v-if="r.file" variant="link" size="sm" :aria-label="t(`Original PDF of ${r.number}`, `PDF original de ${r.number}`)" data-cy="imported-original" @click="openOriginal(r)">PDF</UiBtn>
               <span v-else class="text-ink-faint" :title="t('No original stored', 'Sin original guardado')">—</span>
             </td>
           </tr>

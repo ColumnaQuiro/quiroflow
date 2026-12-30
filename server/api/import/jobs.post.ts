@@ -9,16 +9,20 @@ import { QUIROHIRO_STEPS } from '~/utils/quirohiroImport'
 import { quirohiroSavedConnection } from '~/server/utils/quirohiro'
 import { MINDBODY_STEPS } from '~/utils/mindbodyImport'
 import { mindbodySavedConnection } from '~/server/utils/mindbody'
+import { ORGANIZATE_STEPS } from '~/utils/organizateImport'
+import { organizateSavedConnection } from '~/server/utils/organizate'
 
 // Starts an import job on the server (server/utils/importJobs.ts) and returns
 // it at once: the browser only watches import_jobs from here on, and can be
 // closed. One step from the step-by-step screens, the read, or everything in
-// order -- "Import everything". Quirocitas, PracticeHub, QuiroHiro or Mindbody.
+// order -- "Import everything". Quirocitas, PracticeHub, QuiroHiro,
+// Mindbody or Organízate.
 const ORDER: Record<string, string[]> = {
   quirocitas: ['read', ...QUIROCITAS_STEPS],
   practicehub: ['read', ...PRACTICEHUB_STEPS],
   quirohiro: ['read', ...QUIROHIRO_STEPS],
   mindbody: ['read', ...MINDBODY_STEPS],
+  organizate: ['read', ...ORGANIZATE_STEPS],
 }
 
 export default defineEventHandler(async (event) => {
@@ -26,7 +30,7 @@ export default defineEventHandler(async (event) => {
   const accountId = teamMember.account_id
   const body = await readBody<{ source?: string; steps?: string[]; clinicId?: string | null; options?: { lang?: string; quietUpcoming?: boolean; fromScratch?: boolean; dryRun?: boolean; who?: string; locationClinics?: unknown } }>(event)
   const source = body?.source
-  if (source !== 'quirocitas' && source !== 'practicehub' && source !== 'quirohiro' && source !== 'mindbody') throw createError({ statusCode: 400, statusMessage: 'Unknown source' })
+  if (source !== 'quirocitas' && source !== 'practicehub' && source !== 'quirohiro' && source !== 'mindbody' && source !== 'organizate') throw createError({ statusCode: 400, statusMessage: 'Unknown source' })
 
   // Always in the order they depend on each other, whatever order they came in.
   const asked = new Set(body.steps ?? [])
@@ -38,6 +42,7 @@ export default defineEventHandler(async (event) => {
   if (source === 'practicehub' && !(await practiceHubSavedConnection(admin, accountId))) throw createError({ statusCode: 400, statusMessage: 'Save the PracticeHub connection first, in Settings > Import > Connection.' })
   if (source === 'quirohiro' && !(await quirohiroSavedConnection(admin, accountId))) throw createError({ statusCode: 400, statusMessage: 'Save the QuiroHiro connection first, in Settings > Import > QuiroHiro > Connection.' })
   if (source === 'mindbody' && !(await mindbodySavedConnection(admin, accountId, ''))) throw createError({ statusCode: 400, statusMessage: 'Save the Mindbody connection first, in Settings > Import > Mindbody > Connection.' })
+  if (source === 'organizate' && !(await organizateSavedConnection(admin, accountId))) throw createError({ statusCode: 400, statusMessage: 'Save the Organízate connection first, in Settings > Import > Organízate > Connection.' })
 
   // Appointments are booked into a clinic, and the browser importer always
   // refused to guess which.

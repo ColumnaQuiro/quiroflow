@@ -75,6 +75,15 @@ export type AccountSecretName =
   | 'mindbody_password'
   | 'mindbody_site_name'
   /**
+   * Organízate (server/utils/organizate.ts): the clinic's centre code and one
+   * of its logins, and the session the import is signed in with, so its
+   * thousands of requests are one login.
+   */
+  | 'organizate_centre'
+  | 'organizate_username'
+  | 'organizate_password'
+  | 'organizate_session'
+  /**
    * Meta Conversions API (server/utils/metaConversions.ts): the clinic's
    * dataset (its pixel) and an Events Manager token for it, and where the
    * sender got to. Only the token is secret; the other two are only read by

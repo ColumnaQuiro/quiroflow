@@ -4,7 +4,7 @@ import type { Database, Tables } from '~/types/database.types'
 import type { ImportJobStepResult, ImportSource, PracticeHubLocationResult } from '~/utils/importJobReport'
 
 // The newest server-side import job (import_jobs) for this clinic, per source,
-// kept up to date while any screen watches it. Quirocitas, PracticeHub, QuiroHiro and Mindbody
+// kept up to date while any screen watches it. Quirocitas, PracticeHub, QuiroHiro, Mindbody and Organízate
 // run through the same job runner (server/utils/importJobs.ts); this is the
 // browser's side of it: start one, watch it, stop it. The tab can be closed at
 // any point -- the job carries on.

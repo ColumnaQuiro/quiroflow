@@ -36,6 +36,11 @@ export interface ImportJobProgress {
    * times it has looked. Cleared by the first slice that finds it well again.
    */
   paused?: { since: string; reason: string; checks: number }
+  /**
+   * Organízate stopped answering because it was asked for too many pages:
+   * since when, how many times it has been tried again, and when to try next.
+   */
+  limited?: { since: string; tries: number; until: string }
   // --- reading PracticeHub, page by page (server/utils/practicehubImportJob.ts)
   /** The read's own id: its pages only become the copy once it finishes. */
   pass?: string
@@ -107,17 +112,17 @@ export interface PracticeHubLocationResult {
   how: 'chosen' | 'name' | 'default'
 }
 
-export type ImportSource = 'quirocitas' | 'practicehub' | 'quirohiro' | 'mindbody'
+export type ImportSource = 'quirocitas' | 'practicehub' | 'quirohiro' | 'mindbody' | 'organizate'
 
 export function importSourceName(source: string | undefined): string {
-  return source === 'practicehub' ? 'PracticeHub' : source === 'quirohiro' ? 'QuiroHiro' : source === 'mindbody' ? 'Mindbody' : 'Quirocitas'
+  return source === 'practicehub' ? 'PracticeHub' : source === 'quirohiro' ? 'QuiroHiro' : source === 'mindbody' ? 'Mindbody' : source === 'organizate' ? 'Organízate' : 'Quirocitas'
 }
 
 type T = (en: string, es: string) => string
 
 export function importJobStepLabel(step: string, t: T, source?: string): string {
   switch (step) {
-    case 'read': return source === 'practicehub' ? t('Read PracticeHub', 'Leer PracticeHub') : source === 'quirohiro' ? t('Read QuiroHiro', 'Leer QuiroHiro') : source === 'mindbody' ? t('Read Mindbody', 'Leer Mindbody') : t('Read Quirocitas', 'Leer Quirocitas')
+    case 'read': return source === 'practicehub' ? t('Read PracticeHub', 'Leer PracticeHub') : source === 'quirohiro' ? t('Read QuiroHiro', 'Leer QuiroHiro') : source === 'mindbody' ? t('Read Mindbody', 'Leer Mindbody') : source === 'organizate' ? t('Read Organízate', 'Leer Organízate') : t('Read Quirocitas', 'Leer Quirocitas')
     case 'patients': return t('Patients', 'Pacientes')
     case 'appointments': return t('Appointments', 'Citas')
     case 'appointment_types': return t('Appointment types', 'Tipos de cita')
@@ -200,7 +205,7 @@ export function importJobEmail(input: {
     const what = !r
       ? t('Not run', 'Sin hacer')
       : step === 'read'
-        ? input.source === 'practicehub' || input.source === 'mindbody'
+        ? input.source === 'practicehub' || input.source === 'mindbody' || input.source === 'organizate'
           ? t(`${nf.format(r.written)} records read`, `${nf.format(r.written)} registros leídos`)
           : t(`${nf.format(r.written)} patients read`, `${nf.format(r.written)} pacientes leídos`)
         : r.dryRun

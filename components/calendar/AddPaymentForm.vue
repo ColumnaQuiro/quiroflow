@@ -8,7 +8,8 @@ const props = defineProps<{ pay: ReturnType<typeof useAddPayment>; touch?: boole
 const t = useT()
 const { targets, targetId, amount, method, methods, date, saving, outcome, closedCash, pick } = props.pay
 
-const fieldClass = computed(() => `w-full min-w-0 rounded-ctl border border-line-control bg-surface text-ink-900 disabled:opacity-60 ${props.touch ? 'h-12 px-3.5 text-[16px]' : 'h-[38px] px-3 text-[13.5px]'}`)
+// The kit's fields, a size up under a thumb: 16px also keeps iOS from zooming in.
+const fieldClass = computed(() => `w-full min-w-0 ${props.touch ? '!h-12 !text-[16px]' : ''}`)
 const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[12.5px] text-ink-muted'
 </script>
 
@@ -28,7 +29,7 @@ const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[12.5px] text-ink-muted'
         data-cy="add-payment-target"
         @click="pick(o.id)"
       >
-        <span aria-hidden="true" class="h-4 w-4 shrink-0 rounded-full" :class="targetId === o.id ? 'border-[5px] border-ink-900' : 'border border-line-control'" />
+        <span aria-hidden="true" class="h-4 w-4 shrink-0 rounded-full" :class="targetId === o.id ? 'border-[5px] border-ink-900' : 'border border-ink-faint'" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="truncate text-ink-900" :class="touch ? 'text-[15.5px]' : 'text-[13.5px]'">{{ o.title }}</span>
           <span class="text-[12.5px] text-ink-muted">{{ o.note }}</span>
@@ -38,18 +39,18 @@ const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[12.5px] text-ink-muted'
     <div class="grid grid-cols-2 gap-3">
       <label :class="labelClass">
         {{ withCurrencySymbol(t('Amount (€)', 'Importe (€)')) }}
-        <input v-model="amount" type="text" inputmode="decimal" autocomplete="off" :disabled="saving" :class="fieldClass" class="tabular-nums" data-cy="add-payment-amount" />
+        <UiInput v-model="amount" type="text" inputmode="decimal" autocomplete="off" :disabled="saving" :class="[fieldClass, 'tabular-nums']" data-cy="add-payment-amount" />
       </label>
       <label :class="labelClass">
         {{ t('Payment method', 'Forma de pago') }}
-        <select v-model="method" :disabled="saving" :class="fieldClass" data-cy="add-payment-method">
+        <UiSelect v-model="method" :disabled="saving" :class="fieldClass" data-cy="add-payment-method">
           <option v-for="m in methods" :key="m.key" :value="m.key">{{ m.name }}</option>
-        </select>
+        </UiSelect>
       </label>
     </div>
     <label :class="labelClass">
       {{ t('Date paid', 'Fecha del pago') }}
-      <input v-model="date" type="date" :max="todayPaymentDate()" :disabled="saving" :class="fieldClass" data-cy="add-payment-date" />
+      <UiInput v-model="date" type="date" :max="todayPaymentDate()" :disabled="saving" :class="fieldClass" data-cy="add-payment-date" />
     </label>
     <p v-if="outcome" class="text-[12.5px] leading-normal text-ink-muted" aria-live="polite" data-cy="add-payment-outcome">{{ outcome }}</p>
     <p v-if="closedCash" class="text-[12.5px] leading-normal text-ink-900" data-cy="add-payment-closed-cash">{{ closedCash }}</p>

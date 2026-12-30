@@ -1275,6 +1275,16 @@ function onCancelled() {
 const checkoutKey = ref(0)
 // Paid in the detailed charge: back on the quick one it reads "Cobrada", not
 // "nothing to charge", and the buttons stop offering to charge it.
+function onBillingCompleted() {
+  charged.value = true
+  emit('changed')
+}
+watch(billingOpen, (isOpen) => {
+  if (isOpen) return
+  // Not from what the window read when it opened (useAppointmentOpen).
+  open.forget(a.value.id)
+  checkoutKey.value++
+})
 
 // -- «Añadir un pago» -----------------------------------------------------
 // A payment nobody wrote down, added from the visit it belongs to
@@ -1304,17 +1314,6 @@ const savePaymentLabel = computed(() => (payCents.value > 0 ? t(`Save payment ·
 function startPayment() {
   if (!asksWho()) void pay.start()
 }
-
-function onBillingCompleted() {
-  charged.value = true
-  emit('changed')
-}
-watch(billingOpen, (isOpen) => {
-  if (isOpen) return
-  // Not from what the window read when it opened (useAppointmentOpen).
-  open.forget(a.value.id)
-  checkoutKey.value++
-})
 </script>
 
 <template>
@@ -1537,7 +1536,7 @@ watch(billingOpen, (isOpen) => {
         <section v-if="!noBilling" class="flex min-w-0 flex-col gap-3 border-t border-line p-5 md:overflow-y-auto md:border-t-0" :aria-label="t('Payment', 'Cobro')" data-cy="checkout-dialog-cobro">
           <div class="flex items-center gap-2">
             <h3 class="flex-1 text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ payOpen ? t('Add a payment', 'Añadir un pago') : t('Payment', 'Cobro') }}</h3>
-            <UiBtn v-if="payOpen" variant="link" inline :disabled="paySaving" data-cy="add-payment-back" @click="pay.cancel()">{{ t('Back', 'Volver') }}</UiBtn>
+            <UiBtn v-if="payOpen" variant="link" tone="ink" :disabled="paySaving" data-cy="add-payment-back" @click="pay.cancel()">{{ t('Back', 'Volver') }}</UiBtn>
             <UiBtn v-if="billingOpen" variant="ghost" tone="brand" size="sm" data-cy="checkout-dialog-billing-back" @click="billingOpen = false">
               {{ t('Back to the quick charge', 'Volver al cobro rápido') }}
             </UiBtn>
@@ -1580,7 +1579,7 @@ watch(billingOpen, (isOpen) => {
               :data-cy="nothingToCharge ? 'checkout-dialog-nothing-to-charge' : undefined"
               @add="startPayment"
             >
-              <UiBtn v-if="nothingToCharge" variant="link" inline class="self-start" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</UiBtn>
+              <UiBtn v-if="nothingToCharge" variant="link" tone="ink" class="self-start" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</UiBtn>
             </CalendarVisitPaid>
             <CalendarCheckoutPending
               ref="pending"

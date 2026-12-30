@@ -46,16 +46,9 @@ const rows = computed(() => [
       </li>
     </ul>
     <p v-if="empty && !session && !payments.length" class="text-ink-700" :class="touch ? 'text-[14px]' : 'text-[13px]'">{{ empty }}</p>
-    <button
-      v-if="canAdd"
-      type="button"
-      class="w-full rounded-ctl border border-line-control bg-surface text-ink-900 hover:bg-surface-subtle active:bg-surface-subtle"
-      :class="touch ? 'h-12 text-[15px]' : 'h-10 text-[13.5px]'"
-      data-cy="add-payment-open"
-      @click="emit('add')"
-    >
+    <UiBtn v-if="canAdd" size="lg" class="w-full" :class="touch ? '!h-12' : ''" data-cy="add-payment-open" @click="emit('add')">
       {{ hasAdded ? t('Add another payment', 'Añadir otro pago') : t('Add a payment', 'Añadir un pago') }}
-    </button>
+    </UiBtn>
     <slot />
   </div>
 </template>

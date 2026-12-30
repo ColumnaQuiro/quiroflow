@@ -110,10 +110,13 @@ export function useAddPayment(ctx: {
     open.value = true
     pick(targets.value[0]!.id)
     // What each bono owes, and the clinic's methods, may not be read yet.
+    // What was picked or typed meanwhile stays.
     const opened = targetId.value
+    const openedAmount = amount.value
+    const openedMethod = method.value
     await Promise.all([refreshMoney(), ensureLoaded()])
-    method.value = defaultMethod.value
-    if (targetId.value === opened && targets.value[0]) pick(targets.value[0].id)
+    if (method.value === openedMethod) method.value = defaultMethod.value
+    if (targetId.value === opened && amount.value === openedAmount && targets.value[0]) pick(targets.value[0].id)
   }
   function cancel() {
     if (saving.value) return

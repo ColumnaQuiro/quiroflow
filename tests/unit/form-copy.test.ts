@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formStillValid, openCopyToReuse } from '../../utils/formCopy'
+import { patientFormCopy } from '../../server/utils/runAutomationActions'
 import { answersOf, changedAnswers } from '../../utils/docDraft'
 import type { DocField } from '../../utils/docFields'
 
@@ -47,5 +48,36 @@ describe('the answers a draft saves', () => {
       { id: 'c', value: ['x', 'y'] },
     ])
     expect(changedAnswers(saved, [field('a'), field('b'), field('c', ['x'])])).toEqual([{ id: 'a', value: null }])
+  })
+})
+
+describe('making the copy', () => {
+  // The two tables it touches: the form, and the copies this patient has open.
+  function fakeSupabase(open: { public_token: string; created_at: string; updated_at: string; language: string | null }[]) {
+    const inserted: any[] = []
+    const chain = (result: unknown): any => new Proxy({}, { get: (_, k) => (k === 'then' ? (ok: any) => ok(result) : () => chain(result)) })
+    return {
+      inserted,
+      from: (table: string) => ({
+        select: () => chain({ data: table === 'doc_templates' ? { title: 'Primera visita', fields: [], translations: null, updated_at: '2026-12-10T00:00:00Z' } : table === 'patient_docs' ? open : null }),
+        insert: (row: any) => {
+          inserted.push(row)
+          return chain({ data: { public_token: 'nueva' }, error: null })
+        },
+      }),
+    }
+  }
+  const patient = { id: 'p1', first_name: 'Lucía', last_name: 'Demo' } as any
+
+  it('sends the open one again and makes nothing', async () => {
+    const db = fakeSupabase([{ public_token: 'abierta', created_at: '2026-12-21T10:00:00Z', updated_at: '2026-12-21T10:00:00Z', language: null }])
+    expect(await patientFormCopy(db, 'acc', patient, 'form')).toEqual({ token: 'abierta', created: false })
+    expect(db.inserted).toEqual([])
+  })
+
+  it('makes one when there is none open', async () => {
+    const db = fakeSupabase([])
+    expect(await patientFormCopy(db, 'acc', patient, 'form')).toEqual({ token: 'nueva', created: true })
+    expect(db.inserted).toHaveLength(1)
   })
 })

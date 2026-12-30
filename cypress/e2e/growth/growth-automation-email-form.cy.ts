@@ -153,6 +153,34 @@ describe('Email step with a form', () => {
     })
   })
 
+  it('does not ask again for a form already filled in, when the step says so', () => {
+    const config = { subject: 'Antes de tu visita', body: '<p>Rellénalo: {{form_link}}</p>', doc_template_id: formId }
+    flow({
+      triggerEvent: 'appointment.completed',
+      entryMode: 'once_ever',
+      steps: [
+        { type: 'email', config: { ...config, skip_if_form_done: true } },
+        // Without the box ticked it is asked again, as a re-examination is.
+        { type: 'email', config: { ...config, subject: 'Revisión' } },
+      ],
+    }).then((rule) => {
+      cy.task<{ id: string }>('auto:patient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Rita', lastName: 'Forma', email: `rita.${unique()}@example.test`, phone: randomPhone() }).then((p) => {
+        cy.task('db:createPatientDoc', { accountId: account.accountId, patientId: p.id, title: 'Cuestionario de salud', templateId: formId, completed: true })
+        cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: p.id, startsAt: new Date().toISOString() }).then((appt) => {
+          cy.request({ method: 'POST', url: '/api/automations/fire', body: { triggerEvent: 'appointment.completed', patientId: p.id, appointmentId: appt.id } })
+          cy.task('auto:emailsFor', { patientId: p.id }).should('have.length', 1)
+          runs(rule.id).then(([run]) => {
+            events(run!.id).then((ev) => {
+              const skipped = ev.find((e) => (e.detail ?? '').includes('already filled in this form'))
+              expect(skipped, 'the step says why').to.exist
+              expect(skipped!.outcome).to.eq('skipped')
+            })
+          })
+        })
+      })
+    })
+  })
+
   it('fails a step that links to a form but has none chosen', () => {
     flow({
       triggerEvent: 'appointment.completed',

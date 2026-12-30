@@ -5,6 +5,7 @@ import { advanceRun, enrolDueSegments } from '~/server/utils/automationEngine'
 import { enrolAudienceEntries, enrolBonosRunningLow, enrolDateTriggers, enrolCarePlanMilestones, enrolCompletedDocs } from '~/server/utils/automationTriggers'
 import { enrolCreatedRows } from '~/server/utils/automationAtomRules'
 import { sweepMetaConversions } from '~/server/utils/metaConversions'
+import { notifyWhatsAppDisconnections } from '~/server/utils/whatsappDisconnections'
 
 // Advances every automation run that is due -- a lead's drip, and since the
 // automation engine a patient's run too: a delay that has elapsed, a
@@ -116,5 +117,12 @@ export default defineEventHandler(async (event) => {
     return 0
   })
 
-  return { due: runs.length, advanced, ...(enrolled ? { enrolled } : {}), ...(leadAds?.filed ? { leadAdsFiled: leadAds.filed } : {}), ...(capiSent ? { capiSent } : {}) }
+  // A clinic's WhatsApp cut off at Meta's end: its owners and we are told.
+  // Here because this cron is already scheduled, every 15 minutes.
+  const whatsappLost = await notifyWhatsAppDisconnections(supabase).catch((err) => {
+    console.error('[lead-sequence-cron] WhatsApp disconnection notices failed:', (err as Error)?.message ?? err)
+    return 0
+  })
+
+  return { due: runs.length, advanced, ...(whatsappLost ? { whatsappLost } : {}), ...(enrolled ? { enrolled } : {}), ...(leadAds?.filed ? { leadAdsFiled: leadAds.filed } : {}), ...(capiSent ? { capiSent } : {}) }
 })

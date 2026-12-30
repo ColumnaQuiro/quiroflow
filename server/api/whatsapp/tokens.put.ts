@@ -22,5 +22,8 @@ export default defineEventHandler(async (event) => {
     const token = (value ?? '').trim()
     if (token) await setAccountSecret(admin, teamMember.account_id, name, token)
   }
+  // A new token is a new connection: if it does not work either, the next
+  // send says so again.
+  if ((body?.whatsapp ?? '').trim()) await resolveWhatsAppDisconnection(admin, teamMember.account_id)
   return { ok: true }
 })

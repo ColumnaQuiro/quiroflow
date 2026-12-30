@@ -267,6 +267,7 @@ export default defineEventHandler(async (event) => {
     // The copy made for a send that never went out would sit on their record
     // as a form they were sent.
     await discardForm()
+    await noteRefusedWhatsAppSend(account.whatsapp_phone_number_id, err)
     // error_data.details is where Meta says WHICH parameter; the message
     // alone is a category ("Required parameter is missing").
     const metaMessage = err?.data?.error?.message

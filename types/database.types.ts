@@ -12753,6 +12753,53 @@ export type Database = {
           },
         ]
       }
+      whatsapp_disconnections: {
+        Row: {
+          account_id: string
+          detail: Json
+          detected_at: string
+          event: string
+          id: string
+          initiated_by: string | null
+          notified_at: string | null
+          phone_number_id: string
+          reason: string | null
+          resolved_at: string | null
+        }
+        Insert: {
+          account_id: string
+          detail?: Json
+          detected_at?: string
+          event: string
+          id?: string
+          initiated_by?: string | null
+          notified_at?: string | null
+          phone_number_id: string
+          reason?: string | null
+          resolved_at?: string | null
+        }
+        Update: {
+          account_id?: string
+          detail?: Json
+          detected_at?: string
+          event?: string
+          id?: string
+          initiated_by?: string | null
+          notified_at?: string | null
+          phone_number_id?: string
+          reason?: string | null
+          resolved_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_disconnections_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_labels: {
         Row: {
           account_id: string

@@ -43,5 +43,6 @@ export default defineEventHandler(async (event) => {
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
   await deleteAccountSecret(admin, teamMember.account_id, 'whatsapp_access_token')
   await forgetWhatsAppCalendar(admin, teamMember.account_id)
+  await resolveWhatsAppDisconnection(admin, teamMember.account_id)
   return { ok: true }
 })

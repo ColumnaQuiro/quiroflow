@@ -365,6 +365,7 @@ async function sendWhatsApp(
   } catch (e: any) {
     status = 'failed'
     errorMessage = e?.data?.error?.message ?? e?.message ?? 'Unknown error'
+    await noteRefusedWhatsAppSend(account.whatsapp_phone_number_id, e)
   }
 
   await Promise.all([

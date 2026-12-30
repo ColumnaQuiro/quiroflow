@@ -31,8 +31,17 @@ const patientsById = ref<Map<string, PatientRow>>(new Map())
 const schedulesByPurchase = ref<Map<string, ScheduleRow>>(new Map())
 const allPayments = ref<BonoOwedPayment[]>([])
 
-onMounted(async () => {
-  const debts = await loadBonoDebts('newest')
+const failed = ref(false)
+async function load() {
+  loading.value = true
+  failed.value = false
+  const debts = await loadBonoDebts('newest').catch(() => null)
+  // A refused read is not "nobody owes anything".
+  if (!debts) {
+    failed.value = true
+    loading.value = false
+    return
+  }
   purchases.value = debts.purchases
   invoicesById.value = debts.invoicesById
   patientsById.value = new Map(debts.purchases.filter((p) => p.patients).map((p) => [p.patient_id, { id: p.patient_id, first_name: p.patients!.first_name, last_name: p.patients!.last_name as string }]))
@@ -40,7 +49,8 @@ onMounted(async () => {
   allPayments.value = debts.payments
 
   loading.value = false
-})
+}
+onMounted(load)
 
 // A debt needs an invoice that is actually unpaid, OR an outstanding figure on
 // the bono itself. An active/completed Stripe schedule means it is being (or
@@ -113,6 +123,9 @@ function invoiceStatusLabel(status: string | undefined) {
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p class="text-[13px] text-ink-muted2">{{ t('Includes any Stripe autopay charge that failed.', 'Incluye cualquier cobro automático de Stripe que haya fallado.') }}</p>
 
+      <ReportsLoadFailed v-if="failed" @retry="load" />
+      <div v-else>
+
       <div class="mt-4 border-t border-line-divider pt-4" :aria-busy="loading || undefined" data-pdf-kpi>
         <template v-if="loading">
           <div class="flex items-center tabular-nums text-[23px]" aria-hidden="true">&#8203;<UiSkeleton class="h-[23px] w-24 rounded-ctlSm" /></div>
@@ -156,6 +169,7 @@ function invoiceStatusLabel(status: string | undefined) {
             </tr>
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   </div>

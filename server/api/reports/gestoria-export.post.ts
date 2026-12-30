@@ -58,6 +58,7 @@ export default defineEventHandler(async (event) => {
       .gte('issued_at', start)
       .lt('issued_at', end)
       .order('issued_at')
+      .order('id')
       .range(from, from + 999)
     if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     rows.push(...((data as Row[] | null) ?? []))
@@ -68,13 +69,15 @@ export default defineEventHandler(async (event) => {
   const numberOf = new Map(rows.map((r) => [r.id, r.number]))
   const missing = [...new Set(rows.map((r) => r.rectifies_factura_id).filter((id): id is string => !!id && !numberOf.has(id)))]
   if (missing.length) {
-    const { data } = await supabase.from('facturas').select('id, number').in('id', missing)
+    const { data, error } = await supabase.from('facturas').select('id, number').in('id', missing)
+    if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     for (const r of data ?? []) numberOf.set(r.id, r.number)
   }
   const methodOf = new Map<string, string>()
   const paymentIds = rows.map((r) => r.payment_id).filter((id): id is string => !!id)
   for (let i = 0; i < paymentIds.length; i += 200) {
-    const { data } = await supabase.from('payments').select('id, method').in('id', paymentIds.slice(i, i + 200))
+    const { data, error } = await supabase.from('payments').select('id, method').in('id', paymentIds.slice(i, i + 200))
+    if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     for (const p of data ?? []) methodOf.set(p.id, p.method)
   }
   const facturas: (GestoriaFactura & { id: string })[] = rows.map((r) => ({
@@ -87,7 +90,7 @@ export default defineEventHandler(async (event) => {
   const payments: GestoriaPayment[] = []
   const facturaOfPayment = new Map(rows.filter((r) => r.payment_id).map((r) => [r.payment_id!, r.number]))
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from('payments').select('id, paid_at, amount_cents, method').eq('account_id', accountId).gte('paid_at', start).lt('paid_at', end).order('paid_at').range(from, from + 999)
+    const { data, error } = await supabase.from('payments').select('id, paid_at, amount_cents, method').eq('account_id', accountId).gte('paid_at', start).lt('paid_at', end).order('paid_at').order('id').range(from, from + 999)
     if (error) throw createError({ statusCode: 500, statusMessage: error.message })
     for (const p of data ?? []) payments.push({ paid_at: p.paid_at, amount_cents: p.amount_cents, method: p.method, factura_number: facturaOfPayment.get(p.id) ?? null })
     if (!data || data.length < 1000) break

@@ -106,7 +106,7 @@ const columnChoices = computed(() => (chart.value === 'table' ? pivotColumnsFor(
 // Keep the choices valid as the metric and split change.
 watch(metric, () => {
   if (!def.value.splits.includes(split.value)) split.value = 'none'
-  if (!def.value.permission && def.value.area !== 'money') methodFilter.value = ''
+  if (!def.value.splits.includes('method')) methodFilter.value = ''
   if (!honours.value.has('appointment_type')) typeFilter.value = []
   if (!honours.value.has('stage')) stageFilter.value = []
   if (!honours.value.has('referral_source')) referralFilter.value = ''
@@ -139,6 +139,8 @@ watch(suggestedTitle, (v) => {
 const draft = computed<ReportBlock>(() => ({
   id: props.initial?.id ?? 'preview',
   title: title.value.trim() || suggestedTitle.value,
+  // The height someone dragged it to: left out, any edit put it back to automatic.
+  rows: props.initial?.rows ?? null,
   span: props.initial?.span ?? (split.value === 'none' || def.value.steps ? (def.value.steps ? 12 : 3) : columns.value ? 12 : 6),
   origin: props.initial?.origin ?? null,
   config: {
@@ -281,7 +283,7 @@ const optionClass = (on: boolean) =>
               <option value="">{{ t('Every clinic on the page', 'Todas las clínicas de la página') }}</option>
               <option v-for="c in clinics" :key="c.id" :value="c.id">{{ c.name }}</option>
             </UiSelect>
-            <UiSelect v-if="def.area === 'money'" v-model="methodFilter" size="sm" :aria-label="t('Payment method', 'Método de pago')">
+            <UiSelect v-if="def.splits.includes('method')" v-model="methodFilter" size="sm" :aria-label="t('Payment method', 'Método de pago')">
               <option value="">{{ t('Every payment method', 'Todos los métodos de pago') }}</option>
               <option v-for="m in methods" :key="m.key" :value="m.key">{{ m.name }}</option>
             </UiSelect>

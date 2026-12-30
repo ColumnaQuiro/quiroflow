@@ -13013,6 +13013,7 @@ export type Database = {
           account_id: string | null
           care_plan_id: string | null
           care_plan_name: string | null
+          clinic_id: string | null
           completed_in_plan: number | null
           days_overdue: number | null
           default_practitioner_id: string | null

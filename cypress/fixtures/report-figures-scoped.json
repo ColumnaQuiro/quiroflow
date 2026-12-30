@@ -57,7 +57,7 @@
       "Total charged",
       "500,00 €",
       "Total paid",
-      "226,00 €",
+      "270,00 €",
       "Outstanding",
       "42,00 €",
       "Revenue by month",
@@ -65,14 +65,14 @@
       "By payment method",
       "height 224px",
       "By practitioner",
-      "[Beatriz Ferrando | 226,00 €]",
+      "[Beatriz Ferrando | 270,00 €]",
       "By service",
       "e.g. \"Primera Visita €600, Informe €6,000\" — set up under Billing → Services.",
-      "[Ajuste | 44,00 € ; Informe | 60,00 € ; Mantenimiento | 40,00 € ; Not identified | 44,00 € ; Primera visita | 60,00 €]"
+      "[Ajuste | 88,00 € ; Informe | 60,00 € ; Mantenimiento | 20,00 € ; Not identified | 22,00 € ; Primera visita | 60,00 €]"
     ],
     "charts": [
-      "Revenue (€): Bank transfer=80, Card=66, Cash=60, Other=20",
-      "Revenue (€): Jun 26=226"
+      "Revenue (€): Bank transfer=80, Card=110, Cash=60, Other=20",
+      "Revenue (€): Jun 26=270"
     ]
   },
   "Beatriz / /reports/daily-transactions": {
@@ -95,10 +95,10 @@
       "Revenue by practitioner, by month",
       "height 320px",
       "Total over range",
-      "[Beatriz Ferrando | 226,00 €]"
+      "[Beatriz Ferrando | 270,00 €]"
     ],
     "charts": [
-      "Beatriz Ferrando: Jun 26=226"
+      "Beatriz Ferrando: Jun 26=270"
     ]
   },
   "Beatriz / /reports/statistics": {
@@ -125,7 +125,7 @@
       "Adjustments",
       "64%",
       "vs 11",
-      "1 cancelled",
+      "1 cancelled or no-show",
       "2",
       "Revision 1",
       "vs 0 before",

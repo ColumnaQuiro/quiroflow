@@ -52,7 +52,8 @@ async function load() {
   loading.value = false
 }
 onMounted(load)
-watch(month, load)
+// The clinic's own time zone arrives after the first load when it is not Madrid's.
+watch([month, tz], load)
 
 const result = computed(() => (data.value ? profitability(data.value.input) : null))
 const totals = computed(() => {

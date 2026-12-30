@@ -63,11 +63,13 @@ function shiftDay(days: number) {
 // A day picked while this is in flight starts another run; only the latest
 // may write, or clicking through days quickly shows one day's rows under
 // another's date.
+const failed = ref(false)
 let run = 0
 async function load() {
   if (moneyLocked.value) return
   const mine = ++run
   loading.value = true
+  failed.value = false
   const { from, to } = rangeBounds({ from: dateStr.value, to: dateStr.value })
 
   // One request. Each payment carries the invoice it settles (its number, and
@@ -89,14 +91,21 @@ async function load() {
     invoices: (InvoiceRow & { status: string; appointments: AppointmentRow | null }) | null
     patients: PatientRow | null
   }
-  const { data: p } = (await supabase
+  const { data: p, error } = (await supabase
     .from('payments')
     .select(
       'id, amount_cents, method, paid_at, patient_id, purpose, invoice_id, invoices!payments_invoice_id_fkey(status, id, invoice_number, patient_id, is_refund, appointment_id, appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id)), patients!payments_patient_id_fkey(id, first_name, last_name, default_practitioner_id, clinic_id)',
     )
     .gte('paid_at', from.toISOString())
     .lte('paid_at', to.toISOString())
-    .order('paid_at')) as unknown as { data: DayPaymentRow[] | null }
+    .order('paid_at')
+    .order('id')) as unknown as { data: DayPaymentRow[] | null; error: unknown }
+  if (error) {
+    if (mine !== run) return
+    failed.value = true
+    loading.value = false
+    return
+  }
   // The void rule moved out of the query when the join went from inner to
   // left: a payment with no invoice has nothing to void and must survive it.
   const kept = (p ?? []).filter((row) => row.invoices?.status !== 'void')
@@ -268,6 +277,9 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
+      <ReportsLoadFailed v-if="failed" @retry="load" />
+      <div v-else>
+
       <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Net collected', 'Neto cobrado')" :loading="loading">
           <p data-test="daily-net-collected" class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ formatMoney(netCents) }}</p>
@@ -361,6 +373,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             </tr>
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   </div>

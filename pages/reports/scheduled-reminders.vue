@@ -35,6 +35,13 @@ const range = ref(computePresetRange({ months: 1 }))
 // the other.
 const messagesLoading = ref(true)
 const confirmationsLoading = ref(true)
+const messagesFailed = ref(false)
+const confirmationsFailed = ref(false)
+const failed = computed(() => messagesFailed.value || confirmationsFailed.value)
+function retry() {
+  if (messagesFailed.value) loadMessages()
+  if (confirmationsFailed.value) loadConfirmations()
+}
 const messages = ref<WhatsappMessageRow[]>([])
 const appointments = ref<AppointmentRow[]>([])
 const patientById = ref(new Map<string, string>())
@@ -71,17 +78,26 @@ async function loadMessages() {
   const mine = ++messagesRun
   messagesLoading.value = true
   const { from, to } = rangeBounds(range.value)
+  messagesFailed.value = false
   const msgs = await fetchAllRows<WhatsappMessageRow>((f, t) =>
     supabase
       .from('whatsapp_messages')
       .select('id, patient_id, status, purpose, error_code, error_message, created_at, patients(first_name, last_name)')
       .eq('direction', 'outbound')
+      // Instagram, Messenger and web chat share this table.
+      .eq('channel', 'whatsapp')
       .gte('created_at', from.toISOString())
       .lte('created_at', to.toISOString())
+      .order('id')
       .range(f, t),
-  )
-  addPatientNames(msgs.filter((m) => m.status === 'failed'))
+  ).catch(() => null)
   if (mine !== messagesRun) return
+  if (!msgs) {
+    messagesFailed.value = true
+    messagesLoading.value = false
+    return
+  }
+  addPatientNames(msgs.filter((m) => m.status === 'failed'))
   messages.value = msgs
   messagesLoading.value = false
 }
@@ -92,15 +108,25 @@ async function loadConfirmations() {
     confirmationsLoading.value = false
     return
   }
+  confirmationsLoading.value = true
+  confirmationsFailed.value = false
   const appts = await fetchAllRows<AppointmentRow>((f, t) =>
     supabase
       .from('appointments')
       .select('id, patient_id, starts_at, confirmation_status, status, patients(first_name, last_name)')
       .eq('status', 'booked')
+      .is('deleted_at', null)
       .gte('starts_at', new Date().toISOString())
       .not('confirmation_status', 'is', null)
+      .order('starts_at')
+      .order('id')
       .range(f, t),
-  )
+  ).catch(() => null)
+  if (!appts) {
+    confirmationsFailed.value = true
+    confirmationsLoading.value = false
+    return
+  }
   addPatientNames(appts)
   appointments.value = appts
   confirmationsLoading.value = false
@@ -156,6 +182,9 @@ const pdfRoot = ref<HTMLElement | null>(null)
       <div v-else class="mt-4">
         <UiDateRangeSelect v-model="range" />
       </div>
+
+      <ReportsLoadFailed v-if="failed" @retry="retry" />
+      <div v-else>
 
       <ReportsModule class="mt-4" :title="t('WhatsApp delivery status', 'Estado de entrega de WhatsApp')" :loading="messagesLoading">
         <template #skeleton>
@@ -244,6 +273,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </div>
         </div>
       </ReportsModule>
+      </div>
     </div>
   </div>
 </template>

@@ -195,7 +195,7 @@ const trendChartOptions = {
         <p v-if="tile.booked || tile.missed" class="mt-1 text-[11px] text-ink-faint2">
           <span v-if="tile.booked">{{ t(`+${tile.booked} booked`, `+${tile.booked} reservadas`) }}</span>
           <span v-if="tile.booked && tile.missed"> · </span>
-          <span v-if="tile.missed">{{ t(`${tile.missed} cancelled`, `${tile.missed} canceladas`) }}</span>
+          <span v-if="tile.missed">{{ t(`${tile.missed} cancelled or no-show`, `${tile.missed} canceladas o no presentadas`) }}</span>
         </p>
       </ReportsStat>
       <ReportsStat :label="t('PVA (visits / new patient)', 'PVA (visitas / paciente nuevo)')" :loading="appointmentsLoading">

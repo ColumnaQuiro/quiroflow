@@ -16,6 +16,7 @@ const { reportsPractitionerId } = useOwnScope()
 const practitionerFilter = ref(reportsPractitionerId.value ?? '')
 const clinicFilter = ref('')
 const loading = ref(true)
+const failed = ref(false)
 const rows = ref<AppointmentRow[]>([])
 
 // A range or filter picked while this is in flight starts another run; only
@@ -24,6 +25,7 @@ let run = 0
 async function load() {
   const mine = ++run
   loading.value = true
+  failed.value = false
   const { from, to } = rangeBounds(range.value)
   const result = await fetchAllRows<AppointmentRow>((f, t) => {
     // Deleted appointments are gone everywhere else in the app -- the
@@ -31,9 +33,14 @@ async function load() {
     let query = supabase.from('appointments').select('starts_at, status').is('deleted_at', null).gte('starts_at', from.toISOString()).lte('starts_at', to.toISOString())
     if (practitionerFilter.value) query = query.eq('practitioner_id', practitionerFilter.value)
     if (clinicFilter.value) query = query.eq('clinic_id', clinicFilter.value)
-    return query.range(f, t)
-  })
+    return query.order('id').range(f, t)
+  }).catch(() => null)
   if (mine !== run) return
+  if (!result) {
+    failed.value = true
+    loading.value = false
+    return
+  }
   rows.value = result
   loading.value = false
 }
@@ -86,17 +93,21 @@ const shiftChartOptions = {
   plugins: { legend: { position: 'bottom' as const } },
 }
 
-const hourLabels = Array.from({ length: 12 }, (_, i) => `${(i + 8) % 12 || 12}${i + 8 < 12 ? 'am' : 'pm'}`)
+// 8:00 to 20:00, stretched to the earliest and latest visit there is.
+const hours = computed(() => {
+  const seen = rows.value.map((r) => new Date(r.starts_at).getHours())
+  const first = seen.reduce((a, h) => Math.min(a, h), 8)
+  const last = seen.reduce((a, h) => Math.max(a, h), 19)
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i)
+})
+const hourLabels = computed(() => hours.value.map((h) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`))
 const byHour = computed(() => {
-  const counts = new Array(12).fill(0)
-  for (const r of rows.value) {
-    const h = new Date(r.starts_at).getHours()
-    if (h >= 8 && h < 20) counts[h - 8]++
-  }
+  const counts = hours.value.map(() => 0)
+  for (const r of rows.value) counts[new Date(r.starts_at).getHours() - hours.value[0]!]!++
   return counts
 })
 const hourChartData = computed(() => ({
-  labels: hourLabels,
+  labels: hourLabels.value,
   datasets: [{ label: t('Appointments', 'Citas'), data: byHour.value, backgroundColor: chartColor('ink-900') }],
 }))
 const hourChartOptions = {
@@ -126,6 +137,9 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
+      <ReportsLoadFailed v-if="failed" @retry="load" />
+      <div v-else>
+
       <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat v-for="s in shiftStats" :key="s.key" :label="s.label" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900">{{ s.total }}</p>
@@ -142,6 +156,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
       <ReportsModule class="mt-4" :title="t('By hour of day', 'Por hora del día')" :loading="loading">
         <div class="mt-3 h-64"><Bar :data="hourChartData" :options="hourChartOptions" /></div>
       </ReportsModule>
+      </div>
     </div>
   </div>
 </template>

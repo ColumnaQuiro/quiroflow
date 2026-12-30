@@ -34,6 +34,7 @@ async function load() {
           .gte('purchased_at', from.toISOString())
           .lt('purchased_at', to.toISOString())
           .order('purchased_at', { ascending: false })
+          .order('id')
           .range(f, tt) as any,
       ),
       supabase.from('packages').select('id, name'),

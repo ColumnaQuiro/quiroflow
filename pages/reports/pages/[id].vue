@@ -62,8 +62,15 @@ function currentSettings(): PageSettings {
   return preset ? { period: preset.key, compare: compare.value } : { period: 'custom', from: range.value.from, to: range.value.to, compare: compare.value }
 }
 
+const failed = ref(false)
 async function load() {
-  const { data } = await supabase.from('report_pages').select('id, name, visibility, blocks, settings, created_by, updated_at').eq('id', route.params.id as string).maybeSingle()
+  failed.value = false
+  const { data, error } = await supabase.from('report_pages').select('id, name, visibility, blocks, settings, created_by, updated_at').eq('id', route.params.id as string).maybeSingle()
+  // No row is "not there, or not shared with you"; a refused read is neither.
+  if (error) {
+    failed.value = true
+    return
+  }
   if (!data) {
     notFound.value = true
     return
@@ -309,6 +316,11 @@ const meta = computed(() => {
     <div v-if="notFound" class="p-6">
       <ReportsBackLink />
       <UiEmptyState :title="t('This report page does not exist, or it is not shared with you.', 'Esta página de informes no existe o no está compartida contigo.')" data-cy="report-page-not-found" />
+    </div>
+
+    <div v-else-if="failed" class="p-6">
+      <ReportsBackLink />
+      <ReportsLoadFailed @retry="load" />
     </div>
 
     <template v-else>

@@ -86,8 +86,11 @@ async function loadMessages() {
         .from('whatsapp_messages')
         .select('id, patient_id, status, purpose, error_code, error_message, created_at, patients(first_name, last_name)')
         .eq('direction', 'outbound')
+        // Instagram, Messenger and web chat share this table.
+        .eq('channel', 'whatsapp')
         .gte('created_at', from.toISOString())
         .lte('created_at', to.toISOString())
+        .order('id')
         .range(f, tt),
     )
     addPatientNames(msgs.filter((m) => m.status === 'failed'))
@@ -115,8 +118,11 @@ async function loadConfirmations() {
         .from('appointments')
         .select('id, patient_id, starts_at, confirmation_status, status, patients(first_name, last_name)')
         .eq('status', 'booked')
+        .is('deleted_at', null)
         .gte('starts_at', new Date().toISOString())
         .not('confirmation_status', 'is', null)
+        .order('starts_at')
+        .order('id')
         .range(f, tt),
     )
     addPatientNames(appts)

@@ -13,6 +13,7 @@
 import { formatMoney } from '../../../utils/money'
 import { classifyPaymentForFilter, practitionerForPayment } from '../../../utils/incomeAttribution'
 import { isReceipt } from '../../../utils/paymentReceipts'
+import { paidShareByInvoice } from '../../../utils/serviceIncome'
 import { Line, Bar } from 'vue-chartjs'
 import '../../../utils/chartSetup'
 import { computePresetRange, monthKeysInRange, rangeBounds } from '../../../composables/useDateRangePresets'
@@ -59,6 +60,9 @@ const packages = ref<{ id: string; name: string }[]>([])
 const appointmentTypes = ref<{ id: string; name: string }[]>([])
 const invoiceAppointmentTypes = ref<{ invoice_id: string; appointment_type_id: string | null }[]>([])
 const appointments = ref<AppointmentRow[]>([])
+// Receipt -> the visit it charges, for the period's receipts and for older
+// ones its payments settle.
+const appointmentIdByInvoice = ref(new Map<string, string>())
 const patients = ref<PatientRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
@@ -81,7 +85,7 @@ const teamMembers = ref<TeamMemberRow[]>([])
 // attributed by its patient), patients only through the period's payments,
 // line items only for invoices those payments settle.
 interface EmbeddedPaymentRow extends Omit<PaymentRow, 'invoices'> {
-  invoices: { status: string; invoice_line_items: (LineItemRow & { package_purchases: { id: string; package_id: string | null; package_name: string } | null })[] } | null
+  invoices: { status: string; appointment_id: string | null; appointments: (AppointmentRow & { appointment_type_id: string | null }) | null; invoice_line_items: (LineItemRow & { package_purchases: { id: string; package_id: string | null; package_name: string } | null })[] } | null
   patients: PatientRow | null
 }
 interface EmbeddedInvoiceRow extends InvoiceRow {
@@ -104,10 +108,11 @@ async function load() {
         supabase
           .from('payments')
           .select(
-            'amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, invoice_line_items(invoice_id, price_cents, quantity, service_id, package_purchase_id, package_purchases(id, package_id, package_name))), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)',
+            'amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(id, appointment_type_id, practitioner_id, clinic_id), invoice_line_items(invoice_id, price_cents, quantity, service_id, package_purchase_id, package_purchases(id, package_id, package_name))), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)',
           )
           .gte('paid_at', from.toISOString())
           .lte('paid_at', to.toISOString())
+          .order('id')
           .range(f, t) as unknown as PromiseLike<{ data: EmbeddedPaymentRow[] | null; error: unknown }>,
     ),
     fetchAllRows<EmbeddedInvoiceRow>(
@@ -118,6 +123,7 @@ async function load() {
           .neq('status', 'void')
           .gte('created_at', from.toISOString())
           .lte('created_at', to.toISOString())
+          .order('id')
           .range(f, t) as unknown as PromiseLike<{ data: EmbeddedInvoiceRow[] | null; error: unknown }>,
     ),
   ]).catch(() => null)
@@ -141,13 +147,20 @@ async function load() {
   for (const row of kept) if (row.patients) patientById.set(row.patients.id, row.patients)
   patients.value = [...patientById.values()]
 
-  // The visits behind the period's invoices, and what type each was.
+  // The visits behind the period's invoices and behind the ones its payments
+  // settle, and what type each was.
   const appointmentById = new Map<string, AppointmentRow & { appointment_type_id: string | null }>()
   for (const i of inv) if (i.appointments) appointmentById.set(i.appointments.id, i.appointments)
+  const visitOfInvoice = new Map<string, string>()
+  for (const i of inv) if (i.appointment_id) visitOfInvoice.set(i.id, i.appointment_id)
+  for (const row of kept) {
+    if (!row.invoice_id || !row.invoices?.appointment_id) continue
+    visitOfInvoice.set(row.invoice_id, row.invoices.appointment_id)
+    if (row.invoices.appointments) appointmentById.set(row.invoices.appointments.id, row.invoices.appointments)
+  }
   appointments.value = [...appointmentById.values()]
-  invoiceAppointmentTypes.value = inv
-    .filter((i) => i.appointment_id)
-    .map((i) => ({ invoice_id: i.id, appointment_type_id: appointmentById.get(i.appointment_id!)?.appointment_type_id ?? null }))
+  appointmentIdByInvoice.value = visitOfInvoice
+  invoiceAppointmentTypes.value = [...visitOfInvoice].map(([invoice_id, id]) => ({ invoice_id, appointment_type_id: appointmentById.get(id)?.appointment_type_id ?? null }))
 
   // Every payment against the period's invoices, whenever it was taken.
   invoicePayments.value = inv.flatMap((i) => i.payments)
@@ -213,7 +226,6 @@ const byServiceLoading = computed(() => byPractitionerLoading.value)
 
 const appointmentById = computed(() => new Map(appointments.value.map((a) => [a.id, a])))
 const patientById = computed(() => new Map(patients.value.map((p) => [p.id, p])))
-const invoiceById = computed(() => new Map(invoices.value.map((i) => [i.id, i])))
 const paidByInvoice = computed(() => {
   const map = new Map<string, number>()
   for (const row of invoicePayments.value) {
@@ -236,7 +248,7 @@ function classify(appointmentId: string | null, patientId: string | null) {
   })
 }
 function appointmentIdOf(invoiceId: string | null): string | null {
-  return (invoiceId ? invoiceById.value.get(invoiceId) : undefined)?.appointment_id ?? null
+  return (invoiceId ? appointmentIdByInvoice.value.get(invoiceId) : undefined) ?? null
 }
 const filteredPayments = computed(() => payments.value.filter((p) => classify(appointmentIdOf(p.invoice_id), p.patient_id) === 'matches'))
 const filteredInvoices = computed(() => invoices.value.filter((i) => classify(i.appointment_id, i.patient_id) === 'matches'))
@@ -417,14 +429,16 @@ const byServiceHint = computed(() =>
 )
 
 const byService = computed(() => {
-  const paidInvoiceIds = new Set(filteredPayments.value.map((p) => p.invoice_id))
+  // Each line for the part of its receipt paid in the period.
+  const share = paidShareByInvoice(filteredPayments.value, lineItems.value)
   const totals = new Map<string, number>()
   for (const li of lineItems.value) {
-    if (!paidInvoiceIds.has(li.invoice_id)) continue
+    const part = share.get(li.invoice_id)
+    if (part === undefined) continue
     const label = lineLabel(li)
-    totals.set(label, (totals.get(label) ?? 0) + li.price_cents * li.quantity)
+    totals.set(label, (totals.get(label) ?? 0) + li.price_cents * li.quantity * part)
   }
-  return [...totals.entries()].map(([label, cents]) => ({ label, cents })).sort((a, b) => b.cents - a.cents)
+  return [...totals.entries()].map(([label, cents]) => ({ label, cents: Math.round(cents) })).sort((a, b) => b.cents - a.cents)
 })
 
 // A clinic with a long catalogue: the first 50 lines, and more on request.

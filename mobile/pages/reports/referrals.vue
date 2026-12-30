@@ -59,17 +59,21 @@ async function read() {
       .select('id, first_name, last_name, created_at, referred_by_patient_id, referral_rewarded_at, referrer:referred_by_patient_id(id, first_name, last_name)')
       .not('referred_by_patient_id', 'is', null)
       .order('created_at', { ascending: false })
+      .order('id')
       .range(f, tt) as never,
   )
   // Their first attended visit, if they have had one.
   const seen = new Map<string, string>()
   const ids = list.map((r) => r.id)
-  for (let i = 0; i < ids.length; i += 200) {
-    const { data, error: readError } = await supabase.from('appointments').select('patient_id, starts_at').eq('status', 'completed').is('deleted_at', null).in('patient_id', ids.slice(i, i + 200)).order('starts_at')
-    // A failed read here would show every friend as "not yet" and no reward
-    // owed: a failed report, not an empty one.
-    if (readError) throw readError
-    for (const a of (data as { patient_id: string; starts_at: string }[] | null) ?? []) if (!seen.has(a.patient_id)) seen.set(a.patient_id, a.starts_at)
+  for (let i = 0; i < ids.length; i += 150) {
+    const chunk = ids.slice(i, i + 150)
+    // Every page: 150 friends have well over the 1,000 visits one read
+    // returns, and those cut off read as "has not come yet". Throws when it
+    // cannot be read, for the same reason.
+    const visits = await fetchAllRows<{ patient_id: string; starts_at: string }>((f, tt) =>
+      supabase.from('appointments').select('patient_id, starts_at').eq('status', 'completed').is('deleted_at', null).in('patient_id', chunk).order('starts_at').order('id').range(f, tt),
+    )
+    for (const a of visits) if (!seen.has(a.patient_id)) seen.set(a.patient_id, a.starts_at)
   }
   rows.value = list
   firstVisit.value = seen

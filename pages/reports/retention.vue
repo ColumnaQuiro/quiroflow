@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computePresetRange } from '~/composables/useDateRangePresets'
+import { fetchByIds } from '~/composables/useFetchAllRows'
 import { readReportRetentionRows, useReportRetention, type ReportRetentionPlan } from '~/composables/useReportRetention'
 import { retentionPct, type CareStopRow, type RetentionVisit, type WinBackContact } from '~/utils/retentionStats'
 
@@ -20,6 +21,7 @@ const practitionerFilter = ref(reportsPractitionerId.value ?? '')
 const clinicFilter = ref('')
 
 const loading = ref(true)
+const failed = ref(false)
 const visits = ref<RetentionVisit[]>([])
 const plans = ref<PlanAlert[]>([])
 const contacts = ref<WinBackContact[]>([])
@@ -35,8 +37,14 @@ async function load() {
   const mine = ++run
   loading.value = true
   // One request for the four sources; see readReportRetentionRows.
-  const rows = await readReportRetentionRows(supabase, clinicFilter.value || null)
+  failed.value = false
+  const rows = await readReportRetentionRows(supabase, clinicFilter.value || null).catch(() => null)
   if (mine !== run) return
+  if (!rows) {
+    failed.value = true
+    loading.value = false
+    return
+  }
   stops.value = rows.stops
   visits.value = rows.visits
   plans.value = rows.plans
@@ -69,10 +77,11 @@ const shownPlans = computed(() => visiblePlans.value.slice(0, 50))
 const picked = ref<Set<string>>(new Set())
 const phones = ref<Set<string>>(new Set())
 async function loadPhones() {
+  // In parts: every overdue plan's patient, which is too many ids for one URL.
   const ids = plans.value.map((p) => p.patient_id)
   if (!ids.length) return
-  const { data } = await supabase.from('patient_contact_numbers').select('patient_id').in('patient_id', ids)
-  phones.value = new Set(((data ?? []) as { patient_id: string }[]).map((r) => r.patient_id))
+  const rows = await fetchByIds<{ patient_id: string }>(ids, (some) => supabase.from('patient_contact_numbers').select('patient_id').in('patient_id', some)).catch(() => [])
+  phones.value = new Set(rows.map((r) => r.patient_id))
 }
 const allPicked = computed(() => shownPlans.value.length > 0 && shownPlans.value.every((p) => picked.value.has(p.patient_id)))
 function togglePick(id: string) {
@@ -120,6 +129,9 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
         <UiDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
+
+      <ReportsLoadFailed v-if="failed" @retry="load" />
+      <div v-else>
 
       <div class="mt-4 grid grid-cols-2 gap-y-5 border-b border-line-divider pb-6 lg:grid-cols-4">
         <ReportsStat :label="t('New patients', 'Pacientes nuevos')" :loading="loading">
@@ -302,6 +314,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
             </table>
           </div>
         </ReportsModule>
+      </div>
       </div>
     </div>
 

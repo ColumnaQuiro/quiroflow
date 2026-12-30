@@ -139,11 +139,12 @@ export function useReportRetention(opts: {
   )
   const longGone = computed(() => visiblePlans.value.filter((p) => p.days_overdue > 30).length)
 
-  // Win-back over the period. Bookings are the visits already read: any
+  // Win-back over the period, of a practitioner's own patients when one is
+  // chosen, as the plans above. Bookings are the visits already read: any
   // appointment made after the contact counts, whoever it is with.
   const winBack = computed(() =>
     winBackStats(
-      opts.contacts.value,
+      opts.practitionerId.value ? opts.contacts.value.filter((c) => c.default_practitioner_id === opts.practitionerId.value) : opts.contacts.value,
       opts.visits.value.map((v) => ({ patient_id: v.patient_id, created_at: v.created_at })),
       { from: bounds.value.from, to: bounds.value.to, now },
     ),

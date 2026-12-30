@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Papa from 'papaparse'
+import { csvSafeRows } from '~/utils/csvSafe'
 import { Bar } from 'vue-chartjs'
 import { chartColor } from '~/utils/chartSetup'
 import { computePresetRange, type DateRange } from '~/composables/useDateRangePresets'
@@ -343,7 +344,7 @@ function downloadCsv() {
     [t('Clinic', 'Clínica')]: clinicName(l.clinicId),
     [t('Estimated value', 'Valor estimado')]: l.estimatedValueCents === null ? '' : (l.estimatedValueCents / 100).toFixed(2).replace('.', ','),
   }))
-  const csv = Papa.unparse(rows, { delimiter: ';' })
+  const csv = Papa.unparse(csvSafeRows(rows), { delimiter: ';' })
   // The BOM tells Excel it is UTF-8, so the accents survive.
   const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')

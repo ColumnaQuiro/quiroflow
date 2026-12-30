@@ -258,7 +258,7 @@ export function reportLibrary(t: (en: string, es: string) => string): { report: 
     },
     {
       report: PERF,
-      blocks: [b(t('Practitioners by month', 'Profesionales por mes'), 12, 'income_paid', 'practitioner', 'line', PERF, { mode: 'own', preset: 'last_6_months' })],
+      blocks: [b(t('Practitioners by month', 'Profesionales por mes'), 12, 'income_paid', 'practitioner', 'table', PERF, { mode: 'own', preset: 'last_6_months' }, 'month')],
     },
     {
       report: DIST,
@@ -359,7 +359,7 @@ export function pageTemplates(t: (en: string, es: string) => string): PageTempla
         { ...lib.find((p) => p.config.metric === 'visits_completed' && p.config.columns === 'stage')!, origin: null },
         b(t('PVA by practitioner', 'PVA por profesional'), 6, 'pva', 'practitioner', 'table', null),
         b(t('Show rate by practitioner', 'Asistencia por profesional'), 6, 'show_rate', 'practitioner', 'table', null),
-        find('income_paid', 'practitioner') && b(t('Practitioners by month', 'Profesionales por mes'), 12, 'income_paid', 'practitioner', 'line', null, { mode: 'own', preset: 'last_6_months' }),
+        find('income_paid', 'practitioner') && b(t('Practitioners by month', 'Profesionales por mes'), 12, 'income_paid', 'practitioner', 'table', null, { mode: 'own', preset: 'last_6_months' }, 'month'),
       ],
     },
     {

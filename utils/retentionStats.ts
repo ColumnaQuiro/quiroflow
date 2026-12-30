@@ -110,7 +110,7 @@ export function retentionPct(part: number, of: number): number | null {
  * first contact in the period. A contact under 30 days old that has not
  * booked yet is still `waiting`, not a failure.
  */
-export interface WinBackContact { patient_id: string; created_at: string }
+export interface WinBackContact { patient_id: string; created_at: string; default_practitioner_id?: string | null }
 export interface WinBackBooking { patient_id: string; created_at: string }
 export interface WinBackStats { contacted: number; booked: number; waiting: number }
 

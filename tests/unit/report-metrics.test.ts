@@ -25,6 +25,26 @@ function data(appts: Appt[]): ReportData {
 const june = { from: new Date(2026, 5, 1), to: new Date(2026, 5, 30, 23, 59, 59, 999), now: new Date(2026, 5, 30), t }
 
 describe('report metrics', () => {
+  it('stretches the hours of the day to the earliest and latest visit', () => {
+    const d = data([appt({ at: at(2026, 6, 3, 7) }), appt({ at: at(2026, 6, 3, 21) })])
+    const r = computeMetric(METRIC_BY_KEY.get('visits_booked')!, 'hour', d, june)
+    expect(r.rows.map((x) => x.key)).toEqual(Array.from({ length: 15 }, (_, i) => String(i + 7)))
+    expect(r.rows.reduce((n, x) => n + (x.value ?? 0), 0)).toBe(2)
+  })
+
+  it('credits a payment on an older receipt to the visit behind it, not to the patient\'s practitioner', () => {
+    const d = data([])
+    const money = {
+      ...d.money(june.from, june.to),
+      payments: [{ id: 'pay', amount_cents: 5000, method: 'card', at: at(2026, 6, 10), invoice_id: 'may', patient_id: 'p1' }],
+      appointmentIdByInvoice: new Map([['may', 'visit']]),
+      appointmentById: new Map([['visit', { practitioner_id: 'b', clinic_id: 'c', appointment_type_id: null }]]),
+      patientById: new Map([['p1', { default_practitioner_id: 'a', clinic_id: 'c' }]]),
+    }
+    const r = computeMetric(METRIC_BY_KEY.get('income_paid')!, 'practitioner', { ...d, money: () => money as never }, june)
+    expect(r.rows.filter((x) => x.value).map((x) => [x.label, x.value])).toEqual([['Bea', 5000]])
+  })
+
   it('compares whole months with the same months before, and other periods with the days just before', () => {
     const r = comparisonRange(new Date(2026, 5, 1), new Date(2026, 5, 17, 23, 59), 'previous_period')!
     expect([r.from.getMonth(), r.from.getDate(), r.to.getMonth(), r.to.getDate()]).toEqual([4, 1, 4, 17])

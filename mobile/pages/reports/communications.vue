@@ -71,7 +71,7 @@ async function load(more = false) {
   // taken out of what was typed rather than escaped.
   const term = search.value.trim().replace(/[,()%*\\]/g, ' ').trim()
   if (term) q = q.or(`contact_name.ilike.%${term}%,recipient.ilike.%${term}%,preview.ilike.%${term}%`)
-  const { data, count, error } = await q.order('sent_at', { ascending: false }).range(nextPage * PAGE, nextPage * PAGE + PAGE - 1)
+  const { data, count, error } = await q.order('sent_at', { ascending: false }).order('id').range(nextPage * PAGE, nextPage * PAGE + PAGE - 1)
   if (mine !== run) return
   loading.value = false
   loadingMore.value = false
@@ -114,6 +114,11 @@ const KINDS = computed<Record<string, string>>(() => ({
   message: t('Message', 'Mensaje'),
   exercises: t('Exercises', 'Ejercicios'),
   appointment: t('Appointment', 'Cita'),
+  patient_document: t('Document', 'Documento'),
+  learn: t('Reading', 'Lectura'),
+  posture_comparison: t('Posture', 'Postura'),
+  patient_app_message: t('App message', 'Mensaje en la app'),
+  appointment_confirmation: t('Confirmation', 'Confirmación'),
   other: t('General', 'General'),
 }))
 const STATUSES = computed<Record<string, { label: string; tone: 'success' | 'info' | 'danger' | 'neutral' | 'warning' }>>(() => ({

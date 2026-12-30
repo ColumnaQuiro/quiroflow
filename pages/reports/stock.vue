@@ -53,7 +53,7 @@ async function load() {
         .gte('created_at', from.toISOString())
         .lt('created_at', to.toISOString())
       if (product.value) q = q.eq('product_id', product.value)
-      return q.order('created_at', { ascending: false }).range(f, tt) as any
+      return q.order('created_at', { ascending: false }).order('id').range(f, tt) as any
     })
     if (mine !== run) return
     rows.value = data

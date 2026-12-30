@@ -61,7 +61,7 @@ describe('buildCollabMonth', () => {
 
 describe('buildReserve', () => {
   const base = { from: '2026-12-31T23:00:00.000Z', to: '2027-01-31T23:00:00.000Z', previousReserve: null }
-  const bono = { name: 'Bono A', priceCents: 15000, sessionsTotal: 4, closed: false }
+  const bono = { name: 'Bono A', priceCents: 15000, sessionsTotal: 4, closed: false, paidCents: 15000, payments: [] }
 
   it('opens, moves and closes, seen from a later month', () => {
     const r = buildReserve({
@@ -77,6 +77,23 @@ describe('buildReserve', () => {
       ],
     })
     expect(r).toMatchObject({ startCents: 11250, startSessions: 3, soldCents: 15000, doneCents: 7500, doneSessions: 2, offCents: 0, endCents: 18750, endSessions: 5, endPatients: 2 })
+  })
+
+  it('counts only what has been paid', () => {
+    const at = '2027-01-10T10:00:00.000Z'
+    const one = (over: object, sessionUses: { purchaseId: string; usedAt: string; cents: number }[] = []) =>
+      buildReserve({ ...base, purchases: [{ ...bono, id: '1', patientId: 'a', purchasedAt: at, sessionsUsed: 0, ...over }], sessionUses })
+    const use = { purchaseId: '1', usedAt: '2027-01-12T10:00:00.000Z', cents: 3750 }
+    expect(one({ paidCents: 0 })).toMatchObject({ soldCents: 0, endCents: 0, endSessions: 4, offCents: 0 })
+    // 50 of 150 paid and one session of 37,50 done.
+    expect(one({ paidCents: 5000, payments: [{ at, cents: 5000 }], sessionsUsed: 1 }, [use])).toMatchObject({ soldCents: 5000, doneCents: 3750, endCents: 1250, offCents: 0 })
+    // Two sessions done on the same 50: nothing left of it, and never below zero.
+    expect(one({ paidCents: 5000, payments: [{ at, cents: 5000 }], sessionsUsed: 2 }, [use, use])).toMatchObject({ doneCents: 5000, endCents: 0, offCents: 0 })
+  })
+
+  it('takes a later payment in the month it came, and what it paid for already done with it', () => {
+    const p = { ...bono, id: '1', patientId: 'a', purchasedAt: '2026-12-01T10:00:00.000Z', sessionsUsed: 1, paidCents: 15000, payments: [{ at: '2027-01-15T10:00:00.000Z', cents: 10000 }, { at: '2027-02-15T10:00:00.000Z', cents: 5000 }] }
+    expect(buildReserve({ ...base, purchases: [p], sessionUses: [] })).toMatchObject({ startCents: 0, soldCents: 10000, doneCents: 3750, doneSessions: 0, endCents: 6250, offCents: 0 })
   })
 
   it('says what a closed bono took with it', () => {

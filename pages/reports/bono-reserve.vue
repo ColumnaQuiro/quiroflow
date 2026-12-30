@@ -1,5 +1,6 @@
 <script setup lang="ts">
-// «Reserva de bonos»: money taken for sessions still to be done.
+// «Reserva de bonos»: money taken for sessions still to be done. A bono not
+// paid yet has sessions here and no money.
 const { t, monthName, monthTitle, plain, signed, minus } = useCollabText()
 const month = useMonthParam('this')
 const { data, loading, failed, load } = useCollabMonth(month)
@@ -39,8 +40,8 @@ const patients = computed(() => {
       <div class="flex flex-wrap gap-x-14 gap-y-2">
         <section class="min-w-0 flex-1 basis-[300px]">
           <h2 class="mb-1 mt-8 text-[15px] font-semibold text-ink-900">{{ monthTitle(month) }}</h2>
-          <CollabRow :label="t('Opening balance', 'Saldo inicial')" :hint="t(`${r.startSessions} sessions already paid for`, `${r.startSessions} sesiones que ya estaban pagadas`)" :value="formatMoney(r.startCents)" />
-          <CollabRow :label="t('Bonos sold', 'Bonos vendidos')" :hint="sold || undefined" :value="signed(r.soldCents)" />
+          <CollabRow :label="t('Opening balance', 'Saldo inicial')" :hint="t(`${r.startSessions} sessions were still to do`, `${r.startSessions} sesiones estaban por hacer`)" :value="formatMoney(r.startCents)" />
+          <CollabRow :label="t('Paid for bonos', 'Cobrado por bonos')" :hint="sold ? t(`Sold: ${sold}`, `Vendidos: ${sold}`) : undefined" :value="signed(r.soldCents)" />
           <CollabRow :label="t('Sessions done', 'Sesiones hechas')" :hint="t(`${r.doneSessions} sessions, now activity`, `${r.doneSessions} sesiones, que pasan a actividad`)" :value="minus(r.doneCents)" />
           <CollabRow v-for="o in r.off" :key="o.name" :label="o.name" :hint="t('Closed, expired or edited', 'Cerrado, caducado o modificado')" :value="signed(o.cents)" />
           <CollabRow v-if="Math.abs(unexplained) >= 100" :label="t('Difference with the last closed month', 'Diferencia con el último mes cerrado')" :value="signed(unexplained)" />
@@ -51,11 +52,11 @@ const patients = computed(() => {
           <CollabTable
             :label="t('Sessions you owe', 'Sesiones que debes')"
             cy="reserve-bonos"
-            :head="[t('Bono', 'Bono'), t('Patients', 'Pacientes'), t('Sessions', 'Sesiones'), t('Value per session', 'Valor por sesión'), t('Total', 'Total')]"
+            :head="[t('Bono', 'Bono'), t('Patients', 'Pacientes'), t('Sessions', 'Sesiones'), t('Paid per session', 'Pagado por sesión'), t('Total', 'Total')]"
             :rows="r.bonos.map((b, i) => ({ key: String(i), cells: [`${b.name}, ${formatMoney(b.priceCents)}`, String(b.patients), String(b.sessions), plain(b.sessions ? Math.round(b.valueCents / b.sessions) : 0), plain(b.valueCents)] }))"
             :total="[t('Total', 'Total'), String(r.endPatients), String(r.endSessions), '', plain(r.endCents)]"
           />
-          <p class="mt-3 text-[13px] text-ink-muted" data-cy="reserve-check">{{ matches ? t('The balance matches the sessions to do.', 'El saldo coincide con las sesiones pendientes.') : t('Sales and sessions alone do not explain the balance. The difference, and the bono it comes from, is listed beside.', 'Las ventas y las sesiones no explican todo el saldo. La diferencia, y el bono que la causa, está en la lista de al lado.') }}</p>
+          <p class="mt-3 text-[13px] text-ink-muted" data-cy="reserve-check">{{ matches ? t('The balance matches the sessions to do.', 'El saldo coincide con las sesiones pendientes.') : t('Payments and sessions alone do not explain the balance. The difference, and the bono it comes from, is listed beside.', 'Los cobros y las sesiones no explican todo el saldo. La diferencia, y el bono que la causa, está en la lista de al lado.') }}</p>
           <UiBtn v-if="patients.length" variant="link" class="mt-3" data-cy="reserve-patients" @click="listed = true">{{ patients.length === 1 ? t('See the patient', 'Ver el paciente') : t(`See the ${patients.length} patients`, `Ver los ${patients.length} pacientes`) }}</UiBtn>
         </section>
       </div>

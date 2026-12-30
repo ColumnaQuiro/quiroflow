@@ -50,6 +50,10 @@ describe('the Stripe customer of a clinic in the Canaries', () => {
       expect.objectContaining({ tax_exempt: 'reverse', invoice_settings: { footer: CANARY_INVOICE_FOOTER }, preferred_locales: ['es'] }),
     )
   })
+  it('still says who issues the invoice, which its footer would otherwise replace', () => {
+    expect(CANARY_INVOICE_FOOTER).toContain('Columnaquiro S.L. · NIF B16365504')
+    expect(CANARY_INVOICE_FOOTER).toContain('Inversión del sujeto pasivo')
+  })
   it('is left to Checkout for a clinic on the peninsula or in the United States', async () => {
     const mainland = fakes({ clinics: [MADRID] })
     expect(await checkoutCustomer(mainland.stripe, mainland.db, 'a', null, undefined, 'es')).toBe(null)

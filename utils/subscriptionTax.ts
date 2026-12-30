@@ -13,8 +13,14 @@
 // Whether the clinic's own services to its patients are exempt changes
 // nothing here: that exemption is for what it sells, not for what it buys.
 
-/** At the foot of every subscription invoice to a clinic in the Canaries. */
+/**
+ * At the foot of every subscription invoice to a clinic in the Canaries. A
+ * customer's own footer REPLACES the Stripe account's default one, which is
+ * where every other invoice says who issues it (the account is called just
+ * "Quiroflow"), so the issuer is repeated here.
+ */
 export const CANARY_INVOICE_FOOTER =
+  'Columnaquiro S.L. · NIF B16365504\n' +
   'Operación no sujeta a IVA por reglas de localización (art. 69.Uno.1.º de la Ley 37/1992). ' +
   'Inversión del sujeto pasivo: el IGIC lo declara el destinatario (art. 19.1.2.º de la Ley 20/1991).'
 

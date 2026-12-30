@@ -118,6 +118,22 @@ describe('Connecting WhatsApp from Integraciones', () => {
     })
   })
 
+  it('says when Meta has cut the number off, why, and offers to reconnect', () => {
+    cy.seedStaffAccount().then((account) => {
+      const phoneNumberId = `pnid-${Date.now()}-${Math.floor(Math.random() * 1e9)}`
+      cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '102290129340396', phoneNumberId })
+      cy.task('db:setAccountSecret', { accountId: account.accountId, name: 'whatsapp_access_token', value: 'EAA-not-a-real-token' })
+      cy.task('db:insertRows', { table: 'whatsapp_disconnections', rows: [{ account_id: account.accountId, phone_number_id: phoneNumberId, event: 'ACCOUNT_OFFBOARDED' }] })
+      cy.login(account.email, account.password)
+      cy.visit('/settings/integrations')
+      ready()
+      cy.get('[data-cy="integration-attention-whatsapp"]').should('contain', 'not sending or receiving').and('contain', 'set up again on the phone')
+      cy.get('[data-cy="integration-whatsapp"] [data-cy="integration-status"]').should('contain', 'Disconnected')
+      cy.get('[data-cy="integration-fix-whatsapp"]').click()
+      cy.get('[data-test="whatsapp-connect-button"]').should('contain.text', 'Reconnect')
+    })
+  })
+
   it('disconnects the number and forgets its token, keeping the app secret', () => {
     cy.seedStaffAccount().then((account) => {
       cy.task('db:setWhatsappBusinessAccount', { accountId: account.accountId, businessAccountId: '102290129340397' })

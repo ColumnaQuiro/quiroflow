@@ -227,6 +227,7 @@ export default defineEventHandler(async (event) => {
   // The token in account_secrets, not on accounts, where every member of the
   // clinic could read it.
   await setAccountSecret(admin, teamMember.account_id, 'whatsapp_access_token', businessToken)
+  await resolveWhatsAppDisconnection(admin, teamMember.account_id)
 
   // No app secret is stored, and that is the point: a clinic connected this
   // way has no Meta app of its own. Its webhooks verify against the platform

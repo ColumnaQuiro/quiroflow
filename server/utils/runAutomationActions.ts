@@ -1350,6 +1350,7 @@ async function runWhatsAppAction(
     wamid = response?.messages?.[0]?.id ?? null
   } catch (e: any) {
     errorMessage = metaSendErrorMessage(e)
+    await noteRefusedWhatsAppSend(account.whatsapp_phone_number_id, e)
   }
 
 

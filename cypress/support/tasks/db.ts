@@ -3632,6 +3632,8 @@ async function startMetaGraphStub(opts: {
   flowErrors?: { message: string }[]
   /** Refuse template sends, as Meta does for a paused template. */
   failSends?: boolean
+  /** The number is no longer ours at Meta: every send, and reading it, is refused that way. */
+  numberGone?: boolean
   /**
    * What the message ids Meta answers with start with. Unique per run by
    * default, because whatsapp_messages.wamid is unique and the database is
@@ -3802,6 +3804,7 @@ async function startMetaGraphStub(opts: {
         } catch {
           metaGraphStubSends.push(raw)
         }
+        if (opts.numberGone) return send(400, { error: { message: 'Unsupported post request. Object with ID does not exist.', code: 100, error_subcode: 33 } })
         if (opts.failSends) return send(400, { error: { message: 'Template is paused.', code: 132015 } })
         send(200, { messages: [{ id: `${wamidPrefix}${metaGraphStubSends.length}` }] })
       })
@@ -3860,6 +3863,11 @@ async function startMetaGraphStub(opts: {
       if (refusesFields) return send(403, { error: { message: '(#200) Requires ads_management permission to read ad_name.', code: 200 } })
       const form = (opts.leadForms ?? []).find((f) => f.id === leadsOf[1])
       return send(200, { data: (form?.leadIds ?? []).map(leadById).filter(Boolean) })
+    }
+    // The clinic's own number, asked for by id (whatsappDisconnections.ts).
+    if (req.method === 'GET' && query.get('fields') === 'id' && path.endsWith(`/${phoneNumberId}`)) {
+      if (opts.numberGone) return send(400, { error: { message: 'Unsupported get request. Object with ID does not exist.', code: 100, error_subcode: 33 } })
+      return send(200, { id: phoneNumberId })
     }
     const node = path.match(/^\/(?:v[\d.]+\/)?(\d+)$/)
     if (node && req.method === 'GET') {

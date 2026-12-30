@@ -120,6 +120,8 @@ interface WhatsAppConnectionStatus {
   businessAppSince: string | null
   hasToken: boolean
   displayPhoneNumber: string | null
+  /** Cut off at Meta's end, and what it said. */
+  lost: { event: string; reason: string | null; since: string } | null
 }
 
 function whatsappAccount(number: string | null, businessAppSince: string | null) {
@@ -164,11 +166,21 @@ const integrations = computed<Integration[]>(() => [
         fix: { label: t('Finish', 'Terminar'), action: () => whatsapp.value?.open('manual') },
       }
     },
-    // Only for the number: the connection itself was decided by what is stored.
+    // For the number, and whether Meta has cut it off: that there is a
+    // connection at all was decided by what is stored.
     async live() {
       const s = await useStaffFetch<WhatsAppConnectionStatus>('/api/whatsapp/connection')
       if (!(s.hasPhoneNumberId && s.hasBusinessAccountId && s.hasToken)) return { connected: false }
-      return { connected: true, account: whatsappAccount(s.displayPhoneNumber, s.businessAppSince), businessAppSince: s.businessAppSince, who: s.displayPhoneNumber }
+      const status = { connected: true, account: whatsappAccount(s.displayPhoneNumber, s.businessAppSince), businessAppSince: s.businessAppSince, who: s.displayPhoneNumber }
+      if (!s.lost) return status
+      const why = disconnectionReason(s.lost.event, s.lost.reason)
+      const reason = t(why.en, why.es)
+      return {
+        ...status,
+        pill: { tone: 'warning', label: t('Disconnected', 'Desconectado') },
+        attention: t(`WhatsApp is not sending or receiving. ${reason}`, `WhatsApp no envía ni recibe. ${reason}`),
+        fix: { label: t('Reconnect', 'Volver a conectar'), action: () => whatsapp.value?.open('connect') },
+      }
     },
   },
   {

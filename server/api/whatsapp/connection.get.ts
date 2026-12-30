@@ -1,6 +1,7 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { getAccountSecret } from '~/server/utils/accountSecrets'
+import { openWhatsAppDisconnection } from '~/server/utils/whatsappDisconnections'
 
 // The WhatsApp connection as Settings › Integraciones and Settings › Mensajes
 // show it: whether it is there, and the number itself -- a clinic recognises
@@ -20,12 +21,16 @@ export default defineEventHandler(async (event) => {
     getAccountSecret(admin, teamMember.account_id, 'whatsapp_access_token'),
   ])
   const phoneNumberId = account?.whatsapp_phone_number_id ?? null
+  // Cut off at Meta's end: said by Meta or by a refused send, so it is shown
+  // even though every id is still stored.
+  const lost = await openWhatsAppDisconnection(admin, teamMember.account_id, phoneNumberId)
   const base = {
     hasPhoneNumberId: Boolean(phoneNumberId),
     hasBusinessAccountId: Boolean(account?.whatsapp_business_account_id),
     businessAppSince: account?.whatsapp_business_app_since ?? null,
     hasToken: Boolean(token),
     displayPhoneNumber: null as string | null,
+    lost: lost ? { event: lost.event, reason: lost.reason, since: lost.detected_at } : null,
   }
   if (!phoneNumberId || !token) return base
 

@@ -20,6 +20,8 @@ import { slotFromRowId } from '~/utils/receptionistConversion'
 import { findLastCancelledVisit, recordCancellationReason } from '~/server/utils/cancellationReasons'
 import { applyReaction, importWhatsAppHistory, storeBusinessAppEcho, type CoexistenceMessage, type HistoryChunk } from '~/server/utils/whatsappCoexistence'
 import { storedMessageText } from '~/server/utils/storedMessageText'
+import { applyAccountUpdate } from '~/server/utils/whatsappDisconnections'
+import type { MetaAccountUpdate } from '~/utils/whatsappDisconnection'
 
 // Meta's ongoing webhook: delivers both outbound message status updates
 // (sent/delivered/read/failed) and inbound replies from patients, in the
@@ -265,7 +267,9 @@ export default defineEventHandler(async (event) => {
     object?: string
     entry?: {
       id?: string
-      changes?: { value?: MetaChangeValue }[]
+      /** When Meta raised it, in seconds. */
+      time?: number
+      changes?: { field?: string; value?: MetaChangeValue }[]
       /** Instagram's shape: messages hang off the entry, not off a change. */
       messaging?: InstagramMessagingEvent[]
     }[]
@@ -325,6 +329,26 @@ export default defineEventHandler(async (event) => {
 
   for (const entry of body?.entry ?? []) {
     for (const change of entry.changes ?? []) {
+      // About the Business Account, not a number: there is no phone_number_id
+      // to route by, only the account's id on the entry. It is how Meta says
+      // a clinic's number has been cut off, and why.
+      if (change.field === 'account_update') {
+        if (!entry.id) continue
+        const { data: owners, error: ownersError } = await supabase.from('accounts').select('id, whatsapp_phone_number_id').eq('whatsapp_business_account_id', entry.id)
+        if (ownersError) {
+          // Not a 200: Meta delivers it again, and the reason is not lost.
+          throw createError({ statusCode: 500, statusMessage: ownersError.message })
+        }
+        for (const owner of owners) {
+          if (await webhookMayActOnAccount(auth, owner.id, rawBody, supabase)) {
+            await applyAccountUpdate(supabase, owner, change.value as MetaAccountUpdate | undefined, entry.time)
+          } else {
+            unverified++
+          }
+        }
+        continue
+      }
+
       const value = change.value
       const phoneNumberId = value?.metadata?.phone_number_id
       if (!phoneNumberId) continue

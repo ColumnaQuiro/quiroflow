@@ -1,3 +1,5 @@
+import { noteRefusedWhatsAppSend } from './whatsappDisconnections'
+
 // Shared by the internal send endpoint (Inbox composer, recall/confirmation
 // sends), the public API (n8n etc.), and the inbound webhook's media
 // handling -- one place for the Graph API calls instead of three copies.
@@ -24,6 +26,9 @@ async function metaSend(account: WhatsAppAccount, payload: Record<string, unknow
     method: 'POST',
     headers: { Authorization: `Bearer ${account.whatsapp_access_token}` },
     body: { messaging_product: 'whatsapp', ...payload },
+  }).catch(async (err) => {
+    await noteRefusedWhatsAppSend(account.whatsapp_phone_number_id, err)
+    throw err
   })
   return response.messages?.[0]?.id ?? null
 }

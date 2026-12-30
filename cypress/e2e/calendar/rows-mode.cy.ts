@@ -71,9 +71,11 @@ describe('Visits at the same time, in rows', () => {
             // The 10:00 hour grew past its usual height to hold eight rows,
             // so the eleven o'clock line sits below the last of them.
             cy.document().then((doc) => {
-              const eleven = [...doc.querySelectorAll('[data-cy=grid-scroller] span')].find((el) => el.textContent?.trim() === '11:00')
-              expect(eleven, '11:00 label').to.exist
-              expect(eleven!.getBoundingClientRect().top + 7).to.be.at.least(sorted[sorted.length - 1].bottom - 0.5)
+              // The line, not its label in the gutter: the label steps aside
+              // for the "now" tag, so near eleven o'clock it is not there.
+              const eleven = doc.querySelector('[data-cy=grid-scroller] [data-slot="11:00"]')
+              expect(eleven, '11:00 line').to.exist
+              expect(eleven!.getBoundingClientRect().top).to.be.at.least(sorted[sorted.length - 1].bottom - 0.5)
             })
           })
         })

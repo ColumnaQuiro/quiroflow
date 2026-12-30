@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
 import { parseEurosToCents } from '~/utils/appointmentTypes'
-import { PRODUCT_TAX_RATES, productMarginPct, stockStatus } from '~/utils/products'
+import { TAX_RATES } from '~/utils/facturaTax'
+import { productMarginPct, stockStatus } from '~/utils/products'
 
 // Productos y stock: what the clinic sells over the counter.
 //
@@ -33,6 +34,7 @@ const store = useAccountStore()
 const t = useT()
 const { preference: lang } = useLang()
 
+const { taxType, taxName, known: taxKnown } = useFacturaTaxType(() => store.accountId)
 const products = ref<Product[]>([])
 const soldThisMonth = ref<Map<string, number>>(new Map())
 const loading = ref(true)
@@ -86,13 +88,23 @@ const current = computed(() => (draft.value?.id ? (products.value.find((p) => p.
 const formError = ref('')
 const creating = ref(false)
 
+// The rates of the clinic's tax. A product still at a rate of the other one
+// (a clinic that moved from IVA to IGIC) keeps showing it until it is changed;
+// it cannot be sold meanwhile (server/api/products/sell.post.ts).
+const rateOptions = computed(() => {
+  const rates = TAX_RATES[taxType.value]
+  const own = draft.value?.taxRate
+  return own === undefined || rates.includes(own) ? rates : [own, ...rates]
+})
+const wrongRate = computed(() => (loading.value || !taxKnown.value ? [] : products.value.filter((p) => !TAX_RATES[taxType.value].includes(Number(p.tax_rate)))))
+
 function open(p: Product | null) {
   formError.value = ''
   adjustOpen.value = false
   receiveOpen.value = false
   draft.value = p
     ? { id: p.id, name: p.name, price: centsText(p.price_cents), taxRate: Number(p.tax_rate), cost: p.cost_cents === null ? '' : centsText(p.cost_cents), counted: p.stock_units !== null, minStock: p.min_stock === null ? '' : String(p.min_stock) }
-    : { id: null, name: '', price: '', taxRate: 21, cost: '', counted: true, minStock: '' }
+    : { id: null, name: '', price: '', taxRate: TAX_RATES[taxType.value][0]!, cost: '', counted: true, minStock: '' }
   if (!p) nextTick(() => document.querySelector<HTMLInputElement>('[data-cy="product-name"]')?.focus())
 }
 function closePanel() {
@@ -348,9 +360,12 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
             <div class="flex flex-1 items-center gap-1">
               <h2 class="hidden text-[18px] font-semibold tracking-tightTitle text-ink-900 lg:block">{{ t('Products & stock', 'Productos y stock') }}</h2>
               <UiHelpIcon
-                :text="t(
+                :text="taxName === 'IVA' ? t(
                   'What you sell over the counter. Sold from the patient\'s Money tab: it takes it from stock and issues the factura at each product\'s IVA.',
                   'Lo que vendes en mostrador. Se vende desde la pestaña Dinero del paciente: descuenta el stock y factura con el IVA de cada producto.',
+                ) : t(
+                  'What you sell over the counter. Sold from the patient\'s Money tab: it takes it from stock and issues the factura at each product\'s IGIC.',
+                  'Lo que vendes en mostrador. Se vende desde la pestaña Dinero del paciente: descuenta el stock y factura con el IGIC de cada producto.',
                 )"
               />
             </div>
@@ -361,6 +376,9 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           <p v-if="lowCount" class="mt-2 flex items-center gap-[7px] text-[13.5px] text-ink-500" data-cy="products-low-count">
             <span class="h-[7px] w-[7px] shrink-0 rounded-full bg-warning-accent" aria-hidden="true" />
             {{ t(`${lowCount} low on stock`, `${lowCount} con stock bajo`) }}
+          </p>
+          <p v-if="wrongRate.length" class="mt-2 text-[13.5px] text-warning-text" data-cy="products-wrong-rate">
+            {{ t(`These are at a rate ${taxName} does not have, and cannot be sold until it is changed: ${wrongRate.map((p) => p.name).join(', ')}.`, `Tienen un tipo que no existe en el ${taxName} y no se pueden vender hasta cambiarlo: ${wrongRate.map((p) => p.name).join(', ')}.`) }}
           </p>
 
           <section :aria-label="t('Products', 'Productos')" class="mt-6">
@@ -418,15 +436,15 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_84px_90px_28px] items-center gap-x-3
           <UiInput v-model="draft.name" data-cy="product-name" type="text" maxlength="120" class="min-w-0 flex-1" @change="save" @keydown.enter.prevent="draft.id ? save() : create()" />
         </label>
         <label :class="fieldRow">
-          <span :class="fieldLabel">{{ t('Price incl. IVA', 'Precio con IVA') }}</span>
+          <span :class="fieldLabel">{{ taxName === 'IVA' ? t('Price incl. IVA', 'Precio con IVA') : t('Price incl. IGIC', 'Precio con IGIC') }}</span>
           <span class="flex items-center gap-2 text-[13px] text-ink-500">
             <UiInput v-model="draft.price" data-cy="product-price" inputmode="decimal" class="min-w-0 w-[110px] text-right" @change="save" />{{ currencySymbol() }}
           </span>
         </label>
         <label :class="fieldRow">
-          <span :class="fieldLabel">{{ t('IVA', 'IVA') }}</span>
+          <span :class="fieldLabel">{{ taxName }}</span>
           <UiSelect v-model.number="draft.taxRate" data-cy="product-tax" class="min-w-0 w-[110px]" @change="save">
-            <option v-for="r in PRODUCT_TAX_RATES" :key="r" :value="r">{{ r }} %</option>
+            <option v-for="r in rateOptions" :key="r" :value="r">{{ r.toLocaleString('es-ES') }} %</option>
           </UiSelect>
         </label>
         <div :class="fieldRow">

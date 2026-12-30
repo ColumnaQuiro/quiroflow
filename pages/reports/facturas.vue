@@ -5,7 +5,7 @@ import { fetchAllRows } from '~/composables/useFetchAllRows'
 import { normalizeSearchTerm } from '~/utils/searchText'
 import { formatMoney } from '~/utils/money'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
-import { facturaBookRows, ivaSummary, KIND_ES, type GestoriaFactura } from '~/utils/gestoriaExport'
+import { facturaBookRows, ivaSummary, KIND_ES, taxNameOf, type GestoriaFactura } from '~/utils/gestoriaExport'
 
 // Reports › Facturas emitidas: every factura issued in a period, on screen --
 // number, date, recipient, base, IVA and total -- with the totals and the IVA
@@ -38,6 +38,7 @@ interface FacturaRow {
   tax_rate_bp: number | null
   tax_amount_cents: number | null
   tax_exemption_code: string | null
+  tax_type: string
   recipient_name: string | null
   recipient_nif: string | null
   rectifies_factura_id: string | null
@@ -98,7 +99,7 @@ async function load() {
     const data = await fetchAllRows<FacturaRow>((f, tt) =>
       supabase
         .from('facturas')
-        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method), factura_records(environment, sequence, factura_record_submissions(status, attempt, error_code, error_message))')
+        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, tax_type, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method), factura_records(environment, sequence, factura_record_submissions(status, attempt, error_code, error_message))')
         .gte('issued_at', from.toISOString())
         .lt('issued_at', to.toISOString())
         .order('issued_at', { ascending: false })
@@ -140,6 +141,7 @@ function asGestoria(r: FacturaRow): GestoriaFactura {
     tax_rate_bp: r.tax_rate_bp,
     tax_amount_cents: r.tax_amount_cents,
     tax_exemption_code: r.tax_exemption_code,
+    tax_type: r.tax_type,
     recipient_name: recipientOf(r) || null,
     recipient_nif: nifOf(r) || null,
     rectifies_number: r.rectifies_factura_id ? (numberById.value.get(r.rectifies_factura_id) ?? null) : null,
@@ -163,6 +165,9 @@ const filtered = computed(() => {
     return [r.number, recipientOf(r), nifOf(r), r.description ?? ''].some((s) => normalizeSearchTerm(s).includes(q))
   })
 })
+// IVA, or IGIC in the Canaries: what the facturas on screen carry.
+const { taxType } = useFacturaTaxType(() => useAccountStore().accountId)
+const taxName = computed(() => taxNameOf(filtered.value, taxType.value))
 const summary = computed(() => ivaSummary(filtered.value.map(asGestoria)))
 const kindCount = (k: string) => rows.value.filter((r) => r.kind === k).length
 const aeatStates = computed(() => new Map(rows.value.map((r) => [r.id, aeatOf(r)])))
@@ -236,7 +241,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
         <ReportsStat :label="t('Tax base', 'Base imponible')" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-base">{{ formatMoney(summary.total.baseCents) }}</p>
         </ReportsStat>
-        <ReportsStat :label="t('IVA', 'IVA')" :loading="loading">
+        <ReportsStat :label="taxName" :loading="loading">
           <p class="mt-1.5 tabular-nums text-[23px] font-semibold text-ink-900" data-cy="facturas-iva">{{ formatMoney(summary.total.cuotaCents) }}</p>
         </ReportsStat>
         <ReportsStat :label="t('Total', 'Total')" :loading="loading">
@@ -245,7 +250,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
         </ReportsStat>
       </div>
 
-      <ReportsModule v-if="summary.lines.length > 1" class="mt-4" :title="t('By IVA rate', 'Por tipo de IVA')" :loading="loading" skeleton="list" :rows="3">
+      <ReportsModule v-if="summary.lines.length > 1" class="mt-4" :title="taxName === 'IVA' ? t('By IVA rate', 'Por tipo de IVA') : t(`By ${taxName} rate`, `Por tipo de ${taxName}`)" :loading="loading" skeleton="list" :rows="3">
         <div class="mt-2 overflow-x-auto">
           <table class="w-full min-w-[480px]" data-cy="facturas-iva-lines">
             <thead class="border-b border-line bg-surface-subtle">
@@ -253,7 +258,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                 <th :class="th">{{ t('Rate', 'Tipo') }}</th>
                 <th :class="th">{{ t('Facturas', 'Facturas') }}</th>
                 <th :class="th">{{ t('Base', 'Base') }}</th>
-                <th :class="th">{{ t('IVA', 'IVA') }}</th>
+                <th :class="th">{{ taxName }}</th>
                 <th :class="th">{{ t('Total', 'Total') }}</th>
               </tr>
             </thead>
@@ -338,7 +343,7 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
                 <th :class="th">{{ t('Recipient', 'Destinatario') }}</th>
                 <th :class="th">NIF</th>
                 <th :class="th">{{ t('Base', 'Base') }}</th>
-                <th :class="th">{{ t('IVA', 'IVA') }}</th>
+                <th :class="th">{{ taxName }}</th>
                 <th :class="th">{{ t('Total', 'Total') }}</th>
                 <th :class="th">{{ t('Payment', 'Pago') }}</th>
                 <th v-if="hasAeat" :class="th">AEAT</th>

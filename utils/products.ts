@@ -2,9 +2,6 @@
 // stock state and margin, read the same way on Settings > Products & stock,
 // the patient's "Sell product", My Day and the Monday summary.
 
-/** The IVA rates a product can be sold at (the database allows these only). */
-export const PRODUCT_TAX_RATES = [21, 10, 4] as const
-
 export type StockStatus = 'untracked' | 'out' | 'low' | 'ok'
 
 /** null stock = not counted (made to order). Low = at or under the minimum. */

@@ -441,4 +441,38 @@ describe('The RegistroAlta the AEAT will read', () => {
     expect(match).to.not.eq(null)
     expect(match![1].length).to.eq(500)
   })
+
+  it('never names the tax for IVA, which is what leaving Impuesto out means', () => {
+    expect(buildRegistroAlta(base)).not.to.contain('Impuesto>')
+    expect(buildRegistroAlta({ ...base, factura: { ...base.factura, taxType: 'iva' } })).to.eq(buildRegistroAlta(base))
+  })
+
+  describe('of a clinic in the Canaries', () => {
+    const detalle = (factura: Partial<RegistroAltaInput['factura']>) =>
+      buildRegistroAlta({ ...base, factura: { ...base.factura, taxType: 'igic', ...factura } })
+        .match(/<sum1:DetalleDesglose>([\s\S]*?)<\/sum1:DetalleDesglose>/)![1]!
+        .replace(/\s+/g, '')
+    const line = (...fields: [string, string][]) => fields.map(([k, v]) => `<sum1:${k}>${v}</sum1:${k}>`).join('')
+
+    it('opens the line with Impuesto 03, before ClaveRegimen', () => {
+      expect(detalle({})).to.eq(line(['Impuesto', '03'], ['ClaveRegimen', '01'], ['OperacionExenta', 'E1'], ['BaseImponibleOimporteNoSujeto', '55.00']))
+    })
+
+    it('sends an IGIC rate the same way as an IVA one', () => {
+      expect(detalle({ taxExemptionCode: null, taxRateBp: 700, taxBaseCents: 10000, taxAmountCents: 700 })).to.eq(
+        line(['Impuesto', '03'], ['ClaveRegimen', '01'], ['CalificacionOperacion', 'S1'], ['TipoImpositivo', '7.00'], ['BaseImponibleOimporteNoSujeto', '100.00'], ['CuotaRepercutida', '7.00']),
+      )
+      expect(detalle({ taxExemptionCode: null, taxRateBp: 950 })).to.contain('<sum1:TipoImpositivo>9.50<')
+      expect(detalle({ taxExemptionCode: null, taxRateBp: 0 })).to.contain('<sum1:TipoImpositivo>0.00<')
+    })
+
+    it('puts the small-business exemption under its own regime', () => {
+      expect(detalle({ taxExemptionCode: 'E7' })).to.contain('<sum1:ClaveRegimen>18<')
+    })
+
+    it('changes nothing else in the record', () => {
+      const igic = buildRegistroAlta({ ...base, factura: { ...base.factura, taxType: 'igic' } })
+      expect(igic.replace(/\s*<sum1:Impuesto>03<\/sum1:Impuesto>/, '')).to.eq(buildRegistroAlta(base))
+    })
+  })
 })

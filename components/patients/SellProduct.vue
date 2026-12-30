@@ -13,6 +13,7 @@ const emit = defineEmits<{ sold: [] }>()
 interface Product { id: string; name: string; price_cents: number; tax_rate: number; stock_units: number | null; min_stock: number | null }
 
 const t = useT()
+const { taxName } = useFacturaTaxType(() => useAccountStore().accountId)
 const supabase = useSupabaseClient()
 const authedFetch = useAuthedFetch()
 const { methods, ensureLoaded, defaultMethod } = usePaymentMethods()
@@ -70,7 +71,10 @@ async function sell() {
     products.value = (data as Product[] | null) ?? []
     emit('sold')
   } catch (e: any) {
-    error.value = e?.data?.statusMessage ?? t("Couldn't sell it.", 'No se ha podido vender.')
+    const wrong = e?.data?.data?.wrongRate as { name: string; rate: number; tax: string } | undefined
+    error.value = wrong
+      ? t(`${wrong.name} is at ${wrong.rate}%, which is not a rate of the ${wrong.tax}. Change it in Settings › Products & stock.`, `${wrong.name} está al ${wrong.rate} %, que no es un tipo de ${wrong.tax}. Cámbialo en Ajustes › Productos y stock.`)
+      : e?.data?.statusMessage ?? t("Couldn't sell it.", 'No se ha podido vender.')
   } finally {
     busy.value = false
   }
@@ -99,8 +103,8 @@ async function sell() {
           <p class="truncate text-[14px] font-normal" :class="stockStatus(p.stock_units, p.min_stock) === 'out' ? 'text-ink-faint' : 'text-ink-900'">{{ p.name }}</p>
           <p class="text-[12px]" :class="{ 'text-warning-text': stockStatus(p.stock_units, p.min_stock) === 'low', 'text-danger-text': stockStatus(p.stock_units, p.min_stock) === 'out', 'text-ink-muted': ['ok', 'untracked'].includes(stockStatus(p.stock_units, p.min_stock)) }">
             <template v-if="stockStatus(p.stock_units, p.min_stock) === 'out'">{{ t('Out of stock', 'Agotado') }}</template>
-            <template v-else-if="p.stock_units === null">{{ t('To order', 'Bajo pedido') }} · IVA {{ Number(p.tax_rate) }} %</template>
-            <template v-else>{{ t(`${p.stock_units} in stock`, `${p.stock_units} en stock`) }}<template v-if="stockStatus(p.stock_units, p.min_stock) === 'low'"> · {{ t('running low', 'quedan pocos') }}</template> · IVA {{ Number(p.tax_rate) }} %</template>
+            <template v-else-if="p.stock_units === null">{{ t('To order', 'Bajo pedido') }} · {{ taxName }} {{ Number(p.tax_rate) }} %</template>
+            <template v-else>{{ t(`${p.stock_units} in stock`, `${p.stock_units} en stock`) }}<template v-if="stockStatus(p.stock_units, p.min_stock) === 'low'"> · {{ t('running low', 'quedan pocos') }}</template> · {{ taxName }} {{ Number(p.tax_rate) }} %</template>
           </p>
         </div>
         <span class="tabular-nums text-[13.5px] font-normal text-ink-900">{{ formatMoney(p.price_cents) }}</span>
@@ -132,7 +136,7 @@ async function sell() {
       <p v-if="error" role="alert" class="text-[12.5px] text-danger-text">{{ error }}</p>
       <p v-if="done" role="status" class="text-[12.5px] font-normal text-success-text" data-cy="sell-product-done">{{ done }}</p>
       <UiBtn variant="primary" size="lg" :disabled="busy || !lines.length" data-cy="sell-product-submit" @click="sell">{{ t('Take payment and hand over', 'Cobrar y entregar') }}</UiBtn>
-      <p class="text-[12px] text-ink-muted">{{ t('Takes it from stock, records the payment and issues its factura at the product\'s IVA.', 'Baja el stock, registra el pago y emite su factura con el IVA del producto.') }}</p>
+      <p class="text-[12px] text-ink-muted">{{ taxName === 'IVA' ? t('Takes it from stock, records the payment and issues its factura at the product\'s IVA.', 'Baja el stock, registra el pago y emite su factura con el IVA del producto.') : t('Takes it from stock, records the payment and issues its factura at the product\'s IGIC.', 'Baja el stock, registra el pago y emite su factura con el IGIC del producto.') }}</p>
     </aside>
   </div>
 </template>

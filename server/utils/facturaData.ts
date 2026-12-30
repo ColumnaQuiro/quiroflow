@@ -26,7 +26,7 @@ export async function loadFacturaDocumentData(
   const { data: factura } = await supabase
     .from('facturas')
     .select(
-      'number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, issued_at, account_id, patient_id, recipient_patient_id, recipient_name, recipient_nif, recipient_address, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, issuer_logo_storage_path, patients(first_name, last_name, email, address, city, postal_code, country, national_id)',
+      'number, kind, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, tax_type, issued_at, account_id, patient_id, recipient_patient_id, recipient_name, recipient_nif, recipient_address, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, issuer_clinic_id, issuer_name, issuer_legal_name, issuer_address, issuer_tax_id, issuer_footer_text, issuer_logo_storage_path, patients(first_name, last_name, email, address, city, postal_code, country, national_id)',
     )
     .eq('id', facturaId)
     .maybeSingle()
@@ -149,7 +149,8 @@ export async function loadFacturaDocumentData(
       baseCents: factura.tax_base_cents ?? factura.amount_cents,
       rateBp: factura.tax_rate_bp ?? 0,
       amountCents: factura.tax_amount_cents ?? 0,
-      exemptionClause: exemptionClause(factura.tax_exemption_code),
+      exemptionClause: exemptionClause(factura.tax_exemption_code, factura.tax_type),
+      type: factura.tax_type,
     },
     verifactuQr,
   }

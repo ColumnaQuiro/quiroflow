@@ -41,8 +41,10 @@ const range = computed(() => {
 const periodLabel = computed(() => (pickedMonth.value ? new Date(`${pickedMonth.value}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
 
 interface VisitsPreview { attended: number; unmarked: number; missingDniCount: number; missingDni: { patientId: string; name: string; visits: number }[] }
-interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits: VisitsPreview }
+interface Preview { count: number; taxName?: string; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits: VisitsPreview }
 const preview = ref<Preview | null>(null)
+// IVA, or IGIC in the Canaries. Absent from a server older than this screen.
+const taxName = computed(() => preview.value?.taxName ?? 'IVA')
 const loading = ref(false)
 const error = ref('')
 let run = 0
@@ -128,7 +130,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
           in 343px, and the card clips what overflows it. -->
           <div class="overflow-x-auto">
           <table class="mt-2 w-full min-w-[480px] border-collapse" data-cy="gestoria-iva">
-            <thead><tr><th :class="th">{{ t('IVA', 'IVA') }}</th><th :class="th" class="text-right">{{ t('Facturas', 'Facturas') }}</th><th :class="th" class="text-right">{{ t('Base', 'Base imponible') }}</th><th :class="th" class="text-right">{{ t('IVA', 'Cuota IVA') }}</th><th :class="th" class="text-right">{{ t('Total', 'Total') }}</th></tr></thead>
+            <thead><tr><th :class="th">{{ taxName }}</th><th :class="th" class="text-right">{{ t('Facturas', 'Facturas') }}</th><th :class="th" class="text-right">{{ t('Base', 'Base imponible') }}</th><th :class="th" class="text-right">{{ taxName === 'IVA' ? t('IVA', 'Cuota IVA') : t(taxName, `Cuota ${taxName}`) }}</th><th :class="th" class="text-right">{{ t('Total', 'Total') }}</th></tr></thead>
             <tbody>
               <tr v-for="l in preview?.iva.lines ?? []" :key="l.key" data-cy="gestoria-iva-line" :data-key="l.key">
                 <td :class="td">{{ l.label }}</td>
@@ -183,7 +185,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 
         <section class="flex flex-col gap-2.5 border-t border-line-divider pt-4">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
-          <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
+          <p class="text-[13px] text-ink-muted">{{ taxName === 'IVA' ? t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') : t(`A ZIP with the facturas book (libro registro de facturas expedidas), the ${taxName} summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.`, `Un ZIP con el libro registro de facturas expedidas, el resumen de ${taxName}, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.`) }}</p>
           <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || nothingToDownload || exportsBlocked" data-cy="gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>
           <ExportTrialTip class="self-start" />
           <div v-if="preview?.pdfParts" class="flex flex-wrap items-center gap-2 border-t border-line-divider pt-2.5">

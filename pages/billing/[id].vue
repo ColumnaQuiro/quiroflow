@@ -10,6 +10,7 @@ import { practiceHubInvoicePdfReferenceForInvoice } from '~/utils/practicehubWeb
 const route = useRoute()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
+const { taxName } = useFacturaTaxType(() => store.accountId)
 const t = useT()
 const { formatShortDateYear, formatDateTime } = useDates()
 const invoiceId = route.params.id as string
@@ -466,7 +467,7 @@ const fieldId = useId()
                 <span class="tabular-nums">{{ formatMoney(invoice.total_cents) }}</span>
               </div>
               <div class="flex justify-between text-ink-muted">
-                <span>{{ t('VAT', 'IVA') }}</span>
+                <span>{{ taxName === 'IVA' ? t('VAT', 'IVA') : taxName }}</span>
                 <span class="tabular-nums">{{ formatMoney(0) }}</span>
               </div>
               <div class="flex justify-between border-t border-line-row2 pt-1.5 text-[14px] font-normal text-ink-900">

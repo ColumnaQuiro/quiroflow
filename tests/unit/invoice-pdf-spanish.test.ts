@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateInvoicePdf, type InvoiceDocumentData } from '../../server/utils/invoiceData'
+import { exemptionClause } from '../../utils/facturaTax'
 import { pdfTasks } from '../../cypress/support/tasks/pdf'
 
 // The receipt and the factura are one Spanish document each. They used to
@@ -130,5 +131,23 @@ describe('The factura PDF', () => {
     expect(text).not.toContain('Pagado')
     expect(text).not.toContain('Pendiente')
     expect(text).not.toContain('Recibo')
+  })
+
+  const canary = { hideNextVisit: true, nextAppointmentDate: null, documentTitle: 'Factura F-2026-0008', showTotalsBreakdown: false, totalCents: 10700, paidCents: 10700, balanceDueCents: 0 }
+
+  it('says IGIC, with its rate, for a clinic in the Canaries', async () => {
+    const text = await pdfText(document({ ...canary, tax: { baseCents: 10000, rateBp: 700, amountCents: 700, exemptionClause: null, type: 'igic' } }))
+    expect(text).toContain(`IGIC (7%): ${eur('7,00')}`)
+    expect(text).not.toContain('IVA')
+    const half = await pdfText(document({ ...canary, tax: { baseCents: 10000, rateBp: 950, amountCents: 950, exemptionClause: null, type: 'igic' } }))
+    expect(half).toContain('IGIC (9,5%)')
+  })
+
+  it('cites the Canary law, not the IVA one, when exempt', async () => {
+    const text = await pdfText(document({ ...canary, tax: { baseCents: 10700, rateBp: 0, amountCents: 0, exemptionClause: exemptionClause('E1', 'igic'), type: 'igic' } }))
+    expect(text).toContain('IGIC: exenta')
+    expect(text).toContain('Decreto Legislativo 1/2025')
+    expect(text).not.toContain('IVA')
+    expect(text).not.toContain('37/1992')
   })
 })

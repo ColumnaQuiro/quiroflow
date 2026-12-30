@@ -7,6 +7,7 @@ import { verifactuFeeItemFor } from '~/server/utils/verifactuFee'
 import { checkoutReferralCoupon } from '~/server/utils/clinicReferralRewards'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
 import { accountCurrency } from '~/server/utils/accountMoney'
+import { checkoutCustomer, syncCustomerTax } from '~/server/utils/platformBillingTax'
 
 // Starts a brand-new platform subscription (redirect to Stripe Checkout to
 // collect a card) or changes an existing one's plan/interval/seat count in
@@ -184,6 +185,10 @@ export default defineEventHandler(async (event) => {
   // it is billed in dollars -- the same Stripe prices, read in their USD
   // currency_options (scripts/stripe-usd-prices.mjs; utils/billing.ts
   // planPriceIn is the figure the screens show).
+  //
+  // A clinic in the Canaries is the other one, and is not decided here: the
+  // rate is still sent, and its Stripe customer is marked so that no tax is
+  // worked out on it (server/utils/platformBillingTax.ts).
   const billedIn = await accountCurrency(serviceRole, teamMember.account_id)
   const inDollars = billedIn === 'USD'
   const config = useRuntimeConfig()
@@ -207,6 +212,8 @@ export default defineEventHandler(async (event) => {
   // account that cancelled gets to pay again.
   const current = await retrieveChangeableSubscription(stripe, subscription?.stripe_subscription_id)
   if (current) {
+    await syncCustomerTax(stripe, serviceRole, teamMember.account_id, typeof current.customer === 'string' ? current.customer : current.customer.id)
+
     // Every plan's price ids, not just the target plan's, so the item
     // actually carrying the CURRENT plan is found regardless of which
     // plan/interval that was.
@@ -362,14 +369,16 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  const customerId = await checkoutCustomer(stripe, serviceRole, teamMember.account_id, subscription?.stripe_customer_id, user?.email, stripeLocale(language))
+
   const origin = getRequestURL(event).origin
   const session = await stripe.checkout.sessions.create({
     ...(referralCoupon ? { discounts: [{ coupon: referralCoupon }] } : {}),
     mode: 'subscription',
     // Which of each price's currencies to charge: its USD option for a US clinic.
     ...(inDollars ? { currency: 'usd' } : {}),
-    customer: subscription?.stripe_customer_id ?? undefined,
-    customer_email: subscription?.stripe_customer_id ? undefined : (user?.email ?? undefined),
+    customer: customerId ?? undefined,
+    customer_email: customerId ? undefined : (user?.email ?? undefined),
     // A Spanish B2B invoice needs the buyer's NIF/CIF and address on it, or
     // the clinic cannot deduct the IVA it just paid. Both are collected at
     // checkout for that reason, not for our own records.
@@ -383,7 +392,7 @@ export default defineEventHandler(async (event) => {
     locale: stripeLocale(language),
     // Only valid alongside an existing `customer`; without it Stripe collects
     // the address and then discards it instead of saving it to the customer.
-    ...(subscription?.stripe_customer_id ? { customer_update: { address: 'auto' as const, name: 'auto' as const } } : {}),
+    ...(customerId ? { customer_update: { address: 'auto' as const, name: 'auto' as const } } : {}),
     line_items: [...recurringLines, ...catchUpLines],
     // On the subscription rather than the line items: line-item tax_rates
     // apply to this one checkout's invoice, so every renewal after it would

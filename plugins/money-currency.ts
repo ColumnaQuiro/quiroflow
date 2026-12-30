@@ -15,6 +15,8 @@ export default defineNuxtPlugin(() => {
   if (import.meta.client) {
     const region = useMoneyRegion()
     setMoneyCurrencyResolver(() => currencyForRegion(region.value))
+    const paysIva = useSubscriptionIva()
+    setSubscriptionIvaResolver(() => paysIva.value)
     return
   }
   setMoneyCurrencyResolver(() => {

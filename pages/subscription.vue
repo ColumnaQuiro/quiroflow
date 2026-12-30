@@ -77,6 +77,8 @@ interface AddonRow {
 
 interface BillingInfo {
   hasCustomer: boolean
+  /** False for a clinic in the Canaries, whose invoices carry no IVA. */
+  paysIva?: boolean
   name?: string | null
   email?: string | null
   country?: string | null
@@ -133,6 +135,7 @@ const verifactuFeePricing = computed(() =>
 )
 const practitioners = ref<{ full_name: string | null }[]>([])
 const billingInfo = ref<BillingInfo | null>(null)
+const subscriptionIva = useSubscriptionIva()
 const loading = ref(true)
 
 const contactHref = computed(() => {
@@ -168,6 +171,7 @@ async function loadBillingInfo() {
   if (!store.isOwner) return
   try {
     billingInfo.value = await $fetch<BillingInfo>('/api/billing/billing-info')
+    subscriptionIva.value = billingInfo.value.paysIva ?? true
   } catch {
     billingInfo.value = { hasCustomer: false }
   }

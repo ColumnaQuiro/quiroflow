@@ -81,6 +81,51 @@ describe('Payment reminders', () => {
     })
   })
 
+  it('sends one reminder about everything a patient owes, with one link that takes the invoices in turn', () => {
+    cy.task('db:createAutomationRule', {
+      accountId: account.accountId,
+      name: 'Recordatorio de pago',
+      dryRun: true,
+      triggerEvent: 'invoice.overdue',
+      filters: { days_overdue: 7 },
+      actions: [{ type: 'whatsapp_template', config: { template_name: 'recordatorio_pago', template_language: 'es' } }],
+    })
+    patient('Varias').then((varias) => {
+      patient('Una').then((una) => {
+        invoice(varias.id, 8.5).then((first) => {
+          invoice(varias.id, 8.2).then((second) => {
+            invoice(varias.id, 8, 'paid')
+            invoice(una.id, 8)
+
+            // Two people, two messages -- not one per invoice.
+            cron().its('body.invoiceReminders').should('eq', 2)
+            cy.task('auto:whatsappFor', { patientId: varias.id }).should('have.length', 1)
+            cy.task('auto:whatsappFor', { patientId: una.id }).should('have.length', 1)
+            // Both invoices count as chased: neither is on tomorrow's run.
+            cy.task('db:selectRows', { table: 'automation_invoice_sends', columns: 'invoice_id', match: { invoice_id: first.id } }).should('have.length', 1)
+            cy.task('db:selectRows', { table: 'automation_invoice_sends', columns: 'invoice_id', match: { invoice_id: second.id } }).should('have.length', 1)
+            cron().its('body.invoiceReminders').should('eq', 0)
+
+            cy.task<{ id: string; pay_token: string | null }[]>('db:selectRows', { table: 'invoices', columns: 'id, pay_token', match: { patient_id: varias.id } }).then((rows) => {
+              const token = (id: string) => rows.find((r) => r.id === id)!.pay_token!
+              const [t1, t2] = [token(first.id), token(second.id)]
+              const open = (url: string) => cy.request({ url, followRedirect: false }).its('redirectedToUrl')
+              // The first one paid: the link goes on to the second.
+              cy.task('db:updateRows', { table: 'invoices', values: { status: 'paid' }, match: { id: first.id } })
+              open(`/api/pay/${t1}?next=${t2}`).should('match', new RegExp(`/api/pay/${t2}$`))
+              open(`/api/pay/${t1}?next=${t2}&paid=1`).should('match', new RegExp(`/api/pay/${t2}\\?paid=1$`))
+              // Both paid: it says so, and does not go round again.
+              cy.task('db:updateRows', { table: 'invoices', values: { status: 'paid' }, match: { id: second.id } })
+              open(`/api/pay/${t2}`).should('contain', 'status=already_paid')
+              open(`/api/pay/${t2}?paid=1`).should('contain', 'status=success')
+              open(`/api/pay/${t1}?next=${t1},not-a-token`).should('contain', 'status=already_paid')
+            })
+          })
+        })
+      })
+    })
+  })
+
   it("is paused per patient from their Billing tab, which says when they were last reminded", () => {
     cy.task('db:createAutomationRule', { accountId: account.accountId, name: 'Recordatorio de pago', dryRun: true, triggerEvent: 'invoice.overdue', filters: { days_overdue: 7 }, actions: [{ type: 'whatsapp_template', config: { template_name: 'recordatorio_pago', template_language: 'es' } }] })
     patient('Ficha').then((p) => {

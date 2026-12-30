@@ -137,6 +137,18 @@ export function delayMinutes(config: Record<string, any>) {
  */
 export const MAX_STEP_ATTEMPTS = 3
 
+/**
+ * Meta's #132001: it holds no template of that name and language at the
+ * moment. The builder does not switch an automation on without its template,
+ * so this is one the clinic has edited or made again since, which Meta takes
+ * hours to have ready: 35 messages were lost to it in December 2026, all of
+ * them to templates that worked again the next morning. Tried a few times a
+ * day for about two days: each try leaves a line in the Inbox, so no oftener.
+ */
+export const TEMPLATE_WAIT_ATTEMPTS = 7
+export const TEMPLATE_WAIT_MINUTES = 240
+export const templateNotAtMeta = (detail: string | null | undefined) => /\(#132001\)/.test(detail ?? '')
+
 /** The plain-language reason a run stopped, as the Executions tab shows it. */
 export const STOP_REASON_TEXT: Record<StopReason, string> = {
   converted: 'Became a patient',

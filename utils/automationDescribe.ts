@@ -30,7 +30,7 @@ import { audienceFieldDef, type AudienceCondition, type AudienceRules, type Fiel
 export interface NameLookup {
   appointmentTypes: { id: string; name: string }[]
   practitioners: { id: string; full_name: string }[]
-  members: { id: string; full_name: string }[]
+  members: { id: string; full_name: string; role_id?: string | null }[]
   roles: { id: string; name: string }[]
   clinics: { id: string; name: string }[]
   memberships: { id: string; name: string }[]

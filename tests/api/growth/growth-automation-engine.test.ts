@@ -417,6 +417,35 @@ describe('Automation engine', () => {
     })
   })
 
+  it('waits for a template Meta does not have at the moment, and sends it once it is back', () => {
+    // Connected to the Meta stub, whose list has the template but whose sends
+    // say it is not there: one being made again.
+    cy.task('db:setAutomaticMessages', { accountId: account.accountId, confirmation: false })
+    const templates = [{ name: 'coger_hora', language: 'es', status: 'APPROVED', body: 'Hola.' }]
+    cy.task('db:startMetaGraphStub', { templateMissing: true, templates })
+    flow({ triggerEvent: 'appointment.no_show', dryRun: false, steps: [{ type: 'delay', config: { delay_minutes: 60 } }, whatsapp('coger_hora')] }).then((rule) => {
+      patient().then((p) => {
+        fire({ triggerEvent: 'appointment.no_show', patientId: p.id })
+        // The old limit was three tries in 45 minutes; it is still going after four.
+        for (let i = 0; i < 4; i++) {
+          cy.task('auto:makeRunsDue', { ruleId: rule.id })
+          tick()
+        }
+        runs(rule.id).then((rs) => {
+          expect(rs[0]!.status).to.eq('running')
+          expect(new Date(rs[0]!.resume_at).getTime()).to.be.greaterThan(Date.now() + 3 * HOUR)
+          events(rs[0]!.id).then((ev) => expect(ev.at(-1)!.detail).to.match(/#132001.*attempt 4 of 7; trying again at/))
+        })
+        cy.task('db:startMetaGraphStub', { templates })
+        cy.task('auto:makeRunsDue', { ruleId: rule.id })
+        tick()
+        runs(rule.id).its('0.status').should('eq', 'done')
+        cy.task('db:metaGraphStubSends').should('have.length', 1)
+        cy.task('db:stopMetaGraphStub')
+      })
+    })
+  })
+
   it('notifies the chosen team member', () => {
     flow({
       triggerEvent: 'appointment.no_show',

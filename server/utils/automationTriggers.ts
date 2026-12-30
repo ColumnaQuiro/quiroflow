@@ -7,7 +7,8 @@ import { DEFAULT_CLINIC_TIMEZONE, startOfLocalDate } from '~/utils/clinicClock'
 import { localParts } from '~/utils/automationTiming'
 import type { CarePlanVisitMarker } from '~/utils/carePlanVisitMarkers'
 import { LEAD_STOP_STAGES } from '~/utils/automationCatalog'
-import { PATIENT_FOR_RULE_COLUMNS, rulesForRaisedEvent, rulesOnMoment, type AtomRule } from '~/server/utils/automationAtomRules'
+import { PATIENT_FOR_RULE_COLUMNS, STARTS_PER_TICK, rulesForRaisedEvent, rulesOnMoment, type AtomRule } from '~/server/utils/automationAtomRules'
+import { fetchAllRows, fetchByIds } from '~/composables/useFetchAllRows'
 import { isDateAtom, type TriggerAtom } from '~/utils/automationTrigger'
 
 // Triggers raised on the server, for events that already happen there: a
@@ -80,7 +81,6 @@ export async function fireLeadStageTrigger(service: any, accountId: string, lead
 
 /** How far back the first scan after a rule is switched on looks: forms completed before that are not news. */
 const DOC_LOOKBACK_MS = 2 * 24 * 3600 * 1000
-const DOCS_PER_TICK = 200
 
 /**
  * "Form completed": the forms marked completed since the rule last looked,
@@ -102,25 +102,24 @@ export async function enrolCompletedDocs(service: any, origin: string): Promise<
       // written by another machine's clock (a tablet, an import), and a form
       // completed while the rule was being saved should still count.
       const since = scanSince(rule)
-      const { data: docs } = await service
-        .from('patient_docs')
-        .select('id, patient_id, template_id, completed_at')
-        .eq('account_id', rule.account_id)
-        .gte('completed_at', since)
-        .order('completed_at')
-        .limit(DOCS_PER_TICK)
-      const candidates = ((docs ?? []) as { id: string; patient_id: string; template_id: string | null }[]).filter((d) => triggerDocMatches(rule.atom.options, d.template_id))
+      const docs = await fetchAllRows<{ id: string; patient_id: string; template_id: string | null }>((from, to) =>
+        service.from('patient_docs').select('id, patient_id, template_id, completed_at').eq('account_id', rule.account_id).gte('completed_at', since).order('completed_at').order('id').range(from, to),
+      )
+      const candidates = docs.filter((d) => triggerDocMatches(rule.atom.options, d.template_id))
       if (!candidates.length) continue
-      const { data: done } = await service.from('automation_doc_sends').select('doc_id').eq('rule_id', rule.id).in('doc_id', candidates.map((d) => d.id))
-      const seen = new Set(((done ?? []) as { doc_id: string }[]).map((d) => d.doc_id))
+      const done = await fetchByIds<{ doc_id: string }>(candidates.map((d) => d.id), (ids) => service.from('automation_doc_sends').select('doc_id').eq('rule_id', rule.id).in('doc_id', ids))
+      const seen = new Set(done.map((d) => d.doc_id))
+      let started = 0
       for (const doc of candidates) {
         if (seen.has(doc.id)) continue
+        if (started >= STARTS_PER_TICK) break
         // The claim first: a second tick running at the same time loses here.
         const { error: claimError } = await service.from('automation_doc_sends').insert({ rule_id: rule.id, doc_id: doc.id, account_id: rule.account_id })
         if (claimError) continue
         const { data: patient } = await service.from('patients').select(PATIENT_FOR_RULE_COLUMNS).eq('id', doc.patient_id).maybeSingle()
         if (!patient || !(await ruleFiltersMatch(service, patient.id, rule.filters as AutomationFilters))) continue
         await dispatchPatientRule(service, service, rule.account_id, rule.id, patient, origin, undefined, { triggerEvent: 'doc.completed', patientId: patient.id })
+        started += 1
         fired += 1
       }
     } catch (err) {
@@ -152,20 +151,24 @@ export async function enrolCarePlanMilestones(service: any, origin: string): Pro
   let fired = 0
   for (const rule of rules) {
     try {
-      const { data: visits } = await service
-        .from('appointments')
-        .select('id, patient_id, starts_at')
-        .eq('account_id', rule.account_id)
-        .eq('status', 'completed')
-        .is('deleted_at', null)
-        .gte('starts_at', scanSince(rule))
-        .lte('starts_at', new Date().toISOString())
-        .order('starts_at')
-        .limit(DOCS_PER_TICK)
-      const list = (visits ?? []) as { id: string; patient_id: string; starts_at: string }[]
+      const since = scanSince(rule)
+      const until = new Date().toISOString()
+      const list = await fetchAllRows<{ id: string; patient_id: string; starts_at: string }>((from, to) =>
+        service
+          .from('appointments')
+          .select('id, patient_id, starts_at')
+          .eq('account_id', rule.account_id)
+          .eq('status', 'completed')
+          .is('deleted_at', null)
+          .gte('starts_at', since)
+          .lte('starts_at', until)
+          .order('starts_at')
+          .order('id')
+          .range(from, to),
+      )
       if (!list.length) continue
-      const { data: done } = await service.from('automation_rule_sends').select('appointment_id').eq('rule_id', rule.id).in('appointment_id', list.map((v) => v.id))
-      const seen = new Set(((done ?? []) as { appointment_id: string }[]).map((d) => d.appointment_id))
+      const done = await fetchByIds<{ appointment_id: string }>(list.map((v) => v.id), (ids) => service.from('automation_rule_sends').select('appointment_id').eq('rule_id', rule.id).in('appointment_id', ids))
+      const seen = new Set(done.map((d) => d.appointment_id))
       for (const visit of list) {
         if (seen.has(visit.id)) continue
         const { data: plan } = await service
@@ -216,20 +219,26 @@ export async function enrolBonosRunningLow(service: any, origin: string): Promis
   let fired = 0
   for (const rule of rules) {
     try {
-      const { data: used } = await service
-        .from('package_sessions')
-        .select('package_purchase_id')
-        .eq('account_id', rule.account_id)
-        .is('external_reference', null)
-        .not('package_purchase_id', 'is', null)
-        .gte('created_at', scanSince(rule))
-        .limit(DOCS_PER_TICK)
-      const ids = [...new Set(((used ?? []) as { package_purchase_id: string }[]).map((u) => u.package_purchase_id))]
+      const since = scanSince(rule)
+      const used = await fetchAllRows<{ package_purchase_id: string }>((from, to) =>
+        service
+          .from('package_sessions')
+          .select('package_purchase_id')
+          .eq('account_id', rule.account_id)
+          .is('external_reference', null)
+          .not('package_purchase_id', 'is', null)
+          .gte('created_at', since)
+          .order('id')
+          .range(from, to),
+      )
+      const ids = [...new Set(used.map((u) => u.package_purchase_id))]
       if (!ids.length) continue
-      const { data: bonos } = await service.from('package_purchases').select('id, patient_id, sessions_total, sessions_used, is_closed').in('id', ids)
-      const { data: done } = await service.from('automation_bono_sends').select('purchase_id').eq('rule_id', rule.id).in('purchase_id', ids)
-      const seen = new Set(((done ?? []) as { purchase_id: string }[]).map((d) => d.purchase_id))
-      for (const bono of (bonos ?? []) as { id: string; patient_id: string; sessions_total: number; sessions_used: number; is_closed: boolean | null }[]) {
+      const bonos = await fetchByIds<{ id: string; patient_id: string; sessions_total: number; sessions_used: number; is_closed: boolean | null }>(ids, (some) =>
+        service.from('package_purchases').select('id, patient_id, sessions_total, sessions_used, is_closed').in('id', some),
+      )
+      const done = await fetchByIds<{ purchase_id: string }>(ids, (some) => service.from('automation_bono_sends').select('purchase_id').eq('rule_id', rule.id).in('purchase_id', some))
+      const seen = new Set(done.map((d) => d.purchase_id))
+      for (const bono of bonos) {
         if (seen.has(bono.id) || bono.is_closed) continue
         const left = Math.max(0, bono.sessions_total - bono.sessions_used)
         if (!triggerBonoMatches(rule.atom.options, left)) continue
@@ -354,16 +363,19 @@ export async function enrolDateTriggers(service: any, origin: string, now = new 
       const source = String(settings.trigger_date)
       const hits = await dateSourceRows(service, rule.account_id, source, day, tz)
       if (!hits.length) continue
-      const { data: done } = await service.from('automation_date_sends').select('source_id').eq('rule_id', rule.id).eq('on_date', today).in('source_id', hits.map((h) => h.sourceId))
-      const seen = new Set(((done ?? []) as { source_id: string }[]).map((d) => d.source_id))
+      const done = await fetchByIds<{ source_id: string }>(hits.map((h) => h.sourceId), (ids) => service.from('automation_date_sends').select('source_id').eq('rule_id', rule.id).eq('on_date', today).in('source_id', ids))
+      const seen = new Set(done.map((d) => d.source_id))
+      let started = 0
       for (const hit of hits) {
         if (seen.has(hit.sourceId)) continue
+        if (started >= STARTS_PER_TICK) break
         const { error: claimError } = await service.from('automation_date_sends').insert({ rule_id: rule.id, source_id: hit.sourceId, on_date: today, account_id: rule.account_id })
         if (claimError) continue
         const { data: patient } = await service.from('patients').select(`${PATIENT_FOR_RULE_COLUMNS}, status`).eq('id', hit.patientId).eq('account_id', rule.account_id).maybeSingle()
         if (!patient || patient.status === 'inactive') continue
         if (!(await ruleFiltersMatch(service, patient.id, rule.filters as AutomationFilters))) continue
         await dispatchPatientRule(service, service, rule.account_id, rule.id, patient, origin, hit.appointmentId, { triggerEvent: 'patient.date', patientId: patient.id, ...(hit.appointmentId ? { appointmentId: hit.appointmentId } : {}) })
+        started += 1
         fired += 1
       }
     } catch (err) {
@@ -410,28 +422,45 @@ async function dateSourceRows(service: any, accountId: string, source: string, d
   if (source === 'last_visit') {
     // Visits completed that day that are still the patient's last: nobody
     // who has been back since.
-    const { data: visits } = await service.from('appointments').select('id, patient_id, starts_at').eq('account_id', accountId).eq('status', 'completed').is('deleted_at', null).gte('starts_at', from).lt('starts_at', to).limit(DOCS_PER_TICK)
-    const list = (visits ?? []) as { id: string; patient_id: string }[]
+    const list = await fetchAllRows<{ id: string; patient_id: string }>((first, last) =>
+      service.from('appointments').select('id, patient_id, starts_at').eq('account_id', accountId).eq('status', 'completed').is('deleted_at', null).gte('starts_at', from).lt('starts_at', to).order('starts_at').order('id').range(first, last),
+    )
     if (!list.length) return []
-    const { data: later } = await service.from('appointments').select('patient_id').eq('account_id', accountId).eq('status', 'completed').is('deleted_at', null).gte('starts_at', to).in('patient_id', [...new Set(list.map((v) => v.patient_id))])
-    const back = new Set(((later ?? []) as { patient_id: string }[]).map((a) => a.patient_id))
+    // Every later visit, page by page: a patient whose return fell past the
+    // first 1,000 rows would be told "we have not seen you" after coming back.
+    const chunks: string[][] = []
+    const ids = [...new Set(list.map((v) => v.patient_id))]
+    for (let i = 0; i < ids.length; i += 150) chunks.push(ids.slice(i, i + 150))
+    const back = new Set<string>()
+    for (const chunk of chunks) {
+      const later = await fetchAllRows<{ patient_id: string }>((first, last) =>
+        service.from('appointments').select('patient_id').eq('account_id', accountId).eq('status', 'completed').is('deleted_at', null).gte('starts_at', to).in('patient_id', chunk).order('id').range(first, last),
+      )
+      for (const a of later) back.add(a.patient_id)
+    }
     const lastOfDay = new Map<string, string>()
     for (const v of list) if (!back.has(v.patient_id)) lastOfDay.set(v.patient_id, v.id)
     return [...lastOfDay].map(([patientId, id]) => ({ sourceId: id, patientId, appointmentId: id }))
   }
   if (source === 'membership_start') {
-    const { data } = await service.from('patient_memberships').select('id, patient_id').eq('account_id', accountId).eq('status', 'active').gte('started_at', from).lt('started_at', to).limit(DOCS_PER_TICK)
-    return ((data ?? []) as { id: string; patient_id: string }[]).map((m) => ({ sourceId: m.id, patientId: m.patient_id }))
+    const rows = await fetchAllRows<{ id: string; patient_id: string }>((first, last) =>
+      service.from('patient_memberships').select('id, patient_id').eq('account_id', accountId).eq('status', 'active').gte('started_at', from).lt('started_at', to).order('id').range(first, last),
+    )
+    return rows.map((m) => ({ sourceId: m.id, patientId: m.patient_id }))
   }
   if (source === 'care_plan_start') {
     // Imported plans start on PracticeHub's dates, and the clinic already started them there.
-    const { data } = await service.from('care_plans').select('id, patient_id').eq('account_id', accountId).eq('started_at', day).is('external_reference', null).limit(DOCS_PER_TICK)
-    return ((data ?? []) as { id: string; patient_id: string }[]).map((c) => ({ sourceId: c.id, patientId: c.patient_id }))
+    const rows = await fetchAllRows<{ id: string; patient_id: string }>((first, last) =>
+      service.from('care_plans').select('id, patient_id').eq('account_id', accountId).eq('started_at', day).is('external_reference', null).order('id').range(first, last),
+    )
+    return rows.map((c) => ({ sourceId: c.id, patientId: c.patient_id }))
   }
   if (source.startsWith('field:')) {
     // A date field's answer is stored as written, YYYY-MM-DD.
-    const { data } = await service.from('patient_attribute_values').select('id, patient_id').eq('account_id', accountId).eq('attribute_id', source.slice(6)).eq('value', day).limit(DOCS_PER_TICK)
-    return ((data ?? []) as { id: string; patient_id: string }[]).map((v) => ({ sourceId: v.id, patientId: v.patient_id }))
+    const rows = await fetchAllRows<{ id: string; patient_id: string }>((first, last) =>
+      service.from('patient_attribute_values').select('id, patient_id').eq('account_id', accountId).eq('attribute_id', source.slice(6)).eq('value', day).order('id').range(first, last),
+    )
+    return rows.map((v) => ({ sourceId: v.id, patientId: v.patient_id }))
   }
   return []
 }

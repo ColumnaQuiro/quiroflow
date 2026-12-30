@@ -56,7 +56,10 @@ export async function invoiceToPay(event: H3Event, invoice: PayableInvoice) {
 // The caller reads the invoice through the signed-in person's own client, so
 // RLS decides whether they may; the amount is always derived here from the
 // invoice and its payments, never taken from the client.
-export async function invoiceCheckoutUrl(event: H3Event, invoice: PayableInvoice): Promise<{ url: string; remainingCents: number }> {
+//
+// `then` is for one of several: where a paid page goes on to, and what the
+// page says to somebody who stops after paying an earlier one.
+export async function invoiceCheckoutUrl(event: H3Event, invoice: PayableInvoice, then: { successUrl?: string; cancelStatus?: string } = {}): Promise<{ url: string; remainingCents: number }> {
   const { account, remainingCents } = await invoiceToPay(event, invoice)
   const { stripe, options } = await stripeClientFor(event, account.id, account)
   const origin = getRequestURL(event).origin
@@ -71,8 +74,8 @@ export async function invoiceCheckoutUrl(event: H3Event, invoice: PayableInvoice
         },
       ],
       payment_intent_data: { metadata: { invoice_id: invoice.id, account_id: account.id, source: 'patient_pay' } },
-      success_url: `${origin}/payment-done?status=success`,
-      cancel_url: `${origin}/payment-done?status=cancelled`,
+      success_url: then.successUrl ?? `${origin}/payment-done?status=success`,
+      cancel_url: `${origin}/payment-done?status=${then.cancelStatus ?? 'cancelled'}`,
     },
     options,
   )

@@ -380,6 +380,9 @@ const KINDS = ['full', 'simplified', 'rectificativa'] as const
           </table>
         </div>
       </ReportsModule>
+
+      <!-- What the clinic issued before QuiroFlow: apart, in no figure above. -->
+      <ReportsImportedInvoices :range="range" />
     </div>
   </div>
 </template>

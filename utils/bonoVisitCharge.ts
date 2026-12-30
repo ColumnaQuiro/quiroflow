@@ -1,4 +1,17 @@
 /**
+ * How far short the money may fall and still cover a bono session.
+ *
+ * Sessions imported from another system were each rounded to the cent (12 x
+ * 31.67 = 380.04 on a bono of 380.00), so a balance can sit a few cents below
+ * zero with every bono paid in full. The last session of the next bono was
+ * then raised unpaid for its whole 35.00 because the balance said 34.95.
+ * Half a cent per session, for a hundred sessions: nothing anybody owes.
+ *
+ * Keep equal to bono_rounding_slack_cents() (20261230130000).
+ */
+export const BONO_ROUNDING_SLACK_CENTS = 50
+
+/**
  * Whether the charge for a bono visit is already paid for.
  *
  * A bono visit is charged at the bono's per-session rate -- that charge is
@@ -35,5 +48,5 @@ export async function bonoVisitChargeStatus(
 ): Promise<'paid' | 'unpaid'> {
   const { data } = await supabase.rpc('patient_family_balance_cents', { p_patient_id: patientId })
   const balanceCents = typeof data === 'number' ? data : ownBalanceCents
-  return balanceCents >= perSessionCents ? 'paid' : 'unpaid'
+  return balanceCents + BONO_ROUNDING_SLACK_CENTS >= perSessionCents ? 'paid' : 'unpaid'
 }

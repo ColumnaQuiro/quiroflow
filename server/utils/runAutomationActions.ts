@@ -473,7 +473,7 @@ async function buildMergeContext(
     let signer = usual
     if (!usual || away.has(usual)) {
       const [{ data: visits }, { data: team }] = await Promise.all([
-        supabase.from('appointments').select('practitioner_id').eq('patient_id', recipient.id).eq('status', 'completed').not('practitioner_id', 'is', null).order('starts_at', { ascending: false }).limit(20),
+        supabase.from('appointments').select('practitioner_id').eq('patient_id', recipient.id).eq('status', 'completed').is('deleted_at', null).not('practitioner_id', 'is', null).order('starts_at', { ascending: false }).limit(20),
         supabase.from('team_members').select('id').eq('account_id', accountId).eq('is_practitioner', true).is('deleted_at', null).order('created_at'),
       ])
       signer = recallSignerId({
@@ -505,6 +505,7 @@ async function buildMergeContext(
       .select('starts_at, practitioner_name, team_members(full_name)')
       .eq('patient_id', recipient.id)
       .eq('status', 'completed')
+      .is('deleted_at', null)
       .order('starts_at', { ascending: false })
       .limit(1)
       .maybeSingle()

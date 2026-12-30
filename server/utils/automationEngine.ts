@@ -255,8 +255,10 @@ export async function startPatientRun(
     if (mode !== 'every_time') {
       let existing = supabase.from('automation_sequence_runs').select('id').eq('rule_id', opts.ruleId).eq('patient_id', opts.patientId)
       if (mode === 'one_at_a_time') existing = existing.in('status', ['running', 'failed'])
-      const { data } = await existing.limit(1)
-      if ((data ?? []).length > 0) return null
+      const { data, error: readError } = await existing.limit(1)
+      // Unreadable is not "never been in it": they are not enrolled twice on a guess.
+      if (readError) console.error('[automationEngine] could not read earlier runs:', readError.message)
+      if (readError || (data ?? []).length > 0) return null
     }
   }
 
@@ -1439,7 +1441,7 @@ async function branchFacts(supabase: any, run: SequenceRun, subject: Subject, co
       facts.has_future_appointment = (count ?? 0) > 0
     }
     if (used.has('total_visits')) {
-      const { count } = await supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('patient_id', p.id).eq('status', 'completed')
+      const { count } = await supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('patient_id', p.id).eq('status', 'completed').is('deleted_at', null)
       facts.total_visits = count ?? 0
     }
     if (used.has('balance_cents')) {
@@ -1809,7 +1811,7 @@ export async function enrolDueSegments(supabase: any, origin: string, now = new 
       // least likely to answer anyway. Filters are checked a handful at a
       // time and the runs started one by one, so the day never goes over.
       const completed = await fetchAllRows<{ patient_id: string; starts_at: string }>((from, to) =>
-        supabase.from('appointments').select('patient_id, starts_at').eq('account_id', rule.account_id).eq('status', 'completed').order('id').range(from, to),
+        supabase.from('appointments').select('patient_id, starts_at').eq('account_id', rule.account_id).eq('status', 'completed').is('deleted_at', null).order('id').range(from, to),
       )
       const lastVisit = new Map<string, number>()
       for (const a of completed) {

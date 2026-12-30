@@ -13,6 +13,8 @@ import type { ReceptionistQuiet } from '~/composables/useReceptionistQuiet'
 const props = defineProps<{
   thread: LeadThread
   conversation: string
+  /** Their Instagram photo, when there is one. */
+  photoPath?: string | null
   sending: boolean
   drafting: boolean
   notes: InboxNote[]
@@ -155,6 +157,7 @@ watch(
   <div class="flex min-h-0 min-w-0 flex-1 flex-col bg-surface" data-test="lead-thread">
     <div class="relative flex min-h-16 shrink-0 flex-wrap items-center gap-1 border-b border-line bg-surface px-3 py-2.5 sm:pl-6 sm:pr-4">
       <UiIconBtn icon="chevron-left" size="md" class="md:hidden" :label="t('Back to conversations', 'Volver a conversaciones')" @click="emit('back')" />
+      <PatientsAvatar v-if="photoPath" class="mr-2" :photo-path="photoPath" :initials="nameInitials(thread.name)" :size="36" tone="muted" />
       <!-- min-w on a phone so the actions after it (convert, assign) wrap
       onto a second row, as on a patient thread, instead of squeezing the
       name to its first letter. -->

@@ -5,6 +5,7 @@ import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListF
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
 import { aiStateSettling, clearPatientHandover, latestHandoverReason, leadAiState, type InboxAiState } from '../../utils/inboxAiState'
 import { usePatientAiStates } from '../../utils/inboxPatientAi'
+import { useInboxPhotos } from '../../utils/inboxPhotos'
 import type { InboxNote } from '../../utils/inboxNotes'
 import { copyText } from '~/utils/copyText'
 import { MESSAGE_ACTION_ICONS, type InboxMessageAction, type InboxQuote } from '../../utils/inboxMessageActions'
@@ -179,7 +180,7 @@ async function load(opts: { silent?: boolean } = {}) {
 }
 
 const { supportName } = useSupportContacts()
-interface LeadSummary { key: string; leadId: string; name: string; channel: string; unread: boolean; lastMessageAt: string; lastDirection?: string; lastMediaType?: string | null; preview: string; previewWasNotSent?: boolean; phone: string | null; patientId: string | null; aiState?: string | null; takenOverBy?: string | null; hasDraft?: boolean }
+interface LeadSummary { key: string; leadId: string; name: string; channel: string; unread: boolean; lastMessageAt: string; lastDirection?: string; lastMediaType?: string | null; preview: string; previewWasNotSent?: boolean; photoPath?: string | null; phone: string | null; patientId: string | null; aiState?: string | null; takenOverBy?: string | null; hasDraft?: boolean }
 function summaryConversation(o: { key: string; patientId: string | null; phone: string | null; externalId: string | null; leadId: string | null; name: string; channel: string; direction: string; status: string; body: string | null; template: string | null; media: string | null; at: string }): Conversation {
   return {
     key: o.key,
@@ -243,6 +244,7 @@ interface LeadAi { aiState: LeadAiFullState; takenOverBy: string | null; hasDraf
 // Each lead's state as the list reports it, kept whole: the banner on an open
 // thread tells "paused" from "handling", and names who took over.
 const leadAi = ref<Record<string, LeadAi>>({})
+const leadPhotos = ref<Record<string, string | null>>({})
 // A tap on "Tomar el control" stays on screen over reads already on their way.
 const leadAiSettling = aiStateSettling<Pick<LeadAi, 'aiState' | 'takenOverBy'>>()
 const settledLeadAi = (leadId: string, read: LeadAi, readAt: number) => leadAiSettling.over(leadId, read, readAt, (r, v) => ({ ...r, ...v }))
@@ -282,6 +284,7 @@ function applySummaries({ size, rows: page, leads, readAt }: Awaited<ReturnType<
   summaryCount.value = Math.min(page.length, size)
   const list: Conversation[] = page.slice(0, size).map(fromSummaryRow)
   if (leads) leadAi.value = Object.fromEntries(leads.conversations.map((l) => [l.leadId, settledLeadAi(l.leadId, { aiState: (l.aiState ?? 'none') as LeadAiFullState, takenOverBy: l.takenOverBy ?? null, hasDraft: !!l.hasDraft }, readAt)]))
+  if (leads) leadPhotos.value = Object.fromEntries(leads.conversations.map((l) => [l.leadId, l.photoPath ?? null]))
   for (const l of leads?.conversations ?? []) {
     if (l.leadId && !leadNames.value[l.leadId]) leadNames.value = { ...leadNames.value, [l.leadId]: l.name }
     list.push(summaryConversation({ key: l.key, patientId: null, phone: l.phone, externalId: null, leadId: l.leadId, name: l.name, channel: l.channel, direction: l.lastDirection ?? (l.unread ? 'inbound' : 'outbound'), status: l.previewWasNotSent ? 'would_send' : 'sent', body: l.preview, template: null, media: l.lastMediaType ?? null, at: l.lastMessageAt }))
@@ -755,6 +758,10 @@ const selected = computed(
     // Not while the messages are still loading: a real thread would flash up as an empty one first.
     (!loading.value && draftConversation.value?.key === selectedKey.value ? draftConversation.value : null),
 )
+// Faces: a lead's comes with the Growth list, everyone else's is read for the
+// conversations loaded here (utils/inboxPhotos.ts).
+const { photoOf: photoOfPerson } = useInboxPhotos(supabase, () => [...conversations.value.filter((c) => !c.leadId), ...(selected.value && !selected.value.leadId ? [selected.value] : [])])
+const photoOf = (c: Conversation) => (c.leadId ? leadPhotos.value[c.leadId] ?? null : photoOfPerson(c))
 async function prepareDraftConversation(patientId: string) {
   if (!/^[0-9a-f-]{36}$/i.test(patientId)) return
   const { data } = await supabase.from('patients').select('id, first_name, last_name').eq('id', patientId).maybeSingle()
@@ -2169,7 +2176,8 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             </svg>
           </span>
           <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[13px] font-medium text-ink-700">
-            <template v-if="initialsOf(c.name)">{{ initialsOf(c.name) }}</template>
+            <PatientsAvatar v-if="photoOf(c)" :photo-path="photoOf(c)" :initials="initialsOf(c.name)" :size="44" tone="muted" />
+            <template v-else-if="initialsOf(c.name)">{{ initialsOf(c.name) }}</template>
             <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" /></svg>
             <span v-if="c.channel === 'whatsapp'" class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-[#25D366]" title="WhatsApp">
               <svg viewBox="0 0 24 24" class="h-[9px] w-[9px] fill-white"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.6 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.4-1-2.6 0-1.2.6-1.8.9-2.1.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .5.4.2.5.7 1.7.7 1.8.1.1.1.3 0 .4-.1.2-.1.3-.3.4-.1.2-.3.4-.4.5-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.5 1.5.3.1.5.1.6-.1.2-.2.7-.8.9-1.1.2-.3.4-.2.6-.1.2.1 1.5.7 1.8.8.3.1.4.2.5.3.1.2.1.7-.1 1.3z" /></svg>
@@ -2256,6 +2264,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
         <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center text-brand-text lg:hidden" :aria-label="t('Back to conversations', 'Volver a las conversaciones')" @click="selectedKey = null">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
+        <PatientsAvatar v-if="photoOf(selected)" :photo-path="photoOf(selected)" :initials="initialsOf(selected.name)" :size="32" tone="muted" />
         <p class="min-w-0 flex-1 truncate text-[15px] font-normal text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
         <!-- Three things only (8 Dec 2026): book them, their record -- or,
              for someone who is not a patient yet, signing them up -- and ···

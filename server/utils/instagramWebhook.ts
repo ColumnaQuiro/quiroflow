@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import { webhookMayActOnAccount, type WebhookAuth } from '~/server/utils/whatsappWebhookAuth'
 import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
 import { leadForInstagramSender } from '~/server/utils/instagramLeads'
+import { refreshInstagramPhoto } from '~/server/utils/instagramPhoto'
 import { personAnsweredLead } from '~/server/utils/whatsappCoexistence'
 import { storedMessageText } from '~/server/utils/storedMessageText'
 
@@ -52,6 +53,8 @@ export async function handleInstagramEntries(
   let unverified = 0
   // One log line per shared id per delivery, not one per DM in it.
   const alreadyReported = new Set<string>()
+  // Whose photo to look at once every message is stored, by lead.
+  const photosOf = new Map<string, () => Promise<void>>()
 
   for (const entry of entries) {
     for (const event of entry.messaging ?? []) {
@@ -162,8 +165,12 @@ export async function handleInstagramEntries(
         channel: 'instagram',
         key: leadId ? `lead:${leadId}` : senderId,
       })
+      if (leadId) photosOf.set(leadId, () => refreshInstagramPhoto(supabase, account.id, leadId, senderId, account.instagram_access_token))
     }
   }
+
+  // Last, so a slow picture never holds up a message or its notification.
+  await Promise.all([...photosOf.values()].map((refresh) => refresh()))
 
   return { stored, unverified }
 }

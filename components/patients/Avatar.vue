@@ -16,17 +16,19 @@ const props = withDefaults(
     lastName?: string | null
     /** patients.photo_storage_path */
     photoPath?: string | null
+    /** What stands in for the photo, where the name is one string (the Inbox). */
+    initials?: string | null
     /** Diameter in px. */
     size?: number
     /** 'muted' for someone not in the building yet (the calendar's hover card). */
     tone?: 'brand' | 'muted'
   }>(),
-  { firstName: null, lastName: null, photoPath: null, size: 32, tone: 'brand' },
+  { firstName: null, lastName: null, photoPath: null, initials: null, size: 32, tone: 'brand' },
 )
 
 const supabase = useSupabaseClient()
 
-const initials = computed(() => nameInitials({ first_name: props.firstName ?? '', last_name: props.lastName }) || '?')
+const letters = computed(() => props.initials || nameInitials({ first_name: props.firstName ?? '', last_name: props.lastName }) || '?')
 
 // A path to a file that is gone (deleted by hand, a failed import) must not
 // leave a broken-image icon: it falls back to the initials. Reset when the
@@ -51,6 +53,6 @@ const box = computed(() => ({ width: `${props.size}px`, height: `${props.size}px
     :style="box"
   >
     <img v-if="url" :src="url" alt="" loading="lazy" decoding="async" class="h-full w-full object-cover" @error="failed = true" />
-    <template v-else>{{ initials }}</template>
+    <template v-else>{{ letters }}</template>
   </span>
 </template>

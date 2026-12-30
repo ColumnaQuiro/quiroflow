@@ -34,6 +34,8 @@ const props = defineProps<{
   quiet: boolean
   /** What was written and not sent, by conversation. */
   unsent: Record<string, string>
+  /** The photo of whoever a patient row is, or null (utils/inboxPhotos.ts). */
+  photoOf: (c: C) => string | null
   leadOwners: Record<string, string>
   leadSnoozes: Record<string, SnoozeRow>
   leadReads: Record<string, string>
@@ -83,7 +85,8 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
       @mouseenter="emit('prefetchLead', row.c)"
       @mouseleave="emit('cancelLeadPrefetch')"
     >
-      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
+      <PatientsAvatar v-if="row.c.photoPath" :photo-path="row.c.photoPath" :initials="row.c.initials" :size="36" tone="muted" />
+      <span v-else class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
         {{ row.c.initials }}
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">
@@ -153,7 +156,8 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
           <path d="M3 8l3.5 3.5L13 5" />
         </svg>
       </span>
-      <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
+      <PatientsAvatar v-if="photoOf(row.c)" :photo-path="photoOf(row.c)" :initials="inboxAvatarInitials(row.c.name)" :size="36" tone="muted" />
+      <span v-else class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-chip-bg text-[12px] font-medium text-ink-600">
         {{ inboxAvatarInitials(row.c.name) }}
       </span>
       <div class="flex min-w-0 flex-1 flex-col gap-0.5 border-b border-line-row pb-3">

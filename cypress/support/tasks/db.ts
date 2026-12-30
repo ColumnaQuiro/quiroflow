@@ -3661,9 +3661,12 @@ async function startMetaGraphStub(opts: {
   tokenExpiresAt?: number
   /** Ad accounts the login grants (GET /me/adaccounts), for the Meta Ads connect. */
   adAccounts?: { id: string; account_id: string; name: string; currency: string; account_status?: number }[]
+  /** People who write on Instagram, by IGSID: their name, with a profile photo the stub serves too. */
+  instagramPeople?: Record<string, { name: string }>
 }) {
   await stopMetaGraphStub()
   const { createServer } = await import('node:http')
+  const { readFileSync } = await import('node:fs')
 
   const wabaId = opts.wabaId ?? '102290129340398'
   const phoneNumberId = opts.phoneNumberId ?? '387933511072949'
@@ -3849,6 +3852,12 @@ async function startMetaGraphStub(opts: {
       if (opts.failAt === 'adaccounts') return send(400, { error: { message: '(#200) Missing Permissions', code: 200 } })
       return send(200, { data: opts.adAccounts ?? [] })
     }
+    if (path === '/instagram-photo.png') {
+      res.setHeader('content-type', 'image/png')
+      return res.end(readFileSync('cypress/fixtures/posture-figure.png'))
+    }
+    const person = req.method === 'GET' ? opts.instagramPeople?.[path.split('/').at(-1)!] : undefined
+    if (person) return send(200, { name: person.name, profile_pic: `http://127.0.0.1:${META_GRAPH_STUB_PORT}/instagram-photo.png` })
     const adAccount = path.match(/\/act_(\d+)$/)
     if (adAccount && req.method === 'GET') {
       const found = (opts.adAccounts ?? []).find((a) => a.account_id === adAccount[1])

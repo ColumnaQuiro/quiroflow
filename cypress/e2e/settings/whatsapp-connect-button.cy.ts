@@ -127,7 +127,7 @@ describe('Connecting WhatsApp from Integraciones', () => {
       cy.login(account.email, account.password)
       cy.visit('/settings/integrations')
       ready()
-      cy.get('[data-cy="integration-attention-whatsapp"]').should('contain', 'not sending or receiving').and('contain', 'set up again on the phone')
+      cy.get('[data-cy="integration-attention-whatsapp"]').should('contain', 'has stopped working in QuiroFlow').and('contain', 'set up again on the phone')
       cy.get('[data-cy="integration-whatsapp"] [data-cy="integration-status"]').should('contain', 'Disconnected')
       cy.get('[data-cy="integration-fix-whatsapp"]').click()
       cy.get('[data-test="whatsapp-connect-button"]').should('contain.text', 'Reconnect')

@@ -29,9 +29,10 @@ describe('numberIsGone', () => {
   it('is about the number, not the message', () => {
     expect(numberIsGone(refused({ code: 100, error_subcode: 33 }))).toBe(true)
     expect(numberIsGone(refused({ code: 190 }))).toBe(true)
-    expect(numberIsGone(refused({ code: 10 }))).toBe(true)
     // A bad parameter, a missing template, an undeliverable message.
     expect(numberIsGone(refused({ code: 100 }))).toBe(false)
+    // Refuses sends, and may well still receive.
+    expect(numberIsGone(refused({ code: 10 }))).toBe(false)
     expect(numberIsGone(refused({ code: 132001 }))).toBe(false)
     expect(numberIsGone(refused({ code: 131026 }))).toBe(false)
     expect(numberIsGone(new Error('fetch failed'))).toBe(false)

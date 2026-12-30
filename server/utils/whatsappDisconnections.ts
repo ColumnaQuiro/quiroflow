@@ -82,7 +82,9 @@ async function metaRefusesNumber(phoneNumberId: string, token: string | null): P
     await $fetch(`${useRuntimeConfig().metaGraphBaseUrl}/${phoneNumberId}`, { query: { fields: 'id', access_token: token }, timeout: 5000 })
     return false
   } catch (err) {
-    return numberIsGone(err)
+    // 10: the number is there, but not for this app any more -- which is what
+    // losing a partner's access reads as.
+    return numberIsGone(err) || (err as { data?: { error?: { code?: number } } })?.data?.error?.code === 10
   }
 }
 

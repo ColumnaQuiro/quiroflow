@@ -15358,7 +15358,7 @@
   "WhatsApp connected on {0}.": "WhatsApp conectado em {0}.",
   "WhatsApp connected · {0}": "WhatsApp conectado · {0}",
   "WhatsApp did not send it: {0}": "O WhatsApp não o enviou: {0}",
-  "WhatsApp is not sending or receiving. {0}": "O WhatsApp não está enviando nem recebendo. {0}",
+  "WhatsApp has stopped working in QuiroFlow. {0}": "O WhatsApp parou de funcionar no QuiroFlow. {0}",
   "WhatsApp messages haven't been reaching them since {0}": "As mensagens de WhatsApp não estão chegando a essa pessoa desde {0}",
   "WhatsApp takes audio up to {0} MB.": "O WhatsApp aceita áudios até {0} MB.",
   "WhatsApp to {0}": "WhatsApp para {0}",

@@ -178,7 +178,7 @@ const integrations = computed<Integration[]>(() => [
       return {
         ...status,
         pill: { tone: 'warning', label: t('Disconnected', 'Desconectado') },
-        attention: t(`WhatsApp is not sending or receiving. ${reason}`, `WhatsApp no envía ni recibe. ${reason}`),
+        attention: t(`WhatsApp has stopped working in QuiroFlow. ${reason}`, `WhatsApp ha dejado de funcionar en QuiroFlow. ${reason}`),
         fix: { label: t('Reconnect', 'Volver a conectar'), action: () => whatsapp.value?.open('connect') },
       }
     },

@@ -44,13 +44,14 @@ export function accountUpdateMeans(update: MetaAccountUpdate | undefined): 'lost
 /**
  * Whether Meta refused a call on the number because it is no longer ours to
  * use, rather than because of the message: the number is not there for this
- * token (100, subcode 33), the token is dead (190), or the app has no
- * permission on it (10). Anything about one message or template is 13xxxx.
+ * token (100, subcode 33), or the token is dead (190). Anything about one
+ * message or template is 13xxxx. Not 10 ("Application does not have
+ * permission"): a number can refuse sends that way and still receive.
  */
 export function numberIsGone(err: unknown): boolean {
   const e = (err as { data?: { error?: { code?: number; error_subcode?: number } } } | undefined)?.data?.error
   if (!e) return false
-  return e.code === 190 || e.code === 10 || (e.code === 100 && e.error_subcode === 33)
+  return e.code === 190 || (e.code === 100 && e.error_subcode === 33)
 }
 
 const REASONS = {

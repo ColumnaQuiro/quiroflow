@@ -67,6 +67,7 @@ export async function creditTheExcess(
   supabase: any,
   payments: { id: string; amount_cents: number; method: string; invoice_id: string | null }[],
   by: { accountId: string; patientId: string; teamMemberId: string | null },
+  reason: string | null = null,
 ): Promise<string | null> {
   const excess = payments.filter((p) => !p.invoice_id)
   if (!excess.length) return null
@@ -75,7 +76,7 @@ export async function creditTheExcess(
       account_id: by.accountId,
       patient_id: by.patientId,
       amount_cents: p.amount_cents,
-      reason: null,
+      reason,
       method: p.method,
       payment_id: p.id,
       created_by: by.teamMemberId,

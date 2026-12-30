@@ -1091,6 +1091,7 @@ function onKeydown(e: KeyboardEvent) {
   else if (moreOpen.value) moreOpen.value = false
   else if (histOpen.value) histOpen.value = false
   else if (cancelling.value) cancelling.value = false
+  else if (payOpen.value) pay.cancel()
   else emit('close')
 }
 
@@ -1274,6 +1275,36 @@ function onCancelled() {
 const checkoutKey = ref(0)
 // Paid in the detailed charge: back on the quick one it reads "Cobrada", not
 // "nothing to charge", and the buttons stop offering to charge it.
+
+// -- «Añadir un pago» -----------------------------------------------------
+// A payment nobody wrote down, added from the visit it belongs to
+// (useAddPayment): offered once the visit is done, today's or a past one. Its
+// form takes the Cobro column, and the window's one button saves it.
+const pay = useAddPayment({
+  patientId: () => a.value.patient_id,
+  accountId: () => store.accountId,
+  teamMemberId: () => store.teamMember?.id ?? null,
+  startsAt: () => a.value.starts_at,
+  visitDueCents: () => checkout.value?.unpaidCents ?? 0,
+  payVisit: async (cents, method, paidAt) => (await checkout.value?.payVisitOn(cents, method, paidAt)) ?? { recorded: false, problem: null },
+  onRecorded: () => {
+    open.forget(a.value.id)
+    void checkout.value?.refreshMoney()
+    emit('changed')
+  },
+})
+const { open: payOpen, error: payError, saving: paySaving, canSave: payReady, amountCents: payCents } = pay
+const nothingToCharge = computed(() => !recharging.value && !checkoutOffered.value && !checkout.value?.paidAhead && !checkout.value?.finishable)
+const visitDone = computed(() => a.value.status === 'completed' || charged.value || (a.value.status === 'booked' && !isToday.value && new Date(a.value.starts_at) < new Date()))
+const canAddPayment = computed(() => visitDone.value && !props.noBilling && !!checkout.value?.ready && can('billing_access') && can('payments_allocate'))
+watch(canAddPayment, (yes) => {
+  if (yes) void pay.loadDayPayments()
+}, { immediate: true })
+const savePaymentLabel = computed(() => (payCents.value > 0 ? t(`Save payment · ${formatMoney(payCents.value)}`, `Guardar pago · ${formatMoney(payCents.value)}`) : t('Save payment', 'Guardar pago')))
+function startPayment() {
+  if (!asksWho()) void pay.start()
+}
+
 function onBillingCompleted() {
   charged.value = true
   emit('changed')
@@ -1505,7 +1536,8 @@ watch(billingOpen, (isOpen) => {
         <!-- Cobro: the same whenever it happens -->
         <section v-if="!noBilling" class="flex min-w-0 flex-col gap-3 border-t border-line p-5 md:overflow-y-auto md:border-t-0" :aria-label="t('Payment', 'Cobro')" data-cy="checkout-dialog-cobro">
           <div class="flex items-center gap-2">
-            <h3 class="flex-1 text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ t('Payment', 'Cobro') }}</h3>
+            <h3 class="flex-1 text-[14px] font-semibold tracking-[-0.012em] text-ink-900">{{ payOpen ? t('Add a payment', 'Añadir un pago') : t('Payment', 'Cobro') }}</h3>
+            <UiBtn v-if="payOpen" variant="link" inline :disabled="paySaving" data-cy="add-payment-back" @click="pay.cancel()">{{ t('Back', 'Volver') }}</UiBtn>
             <UiBtn v-if="billingOpen" variant="ghost" tone="brand" size="sm" data-cy="checkout-dialog-billing-back" @click="billingOpen = false">
               {{ t('Back to the quick charge', 'Volver al cobro rápido') }}
             </UiBtn>
@@ -1521,7 +1553,8 @@ watch(billingOpen, (isOpen) => {
             />
           </div>
           <!-- Kept mounted while the detailed charge is open: the way of paying chosen is still there on the way back. -->
-          <div v-show="!billingOpen" class="flex flex-col gap-3">
+          <CalendarAddPaymentForm v-if="payOpen" :pay="pay" />
+          <div v-show="!billingOpen && !payOpen" class="flex flex-col gap-3">
             <CalendarVisitCheckout
               ref="checkout"
               :key="checkoutKey"
@@ -1537,10 +1570,18 @@ watch(billingOpen, (isOpen) => {
               @completed="emit('changed')"
               @details="openBilling"
             />
-            <p v-if="!recharging && !checkoutOffered && !checkout?.paidAhead && !checkout?.finishable" class="rounded-ctl border border-line bg-surface-subtle px-3.5 py-3 text-[13px] text-ink-700" data-cy="checkout-dialog-nothing-to-charge">
-              {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-              <UiBtn variant="link" inline class="ml-1" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</UiBtn>
-            </p>
+            <CalendarVisitPaid
+              v-if="nothingToCharge || canAddPayment"
+              :pay="pay"
+              :session="checkout?.sessionTaken ?? null"
+              :payments="checkout?.payments ?? []"
+              :empty="!nothingToCharge ? '' : charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.')"
+              :can-add="canAddPayment"
+              :data-cy="nothingToCharge ? 'checkout-dialog-nothing-to-charge' : undefined"
+              @add="startPayment"
+            >
+              <UiBtn v-if="nothingToCharge" variant="link" inline class="self-start" data-cy="checkout-dialog-open-billing" @click="openBilling">{{ t('Open billing', 'Abrir el cobro') }}</UiBtn>
+            </CalendarVisitPaid>
             <CalendarCheckoutPending
               ref="pending"
               :parts="['bono']"
@@ -1803,14 +1844,15 @@ watch(billingOpen, (isOpen) => {
           </UiIconBtn>
           <UiIconBtn v-if="canDelete" icon="trash" size="md" tone="danger" :label="t('Delete the appointment', 'Eliminar la cita')" data-cy="checkout-dialog-delete" @click="askDelete" />
         </div>
-        <p v-if="error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ error }}</p>
+        <p v-if="payOpen ? payError : error" role="alert" class="min-w-0 flex-1 text-[13px] text-danger-text" data-cy="checkout-dialog-error">{{ payOpen ? payError : error }}</p>
         <span v-else class="flex-1" />
         <!-- While the detailed charge is open, its own button charges; this one
              stays for what else is ticked (the next visits, the plan), and once
              the visit is charged there -- 0 € included -- to close. It used to
              be gone whenever the detailed charge was open, so a visit repriced
              to 0 € there could not book its next visit. -->
-        <template v-if="billingOpen && !charged && nothingToDo" />
+        <UiBtn v-if="payOpen" variant="primary" size="lg" :loading="paySaving" :disabled="!payReady" data-cy="add-payment-save" @click="pay.save()">{{ savePaymentLabel }}</UiBtn>
+        <template v-else-if="billingOpen && !charged && nothingToDo" />
         <template v-else-if="leadsWithCheckin">
           <!-- The clinic checks patients in and this one has not been: that
                leads, and the charge waits beside it for when they come out

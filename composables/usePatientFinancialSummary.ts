@@ -6,6 +6,7 @@ import { bonoOwedCents } from '../utils/bonoOwed'
 import { bonoRemainingValueCents } from '../utils/visitCharging'
 import { bonoIsExpired, bonoLocalToday } from '../utils/bonoExpiry'
 import { bonoDueCents, installmentPlanOf } from '../utils/bonoInstallments'
+import type { BonoInstallmentPlan } from '../utils/bonoInstallments'
 import { balanceCreditCentsOf, outstandingCentsOf, owedByInvoice, sharedBonoBalanceCentsOf, spendableCreditOf } from '../utils/owing'
 import type { SharedBonoDrawRow } from '../utils/owing'
 
@@ -192,7 +193,7 @@ interface FinancialState {
   // the checkout says so, with the way to extend one (20261214161824).
   expiredPackages: Ref<ActivePackage[]>
   // The patient's own bonos still owed, whether or not sessions are left.
-  owingPackages: Ref<(ActivePackage & { owedCents: number })[]>
+  owingPackages: Ref<(ActivePackage & { owedCents: number; plan: BonoInstallmentPlan })[]>
   // Tracks whether a load has ever completed (or is in flight) for this id --
   // every call site (patient detail page, its sidebar, the Billing tab, the
   // calendar's appointment modal/hover card, mobile) used to trigger its own
@@ -379,6 +380,7 @@ export function usePatientFinancialSummary(patientId: MaybeRefOrGetter<string>, 
         purchased_at: p.purchased_at,
         owedCents,
         dueCents: bonoDueCents(owedCents, installmentPlanOf(p)),
+        plan: installmentPlanOf(p),
       }
     })
 

@@ -76,6 +76,12 @@ export interface VisitBonoSale {
 }
 export interface VisitBonoOption { id: string; package_name: string; sessions_used: number; sessions_total: number; price_cents: number }
 
+/** `recorded`: the money is in. With a `problem` too, something after it failed. */
+export interface VisitMoneyResult {
+  recorded: boolean
+  problem: string | null
+}
+
 export function useVisitCharging(ctx: VisitChargingContext) {
   const supabase = useSupabaseClient()
   const open = useAppointmentOpen()
@@ -1003,22 +1009,28 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     await refreshSummary()
   }
 
-  async function recordPayment() {
-    if (!invoice.value) return
+  // The panels bind this to their form's submit, so it takes no argument: the
+  // event would arrive as the date. payVisitOn is the one that takes one.
+  const recordPayment = async () => {
+    await takePayment()
+  }
+  /** Takes what paymentRows says. True once the money is recorded, even when something after it failed (`error`). */
+  async function takePayment(paidAt?: string): Promise<boolean> {
+    if (!invoice.value) return false
     error.value = ''
     excessCents.value = 0
-    if (paymentTotalCents.value <= 0) return
+    if (paymentTotalCents.value <= 0) return false
     // More than is due stays as the patient's credit: utils/paymentExcess.
     const dueCents = balanceDueCents.value
     const split = splitAtDue(paymentRows.value.map((r) => ({ method: r.method, cents: paymentRowCents(r) })), dueCents)
     // Capped by what is spendable, not the balance -- see creditExceedsSpendable.
     if (creditExceedsSpendable(paymentCreditCents.value, spendableCreditCents.value)) {
       error.value = t('Amount exceeds available credit.', 'El importe supera el crédito disponible.')
-      return
+      return false
     }
     if (split.creditOver) {
       error.value = t(`Credit can only pay the ${formatMoney(dueCents)} still owed on this receipt.`, `El saldo a favor solo puede pagar los ${formatMoney(dueCents)} pendientes de este recibo.`)
-      return
+      return false
     }
     saving.value = true
     // Again from the database: it may have been paid, or the credit spent, on
@@ -1032,12 +1044,12 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       await refreshSummary()
       error.value = refusal
       saving.value = false
-      return
+      return false
     }
 
     const { data: insertedPayments, error: insertError } = await supabase
       .from('payments')
-      .insert(paymentRowsOf(split, { accountId: accountId(), patientId: patientId(), invoiceId: invoice.value.id }))
+      .insert(paymentRowsOf(split, { accountId: accountId(), patientId: patientId(), invoiceId: invoice.value.id, paidAt }))
       .select('id, amount_cents, method, invoice_id')
     // One insert for every row, so all or nothing -- and nothing means nothing
     // else is written either. The credit rows below restate these payments;
@@ -1047,7 +1059,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
       error.value =
         t('The payment could not be recorded', 'No se pudo registrar el pago') + (insertError?.message ? `: ${insertError.message}` : '.')
       saving.value = false
-      return
+      return false
     }
 
     // A factura for the money that actually came in, through useFacturas so it
@@ -1103,6 +1115,21 @@ export function useVisitCharging(ctx: VisitChargingContext) {
         'El pago se ha registrado, pero no se ha podido emitir su factura. El pago aún no tiene factura.',
       )
     }
+    return true
+  }
+
+  /**
+   * Money for this visit that came in on another day (composables/useAddPayment):
+   * the receipt raised if there is none, then `amountCents` on it dated
+   * `paidAt`. Less than is due leaves the rest owed; more goes to credit.
+   */
+  async function payVisitOn(amountCents: number, method: string, paidAt?: string): Promise<VisitMoneyResult> {
+    if (saving.value) return { recorded: false, problem: null }
+    if (!invoice.value || visitMissing.value) await chargeVisit()
+    if (error.value || !invoice.value) return { recorded: false, problem: error.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.') }
+    paymentRows.value = [{ method, amount: (amountCents / 100).toFixed(2) }]
+    const recorded = await takePayment(paidAt)
+    return { recorded, problem: error.value || null }
   }
 
   // After the visit was charged to a third party, or taken off one
@@ -1169,6 +1196,7 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     sellBonoForVisit,
     sellNextBono,
     recordPayment,
+    payVisitOn,
     excessCents,
     finishCardTaken,
     afterThirdPartyChange,

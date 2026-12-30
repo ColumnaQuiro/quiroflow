@@ -560,8 +560,21 @@ export function useVisitCheckout(opts: {
     }
   }
 
+  // What this visit still owes in money, for a payment added to it afterwards
+  // (useAddPayment), as the web's VisitCheckout: nothing while it is still to
+  // come, or when it is a bono that would pay it.
+  const unpaidCents = computed(() => {
+    const status = opts.appointment()?.status
+    if (!chargingReady.value || packageCoverage.value || appointmentIsUpcoming.value || (status !== 'booked' && status !== 'completed')) return 0
+    if (invoice.value ? invoice.value.status === 'void' : activePackages.value.length > 0) return 0
+    return dueCents.value
+  })
+  const sessionTaken = computed(() => visitSessionTaken(packageCoverage.value, activePackages.value))
+
   return {
     ...charging,
+    unpaidCents,
+    sessionTaken,
     readOnlyCalendar,
     billingOpen,
     visitPriceCents,

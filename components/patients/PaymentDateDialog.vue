@@ -43,8 +43,7 @@ async function loadFacts() {
 void loadFacts()
 
 // Cash only: whether the drawer of the day it leaves or the day it moves to
-// was already counted and closed. A count is a fact about that moment and is
-// never rewritten, so the closed day will no longer match its payments.
+// was already counted and closed (utils/closedCashDays).
 let closedToken = 0
 async function loadClosedCashDays(days: string[]) {
   const token = ++closedToken
@@ -52,25 +51,8 @@ async function loadClosedCashDays(days: string[]) {
     closedDays.value = []
     return
   }
-  const bounds = days.map((d) => {
-    const start = new Date(`${d}T00:00:00`)
-    const end = new Date(start)
-    end.setDate(end.getDate() + 1)
-    return { d, start, end }
-  })
-  const from = new Date(Math.min(...bounds.map((b) => b.start.getTime()))).toISOString()
-  const until = new Date(Math.max(...bounds.map((b) => b.end.getTime()))).toISOString()
-  const { data } = await supabase
-    .from('cash_shifts')
-    .select('opened_at, closed_at')
-    .eq('account_id', store.accountId!)
-    .not('counted_cash_cents', 'is', null)
-    .not('closed_at', 'is', null)
-    .lt('opened_at', until)
-    .gt('closed_at', from)
-  if (token !== closedToken) return
-  const shifts = (data as { opened_at: string; closed_at: string }[] | null) ?? []
-  closedDays.value = bounds.filter((b) => shifts.some((s) => new Date(s.opened_at) < b.end && new Date(s.closed_at) > b.start)).map((b) => b.d)
+  const closed = await closedCashDays(supabase, store.accountId!, days)
+  if (token === closedToken) closedDays.value = closed
 }
 watch(
   value,

@@ -1,5 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { NuxtApp } from '#app'
+import { chargeWhileRaising, type RaisedReceipt } from '~/utils/tapCharge'
 
 // Tap to Pay: the phone itself takes the card, through Stripe Terminal
 // (@capacitor-community/stripe-terminal), on the clinic's own Stripe account.
@@ -13,9 +14,15 @@ import type { NuxtApp } from '#app'
 //      the plugin's tokenProviderEndpoint, which sends no credentials;
 //   2. the phone is connected as the reader, under the clinic's Terminal
 //      location (kept connected between charges);
-//   3. the server opens the charge for what the receipt still owes
-//      (/api/terminal/payment-intent) -- the amount is never the app's;
-//   4. the card is collected and confirmed on the phone;
+//   3. the server opens the charge (/api/terminal/payment-intent). In the
+//      checkout that happens as soon as Tap to Pay is picked, for what is on
+//      screen (openEarly), so that pressing the button only has to show the
+//      card screen; the receipt is raised meanwhile;
+//   4. the card is collected on the phone, the server ties the charge to the
+//      receipt -- only if that is exactly what it owes, so the amount is
+//      never the app's (/api/terminal/attach) -- and the phone confirms it
+//      (utils/tapCharge.ts). Without a charge opened early, the receipt
+//      comes first and the charge is opened for what it owes;
 //   5. the server reads the charge back from Stripe and records it
 //      (/api/terminal/record). If the app dies before that, Stripe's webhook
 //      records it instead: both go through the same function, keyed by the
@@ -136,12 +143,24 @@ async function ensureInitialized(isTest: boolean) {
   return initializing
 }
 
+let connecting: Promise<void> | null = null
 /**
  * The phone connected as the reader under this location, reusing a
  * connection already there. On an iPhone whose clinic has not accepted
  * Apple's terms this is what shows them.
  */
 async function connectPhone(location: TerminalLocation, merchantDisplayName: string | undefined) {
+  // One at a time: the warm-up, picking the option and the charge can all ask
+  // for it at once, and the SDK refuses a second search while one is running.
+  while (connecting) await connecting.catch(() => {})
+  connecting = connectPhoneNow(location, merchantDisplayName)
+  try {
+    await connecting
+  } finally {
+    connecting = null
+  }
+}
+async function connectPhoneNow(location: TerminalLocation, merchantDisplayName: string | undefined) {
   await ensureInitialized(!location.livemode)
   const { StripeTerminal, TerminalConnectTypes } = await terminalPlugin()
   const { reader } = await StripeTerminal.getConnectedReader()
@@ -189,11 +208,23 @@ export async function warmUpTapToPay(nuxtApp: NuxtApp, clinicId: string | null):
   }
 }
 
+/** A charge opened on Stripe before its receipt exists (openEarly). */
+interface EarlyCharge {
+  amountCents: number
+  locationId: string
+  /** Null when it could not be opened: the charge then waits for the receipt, as ever. */
+  intent: Promise<{ id: string; clientSecret: string } | null>
+}
+
+/** Stripe's minimum charge (server/utils/terminalRules.ts). */
+const TAP_TO_PAY_MIN_CENTS = 50
+
 export type TapToPayStep = 'idle' | 'enabling' | 'connecting' | 'waiting' | 'processing' | 'done'
 
 export function useTapToPay() {
   const t = useT()
-  tokenNuxtApp = useNuxtApp()
+  const nuxtApp = useNuxtApp()
+  tokenNuxtApp = nuxtApp
   const iphone = useRuntimeConfig().public.tapToPayIphone === true
 
   const { can } = usePractitionerContext()
@@ -224,10 +255,52 @@ export function useTapToPay() {
     return all.find((l) => l.clinicId === clinicId) ?? (all.length === 1 ? all[0]! : null)
   }
 
+  const cancelIntent = (id: string) =>
+    nuxtApp.runWithContext(() => useStaffFetch('/api/terminal/cancel', { method: 'POST', body: { paymentIntentId: id } })).catch(() => {})
+
+  let early: EarlyCharge | null = null
+  // The amount changed on another screen while the card was being read: from
+  // then on this checkout charges the receipt it has raised, not its own sum.
+  let earlyRefused = false
+  /**
+   * Gets everything the card screen waits for out of the way before the
+   * charge is pressed: the phone connected and the charge opened on Stripe
+   * for this amount. Nothing is charged by it, and it says nothing when it
+   * fails: the charge then takes the longer way.
+   */
+  function openEarly(amountCents: number, location: TerminalLocation) {
+    if (earlyRefused || (early && early.amountCents === amountCents && early.locationId === location.locationId)) return
+    dropEarly()
+    void connectPhone(location, setup.value?.merchantDisplayName).catch(() => {})
+    early = {
+      amountCents,
+      locationId: location.locationId,
+      intent: nuxtApp
+        .runWithContext(() => useStaffFetch<{ id: string; clientSecret: string }>('/api/terminal/payment-intent', { method: 'POST', body: { amountCents } }))
+        .catch(() => null),
+    }
+  }
+  /** Not wanted after all (another way to pay, another amount, the sheet closed): nothing is left open on Stripe. */
+  function dropEarly() {
+    const unused = early
+    early = null
+    void unused?.intent.then((intent) => intent && cancelIntent(intent.id))
+  }
+  /** The charge opened early for exactly this, for charge() to use; null when there is none. */
+  async function takeEarly(amountCents: number, location: TerminalLocation) {
+    if (!early || early.amountCents !== amountCents || early.locationId !== location.locationId) return null
+    const { intent } = early
+    early = null
+    return await intent
+  }
+
   // The SDK's words are for developers; the ones a practitioner can act on
   // are said here, the rest shown as they come.
   function explain(err: unknown): string {
     const raw = String((err as { message?: string })?.message ?? err ?? '')
+    if ((err as { statusCode?: number })?.statusCode === 409) {
+      return t('The amount to charge has changed, so nothing was charged. Check it and try again.', 'El importe a cobrar ha cambiado, así que no se ha cobrado nada. Revísalo y vuelve a intentarlo.')
+    }
     if (raw === 'restart') return t('Close and reopen the app to take this payment.', 'Cierra y vuelve a abrir la app para cobrar.')
     if (/INSECURE_ENVIRONMENT|developer options|debug/i.test(raw)) {
       return t(
@@ -264,51 +337,83 @@ export function useTapToPay() {
   async function cancelOpenIntent() {
     const id = openIntentId
     openIntentId = null
-    if (id) await useStaffFetch('/api/terminal/cancel', { method: 'POST', body: { paymentIntentId: id } }).catch(() => {})
+    if (id) await cancelIntent(id)
+  }
+
+  // Read back from Stripe and recorded. A card still settling is retried
+  // briefly; past that the webhook records it when Stripe says so.
+  async function recordCharge(paymentIntentId: string): Promise<boolean> {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const result = await useStaffFetch<{ recorded: boolean; status: string }>('/api/terminal/record', { method: 'POST', body: { paymentIntentId } })
+      if (result.recorded) {
+        step.value = 'done'
+        return true
+      }
+      if (result.status !== 'processing') throw new Error(t('The card was not charged.', 'No se ha cobrado la tarjeta.'))
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    }
+    error.value = t(
+      'The card was accepted and the payment is still being confirmed. It will appear on the receipt in a moment.',
+      'La tarjeta se ha aceptado y el pago se está confirmando. Aparecerá en el recibo en un momento.',
+    )
+    step.value = 'idle'
+    return false
   }
 
   /**
-   * Takes what the receipt still owes by Tap to Pay. True when it was
-   * recorded; false with `error` set (empty when the practitioner cancelled).
+   * Takes what is owed by Tap to Pay, on the receipt `raising` ends in. With
+   * a charge opened early for `amountCents` the card screen comes up at once;
+   * without one, the receipt comes first and the charge is opened for it.
+   * 'charged' when it was recorded; 'settled' when credit covered the receipt
+   * and no card was needed; null when no receipt could be raised; false with
+   * `error` set (empty when the practitioner cancelled).
    */
-  async function charge(invoiceId: string, location: TerminalLocation): Promise<boolean> {
+  async function charge(raising: Promise<RaisedReceipt>, amountCents: number, location: TerminalLocation): Promise<'charged' | 'settled' | null | false> {
     if (step.value !== 'idle' && step.value !== 'done') return false
     error.value = ''
     notApprovedIntentId.value = null
     step.value = 'connecting'
     let presented: string | null = null
+    // Whatever stops it, the receipt is let finish before anyone can press again.
+    const settled = raising.catch((): RaisedReceipt => null)
     try {
+      const opened = await takeEarly(amountCents, location)
+      openIntentId = opened?.id ?? null
+      let receipt: RaisedReceipt = null
+      if (!opened) {
+        receipt = await settled
+        if (receipt === null || receipt === 'settled') {
+          step.value = 'idle'
+          return receipt
+        }
+      }
       await connectPhone(location, setup.value?.merchantDisplayName)
       const { StripeTerminal } = await terminalPlugin()
 
-      const intent = await useStaffFetch<{ id: string; clientSecret: string }>('/api/terminal/payment-intent', { method: 'POST', body: { invoiceId } })
+      const intent = opened ?? (await useStaffFetch<{ id: string; clientSecret: string }>('/api/terminal/payment-intent', { method: 'POST', body: { invoiceId: receipt } }))
       openIntentId = intent.id
       step.value = 'waiting'
-      await StripeTerminal.collectPaymentMethod({ paymentIntent: intent.clientSecret })
-      presented = intent.id
-      step.value = 'processing'
-      await StripeTerminal.confirmPaymentIntent()
-      openIntentId = null
-
-      // Read back from Stripe and recorded. A card still settling is retried
-      // briefly; past that the webhook records it when Stripe says so.
-      for (let attempt = 0; attempt < 4; attempt++) {
-        const result = await useStaffFetch<{ recorded: boolean; status: string }>('/api/terminal/record', { method: 'POST', body: { paymentIntentId: intent.id } })
-        if (result.recorded) {
-          step.value = 'done'
-          return true
-        }
-        if (result.status !== 'processing') throw new Error(t('The card was not charged.', 'No se ha cobrado la tarjeta.'))
-        await new Promise((resolve) => setTimeout(resolve, 1500))
+      const outcome = await chargeWhileRaising(settled, {
+        collect: () => StripeTerminal.collectPaymentMethod({ paymentIntent: intent.clientSecret }),
+        stopCollecting: () => StripeTerminal.cancelCollectPaymentMethod(),
+        collected: () => (step.value = 'processing'),
+        attach: async (invoiceId) => {
+          if (opened) await useStaffFetch('/api/terminal/attach', { method: 'POST', body: { paymentIntentId: intent.id, invoiceId } })
+          presented = intent.id
+        },
+        confirm: () => StripeTerminal.confirmPaymentIntent(),
+      })
+      if (outcome !== 'confirmed') {
+        await cancelOpenIntent()
+        step.value = 'idle'
+        return outcome
       }
-      error.value = t(
-        'The card was accepted and the payment is still being confirmed. It will appear on the receipt in a moment.',
-        'La tarjeta se ha aceptado y el pago se está confirmando. Aparecerá en el recibo en un momento.',
-      )
-      step.value = 'idle'
-      return false
+      openIntentId = null
+      return (await recordCharge(intent.id)) ? 'charged' : false
     } catch (err) {
       await cancelOpenIntent()
+      if ((err as { statusCode?: number })?.statusCode === 409) earlyRefused = true
+      await settled
       error.value = explain(err)
       // A card was held to the phone and not approved: a receipt can say so.
       if (presented && error.value) notApprovedIntentId.value = presented
@@ -380,7 +485,7 @@ export function useTapToPay() {
     await StripeTerminal.cancelCollectPaymentMethod().catch(() => {})
   }
 
-  return { setup, load, locationFor, charge, cancel, enable, step, error, configuring, canAcceptTerms, notApprovedIntentId, sendNotApprovedReceipt }
+  return { setup, load, locationFor, openEarly, dropEarly, charge, cancel, enable, step, error, configuring, canAcceptTerms, notApprovedIntentId, sendNotApprovedReceipt }
 }
 
 /**
@@ -451,19 +556,45 @@ export function useCheckoutTapToPay(co: ReturnType<typeof useVisitCheckout>, opt
     if (tap.step.value === 'done') return t('Payment approved', 'Pago aprobado')
     return ''
   })
-  // Everything up to the card as the money path does it, then the card on
-  // the phone, then the visit completed as a payment at the desk would be.
+  // Opened on Stripe as soon as it is picked, and again when the amount
+  // changes, so the card screen is up the moment the button is pressed
+  // (App Requirements 5.6). Nothing while a charge is under way.
+  const charging = ref(false)
+  const earlyCents = computed(() => (chosen.value && !charging.value && tapToPayReady(location.value) ? co.restCents.value : 0))
+  let openingEarly: ReturnType<typeof setTimeout> | undefined
+  watch([earlyCents, location], ([cents, loc], [before]) => {
+    clearTimeout(openingEarly)
+    if (!loc || cents < TAP_TO_PAY_MIN_CENTS) return tap.dropEarly()
+    // Just picked: now. An amount being changed: once it settles.
+    openingEarly = setTimeout(() => tap.openEarly(cents, loc), before ? 500 : 0)
+  })
+  onScopeDispose(() => {
+    clearTimeout(openingEarly)
+    tap.dropEarly()
+  })
+
+  // Everything up to the card as the money path does it, while the card is
+  // read on the phone, then the visit completed as a payment at the desk
+  // would be.
   async function chargeByTap(): Promise<boolean> {
-    const target = await co.prepareCardCharge()
-    if (target === null) {
-      tap.error.value = co.error.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.')
-      return false
+    charging.value = true
+    try {
+      const amountCents = co.restCents.value
+      const raising = co.prepareCardCharge().then((target) => {
+        // The receipt is raised: whatever happens to the card, the caller reloads.
+        if (target !== null) opts.onWritten()
+        return target
+      })
+      // Called before anything is awaited: `charging` drops a charge opened
+      // early and not taken yet.
+      const outcome = await tap.charge(raising, amountCents, location.value!)
+      if (outcome === null) tap.error.value = co.error.value || t('Could not charge the visit.', 'No se ha podido cobrar la visita.')
+      if (!outcome) return false
+      await co.finishCardTaken()
+      return !co.error.value
+    } finally {
+      charging.value = false
     }
-    // The receipt is raised: whatever happens to the card, the caller reloads.
-    opts.onWritten()
-    if (target !== 'settled' && !(await tap.charge(target, location.value!))) return false
-    await co.finishCardTaken()
-    return !co.error.value
   }
   // Apple's name for it on iPhone is a condition of the entitlement, in its
   // own wording per language (Tap to Pay on iPhone App Requirements, v1.8).
@@ -485,6 +616,9 @@ export function useCheckoutTapToPay(co: ReturnType<typeof useVisitCheckout>, opt
     hint,
     chargeByTap,
     waiting: computed(() => tap.step.value === 'waiting'),
+    /** The phone is not ready for a card yet: the footer draws its bar. */
+    preparing: computed(() => tap.step.value === 'enabling' || tap.step.value === 'connecting'),
+    configuring: tap.configuring,
     cancel: tap.cancel,
     error: tap.error,
     notApproved: computed(() => !!tap.notApprovedIntentId.value),

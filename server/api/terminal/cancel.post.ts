@@ -1,4 +1,5 @@
-import { terminalIntentCancellable, terminalStripeFor } from '~/server/utils/stripeTerminal'
+import { terminalStripeFor } from '~/server/utils/stripeTerminal'
+import { terminalIntentCancellable } from '~/server/utils/terminalRules'
 
 // The checkout closed or the card was not taken: cancel the charge it opened,
 // so nothing is left waiting on the clinic's Stripe account. Only one of this

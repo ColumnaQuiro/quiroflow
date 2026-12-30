@@ -11,7 +11,10 @@ const tap = props.tap
 
 <template>
   <div v-if="tap.status.value" class="flex items-center gap-2 px-1 pb-2" role="status" data-cy="tap-to-pay-status">
-    <p class="min-w-0 flex-1 text-[14px] text-ink-900">{{ tap.status.value }}</p>
+    <div class="min-w-0 flex-1">
+      <p class="text-[14px] text-ink-900">{{ tap.status.value }}</p>
+      <TapToPayProgress v-if="tap.preparing.value" :value="tap.configuring.value" :label="t('Preparing Tap to Pay…', 'Preparando Tap to Pay…')" class="mt-2" />
+    </div>
     <button v-if="tap.waiting.value" type="button" class="h-11 shrink-0 px-2 text-[14px] text-ink-600" @click="tap.cancel()">{{ t('Cancel', 'Cancelar') }}</button>
   </div>
   <div v-else-if="tap.hint.value || tap.notApproved.value" class="flex items-center gap-2 px-1 pb-2" role="status" data-cy="tap-to-pay-hint">

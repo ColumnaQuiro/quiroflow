@@ -10,6 +10,8 @@ describe('isChunkLoadError', () => {
     expect(isChunkLoadError(new TypeError('Importing a module script failed.'))).to.eq(true)
     expect(isChunkLoadError(new TypeError('error loading dynamically imported module: https://app.quiroflow.com/_nuxt/x.js'))).to.eq(true)
     expect(isChunkLoadError(new Error('Unable to preload CSS for /_nuxt/x.css'))).to.eq(true)
+    // WebKit, when the missing chunk is answered with an HTML page.
+    expect(isChunkLoadError(new TypeError("'text/html' is not a valid JavaScript MIME type for module script 'https://app.quiroflow.com/_nuxt/84ePrWdL.js'."))).to.eq(true)
   })
 
   it('looks through a wrapper to its cause, as h3 createError wraps it', () => {

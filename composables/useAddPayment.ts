@@ -52,7 +52,11 @@ export function useAddPayment(ctx: {
   patientId: () => string
   accountId: () => string | null | undefined
   teamMemberId: () => string | null | undefined
-  startsAt: () => string
+  visit: () => { status: string; starts_at: string }
+  /** Charged in this window: done, whatever the visit's row still says. */
+  charged: () => boolean
+  /** This person may take payments here, and the visit's charge has been read. */
+  allowed: () => boolean
   /** What this visit still owes in money; 0 once it is settled. */
   visitDueCents: () => number
   payVisit: (amountCents: number, method: string, paidAt?: string) => Promise<VisitMoneyResult>
@@ -105,7 +109,7 @@ export function useAddPayment(ctx: {
   async function start() {
     error.value = ''
     // The visit's own day; a visit seen before its time today is today's.
-    const day = todayPaymentDate(new Date(ctx.startsAt()))
+    const day = todayPaymentDate(new Date(ctx.visit().starts_at))
     date.value = isFuturePaymentDate(day) ? todayPaymentDate() : day
     open.value = true
     pick(targets.value[0]!.id)
@@ -259,7 +263,7 @@ export function useAddPayment(ctx: {
   const added = ref<string[]>([])
   const hasAdded = ref(false)
   async function loadDayPayments() {
-    const from = new Date(ctx.startsAt())
+    const from = new Date(ctx.visit().starts_at)
     from.setHours(0, 0, 0, 0)
     const to = new Date(from)
     to.setDate(to.getDate() + 1)
@@ -283,5 +287,17 @@ export function useAddPayment(ctx: {
       }))
   }
 
-  return { open, targets, targetId, target, amount, method, methods, date, saving, error, amountCents, canSave, outcome, closedCash, hasAdded, start, cancel, pick, save, dayPayments, loadDayPayments, dayLabel }
+  // Offered once the visit is done: closed, charged here, or a past one nobody
+  // closed. Cancelled and missed visits have nothing to be paid for.
+  const canAdd = computed(() => {
+    const { status, starts_at } = ctx.visit()
+    const past = status === 'booked' && todayPaymentDate(new Date(starts_at)) < todayPaymentDate()
+    return ctx.allowed() && (status === 'completed' || ctx.charged() || past)
+  })
+  watch(canAdd, (yes) => {
+    if (yes) void loadDayPayments()
+  }, { immediate: true })
+  const saveLabel = computed(() => (amountCents.value > 0 ? t(`Save payment · ${formatMoney(amountCents.value)}`, `Guardar pago · ${formatMoney(amountCents.value)}`) : t('Save payment', 'Guardar pago')))
+
+  return { canAdd, saveLabel, open, targets, targetId, target, amount, method, methods, date, saving, error, amountCents, canSave, outcome, closedCash, hasAdded, start, cancel, pick, save, dayPayments, dayLabel }
 }

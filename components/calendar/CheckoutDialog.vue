@@ -1294,7 +1294,9 @@ const pay = useAddPayment({
   patientId: () => a.value.patient_id,
   accountId: () => store.accountId,
   teamMemberId: () => store.teamMember?.id ?? null,
-  startsAt: () => a.value.starts_at,
+  visit: () => a.value,
+  charged: () => charged.value,
+  allowed: () => !props.noBilling && !!checkout.value?.ready && can('billing_access') && can('payments_allocate'),
   visitDueCents: () => checkout.value?.unpaidCents ?? 0,
   payVisit: async (cents, method, paidAt) => (await checkout.value?.payVisitOn(cents, method, paidAt)) ?? { recorded: false, problem: null },
   onRecorded: () => {
@@ -1303,14 +1305,8 @@ const pay = useAddPayment({
     emit('changed')
   },
 })
-const { open: payOpen, error: payError, saving: paySaving, canSave: payReady, amountCents: payCents } = pay
+const { open: payOpen, error: payError, saving: paySaving, canSave: payReady, canAdd: canAddPayment, saveLabel: savePaymentLabel } = pay
 const nothingToCharge = computed(() => !recharging.value && !checkoutOffered.value && !checkout.value?.paidAhead && !checkout.value?.finishable)
-const visitDone = computed(() => a.value.status === 'completed' || charged.value || (a.value.status === 'booked' && !isToday.value && new Date(a.value.starts_at) < new Date()))
-const canAddPayment = computed(() => visitDone.value && !props.noBilling && !!checkout.value?.ready && can('billing_access') && can('payments_allocate'))
-watch(canAddPayment, (yes) => {
-  if (yes) void pay.loadDayPayments()
-}, { immediate: true })
-const savePaymentLabel = computed(() => (payCents.value > 0 ? t(`Save payment · ${formatMoney(payCents.value)}`, `Guardar pago · ${formatMoney(payCents.value)}`) : t('Save payment', 'Guardar pago')))
 function startPayment() {
   if (!asksWho()) void pay.start()
 }

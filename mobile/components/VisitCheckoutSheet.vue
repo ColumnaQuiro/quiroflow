@@ -423,7 +423,9 @@ const pay = useAddPayment({
   patientId: () => a.value.patient_id,
   accountId: () => context.value?.accountId,
   teamMemberId: () => context.value?.teamMemberId,
-  startsAt: () => a.value.starts_at,
+  visit: () => a.value,
+  charged: () => charged.value,
+  allowed: () => chargingReady.value && !readOnly.value && can('billing_access') && can('payments_allocate'),
   visitDueCents: () => co.unpaidCents.value,
   payVisit: co.payVisitOn,
   onRecorded: () => {
@@ -433,14 +435,8 @@ const pay = useAddPayment({
     emit('changed')
   },
 })
-const { open: payOpen, error: payError, saving: paySaving, canSave: payReady, amountCents: payCents } = pay
-const nothingToCharge = computed(() => chargingReady.value && !(checkoutOffered.value && !charged.value) && !(aheadOffered.value && !charged.value) && !(paidAhead.value && !charged.value) && !(finishable.value && !charged.value))
-const visitDone = computed(() => a.value.status === 'completed' || charged.value || (a.value.status === 'booked' && !isToday.value && new Date(a.value.starts_at) < new Date()))
-const canAddPayment = computed(() => visitDone.value && chargingReady.value && !readOnly.value && can('billing_access') && can('payments_allocate'))
-watch(canAddPayment, (yes) => {
-  if (yes) void pay.loadDayPayments()
-}, { immediate: true })
-const savePaymentLabel = computed(() => (paySaving.value ? t('One moment…', 'Un momento…') : payCents.value > 0 ? t(`Save payment · ${formatMoney(payCents.value)}`, `Guardar pago · ${formatMoney(payCents.value)}`) : t('Save payment', 'Guardar pago')))
+const { open: payOpen, canAdd: canAddPayment } = pay
+const nothingToCharge = computed(() => chargingReady.value && (charged.value || !(checkoutOffered.value || aheadOffered.value || paidAhead.value || finishable.value)))
 function startPayment() {
   if (!asksWho()) void pay.start()
 }
@@ -1090,13 +1086,7 @@ async function run() {
       <p v-if="formsLine" class="text-[13px] text-ink-muted">{{ formsLine }}</p>
     </div>
 
-    <div v-if="payOpen" class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
-      <div class="flex min-h-11 items-center justify-between gap-3 pb-2 pt-3">
-        <h3 class="text-[17px] font-semibold text-ink-900">{{ t('Add a payment', 'Añadir un pago') }}</h3>
-        <button type="button" class="flex h-11 items-center text-[14px] text-ink-700 underline decoration-line-control underline-offset-4 disabled:opacity-50" :disabled="paySaving" data-cy="add-payment-back" @click="pay.cancel()">{{ t('Back', 'Volver') }}</button>
-      </div>
-      <CalendarAddPaymentForm :pay="pay" touch />
-    </div>
+    <AddPaymentStep v-if="payOpen" :pay="pay" />
     <div v-show="!payOpen" class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
       <AttendedBy
         v-if="isDutyVisit && a.status !== 'cancelled' && a.status !== 'no_show'"
@@ -1522,13 +1512,7 @@ async function run() {
     </div>
 
     <!-- No vino / Mover, and the one button -->
-    <div v-if="payOpen" class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
-      <p v-if="payError" role="alert" class="px-1 pb-2 text-[13px] text-ink-900" data-cy="visit-checkout-error">{{ payError }}</p>
-      <button type="button" class="flex h-[52px] w-full items-center justify-center rounded-[12px] bg-brand px-4 text-[16px] font-medium text-brand-on disabled:opacity-60" :disabled="!payReady" data-cy="add-payment-save" @click="pay.save()">
-        <span class="truncate">{{ savePaymentLabel }}</span>
-      </button>
-    </div>
-    <div v-else class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
+    <div v-show="!payOpen" class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
       <TapToPayFooter :tap="tap" />
       <CollabReceiptPicker v-if="willCharge && !tap.chosen.value && receipt.offered.value" class="px-1 pb-1" :file="receipt.file.value" :progress="receipt.progress.value" :error="receipt.error.value" :disabled="busy" @choose="receipt.choose" />
       <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>

@@ -1,3 +1,4 @@
+import { visitSessionTaken } from '../utils/visitSessionTaken'
 import { invoiceDueCents, settleInvoiceIfCovered } from '../utils/settleInvoice'
 import { receiptRefusal } from '../utils/receiptNow'
 import { chargeBonoVisit } from '../utils/bonoVisitInvoice'
@@ -1132,6 +1133,19 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     return { recorded, problem: error.value || null }
   }
 
+  /**
+   * What a visit in this status still owes in money, for a payment added to it
+   * afterwards. Nothing while it is still to come, or when it is a bono that
+   * would pay it: offered first, money would be taken for a prepaid visit.
+   */
+  function unpaidOf(status: string): number {
+    if (packageCoverage.value || appointmentIsUpcoming.value || (status !== 'booked' && status !== 'completed')) return 0
+    if (!invoice.value) return summary.activePackages.value.length > 0 ? 0 : visitPriceCents.value
+    return invoice.value.status === 'void' ? 0 : balanceDueCents.value + missingVisitCents.value
+  }
+  // The session it took, with what the bono has left when only one can be meant.
+  const sessionTaken = computed(() => visitSessionTaken(packageCoverage.value, summary.activePackages.value))
+
   // After the visit was charged to a third party, or taken off one
   // (components/calendar/ThirdPartyVisitCharge.vue). The receipt now holds the
   // patient's share only, and when that is nothing the visit is settled and
@@ -1197,6 +1211,8 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     sellNextBono,
     recordPayment,
     payVisitOn,
+    unpaidOf,
+    sessionTaken,
     excessCents,
     finishCardTaken,
     afterThirdPartyChange,

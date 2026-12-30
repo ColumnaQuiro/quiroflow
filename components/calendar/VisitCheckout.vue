@@ -72,8 +72,7 @@ const {
   sellBonoForVisit,
   sellNextBono,
   recordPayment,
-  payVisitOn,
-  payments,
+  payVisitOn, payments, sessionTaken, unpaidOf,
   lineItems,
   canChangeLinePrice,
   changeLinePrice,
@@ -513,17 +512,7 @@ const freeToClose = computed(
 // A split whose parts do not add up: the one-screen checkout's button must
 // not close (or only book) as if nothing were left to charge.
 const blocked = computed(() => offered.value && choice.value === 'money' && !splitOk.value)
-// What this visit still owes in money, for a payment added to it afterwards
-// (useAddPayment). Nothing while it is still to come, or when it is a bono
-// that would pay it: offered first, money would be taken for a prepaid visit.
-const unpaidCents = computed(() => {
-  if (!ready.value || packageCoverage.value || appointmentIsUpcoming.value || (props.status !== 'booked' && props.status !== 'completed')) return 0
-  if (invoice.value ? invoice.value.status === 'void' : activePackages.value.length > 0) return 0
-  return dueCents.value
-})
-// The session it took, with what the bono has left when only one can be meant.
-const sessionTaken = computed(() => visitSessionTaken(packageCoverage.value, activePackages.value))
-defineExpose({ unpaidCents, sessionTaken, payments, payVisitOn, refreshMoney, ready, process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value), blocked })
+defineExpose({ unpaidOf, sessionTaken, payments, payVisitOn, refreshMoney, ready, process, offered, canProcess, summary, paidAhead, finishable: computed(() => finishable.value || freeToClose.value), finish, busy: computed(() => saving.value || processing.value || finishing.value), blocked })
 // The visit in money, then the bono, whole. In that order: money taken for
 // the bono first would sit on the balance and be spent on the visit.
 async function chargeApart() {

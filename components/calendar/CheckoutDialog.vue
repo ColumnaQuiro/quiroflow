@@ -1297,7 +1297,7 @@ const pay = useAddPayment({
   visit: () => a.value,
   charged: () => charged.value,
   allowed: () => !props.noBilling && !!checkout.value?.ready && can('billing_access') && can('payments_allocate'),
-  visitDueCents: () => checkout.value?.unpaidCents ?? 0,
+  visitDueCents: () => checkout.value?.unpaidOf(a.value.status) ?? 0,
   payVisit: async (cents, method, paidAt) => (await checkout.value?.payVisitOn(cents, method, paidAt)) ?? { recorded: false, problem: null },
   onRecorded: () => {
     open.forget(a.value.id)

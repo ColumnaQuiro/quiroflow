@@ -426,7 +426,7 @@ const pay = useAddPayment({
   visit: () => a.value,
   charged: () => charged.value,
   allowed: () => chargingReady.value && !readOnly.value && can('billing_access') && can('payments_allocate'),
-  visitDueCents: () => co.unpaidCents.value,
+  visitDueCents: () => co.unpaidOf(a.value.status),
   payVisit: co.payVisitOn,
   onRecorded: () => {
     void co.refresh()

@@ -252,7 +252,11 @@ async function checkIn() {
 }
 
 // ---- Cobro -------------------------------------------------------------
-const checkout = ref<{
+const checkout = ref<(Pick<ReturnType<typeof useVisitCharging>, 'payVisitOn' | 'unpaidOf'> & {
+  refreshMoney: () => Promise<void>
+  sessionTaken: ReturnType<typeof visitSessionTaken>
+  payments: { id: string; amount_cents: number; method: string; paid_at: string }[]
+} & {
   ready: boolean
   process: () => Promise<boolean>
   offered: boolean
@@ -263,7 +267,7 @@ const checkout = ref<{
   finish: () => Promise<boolean>
   busy: boolean
   blocked: boolean
-} | null>(null)
+}) | null>(null)
 const checkoutOffered = ref(false)
 const recharging = ref(false)
 const charged = ref(false)

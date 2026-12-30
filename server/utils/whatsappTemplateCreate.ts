@@ -9,6 +9,8 @@ import {
   normaliseDraft,
   safeFileName,
   sendValuesFromDraft,
+  slotsAfterEdit,
+  keptVariables,
   templateComponents,
   templateEditBlocker,
   templateHeaderKind,
@@ -299,7 +301,10 @@ export async function editWhatsAppTemplate(
   // The same template, changed: what the clinic said each blank carries and
   // which templates are its other languages stay (Settings > WhatsApp).
   const clinicChoices = await templateSendValues(supabase, accountId, existing.name, existing.language).catch(() => null)
+  // A blank taken out moves the numbers of the ones after it, not what they carry.
+  draft = { ...draft, slots: slotsAfterEdit(existing.bodyText, draft.body, clinicChoices?.slots) ?? null }
   await saveTemplateSendValues(supabase, accountId, existing.name, existing.language, withClinicChoices(sendValuesFromDraft(draft), clinicChoices))
+  await renumberAutomationSteps(supabase, accountId, existing, draft.body)
 
   const headerMedia = kept && isMediaHeader(draft.header) ? { type: draft.header, storage_path: kept.storagePath, filename: safeFileName(file!.filename) } : null
   await moveAutomationSteps(supabase, accountId, existing, draft, previous?.path ?? null, headerMedia)
@@ -342,6 +347,28 @@ async function moveAutomationSteps(
     else continue
     const { header: _old, ...rest } = config
     await supabase.from('automation_actions').update({ config: header ? { ...rest, header } : rest }).eq('id', step.id)
+  }
+}
+
+/**
+ * An automation step says what goes in each {{n}} by position, so taking
+ * {{4}} out of the template would have it send the type where the
+ * practitioner now is. Its list follows the numbers the edit left.
+ */
+async function renumberAutomationSteps(supabase: any, accountId: string, existing: WhatsAppTemplateSummary, body: string) {
+  const kept = keptVariables(body)
+  if (kept.every((n, i) => n === i + 1)) return
+  const { data: steps } = await supabase
+    .from('automation_actions')
+    .select('id, config')
+    .eq('account_id', accountId)
+    .eq('action_type', 'whatsapp_template')
+    .eq('config->>template_name', existing.name)
+  for (const step of steps ?? []) {
+    const config = step.config ?? {}
+    if ((config.template_language || 'es') !== existing.language || !Array.isArray(config.variables)) continue
+    const variables = kept.map((n) => config.variables[n - 1] ?? { source: 'first_name' })
+    await supabase.from('automation_actions').update({ config: { ...config, variables } }).eq('id', step.id)
   }
 }
 

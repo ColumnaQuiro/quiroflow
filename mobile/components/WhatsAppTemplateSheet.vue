@@ -14,6 +14,8 @@
 // origin, so the URL has to be made absolute against apiBase and carry the
 // session as a Bearer token.
 
+import { valuesInSlots } from '../../utils/whatsappTemplateSlots'
+
 interface Template {
   name: string
   language: string
@@ -21,6 +23,8 @@ interface Template {
   bodyText: string
   variableCount: number
   mediaHeaderFormat: 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION' | null
+  /** Which of the message's blanks were left in, when some were taken out. */
+  sendValues?: { slots?: number[] } | null
 }
 
 const props = defineProps<{
@@ -95,7 +99,7 @@ function choose(tpl: Template) {
   selectedKey.value = keyOf(tpl)
   // {{1}} is the first name, the way the web fills it; the rest start empty.
   const guesses = [props.patientId || props.leadId ? (props.patientFirstName ?? '') : '']
-  variables.value = Array.from({ length: tpl.variableCount }, (_, i) => guesses[i] ?? '')
+  variables.value = valuesInSlots(guesses, tpl.variableCount, tpl.sendValues?.slots).map((v) => v ?? '')
   attachmentFileId.value = ''
   latitude.value = ''
   longitude.value = ''

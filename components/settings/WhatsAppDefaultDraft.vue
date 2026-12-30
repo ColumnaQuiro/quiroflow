@@ -15,7 +15,7 @@ import {
 // One of QuiroFlow's own templates, as it will go to Meta: its text in each
 // language, edited here before it is sent. The blanks QuiroFlow fills are
 // shown as their names in square brackets ("[Nombre]"): the words around
-// them can change, the brackets have to stay.
+// them can change, and one taken out is simply not filled.
 
 const props = defineProps<{
   template: DefaultTemplate
@@ -194,8 +194,8 @@ const bodyId = useId()
           <p class="text-[12.5px] leading-snug text-ink-muted">
             {{
               t(
-                'What is in square brackets QuiroFlow fills on each send. You can move the words around it, but not remove it.',
-                'Lo que va entre corchetes lo rellena QuiroFlow en cada envío. Puedes mover el texto de alrededor, pero no quitarlo.',
+                'What is in square brackets QuiroFlow fills on each send. Change the words as you like, and delete the brackets you do not want: they are left out.',
+                'Lo que va entre corchetes lo rellena QuiroFlow en cada envío. Cambia el texto como quieras y borra los corchetes que no quieras: ese dato no sale.',
               )
             }}
           </p>

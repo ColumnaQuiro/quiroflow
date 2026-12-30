@@ -1,5 +1,6 @@
 import { resolveTemplateVariant } from './appointmentNotifications'
-import { fillTemplateComponents } from './whatsappTemplateFill'
+import { valuesInSlots } from '~/utils/whatsappTemplateSlots'
+import { fillTemplateComponents, templateSendValues } from './whatsappTemplateFill'
 import { sendResendEmail } from './resend'
 import { sendWhatsAppTemplate, sendWhatsAppText } from './whatsappSend'
 
@@ -82,12 +83,13 @@ export async function notifyStaffOfNewLead(supabase: any, accountId: string, lea
           // bodyText stays '', so no {{n}} slots are found and the template
           // sends with no body variables -- same fallback as the booking one.
         }
+        const kept = await templateSendValues(supabase, accountId, account.new_lead_notify_whatsapp_template_name, template?.language ?? templateLanguage).catch(() => null)
         await sendWhatsAppTemplate(
           whatsappAccount,
           account.new_lead_notify_whatsapp,
           account.new_lead_notify_whatsapp_template_name,
           templateLanguage,
-          resolveLeadNotifyVariables(bodyText, { name, phone: lead.phone, email: lead.email, source: lead.source, reference: lead.reference }),
+          resolveLeadNotifyVariables(bodyText, { name, phone: lead.phone, email: lead.email, source: lead.source, reference: lead.reference }, kept?.slots),
           undefined,
           async (components) => (await fillTemplateComponents(supabase, accountId, template?.template, components, { firstName: name, phone: lead.phone })).components,
         )
@@ -119,11 +121,11 @@ interface LeadNotifyFields {
  * message if the template was written in this order, which is why the
  * settings screen names the order.
  */
-function resolveLeadNotifyVariables(bodyText: string, lead: LeadNotifyFields): string[] {
+function resolveLeadNotifyVariables(bodyText: string, lead: LeadNotifyFields, order: number[] | undefined): string[] {
   const guesses = [lead.name, lead.phone ?? '', lead.email ?? '', lead.source ?? '', lead.reference ?? '']
   const slots = new Set<string>()
   for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) slots.add(m[1]!)
-  return Array.from({ length: slots.size }, (_, i) => guesses[i] || lead.name)
+  return valuesInSlots(guesses, slots.size, order).map((v) => v || lead.name)
 }
 
 /**

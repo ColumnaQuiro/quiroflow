@@ -6,6 +6,7 @@ import { templateDateParts } from '~/utils/templateDate'
 import { regionalLocale } from '~/utils/uiLanguage'
 import { clockHourOptions } from '~/utils/regionalClock'
 import { accountRegion, type AccountRegion } from '~/utils/money'
+import { valuesInSlots } from '~/utils/whatsappTemplateSlots'
 import { appointmentBodyVariables, fillBody, languageServes, translationFor } from '~/utils/whatsappTemplateBody'
 import type { TemplateSendValues } from '~/utils/whatsappTemplateDraft'
 import { isAnswered } from './reminderAnswers'
@@ -226,7 +227,7 @@ export async function resolveTemplateVariant(
 // it is what tells the parent whose appointment this is ("Hola Lucía, te
 // recordamos tu cita..." on the parent's phone), and the approved templates
 // have no slot for a second name.
-function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, language: string, chosen: TemplateSendValues['body'] | null): string[] {
+function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, language: string, values: TemplateSendValues | null): string[] {
   const { date, time } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone, ctx.region)
   return appointmentBodyVariables(
     bodyText,
@@ -242,7 +243,8 @@ function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, lan
       clinic_phone: ctx.clinicPhone,
       video_link: ctx.videoUrl,
     },
-    chosen,
+    values?.body,
+    values?.slots,
   )
 }
 
@@ -278,8 +280,10 @@ async function pickAppointmentTemplate(
   if (!variant) return null
   // Another language under the same name is the same message, with the same
   // blanks: what the clinic said for the chosen one holds unless that variant
-  // has its own.
-  const values = variant.language === templateLanguage ? chosenValues : ((await templateSendValues(supabase, accountId, templateName, variant.language).catch(() => null)) ?? chosenValues)
+  // has its own. Which blanks were taken out is each variant's own, never the
+  // other's: the Spanish one can go without the type while the English keeps it.
+  const own = variant.language === templateLanguage ? chosenValues : await templateSendValues(supabase, accountId, templateName, variant.language).catch(() => null)
+  const values = variant.language === templateLanguage ? own : { ...(own ?? chosenValues), body: own?.body ?? chosenValues?.body, slots: own?.slots }
   return { name: templateName, language: variant.language, bodyText: variant.bodyText, template: variant.template, values }
 }
 
@@ -287,12 +291,12 @@ async function pickAppointmentTemplate(
 // but for the staff-facing "new online booking" notification -- patient
 // name/phone first since that's what staff actually need to act on it,
 // then when/with whom.
-function resolveStaffNotifyVariables(bodyText: string, ctx: AppointmentContext, patientName: string, language: string): string[] {
+function resolveStaffNotifyVariables(bodyText: string, ctx: AppointmentContext, patientName: string, language: string, order: number[] | undefined): string[] {
   const { date: dateOnly, time: timeOnly } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone, ctx.region)
   const guesses = [patientName, ctx.patientPhone ?? '', dateOnly, timeOnly, ctx.practitionerName, ctx.appointmentTypeName]
   const slots = new Set<string>()
   for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) slots.add(m[1])
-  return Array.from({ length: slots.size }, (_, i) => guesses[i] || patientName)
+  return valuesInSlots(guesses, slots.size, order).map((v) => v || patientName)
 }
 
 async function sendWhatsApp(
@@ -324,7 +328,7 @@ async function sendWhatsApp(
   let resolvedLanguage = templateLanguage
   let bodyText = ''
   let template: MetaTemplate | null = null
-  let chosenBody: TemplateSendValues['body'] | null = null
+  let sendValues: TemplateSendValues | null = null
   try {
     const picked = await pickAppointmentTemplate(supabase, account, ctx.accountId, templateName, templateLanguage, recipient.preferredLanguage)
     if (picked) {
@@ -332,13 +336,13 @@ async function sendWhatsApp(
       resolvedLanguage = picked.language
       bodyText = picked.bodyText
       template = picked.template
-      chosenBody = picked.values?.body ?? null
+      sendValues = picked.values
     }
   } catch {
     // Best-effort: fall back to the account's stored default language/variable
     // count (1 slot, first_name) rather than failing the send outright.
   }
-  const variables = resolveWhatsAppVariables(bodyText, ctx, resolvedLanguage, chosenBody)
+  const variables = resolveWhatsAppVariables(bodyText, ctx, resolvedLanguage, sendValues)
   // The body is what this has always sent. Anything else the template has
   // (a heading, the clinic's place, a link, a code) comes from what the
   // creator kept with it; a template with only a body gains nothing here.
@@ -723,12 +727,13 @@ export async function notifyStaffOfOnlineBooking(supabase: any, accountId: strin
           // Best-effort: bodyText stays '', so no {{n}} placeholders are
           // detected below and the template sends with no body variables.
         }
+        const kept = await templateSendValues(supabase, accountId, account.online_booking_notify_whatsapp_template_name, templateLanguage).catch(() => null)
         await sendWhatsAppTemplate(
           whatsappAccount,
           account.online_booking_notify_whatsapp,
           account.online_booking_notify_whatsapp_template_name,
           templateLanguage,
-          resolveStaffNotifyVariables(bodyText, ctx, patientName, templateLanguage),
+          resolveStaffNotifyVariables(bodyText, ctx, patientName, templateLanguage, kept?.slots),
           undefined,
           async (components) => (await fillTemplateComponents(supabase, accountId, template, components, { firstName: patientName, phone: account.online_booking_notify_whatsapp })).components,
         )

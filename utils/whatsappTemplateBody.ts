@@ -20,6 +20,7 @@
 // page and the unit tests.
 
 import type { Bilingual } from './whatsappTemplateDraft'
+import { slotOrder } from './whatsappTemplateSlots'
 
 /** What an appointment message can put in a blank. */
 export type AppointmentBodyField = 'first_name' | 'last_name' | 'date' | 'time' | 'appointment_type' | 'practitioner' | 'clinic_name' | 'clinic_address' | 'clinic_phone' | 'video_link'
@@ -67,8 +68,9 @@ export function appointmentBodyVariables(
   bodyText: string | null | undefined,
   values: Partial<Record<AppointmentBodyField, string | null | undefined>>,
   chosen?: readonly (string | null | undefined)[] | null,
+  slots?: readonly number[] | null,
 ): string[] {
-  return Array.from({ length: bodySlotCount(bodyText) }, (_, i) => values[appointmentBodyField(i, chosen)]?.trim() || values.first_name?.trim() || '')
+  return slotOrder(bodySlotCount(bodyText), slots).map((slot) => values[appointmentBodyField(slot - 1, chosen)]?.trim() || values.first_name?.trim() || '')
 }
 
 /** The message with its blanks filled, as the patient reads it. */

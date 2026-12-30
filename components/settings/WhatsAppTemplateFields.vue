@@ -6,18 +6,21 @@
 // patient does (utils/whatsappTemplateBody.ts).
 import { APPOINTMENT_BODY_FIELDS, appointmentBodyField, appointmentBodyVariables, bodySlotCount, fillBody, type AppointmentBodyField } from '~/utils/whatsappTemplateBody'
 import { templateDateParts } from '~/utils/templateDate'
+import { slotOrder } from '~/utils/whatsappTemplateSlots'
 
 const props = defineProps<{
   name: string
   language: string
   bodyText: string
-  /** What the clinic chose per blank, indexed n-1; a gap is the old order. */
+  /** What the clinic chose per blank, indexed n-1 by the original numbers; a gap is the old order. */
   modelValue: (string | null)[]
+  /** Which original blank each {{n}} is, when some were taken out. */
+  slots?: number[]
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: (string | null)[]] }>()
 const t = useT()
 
-const slots = computed(() => bodySlotCount(props.bodyText))
+const order = computed(() => slotOrder(bodySlotCount(props.bodyText), props.slots))
 // Built here: written literally in the template, Vue reads its braces as its own.
 const slotLabel = (i: number) => `{{${i}}}`
 
@@ -25,7 +28,7 @@ const slotLabel = (i: number) => `{{${i}}}`
 // what is stored is exactly what the clinic saw -- not a gap that means
 // "the old order" and would follow that order if it ever changed.
 function choose(index: number, field: string) {
-  const next: (string | null)[] = Array.from({ length: slots.value }, (_, i) => appointmentBodyField(i, props.modelValue))
+  const next: (string | null)[] = Array.from({ length: Math.max(...order.value) }, (_, i) => appointmentBodyField(i, props.modelValue))
   next[index] = field
   emit('update:modelValue', next)
 }
@@ -47,24 +50,24 @@ const sample = computed<Record<AppointmentBodyField, string>>(() => {
     video_link: 'https://app.quiroflow.com/v/ejemplo',
   }
 })
-const preview = computed(() => fillBody(props.bodyText, appointmentBodyVariables(props.bodyText, sample.value, props.modelValue)))
+const preview = computed(() => fillBody(props.bodyText, appointmentBodyVariables(props.bodyText, sample.value, props.modelValue, props.slots)))
 
 </script>
 
 <template>
-  <div v-if="slots > 0" class="flex flex-col gap-2 rounded-ctl bg-surface-subtle px-3 py-2.5" data-cy="whatsapp-template-fields" :data-template-fields="`${name}.${language}`">
+  <div v-if="order.length" class="flex flex-col gap-2 rounded-ctl bg-surface-subtle px-3 py-2.5" data-cy="whatsapp-template-fields" :data-template-fields="`${name}.${language}`">
     <span class="text-[12.5px] font-normal text-ink-700">
       {{ t(`What fills each blank · ${name} (${language})`, `Qué va en cada hueco · ${name} (${language})`) }}
     </span>
     <div class="flex flex-wrap gap-x-4 gap-y-2">
-      <label v-for="i in slots" :key="i" class="flex items-center gap-1.5 text-[13px] text-ink-700">
-        <span class="tabular-nums text-ink-500">{{ slotLabel(i) }}</span>
+      <label v-for="(original, i) in order" :key="i" class="flex items-center gap-1.5 text-[13px] text-ink-700">
+        <span class="tabular-nums text-ink-500">{{ slotLabel(i + 1) }}</span>
         <UiSelect
-          :model-value="appointmentBodyField(i - 1, modelValue)"
+          :model-value="appointmentBodyField(original - 1, modelValue)"
           size="sm" class="min-w-0"
-          :data-slot="i"
+          :data-slot="i + 1"
           data-cy="whatsapp-template-field"
-          @update:model-value="choose(i - 1, String($event))"
+          @update:model-value="choose(original - 1, String($event))"
         >
           <option v-for="f in APPOINTMENT_BODY_FIELDS" :key="f.key" :value="f.key">{{ t(f.label.en, f.label.es) }}</option>
         </UiSelect>

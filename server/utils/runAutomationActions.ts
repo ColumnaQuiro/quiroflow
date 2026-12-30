@@ -8,6 +8,7 @@ import { patientAttributeMergeVars } from '~/utils/patientAttributes'
 import { templateLanguageToSend, templateVariantForLanguage } from '~/utils/templateLanguage'
 import { phoneForUrlButton } from '~/utils/whatsappUrlButton'
 import { isFormButton } from '~/utils/whatsappTemplateDraft'
+import { slotOrder } from '~/utils/whatsappTemplateSlots'
 import { metaSendErrorMessage } from '~/utils/whatsappTemplateSend'
 import { fillSessionText, inServiceWindow, sessionMessageOf, type SessionMessage } from '~/utils/whatsappSessionMessage'
 import { sendWhatsAppMediaLink, sendWhatsAppText } from '~/server/utils/whatsappSend'
@@ -1211,7 +1212,13 @@ async function runWhatsAppAction(
     const bodySlots = new Set<string>()
     for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) bodySlots.add(m[1])
     if (bodySlots.size > 0) {
-      const trimmed = Array.from({ length: bodySlots.size }, (_, i) => variables[i] ?? recipient.firstName ?? '')
+      // A step's list follows the template it was written on. One that lists
+      // the message's own blanks instead (the deposit notices) is put in the
+      // order of those the clinic left in.
+      const order = config.variables_by_slot
+        ? slotOrder(bodySlots.size, (await templateSendValues(supabase, accountId, templateName, match?.language ?? templateLanguage).catch(() => null))?.slots)
+        : slotOrder(bodySlots.size, null)
+      const trimmed = order.map((n) => variables[n - 1] ?? recipient.firstName ?? '')
       bodyComponents.push({ type: 'body', parameters: trimmed.map((v) => ({ type: 'text', text: v })) })
       sentBody = bodyText.replace(/\{\{(\d+)\}\}/g, (m, n) => trimmed[Number(n) - 1] ?? m)
     } else if (bodyText) {

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { slotOrder } from '~/utils/whatsappTemplateSlots'
+
 interface Target { patientId: string; firstName: string }
 interface Template {
   name: string
@@ -9,6 +11,8 @@ interface Template {
   mediaHeaderFormat: 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION' | null
   /** The file the template was created with in QuiroFlow, when it was: the same for everyone. */
   headerMedia?: { filename: string }
+  /** Which of the message's blanks were left in, when some were taken out. */
+  sendValues?: { slots?: number[] } | null
 }
 
 const props = defineProps<{ targets: Target[]; defaultTemplateName?: string }>()
@@ -24,8 +28,10 @@ const templates = ref<Template[]>([])
 const templatesError = ref('')
 const loadingTemplates = ref(true)
 const selectedTemplateKey = ref('')
-// Variable 1 is always each recipient's own first name; any remaining
-// variables (e.g. an appointment date) are shared text applied to everyone.
+// Variable 1 is each recipient's own first name, unless the clinic took the
+// name out of the message; any remaining variables (e.g. an appointment date)
+// are shared text applied to everyone.
+const nameFirst = (tpl: Template | null | undefined) => !!tpl?.variableCount && slotOrder(tpl.variableCount, tpl.sendValues?.slots)[0] === 1
 const sharedVariables = ref<string[]>([])
 // A LOCATION header is the clinic's own location, so unlike a file
 // attachment it's naturally the same for every recipient in the batch.
@@ -74,7 +80,7 @@ function selectTemplate(key: string) {
   selectedTemplateKey.value = key
   const t = templates.value.find((tpl) => templateKey(tpl) === key)
   const count = t?.variableCount ?? 0
-  sharedVariables.value = Array.from({ length: Math.max(count - 1, 0) }, () => '')
+  sharedVariables.value = Array.from({ length: nameFirst(t) ? count - 1 : count }, () => '')
   locationLatitude.value = ''
   locationLongitude.value = ''
   locationName.value = accountStore.currentClinic?.name ?? ''
@@ -113,7 +119,7 @@ async function send() {
     // A template with no {{n}} takes no body parameters at all: Meta refuses
     // one sent the first name anyway as "(#132000) Number of parameters does
     // not match", for every patient in the batch.
-    const variables = template.variableCount > 0 ? [target.firstName, ...shared] : []
+    const variables = nameFirst(template) ? [target.firstName, ...shared] : shared
     try {
       await useStaffFetch('/api/whatsapp/send', {
         method: 'POST',
@@ -168,11 +174,11 @@ const fieldId = useId()
 
         <template v-if="selectedTemplate">
           <p class="mt-3 whitespace-pre-wrap rounded-ctl bg-surface-subtle p-2.5 text-xs text-ink-muted">{{ selectedTemplate.bodyText }}</p>
-          <p v-if="selectedTemplate.variableCount > 0" class="mt-2 text-xs text-ink-faint">{{ slot(1) }} {{ t("is filled with each patient's own first name.", 'se rellena con el nombre de cada paciente.') }}</p>
+          <p v-if="nameFirst(selectedTemplate)" class="mt-2 text-xs text-ink-faint">{{ slot(1) }} {{ t("is filled with each patient's own first name.", 'se rellena con el nombre de cada paciente.') }}</p>
 
           <div v-if="sharedVariables.length > 0" class="mt-3 space-y-2">
             <div v-for="(v, i) in sharedVariables" :key="i">
-              <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ slot(i + 2) }} {{ t('(same for everyone)', '(igual para todos)') }}</label>
+              <label :for="`${fieldId}-variable-${i}`" class="block text-xs font-normal text-ink-muted">{{ slot(i + (nameFirst(selectedTemplate) ? 2 : 1)) }} {{ t('(same for everyone)', '(igual para todos)') }}</label>
               <UiInput :id="`${fieldId}-variable-${i}`"
                 v-model="sharedVariables[i]"
                 type="text"

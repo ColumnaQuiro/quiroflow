@@ -22,8 +22,9 @@
 
 import { DEPOSIT_TEMPLATES, DEPOSIT_TEMPLATE_BODIES } from '~/utils/depositRelease'
 import { PAYMENT_LINK_TEMPLATE, PAYMENT_LINK_WORDING } from '~/utils/paymentLinkMessage'
+import { appointmentBodyField, type AppointmentBodyField } from '~/utils/whatsappTemplateBody'
 import { slotOrder } from '~/utils/whatsappTemplateSlots'
-import { exampleCount, slotsFromBody, templateDraftProblems, type Bilingual, type TemplateDraft, type TemplateHeaderKind } from '~/utils/whatsappTemplateDraft'
+import { exampleCount, slotsFromBody, templateDraftProblems, type Bilingual, type TemplateDraft, type TemplateHeaderKind, type TemplateSendValues } from '~/utils/whatsappTemplateDraft'
 
 export type DefaultTemplateKey = 'confirmation' | 'reminder' | 'recall' | 'invoice' | 'payment_link' | 'deposit_pending' | 'deposit_released' | 'deposit_paid' | 'staff_booking' | 'staff_lead'
 
@@ -66,6 +67,8 @@ export interface TemplateSlot {
   example: { es: string; en: string }
   /** The message is nothing without it: a payment link with no link. The rest can be taken out. */
   required?: boolean
+  /** What it carries, in a confirmation or a reminder: kept with the template, so the sender fills it with that. */
+  field?: AppointmentBodyField
 }
 
 export interface DefaultTemplate {
@@ -88,22 +91,32 @@ const SLOT = {
   firstName: {
     label: { en: 'First name', es: 'Nombre' },
     example: { es: 'Laura', en: 'Laura' },
+    field: 'first_name',
   },
   date: {
     label: { en: 'Date', es: 'Fecha' },
+    example: { es: '12 de enero de 2026', en: '12 January 2026' },
+    field: 'date',
+  },
+  weekdayDate: {
+    label: { en: 'Day and date', es: 'Día y fecha' },
     example: { es: 'lunes 12 de enero', en: 'Monday 12 January' },
+    field: 'weekday_date',
   },
   time: {
     label: { en: 'Time', es: 'Hora' },
     example: { es: '10:30', en: '10:30' },
+    field: 'time',
   },
   type: {
     label: { en: 'Visit type', es: 'Tipo de cita' },
     example: { es: 'Ajuste', en: 'Adjustment' },
+    field: 'appointment_type',
   },
   practitioner: {
     label: { en: 'Practitioner', es: 'Profesional' },
     example: { es: 'Marta', en: 'Marta' },
+    field: 'practitioner',
   },
   document: {
     label: { en: 'Document', es: 'Documento' },
@@ -190,8 +203,11 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
       language: 'whatsapp_confirmation_template_language',
     },
     header: 'none',
-    // DEFAULT_APPOINTMENT_BODY: first name, date, time, type, practitioner.
-    slots: [SLOT.firstName, SLOT.date, SLOT.time, SLOT.type, SLOT.practitioner],
+    // Where DEFAULT_APPOINTMENT_BODY has the date, the date with its weekday:
+    // each slot's `field` goes with the template, and should that be lost the
+    // sender's old order still puts a date there. The plain date is last, for
+    // a clinic that would rather have it.
+    slots: [SLOT.firstName, SLOT.weekdayDate, SLOT.time, SLOT.type, SLOT.practitioner, SLOT.date],
     body: {
       es: 'Hola {{1}}, tu cita de {{4}} con {{5}} queda reservada para el {{2}} a las {{3}}. Si no puedes venir, respóndenos a este mensaje.',
       en: 'Hi {{1}}, your {{4}} with {{5}} is booked for {{2}} at {{3}}. If you cannot make it, just reply to this message.',
@@ -211,7 +227,7 @@ export const DEFAULT_TEMPLATES: DefaultTemplate[] = [
       language: 'whatsapp_reminder_template_language',
     },
     header: 'none',
-    slots: [SLOT.firstName, SLOT.date, SLOT.time, SLOT.type, SLOT.practitioner],
+    slots: [SLOT.firstName, SLOT.weekdayDate, SLOT.time, SLOT.type, SLOT.practitioner, SLOT.date],
     body: {
       es: 'Hola {{1}}, te recordamos tu cita de {{4}} con {{5}} el {{2}} a las {{3}}. Si no puedes venir, respóndenos a este mensaje.',
       en: 'Hi {{1}}, a reminder of your {{4}} with {{5}} on {{2}} at {{3}}. If you cannot make it, just reply to this message.',
@@ -417,6 +433,12 @@ export function defaultTemplateExamples(d: DefaultTemplate, language: string): s
   return d.slots.map((s) => (language === 'es' ? s.example.es : s.example.en))
 }
 
+/** What each slot carries, for a confirmation or a reminder; null for the rest, which are filled in one fixed order. */
+function slotFields(d: DefaultTemplate): string[] | null {
+  const fields = d.slots.flatMap((s) => (s.field ? [s.field] : []))
+  return fields.length === d.slots.length ? fields : null
+}
+
 /** The draft one language of a default is submitted as. */
 export function defaultTemplateDraft(d: DefaultTemplate, language: string, body: string): TemplateDraft {
   return {
@@ -429,12 +451,26 @@ export function defaultTemplateDraft(d: DefaultTemplate, language: string, body:
     footer: '',
     buttons: [],
     slots: slotsFromBody(body) ?? null,
+    bodyFields: slotFields(d),
   }
 }
 
-/** The body with its samples in place, for the phone preview. `slots` for one Meta has with blanks taken out. */
-export function defaultTemplatePreview(body: string, d: DefaultTemplate, language: string, slots?: readonly number[] | null): string {
-  const examples = defaultTemplateExamples(d, language)
+/**
+ * The body with its samples in place, for the phone preview. For one Meta
+ * already has, `sent` is what is kept with it: which blanks were taken out,
+ * and what each one carries. Nothing said about a blank is the old order, so
+ * a reminder approved before [Day and date] still shows the plain date it sends.
+ */
+export function defaultTemplatePreview(body: string, d: DefaultTemplate, language: string, sent?: Pick<TemplateSendValues, 'slots' | 'body'> | null): string {
+  const slots = sent?.slots
+  const samples = defaultTemplateExamples(d, language)
+  const examples =
+    sent && slotFields(d)
+      ? samples.map((sample, i) => {
+          const at = d.slots.findIndex((s) => s.field === appointmentBodyField(i, sent.body))
+          return samples[at] ?? sample
+        })
+      : samples
   const order = slotOrder(exampleCount(body), slots)
   return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (whole, n: string) => examples[(order[Number(n) - 1] ?? 0) - 1] ?? whole)
 }

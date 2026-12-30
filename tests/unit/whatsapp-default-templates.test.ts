@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEPOSIT_TEMPLATE_BODIES, DEPOSIT_TEMPLATES } from '~/utils/depositRelease'
-import { DEFAULT_APPOINTMENT_BODY, appointmentBodyVariables } from '~/utils/whatsappTemplateBody'
+import { DEFAULT_APPOINTMENT_BODY, appointmentBodyVariables, fillBody } from '~/utils/whatsappTemplateBody'
 import { sendValuesFromDraft, templateComponents, templateDraftProblems } from '~/utils/whatsappTemplateDraft'
 import {
   DEFAULT_LANGUAGES,
@@ -41,18 +41,43 @@ describe('QuiroFlow’s own WhatsApp templates', () => {
     for (const d of DEFAULT_TEMPLATES) {
       for (const lang of DEFAULT_LANGUAGES) {
         const used = [...new Set(variables(defaultTemplateBody(d, lang)))].sort((a, b) => a - b)
-        expect(used, `${d.key} ${lang}`).toEqual(d.slots.map((_, i) => i + 1))
+        // The plain date is offered beside the one with its weekday, not used.
+        const offeredOnly = d.key === 'confirmation' || d.key === 'reminder' ? [6] : []
+        expect(used, `${d.key} ${lang}`).toEqual(d.slots.map((_, i) => i + 1).filter((n) => !offeredOnly.includes(n)))
       }
     }
   })
 
   // The senders fill {{n}} by position, so a slot out of order sends the
   // date where the name should be.
+  // Each slot's own field goes with the template; the old order, used if that
+  // is ever lost, must still put a date where the date goes.
   it('orders the appointment slots the way the confirmation and reminder senders fill them', () => {
-    const order = { first_name: 'First name', date: 'Date', time: 'Time', appointment_type: 'Visit type', practitioner: 'Practitioner' }
     for (const key of ['confirmation', 'reminder']) {
-      expect(findDefaultTemplate(key)!.slots.map(en)).toEqual(DEFAULT_APPOINTMENT_BODY.map((f) => order[f as keyof typeof order]))
+      const fields = findDefaultTemplate(key)!.slots.map((s) => s.field)
+      expect(fields).toEqual(['first_name', 'weekday_date', 'time', 'appointment_type', 'practitioner', 'date'])
+      expect(fields.slice(0, 5).map((f) => (f === 'weekday_date' ? 'date' : f))).toEqual(DEFAULT_APPOINTMENT_BODY)
     }
+  })
+
+  it('sends a new reminder with the weekday, and one approved before with the date it always had', () => {
+    const d = findDefaultTemplate('reminder')!
+    const body = defaultTemplateBody(d, 'es')
+    const values = { first_name: 'Ana', date: '12 de enero de 2027', weekday_date: 'martes 12 de enero', time: '10:30', appointment_type: 'Ajuste', practitioner: 'Marta' }
+    const kept = sendValuesFromDraft(defaultTemplateDraft(d, 'es', body))
+    expect(fillBody(body, appointmentBodyVariables(body, values, kept?.body, kept?.slots))).toContain('el martes 12 de enero a las 10:30')
+    expect(fillBody(body, appointmentBodyVariables(body, values, null, null))).toContain('el 12 de enero de 2027 a las 10:30')
+    expect(defaultTemplatePreview(body, d, 'es', kept)).toContain('el lunes 12 de enero a las')
+    expect(defaultTemplatePreview(body, d, 'es', {})).toContain('el 12 de enero de 2026 a las')
+  })
+
+  it('can use the plain date instead, and leave the visit type out', () => {
+    const d = findDefaultTemplate('reminder')!
+    const draft = defaultTemplateDraft(d, 'es', defaultTemplateFromEditable('Hola [Nombre], tu cita con [Profesional] es el [Fecha] a las [Hora]. Gracias.', d, es))
+    const sent = (templateComponents(draft, null)[0] as { text: string }).text
+    const kept = sendValuesFromDraft(draft)
+    const values = { first_name: 'Ana', date: '12 de enero de 2027', weekday_date: 'martes 12 de enero', time: '10:30', appointment_type: 'Ajuste', practitioner: 'Marta' }
+    expect(fillBody(sent, appointmentBodyVariables(sent, values, kept?.body, kept?.slots))).toBe('Hola Ana, tu cita con Marta es el 12 de enero de 2027 a las 10:30. Gracias.')
   })
 
   it('orders the deposit slots as the deposit sender fills them', () => {
@@ -88,12 +113,12 @@ describe('Editing a default with its blanks as names', () => {
   })
 
   it('keeps the numbers when the words around the blanks move', () => {
-    const moved = defaultTemplateFromEditable('[Nombre], te esperamos el [Fecha] a las [Hora] para [Tipo de cita] con [Profesional].', d, es)
+    const moved = defaultTemplateFromEditable('[Nombre], te esperamos el [Día y fecha] a las [Hora] para [Tipo de cita] con [Profesional].', d, es)
     expect(moved).toBe('{{1}}, te esperamos el {{2}} a las {{3}} para {{4}} con {{5}}.')
   })
 
   it('lets a blank be taken out, renumbers the rest for Meta and keeps what each one is', () => {
-    const body = defaultTemplateFromEditable('Hola [Nombre], tu cita es el [Fecha] a las [Hora] con [Profesional]. Gracias.', d, es)
+    const body = defaultTemplateFromEditable('Hola [Nombre], tu cita es el [Día y fecha] a las [Hora] con [Profesional]. Gracias.', d, es)
     expect(defaultTemplateProblems(d, 'es', body)).toEqual([])
     const draft = defaultTemplateDraft(d, 'es', body)
     expect(templateComponents(draft, null)[0]).toEqual({
@@ -105,13 +130,13 @@ describe('Editing a default with its blanks as names', () => {
     expect(slots).toEqual([1, 2, 3, 5])
     const values = { first_name: 'Ana', date: '3 de enero', time: '10:00', appointment_type: 'Ajuste', practitioner: 'Marta' }
     expect(appointmentBodyVariables('Hola {{1}}, el {{2}} a las {{3}} con {{4}}.', values, null, slots)).toEqual(['Ana', '3 de enero', '10:00', 'Marta'])
-    expect(defaultTemplatePreview('Hola {{1}}, el {{2}} a las {{3}} con {{4}}.', d, 'es', slots)).toBe('Hola Laura, el lunes 12 de enero a las 10:30 con Marta.')
+    expect(defaultTemplatePreview('Hola {{1}}, el {{2}} a las {{3}} con {{4}}.', d, 'es', sendValuesFromDraft(draft))).toBe('Hola Laura, el lunes 12 de enero a las 10:30 con Marta.')
   })
 
-  it('can go with no blanks at all, and keeps nothing for one with all of them', () => {
+  it('can go with no blanks at all, and keeps no order for one with all of them', () => {
     expect(defaultTemplateProblems(d, 'es', 'Tienes una cita con nosotros.')).toEqual([])
     expect(templateComponents(defaultTemplateDraft(d, 'es', 'Tienes una cita con nosotros.'), null)[0]).toEqual({ type: 'BODY', text: 'Tienes una cita con nosotros.' })
-    expect(sendValuesFromDraft(defaultTemplateDraft(d, 'es', defaultTemplateBody(d, 'es')))).toBeNull()
+    expect(sendValuesFromDraft(defaultTemplateDraft(d, 'es', defaultTemplateBody(d, 'es')))?.slots).toBeUndefined()
   })
 
   it('still asks for the payment link in the messages that are nothing without it', () => {

@@ -228,13 +228,14 @@ export async function resolveTemplateVariant(
 // recordamos tu cita..." on the parent's phone), and the approved templates
 // have no slot for a second name.
 function resolveWhatsAppVariables(bodyText: string, ctx: AppointmentContext, language: string, values: TemplateSendValues | null): string[] {
-  const { date, time } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone, ctx.region)
+  const { date, weekdayDate, time } = templateDateParts(ctx.startsAt, language, ctx.clinicTimezone, ctx.region)
   return appointmentBodyVariables(
     bodyText,
     {
       first_name: ctx.patientFirstName,
       last_name: ctx.patientLastName,
       date,
+      weekday_date: weekdayDate,
       time,
       appointment_type: ctx.appointmentTypeName,
       practitioner: ctx.practitionerName,

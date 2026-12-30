@@ -306,7 +306,7 @@ function sample(text: string) {
 const whatsappPreview = computed(() => {
   if (chosen.value && !isOwnDefault.value) return chosen.value.bodyText
   const body = chosen.value?.bodyText ?? defaultTemplateBody(d.value, 'es')
-  return defaultTemplatePreview(body, d.value, 'es', chosen.value?.sendValues?.slots)
+  return defaultTemplatePreview(body, d.value, 'es', chosen.value ? (chosen.value.sendValues ?? {}) : null)
 })
 // The text itself (utils/smsText.ts), with a visit tomorrow at 10:30. It is
 // the wording the phone companies approved with the number, so it is shown

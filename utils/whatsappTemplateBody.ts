@@ -23,12 +23,13 @@ import type { Bilingual } from './whatsappTemplateDraft'
 import { slotOrder } from './whatsappTemplateSlots'
 
 /** What an appointment message can put in a blank. */
-export type AppointmentBodyField = 'first_name' | 'last_name' | 'date' | 'time' | 'appointment_type' | 'practitioner' | 'clinic_name' | 'clinic_address' | 'clinic_phone' | 'video_link'
+export type AppointmentBodyField = 'first_name' | 'last_name' | 'date' | 'weekday_date' | 'time' | 'appointment_type' | 'practitioner' | 'clinic_name' | 'clinic_address' | 'clinic_phone' | 'video_link'
 
 export const APPOINTMENT_BODY_FIELDS: { key: AppointmentBodyField; label: Bilingual }[] = [
   { key: 'first_name', label: { en: 'First name', es: 'Nombre' } },
   { key: 'last_name', label: { en: 'Last name', es: 'Apellidos' } },
   { key: 'date', label: { en: 'Date', es: 'Fecha' } },
+  { key: 'weekday_date', label: { en: 'Day and date', es: 'Día y fecha' } },
   { key: 'time', label: { en: 'Time', es: 'Hora' } },
   { key: 'appointment_type', label: { en: 'Appointment type', es: 'Tipo de cita' } },
   { key: 'practitioner', label: { en: 'Practitioner', es: 'Profesional' } },

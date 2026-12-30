@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { formatMoney } from '../../utils/money'
 import { isReceipt } from '../../utils/paymentReceipts'
-import { classifyPaymentForFilter } from '../../utils/incomeAttribution'
+import { classifyPaymentForFilter, visitBehind } from '../../utils/incomeAttribution'
 const props = defineProps<{ practitionerId?: string; clinicId?: string }>()
 
 const t = useT()
@@ -98,7 +98,7 @@ async function load() {
       classifyPaymentForFilter({
         practitionerId: props.practitionerId,
         clinicId: props.clinicId,
-        appointment: appointmentId ? (apptById.get(appointmentId) ?? null) : null,
+        appointment: visitBehind(appointmentId, appointmentId ? apptById.get(appointmentId) : null, patientId ? patientById.get(patientId) : null),
         patient: patientId ? (patientById.get(patientId) ?? null) : null,
       }) === 'matches'
     payments = payments.filter((p) => matches(p.invoices?.appointment_id, p.patient_id))

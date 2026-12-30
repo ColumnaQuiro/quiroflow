@@ -2,7 +2,7 @@
 import { formatMoney } from '~/utils/money'
 import { rangeBounds } from '~/composables/useDateRangePresets'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { classifyPaymentForFilter, practitionerForPayment } from '~/utils/incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from '~/utils/incomeAttribution'
 
 interface PaymentRow {
   id: string
@@ -155,7 +155,7 @@ function invoiceFor(payment: PaymentRow) {
 
 function apptFor(payment: PaymentRow) {
   const invoice = payment.invoice_id ? invoiceById.value.get(payment.invoice_id) : undefined
-  return invoice?.appointment_id ? appointmentById.value.get(invoice.appointment_id) : undefined
+  return visitBehind(invoice?.appointment_id, invoice?.appointment_id ? appointmentById.value.get(invoice.appointment_id) : null, patientById.value.get(payment.patient_id))
 }
 // The same rule reports/income.vue filters by, rather than this page's own
 // copy. The old one required an appointment and dropped anything without one,

@@ -1,6 +1,6 @@
 import { bonoDueNowCents, type BonoOwedPayment } from './bonoOwed'
 import { installmentPlanOf } from './bonoInstallments'
-import { classifyPaymentForFilter, practitionerForPayment } from './incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from './incomeAttribution'
 import { isReceipt } from './paymentReceipts'
 import { paidShareByInvoice } from './serviceIncome'
 import { formatMoney } from './money'
@@ -407,7 +407,7 @@ function moneyClassify(m: Money, ctx: Ctx, appointmentId: string | null, patient
   return classifyPaymentForFilter({
     practitionerId: ctx.practitionerId || undefined,
     clinicId: ctx.clinicId || undefined,
-    appointment: appointmentId ? (m.appointmentById.get(appointmentId) ?? null) : null,
+    appointment: visitBehind(appointmentId, appointmentId ? m.appointmentById.get(appointmentId) : null, patientId ? m.patientById.get(patientId) : null),
     patient: patientId ? (m.patientById.get(patientId) ?? null) : null,
   })
 }
@@ -416,8 +416,8 @@ function invoiceAppointment(m: Money) {
   return (invoiceId: string | null) => (invoiceId ? (byId.get(invoiceId) ?? null) : null)
 }
 function moneyDims(m: Money, appointmentId: string | null, patientId: string | null, method?: string): Rec['dims'] {
-  const appointment = appointmentId ? (m.appointmentById.get(appointmentId) ?? null) : null
   const patient = patientId ? (m.patientById.get(patientId) ?? null) : null
+  const appointment = visitBehind(appointmentId, appointmentId ? m.appointmentById.get(appointmentId) : null, patient)
   return {
     practitioner: practitionerForPayment({ appointment, patient }) ?? '',
     clinic: (appointment ? appointment.clinic_id : patient?.clinic_id) ?? '',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatMoney } from '../../utils/money'
-import { classifyPaymentForFilter } from '../../utils/incomeAttribution'
+import { classifyPaymentForFilter, visitBehind } from '../../utils/incomeAttribution'
 import { isReceipt } from '../../utils/paymentReceipts'
 import type { DateRange } from '../../composables/useDateRangePresets'
 
@@ -20,7 +20,7 @@ interface IncomeSeries {
 }
 const emit = defineEmits<{ series: [IncomeSeries] }>()
 
-interface PaymentRow { amount_cents: number; method: string; paid_at: string; invoice_id: string | null; patient_id: string | null; invoices?: { status: string } | null }
+interface PaymentRow { amount_cents: number; method: string; paid_at: string; invoice_id: string | null; patient_id: string | null; invoices?: { status: string; appointment_id?: string | null; appointments?: AppointmentRow | null } | null }
 interface InvoiceRow { id: string; total_cents: number; status: string; appointment_id: string | null; patient_id: string | null; created_at: string }
 interface PatientRow { id: string; default_practitioner_id: string | null; clinic_id: string | null }
 interface AppointmentRow { id: string; practitioner_id: string | null; clinic_id: string | null }
@@ -67,7 +67,7 @@ async function load() {
   // through an invoice in one of the two periods, a patient only through a
   // payment or invoice on screen.
   type Embedded<T> = T & { patients?: PatientRow | null; appointments?: AppointmentRow | null; payments?: { invoice_id: string | null; amount_cents: number }[] }
-  const paymentColumns = `amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status)${needsAppointments ? ', patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)' : ''}`
+  const paymentColumns = `amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status${needsAppointments ? ', appointment_id, appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id)' : ''})${needsAppointments ? ', patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)' : ''}`
   const invoiceColumns = (withPayments: boolean) =>
     `id, total_cents, status, appointment_id, patient_id, created_at${needsAppointments ? ', appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id), patients!invoices_patient_id_fkey(id, default_practitioner_id, clinic_id)' : ''}${withPayments ? ', payments!payments_invoice_id_fkey(invoice_id, amount_cents)' : ''}`
   const paymentsIn = (a: Date, b: Date) =>
@@ -106,6 +106,8 @@ async function load() {
   for (const row of [...p, ...prevPaymentRows, ...inv, ...prevInvoiceRows]) {
     if (row.patients) patientById.set(row.patients.id, row.patients)
     if (row.appointments) appointmentById.set(row.appointments.id, row.appointments)
+    // A payment's visit comes with its own receipt, however old that is.
+    if ('invoices' in row && row.invoices?.appointments) appointmentById.set(row.invoices.appointments.id, row.invoices.appointments)
   }
   const strip = <T extends object>(row: Embedded<T>): T => {
     const { patients: _p, appointments: _a, payments: _pay, ...rest } = row
@@ -128,9 +130,6 @@ onMounted(load)
 watch(() => [props.dateRange, props.practitionerId, props.clinicId], load, { deep: true })
 
 const appointmentById = computed(() => new Map(appointments.value.map((a) => [a.id, a])))
-// Both periods' invoices: a previous-period payment resolves to an appointment
-// through the invoice it settled, which was raised in that period, not this one.
-const invoiceById = computed(() => new Map([...invoices.value, ...prevInvoices.value].map((i) => [i.id, i])))
 const patientById = computed(() => new Map(patients.value.map((p) => [p.id, p])))
 
 // Money with no appointment behind it falls back to the patient's own
@@ -139,12 +138,9 @@ function classify(appointmentId: string | null, patientId: string | null) {
   return classifyPaymentForFilter({
     practitionerId: props.practitionerId,
     clinicId: props.clinicId,
-    appointment: appointmentId ? (appointmentById.value.get(appointmentId) ?? null) : null,
+    appointment: visitBehind(appointmentId, appointmentId ? appointmentById.value.get(appointmentId) : null, patientId ? patientById.value.get(patientId) : null),
     patient: patientId ? (patientById.value.get(patientId) ?? null) : null,
   })
-}
-function appointmentIdOf(invoiceId: string | null): string | null {
-  return (invoiceId ? invoiceById.value.get(invoiceId) : undefined)?.appointment_id ?? null
 }
 const paidByInvoice = computed(() => {
   const map = new Map<string, number>()
@@ -154,7 +150,7 @@ const paidByInvoice = computed(() => {
   }
   return map
 })
-const filteredPayments = computed(() => payments.value.filter((p) => classify(appointmentIdOf(p.invoice_id), p.patient_id) === 'matches'))
+const filteredPayments = computed(() => payments.value.filter((p) => classify(p.invoices?.appointment_id ?? null, p.patient_id) === 'matches'))
 const filteredInvoices = computed(() => invoices.value.filter((i) => classify(i.appointment_id, i.patient_id) === 'matches'))
 
 const totalPaid = computed(() => filteredPayments.value.reduce((sum, p) => sum + p.amount_cents, 0))
@@ -195,7 +191,7 @@ const outstanding = computed(() =>
 // nothing to 2,320.
 const prevPaidCents = computed(() =>
   prevPayments.value
-    .filter((p) => classify(appointmentIdOf(p.invoice_id), p.patient_id) === 'matches')
+    .filter((p) => classify(p.invoices?.appointment_id ?? null, p.patient_id) === 'matches')
     .reduce((sum, p) => sum + p.amount_cents, 0),
 )
 watch([filteredPayments, prevPayments, loading], () => {
@@ -208,7 +204,7 @@ watch([filteredPayments, prevPayments, loading], () => {
     prevFrom: prevFrom.toISOString(),
     current: filteredPayments.value.map((p) => ({ at: p.paid_at, cents: p.amount_cents })),
     previous: prevPayments.value
-      .filter((p) => classify(appointmentIdOf(p.invoice_id), p.patient_id) === 'matches')
+      .filter((p) => classify(p.invoices?.appointment_id ?? null, p.patient_id) === 'matches')
       .map((p) => ({ at: p.paid_at, cents: p.amount_cents })),
   })
 })

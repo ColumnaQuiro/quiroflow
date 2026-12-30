@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
 import { isReceipt } from '../utils/paymentReceipts'
-import { practitionerForPayment } from '../utils/incomeAttribution'
+import { practitionerForPayment, visitBehind } from '../utils/incomeAttribution'
 import { fetchAllRows } from './useFetchAllRows'
 import { previousSoFar } from '../utils/periodShift'
 import { rangeBounds, type DateRange } from './useDateRangePresets'
@@ -174,7 +174,7 @@ export function usePanelFigures(range: Ref<DateRange>, practitionerId: Ref<strin
     }
 
     // Money: receipts only, attributed to a practitioner.
-    const ownerOf = (p: PaymentRow) => practitionerForPayment({ appointment: p.invoices?.appointments ?? null, patient: p.patients })
+    const ownerOf = (p: PaymentRow) => practitionerForPayment({ appointment: visitBehind(p.invoices?.appointment_id, p.invoices?.appointments, p.patients), patient: p.patients })
     const counted = payments.filter((p) => p.invoices?.status !== 'void' && isReceipt(p.method) && (!who || ownerOf(p) === who))
     let collectedCents = 0
     let previousCents = 0
@@ -191,7 +191,7 @@ export function usePanelFigures(range: Ref<DateRange>, practitionerId: Ref<strin
     let pendingInvoices = 0
     for (const i of invoices) {
       if (i.status === 'paid') continue
-      if (who && practitionerForPayment({ appointment: i.appointments, patient: i.patients }) !== who) continue
+      if (who && practitionerForPayment({ appointment: visitBehind(i.appointment_id, i.appointments, i.patients), patient: i.patients }) !== who) continue
       const owed = Math.max(0, i.total_cents - (i.payments ?? []).reduce((sum, p) => sum + p.amount_cents, 0))
       if (owed > 0) {
         pendingCents += owed

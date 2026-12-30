@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '../types/database.types'
 import { fetchAllRows } from './useFetchAllRows'
 import { startOfLocalDate } from '../utils/clinicClock'
-import { practitionerForPayment } from '../utils/incomeAttribution'
+import { practitionerForPayment, visitBehind } from '../utils/incomeAttribution'
 import { isReceipt } from '../utils/paymentReceipts'
 import { visitValues, type VisitInvoiceRow, type VisitSessionRow } from '../utils/visitValue'
 import { payFactsByMember, type PayFacts, type PayPlan, type PayTierMode } from '../utils/payPlan'
@@ -153,7 +153,7 @@ export async function loadPayMonth(supabase: Supabase, month: string, tz: string
   const { from, to } = payMonthBounds(month, tz)
   const f0 = from.toISOString()
   const t0 = to.toISOString()
-  type Pay = { amount_cents: number; method: string; invoices: { status: string; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
+  type Pay = { amount_cents: number; method: string; invoices: { status: string; appointment_id: string | null; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
   const [m, p, history, own, pays, visits, bonos, memberships] = await Promise.all([
     opts.readMembers
       ? opts.readMembers()
@@ -162,7 +162,7 @@ export async function loadPayMonth(supabase: Supabase, month: string, tz: string
     supabase.from('pay_plans').select(PAY_PLAN_COLUMNS),
     supabase.from('pay_plan_history').select('team_member_id, until_month, plan').gt('until_month', `${month}-01`),
     fetchAllRows<{ patient_id: string; team_member_id: string }>((f, tt) => supabase.from('patient_own_claims').select('patient_id, team_member_id').eq('status', 'approved').order('patient_id').range(f, tt) as never),
-    fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).order('id').range(f, tt) as never),
+    fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).order('id').range(f, tt) as never),
     fetchAllRows<{ id: string; starts_at: string; practitioner_id: string | null; patient_id: string | null }>((f, tt) => supabase.from('appointments').select('id, starts_at, practitioner_id, patient_id').eq('status', 'completed').is('deleted_at', null).gte('starts_at', f0).lt('starts_at', t0).order('id').range(f, tt) as never),
     fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('package_purchases').select('price_cents, created_by').gte('purchased_at', f0).lt('purchased_at', t0).order('id').range(f, tt) as never),
     fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('patient_memberships').select('price_cents, created_by').gte('started_at', f0).lt('started_at', t0).order('id').range(f, tt) as never),
@@ -192,7 +192,7 @@ export async function loadPayMonth(supabase: Supabase, month: string, tz: string
   const receipts = pays.filter((x) => x.invoices?.status !== 'void' && isReceipt(x.method))
   const attributed = receipts.map((x) => ({
     cents: x.amount_cents,
-    practitionerId: practitionerForPayment({ appointment: x.invoices?.appointments ? { practitioner_id: x.invoices.appointments.practitioner_id, clinic_id: null } : null, patient: x.patients ? { default_practitioner_id: x.patients.default_practitioner_id, clinic_id: null } : null }),
+    practitionerId: practitionerForPayment({ appointment: visitBehind(x.invoices?.appointment_id, x.invoices?.appointments ? { practitioner_id: x.invoices.appointments.practitioner_id, clinic_id: null } : null, null), patient: x.patients ? { default_practitioner_id: x.patients.default_practitioner_id, clinic_id: null } : null }),
   }))
   const facts = payFactsByMember({
       payments: attributed,

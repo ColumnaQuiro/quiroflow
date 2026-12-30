@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { classifyPaymentForFilter, practitionerForPayment } from '../../utils/incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from '../../utils/incomeAttribution'
 
 // Whose income a payment is, pinned without a browser.
 //
@@ -49,6 +49,21 @@ describe('Whose income a payment is', () => {
     it('is nobody, rather than a guess, when nothing says whose it is', () => {
       expect(practitionerForPayment({ appointment: null, patient: { default_practitioner_id: null, clinic_id: 'c1' } })).toBe(null)
       expect(practitionerForPayment({ appointment: null, patient: null })).toBe(null)
+    })
+  })
+
+  describe('a visit the reader is not shown', () => {
+    const patient = { default_practitioner_id: beatriz, clinic_id: 'c1' }
+    it("is a colleague's, not the patient's own practitioner's", () => {
+      const appointment = visitBehind('hidden-visit', null, patient)
+      expect(classifyPaymentForFilter({ practitionerId: beatriz, appointment, patient })).toBe('excluded')
+      expect(practitionerForPayment({ appointment, patient })).toBeNull()
+      expect(classifyPaymentForFilter({ clinicId: 'c1', appointment, patient }), 'still in the clinic').toBe('matches')
+    })
+    it('changes nothing for a visit that can be read, or for money with none', () => {
+      const visit = { practitioner_id: jordana, clinic_id: 'c2' }
+      expect(visitBehind('visit', visit, patient)).toBe(visit)
+      expect(visitBehind(null, null, patient)).toBeNull()
     })
   })
 

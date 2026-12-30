@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
-import { classifyPaymentForFilter, practitionerForPayment } from '~/utils/incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from '~/utils/incomeAttribution'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { paidShareByInvoice } from '~/utils/serviceIncome'
 import { Bar } from 'vue-chartjs'
@@ -235,7 +235,7 @@ function classify(appointmentId: string | null, patientId: string | null) {
   return classifyPaymentForFilter({
     practitionerId: practitionerFilter.value || undefined,
     clinicId: clinicFilter.value || undefined,
-    appointment: appointmentId ? (appointmentById.value.get(appointmentId) ?? null) : null,
+    appointment: visitBehind(appointmentId, appointmentId ? appointmentById.value.get(appointmentId) : null, patientId ? patientById.value.get(patientId) : null),
     patient: patientId ? (patientById.value.get(patientId) ?? null) : null,
   })
 }
@@ -367,7 +367,7 @@ const byPractitioner = computed(() => {
   for (const p of receipts.value) {
     const appointmentId = appointmentIdOf(p.invoice_id)
     const practitionerId = practitionerForPayment({
-      appointment: appointmentId ? (appointmentById.value.get(appointmentId) ?? null) : null,
+      appointment: visitBehind(appointmentId, appointmentId ? appointmentById.value.get(appointmentId) : null, p.patient_id ? patientById.value.get(p.patient_id) : null),
       patient: p.patient_id ? (patientById.value.get(p.patient_id) ?? null) : null,
     })
     const label = practitionerId ? (memberById.value.get(practitionerId) ?? t('Unknown', 'Desconocido')) : t('Unassigned', 'Sin asignar')

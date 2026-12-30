@@ -16,11 +16,11 @@ import '../../../utils/chartSetup'
 import { computePresetRange, monthKeysInRange, rangeBounds } from '../../../composables/useDateRangePresets'
 import { fetchAllRows } from '../../../composables/useFetchAllRows'
 import { isReceipt } from '../../../utils/paymentReceipts'
-import { classifyPaymentForFilter, practitionerForPayment } from '../../../utils/incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from '../../../utils/incomeAttribution'
 
 definePageMeta({ layout: 'practitioner' })
 
-interface PaymentRow { amount_cents: number; method: string; paid_at: string; invoice_id: string | null; patient_id: string | null; invoices?: { status: string; appointments: AppointmentRow | null } | null }
+interface PaymentRow { amount_cents: number; method: string; paid_at: string; invoice_id: string | null; patient_id: string | null; invoices?: { status: string; appointment_id: string | null; appointments: AppointmentRow | null } | null }
 interface AppointmentRow { id: string; practitioner_id: string | null; clinic_id: string | null }
 interface PatientRow { id: string; default_practitioner_id: string | null; clinic_id: string | null }
 interface TeamMemberRow { id: string; full_name: string; color: string }
@@ -62,7 +62,7 @@ async function load() {
       (f, t) =>
         supabase
           .from('payments')
-          .select('amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id)), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)')
+          .select('amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id)), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)')
           .gte('paid_at', from.toISOString())
           .lte('paid_at', to.toISOString())
           .order('id')
@@ -114,7 +114,7 @@ watch(range, () => { if (context.value && canOpen(PATH)) load() })
 const patientById = computed(() => new Map(patients.value.map((p) => [p.id, p])))
 
 function appointmentFor(payment: PaymentRow) {
-  return payment.invoices?.appointments ?? null
+  return visitBehind(payment.invoices?.appointment_id, payment.invoices?.appointments, payment.patient_id ? patientById.value.get(payment.patient_id) : null)
 }
 const filteredPayments = computed(() =>
   payments.value.filter(

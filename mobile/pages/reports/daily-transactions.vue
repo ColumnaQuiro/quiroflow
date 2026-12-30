@@ -11,7 +11,7 @@
 import { formatMoney } from '../../../utils/money'
 import { rangeBounds } from '../../../composables/useDateRangePresets'
 import { isReceipt } from '../../../utils/paymentReceipts'
-import { classifyPaymentForFilter, practitionerForPayment } from '../../../utils/incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from '../../../utils/incomeAttribution'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -162,7 +162,7 @@ function invoiceFor(payment: PaymentRow) {
 }
 function apptFor(payment: PaymentRow) {
   const invoice = invoiceFor(payment)
-  return invoice?.appointment_id ? appointmentById.value.get(invoice.appointment_id) : undefined
+  return visitBehind(invoice?.appointment_id, invoice?.appointment_id ? appointmentById.value.get(invoice.appointment_id) : null, patientById.value.get(payment.patient_id))
 }
 // The same rule reports/income filters by: a bono or refund with no visit
 // still belongs to the patient's own practitioner, rather than vanishing from

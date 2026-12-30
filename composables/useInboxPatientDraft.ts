@@ -22,8 +22,14 @@ export function useInboxSavedDraft(opts: OpenPatient) {
   // not know of it: opening a conversation reads twice, and the second one
   // used to take a draft just asked for back out of the box.
   let changes = 0
+  // The one asked for here, and the conversation as it was then. It is stored
+  // nowhere, so a read finding none says nothing about it: every refresh of
+  // the open thread used to take it back out of the box. It goes when there
+  // is something new to answer, or when it is sent or thrown away.
+  let asked: { patientId: string; when: unknown } | null = null
   function set(patientId: string, body: string | null) {
     changes++
+    asked = body ? { patientId, when: opts.changed() } : null
     read.value = { patientId, body }
   }
 
@@ -34,7 +40,11 @@ export function useInboxSavedDraft(opts: OpenPatient) {
       const before = changes
       const body = await store(id).load().catch(() => null)
       if (changes !== before && read.value?.patientId === id) return
-      if (opts.patientId() === id) read.value = { patientId: id, body: body && body !== '-' ? body : null }
+      if (opts.patientId() !== id) return
+      const found = body && body !== '-' ? body : null
+      if (!found && asked?.patientId === id && asked.when === opts.changed() && read.value?.patientId === id) return
+      asked = null
+      read.value = { patientId: id, body: found }
     },
     { immediate: true },
   )

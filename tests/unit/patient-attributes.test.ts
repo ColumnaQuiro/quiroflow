@@ -3,8 +3,11 @@ import {
   formatPatientAttributeValue,
   normalizePatientAttributeValue,
   patientAttributeKeyFromLabel,
+  attributeKindsForBlock,
+  patientAttributeLinkValues,
   patientAttributeMergeVars,
 } from '../../utils/patientAttributes'
+import { renderTemplateFields } from '../../utils/docFields'
 
 // Custom patient fields store their value as text in one form per kind, which
 // the database checks (20261023053614_custom_patient_fields.sql). These are
@@ -62,5 +65,32 @@ describe('patientAttributeMergeVars', () => {
         { value: 'x', patient_attributes: null },
       ]),
     ).toEqual({ attr_deporte: 'Pádel', attr_consentimiento_fotos: 'No' })
+  })
+})
+
+describe('a form question linked to a custom field', () => {
+  const rows = [
+    { value: '2026-03-01', patient_attributes: { key: 'since', kind: 'date' } },
+    { value: 'Right', patient_attributes: { key: 'side', kind: 'choice' } },
+    { value: 'true', patient_attributes: { key: 'photos', kind: 'boolean' } },
+  ]
+  const fill = (field: Record<string, unknown>) => renderTemplateFields([{ id: 'q', label: 'Q', ...field }], patientAttributeMergeVars(rows), patientAttributeLinkValues(rows))[0]!.value
+
+  it('starts from the stored value, not from how a sentence writes it', () => {
+    expect(fill({ type: 'date', patientField: 'attr_since' })).toBe('2026-03-01')
+    expect(fill({ type: 'checkbox', patientField: 'attr_photos' })).toBe(true)
+    expect(fill({ type: 'short_text', patientField: 'attr_missing' })).toBe(null)
+  })
+
+  it('ticks the option in the wording of the copy', () => {
+    expect(fill({ type: 'choice', options: ['Left', 'Right'], patientField: 'attr_side' })).toBe('Right')
+    expect(fill({ type: 'choice', options: ['Izquierda', 'Derecha'], sourceOptions: ['Left', 'Right'], patientField: 'attr_side' })).toBe('Derecha')
+    expect(fill({ type: 'choice', options: ['A', 'B'], patientField: 'attr_side' })).toBe(null)
+  })
+
+  it('offers only fields that can hold the answer', () => {
+    expect(attributeKindsForBlock({ type: 'date' })).toEqual(['date'])
+    expect(attributeKindsForBlock({ type: 'choice', multiple: true })).toEqual([])
+    expect(attributeKindsForBlock({ type: 'signature' })).toEqual([])
   })
 })

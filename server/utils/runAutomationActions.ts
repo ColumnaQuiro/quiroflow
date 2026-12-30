@@ -5,7 +5,7 @@ import { accountRegion } from '~/utils/money'
 import { renderTemplateFields } from '~/utils/docFields'
 import { docInLanguage, docTranslationsOf } from '~/utils/docTranslations'
 import { formStillValid, openCopyToReuse, type OpenFormCopy } from '~/utils/formCopy'
-import { patientAttributeMergeVars } from '~/utils/patientAttributes'
+import { patientAttributeLinkValues, patientAttributeMergeVars } from '~/utils/patientAttributes'
 import { templateLanguageToSend, templateVariantForLanguage } from '~/utils/templateLanguage'
 import { phoneForUrlButton } from '~/utils/whatsappUrlButton'
 import { isFormButton } from '~/utils/whatsappTemplateDraft'
@@ -989,7 +989,7 @@ export async function patientFormCopy(
     occupation: patient.occupation ?? '',
     gender: patient.gender ?? '',
     emergency_contact: patient.emergency_contact ?? '',
-  })
+  }, patientAttributeLinkValues(custom ?? []))
   const { data: doc } = await supabase
     .from('patient_docs')
     .insert({ account_id: accountId, patient_id: patient.id, title: template.title, fields: rendered, template_id: template.templateId, language: template.language })

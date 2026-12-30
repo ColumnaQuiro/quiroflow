@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DocAnswerFormat, DocField, DocFieldType } from '../utils/docFields'
 import { clearHiddenDocAnswers, docFieldVisibility, docShowIfControllers, dropDocShowIf, followDocOptionChange } from '../utils/docVisibility'
-import { patientAttributeMergeToken } from '../utils/patientAttributes'
+import { attributeKindsForBlock, patientAttributeMergeToken, type PatientAttributeKind } from '../utils/patientAttributes'
 
 // `kind: 'note'` is a visit note template (Settings > Note templates) and the
 // note written on one: the same blocks, but a field is set up by where its
@@ -65,15 +65,20 @@ const MERGE_FIELD_LABELS = computed<Record<string, string>>(() => ({
   clinic_name: t('Clinic name', 'Nombre de la clínica'),
   today: t("Today's date", 'Fecha de hoy'),
 }))
-// The clinic's own fields (Settings > Custom fields) as {{attr_<key>}}, for
-// the template builder only: filling a document never needs the list, and
+// The clinic's own fields (Settings > Custom fields) as {{attr_<key>}}, to
+// write into a text or link a question to. For the template builder only: filling a document never needs the list, and
 // the public form page has no session to read it with.
-const customMergeFields = ref<{ key: string; label: string }[]>([])
+const customMergeFields = ref<{ key: string; label: string; kind: PatientAttributeKind }[]>([])
 onMounted(async () => {
   if (props.mode !== 'build') return
-  const { data } = await useSupabaseClient().from('patient_attributes').select('key, label').is('archived_at', null).order('section', { ascending: false }).order('position')
-  customMergeFields.value = (data ?? []).map((a) => ({ key: patientAttributeMergeToken(a.key), label: a.label }))
+  const { data } = await useSupabaseClient().from('patient_attributes').select('key, label, kind').is('archived_at', null).order('section', { ascending: false }).order('position')
+  customMergeFields.value = (data ?? []).map((a) => ({ key: patientAttributeMergeToken(a.key), label: a.label, kind: a.kind as PatientAttributeKind }))
 })
+/** The clinic's own fields this question's answer can be saved in. */
+function linkableCustomFields(field: DocField) {
+  const kinds = attributeKindsForBlock(field)
+  return customMergeFields.value.filter((f) => kinds.includes(f.kind))
+}
 
 // Keyed by LINKABLE_PATIENT_FIELDS -- a key missing here renders as a bare
 // "Link to:" with nothing after it, which is how the two name fields first
@@ -120,7 +125,7 @@ function subtitle(field: DocField): string {
   }
   if (field.remember) parts.push(t('remembers the last note', 'recuerda la última nota'))
   if (field.patientField && !isNote.value) {
-    const label = LINKABLE_FIELD_LABELS.value[field.patientField] ?? field.patientField
+    const label = LINKABLE_FIELD_LABELS.value[field.patientField] ?? customMergeFields.value.find((f) => f.key === field.patientField)?.label ?? field.patientField
     parts.push(t(`linked with «${label}»`, `vinculado con «${label}»`))
   }
   if (field.type === 'short_text' && field.format) parts.push(FORMAT_LABELS.value[field.format])
@@ -473,27 +478,22 @@ const fieldId = useId()
               </label>
             </template>
 
-            <div v-if="LINKABLE_FIELD_TYPES.includes(field.type) && !isNote">
+            <div v-if="!isNote && (LINKABLE_FIELD_TYPES.includes(field.type) || (field.type === 'checkbox' && offersSmsConsentLink) || linkableCustomFields(field).length || field.patientField)">
               <UiSelect
                 :model-value="field.patientField ?? ''"
+                :aria-label="t('Link to a patient field', 'Vincular a un campo del paciente')"
                 size="sm" class="max-w-[min(300px,100%)]"
                 data-cy="doc-field-patient-link"
                 @update:model-value="update(i, { patientField: String($event) || undefined })"
               >
                 <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
-                <option v-for="f in LINKABLE_PATIENT_FIELDS" :key="f.key" :value="f.key">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS[f.key] }}</option>
-              </UiSelect>
-            </div>
-
-            <div v-if="field.type === 'checkbox' && !isNote && offersSmsConsentLink">
-              <UiSelect
-                :model-value="field.patientField ?? ''"
-                size="sm" class="max-w-[min(300px,100%)]"
-                data-cy="doc-field-sms-consent-link"
-                @update:model-value="update(i, { patientField: String($event) || undefined })"
-              >
-                <option value="">{{ t("Don't link to a patient field", 'No vincular a un campo del paciente') }}</option>
-                <option value="sms_consent">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS.sms_consent }}</option>
+                <template v-if="LINKABLE_FIELD_TYPES.includes(field.type)">
+                  <option v-for="f in LINKABLE_PATIENT_FIELDS" :key="f.key" :value="f.key">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS[f.key] }}</option>
+                </template>
+                <option v-if="field.type === 'checkbox' && offersSmsConsentLink" value="sms_consent">{{ t('Link to', 'Vincular a') }}: {{ LINKABLE_FIELD_LABELS.sms_consent }}</option>
+                <optgroup v-if="linkableCustomFields(field).length" :label="t('Custom fields', 'Campos personalizados')">
+                  <option v-for="f in linkableCustomFields(field)" :key="f.key" :value="f.key">{{ t('Link to', 'Vincular a') }}: {{ f.label }}</option>
+                </optgroup>
               </UiSelect>
             </div>
 

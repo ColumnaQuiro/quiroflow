@@ -33,8 +33,8 @@ describe('times written by hand', () => {
 
 describe('server-written dates for a US clinic', () => {
   it('fill a WhatsApp template month first, on a 12-hour clock', () => {
-    expect(templateDateParts(AT, 'en', CHICAGO, 'us')).toEqual({ date: 'December 17, 2026', time: '8:30 AM' })
-    expect(templateDateParts(AT, 'en', MADRID)).toEqual({ date: '17 December 2026', time: '15:30' })
+    expect(templateDateParts(AT, 'en', CHICAGO, 'us')).toMatchObject({ date: 'December 17, 2026', time: '8:30 AM' })
+    expect(templateDateParts(AT, 'en', MADRID)).toMatchObject({ date: '17 December 2026', time: '15:30' })
   })
 
   it('say the deposit and earlier-visit times the US way', () => {

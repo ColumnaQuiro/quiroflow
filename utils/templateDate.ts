@@ -25,11 +25,19 @@ function localeFor(language: string): string {
   }
 }
 
-export function templateDateParts(startsAt: string, language: string, timeZone: string, region: AccountRegion = 'eu'): { date: string; time: string } {
+// Intl writes "martes, 12 de enero"; in the middle of a sentence ("el martes
+// 12 de enero a las 10:30") Spanish, Catalan and British English take no comma.
+function weekdayFirst(text: string, locale: string): string {
+  return /^(es|ca|en-GB)/.test(locale) ? text.replace(',', '') : text
+}
+
+export function templateDateParts(startsAt: string, language: string, timeZone: string, region: AccountRegion = 'eu'): { date: string; weekdayDate: string; time: string } {
   const start = new Date(startsAt)
   const locale = regionalLocale(localeFor(language), region)
   return {
     date: start.toLocaleString(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone }),
+    // "martes 12 de enero": no year, which a visit days away does not need.
+    weekdayDate: weekdayFirst(start.toLocaleString(locale, { weekday: 'long', day: 'numeric', month: 'long', timeZone }), locale),
     // 24-hour in Europe, as the Spanish templates have always read
     // ("a las {{3}}h"), even in an en_US variant, which would otherwise say
     // "05:30 PM"; "5:30 PM" for a clinic in the United States.

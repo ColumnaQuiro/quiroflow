@@ -36,11 +36,12 @@ function choose(index: number, field: string) {
 // Sample values in the template's own language, as the send writes them.
 const spanish = computed(() => props.language.toLowerCase().startsWith('es'))
 const sample = computed<Record<AppointmentBodyField, string>>(() => {
-  const { date, time } = templateDateParts('2026-03-10T09:30:00Z', props.language, 'Europe/Madrid', screenRegion())
+  const { date, weekdayDate, time } = templateDateParts('2026-03-10T09:30:00Z', props.language, 'Europe/Madrid', screenRegion())
   return {
     first_name: 'Ana',
     last_name: 'López',
     date,
+    weekday_date: weekdayDate,
     time,
     appointment_type: spanish.value ? 'Ajuste' : 'Adjustment',
     practitioner: 'Dr. Martín',

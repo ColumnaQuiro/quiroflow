@@ -42,6 +42,8 @@ export interface TemplateDraft {
   buttons?: TemplateButton[]
   /** Which of the message's own blanks each {{n}} is, once some were taken out (TemplateSendValues.slots). Never read from a request. */
   slots?: number[] | null
+  /** What each of the message's own blanks carries, for QuiroFlow's own appointment templates (TemplateSendValues.body). Never read from a request. */
+  bodyFields?: string[] | null
   /**
    * Before every kind of button existed, the only one: a form button. Still
    * read, so a draft posted by an older page means what it meant -- and
@@ -618,6 +620,7 @@ export function sendValuesFromDraft(draft: TemplateDraft): TemplateSendValues | 
   })
   if (buttons.some(Boolean)) values.buttons = buttons
   if (draft.slots?.length) values.slots = draft.slots
+  if (draft.bodyFields?.length) values.body = draft.bodyFields
   return Object.keys(values).length ? values : null
 }
 

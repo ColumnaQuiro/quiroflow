@@ -227,7 +227,8 @@ const doNotContact = ref(props.patient.do_not_contact)
 // US clinics: whether the patient has agreed to appointment texts
 // (patients.sms_consent_at, 20261217205801). Ticked here it is recorded as
 // given at the desk, today; unticked, it is withdrawn. Agreement given on the
-// booking page or a form keeps its own date and source until then.
+// booking page or a form keeps its own date and source until then. Imported
+// patients, and those the team creates, start ticked (patients_sms_default).
 const offersSms = computed(() => store.region === 'us')
 const smsConsent = ref(!!props.patient.sms_consent_at)
 function smsConsentChange(): { sms_consent_at?: string | null; sms_consent_source?: string | null } {
@@ -772,8 +773,8 @@ const formId = useId()
           <label v-if="offersSms" class="mt-3 flex items-start gap-2 text-[13px] text-ink-700" data-cy="patient-sms-consent">
             <input v-model="smsConsent" type="checkbox" class="mt-0.5 h-4 w-4 shrink-0 accent-ink-900" />
             <span>
-              {{ t('Agrees to appointment text messages', 'Acepta recibir SMS de sus citas') }}
-              <span class="block text-[11px] text-ink-muted2">{{ t('Tick only when the patient has agreed: in person, on paper, or by phone.', 'Márquelo solo si el paciente lo ha aceptado: en persona, por escrito o por teléfono.') }}</span>
+              {{ t('Gets text messages about their visits', 'Recibe SMS de sus citas') }}
+              <span class="block text-[11px] text-ink-muted2">{{ t('Untick it if the patient does not want them.', 'Desmárcalo si el paciente no los quiere.') }}</span>
               <span v-if="smsStoppedAt" class="block text-[11px] text-warning-text" data-cy="patient-sms-stopped">{{ t('They replied STOP, so nothing is texted to them. They can text START to the clinic’s number to get messages again.', 'Respondió STOP, así que no se le envía ningún SMS. Para volver a recibirlos tiene que enviar START al número de la clínica.') }}</span>
             </span>
           </label>

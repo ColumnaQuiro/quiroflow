@@ -8,8 +8,9 @@ import { OPTED_OUT_CODES, sendTwilioSms, twilioConfigured } from './twilioSms'
 //
 // A text goes out only when all of these hold: the clinic has an active
 // number, the phone is a US or Canadian one, that phone has not answered
-// STOP, and the person agreed to texts (patients.sms_consent_at) -- or, for a
-// person at the desk answering, they texted the clinic themselves.
+// STOP, and their record allows texts (patients.sms_consent_at: agreed to, or
+// set by default, 20261230193000) -- or, for a person at the desk answering,
+// they texted the clinic themselves.
 
 type Client = SupabaseClient<Database>
 
@@ -43,7 +44,7 @@ export async function patientSmsPhone(supabase: Client, patientId: string): Prom
   return null
 }
 
-/** Where an automatic text to this patient would go, or null when it may not: no number, STOP, or they have not agreed. */
+/** Where an automatic text to this patient would go, or null when it may not: no number, STOP, or their record does not allow texts. */
 export async function automaticSmsPhone(supabase: Client, accountId: string, patientId: string): Promise<{ from: string; to: string } | null> {
   const from = await activeSmsNumber(supabase, accountId)
   if (!from) return null

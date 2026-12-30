@@ -130,6 +130,23 @@ describe('Text messages', () => {
     })
   })
 
+  it('takes a brought-over patient as one who can be texted, in a US clinic only, and keeps an unticked box', () => {
+    const consent = (id: string) => cy.task<any[]>('db:selectRows', { table: 'patients', columns: 'sms_consent_at, sms_consent_source', match: { id } }).then((rows) => rows[0])
+    const bring = (accountId: string, reference: string | null) =>
+      cy.task<any[]>('db:insertRows', { table: 'patients', rows: [{ account_id: accountId, first_name: 'Olga', last_name: 'Prueba', external_reference: reference }] }).then((rows) => rows[0].id as string)
+    seed({}, (clinic) => {
+      bring(clinic.account.accountId, 'MB-1').then((id) => {
+        consent(id).should('include', { sms_consent_source: 'import' })
+        cy.task('db:updateRows', { table: 'patients', values: { sms_consent_at: null, sms_consent_source: null }, match: { id } })
+        cy.task('db:updateRows', { table: 'patients', values: { last_name: 'Otra' }, match: { id } })
+        consent(id).should('deep.eq', { sms_consent_at: null, sms_consent_source: null })
+      })
+      // Nobody at the clinic made this one: a booking page asks for itself.
+      bring(clinic.account.accountId, null).then((id) => consent(id).should('include', { sms_consent_at: null }))
+    })
+    cy.seedStaffAccount().then((other: any) => bring(other.accountId, 'MB-1').then((id) => consent(id).should('include', { sms_consent_at: null })))
+  })
+
   it('does not text a patient who has not agreed', () => {
     seed({ consent: false }, (clinic) => {
       cy.task('db:setAutomaticMessages', { accountId: clinic.account.accountId, confirmation: true, channels: ['sms'] })

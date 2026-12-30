@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
 import { quarterBounds, type IvaLine } from '~/utils/gestoriaExport'
+import type { ImportedBlockSummary } from '~/utils/importedInvoices'
 
 // Informes > Gestoría: a quarter (or a month) of facturas for the clinic's
 // accountant, in one download -- the libro registro de facturas expedidas,
@@ -14,6 +15,7 @@ const exportsBlocked = useExportsBlocked()
 const store = useAccountStore()
 const authedFetch = useAuthedFetch()
 const { labelFor, ensureLoaded } = usePaymentMethods()
+const { title: importedTitle, caveat: importedCaveat } = useImportedLabels()
 const logAccess = useAccessLog()
 // The export is refused without "Charge and issue receipts" (billing_access, the
 // route's guard); say so rather than showing the refusal as a load error.
@@ -41,7 +43,7 @@ const range = computed(() => {
 const periodLabel = computed(() => (pickedMonth.value ? new Date(`${pickedMonth.value}-15T12:00:00Z`).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric', timeZone: 'UTC' }) : `${t('Q', 'T')}${quarter.value} ${year.value}`))
 
 interface VisitsPreview { attended: number; unmarked: number; missingDniCount: number; missingDni: { patientId: string; name: string; visits: number }[] }
-interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits: VisitsPreview }
+interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; imported: ImportedBlockSummary[]; originalParts: number; visits: VisitsPreview }
 const preview = ref<Preview | null>(null)
 const loading = ref(false)
 const error = ref('')
@@ -75,16 +77,23 @@ function pickQuarter(q: number) {
 }
 
 // The book and summaries in one ZIP; the PDFs in parts (each made within
-// one request), one button per part.
-const downloading = ref<'book' | number | null>(null)
-async function download(part: number | null = null) {
-  downloading.value = part ?? 'book'
+// one request), one button per part: QuiroFlow's own, and the originals of
+// the program the clinic had before.
+type Download = 'book' | `pdf-${number}` | `original-${number}`
+const downloading = ref<Download | null>(null)
+async function download(what: Download) {
+  downloading.value = what
   error.value = ''
+  const n = Number(what.split('-')[1])
+  const part = what === 'book' ? {} : what.startsWith('pdf-') ? { pdfPart: n } : { originalsPart: n }
   try {
-    const r = await authedFetch<{ url: string; visits?: number }>('/api/reports/gestoria-export', { method: 'POST', body: { ...range.value, ...(part !== null ? { pdfPart: part } : {}) } })
+    const r = await authedFetch<{ url: string; count: number; visits?: number; imported?: number; missing?: string[] }>('/api/reports/gestoria-export', { method: 'POST', body: { ...range.value, ...part } })
     // visitas.csv names every patient seen, with their DNI: an export of
-    // patient data, as Exportaciones de datos is.
-    if (part === null) logAccess('export', null, { export: 'gestoria', from: range.value.from, to: range.value.to, visits: r.visits ?? 0 })
+    // patient data, as Exportaciones de datos is. So are the imported
+    // invoices and their originals.
+    if (what === 'book') logAccess('export', null, { export: 'gestoria', from: range.value.from, to: range.value.to, visits: r.visits ?? 0, imported: r.imported ?? 0 })
+    else if (what.startsWith('original-')) logAccess('export', null, { export: 'gestoria_originals', from: range.value.from, to: range.value.to, rows: r.count })
+    if (r.missing?.length) error.value = t(`These originals could not be read and are not in the ZIP: ${r.missing.join(', ')}`, `Estos originales no se han podido leer y no están en el ZIP: ${r.missing.join(', ')}`)
     window.location.href = r.url
   } catch (e: any) {
     error.value = e?.data?.statusMessage ?? t("Couldn't make the download.", 'No se ha podido preparar la descarga.')
@@ -92,8 +101,8 @@ async function download(part: number | null = null) {
     downloading.value = null
   }
 }
-// Nothing to hand over: no facturas and no visits in the period.
-const nothingToDownload = computed(() => !preview.value?.count && !preview.value?.visits.attended)
+// Nothing to hand over: no facturas, here or in the program before, and no visits in the period.
+const nothingToDownload = computed(() => !preview.value?.count && !preview.value?.visits.attended && !preview.value?.imported.some((b) => b.count))
 const th = 'px-3 py-2 text-left text-[12.5px] font-normal text-ink-muted'
 const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
 </script>
@@ -151,6 +160,17 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
           <p class="border-t border-line-row px-4 py-2.5 text-[12px] text-ink-muted">{{ t('Net of rectificativas (refunds), which go in with negative amounts.', 'Neto de rectificativas (devoluciones), que entran con importes negativos.') }}</p>
         </section>
 
+        <!-- What the clinic invoiced in the program it had before: its own
+        totals, never in the IVA above. -->
+        <section v-for="b in preview?.imported ?? []" :key="b.key" class="border-t border-line-divider pt-4" data-cy="gestoria-imported" :data-key="b.key">
+          <div class="flex items-baseline justify-between gap-3">
+            <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ importedTitle(b) }}</h2>
+            <span class="whitespace-nowrap text-[14.5px] tabular-nums text-ink-900" data-cy="gestoria-imported-total">{{ formatMoney(b.totalCents) }}</span>
+          </div>
+          <p class="mt-1 text-[13px] text-ink-700"><ReportsImportedCount :block="b" /></p>
+          <p class="mt-1 text-[13px] text-ink-muted">{{ importedCaveat(b) }}</p>
+        </section>
+
         <section v-if="preview?.byMethod.length" class="border-t border-line-divider pt-4" data-cy="gestoria-methods">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Money in by method', 'Cobros por forma de pago') }}</h2>
           <div v-for="m in preview.byMethod" :key="m.method" class="flex justify-between border-b border-line-divider py-2 text-[13.5px] last:border-b-0">
@@ -184,11 +204,16 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section class="flex flex-col gap-2.5 border-t border-line-divider pt-4">
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
           <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
-          <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || nothingToDownload || exportsBlocked" data-cy="gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>
+          <UiBtn variant="primary" class="self-start" :disabled="downloading !== null || nothingToDownload || exportsBlocked" data-cy="gestoria-download" @click="download('book')">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</UiBtn>
           <ExportTrialTip class="self-start" />
           <div v-if="preview?.pdfParts" class="flex flex-wrap items-center gap-2 border-t border-line-divider pt-2.5">
             <span class="text-[13px] text-ink-700">{{ t('The facturas as PDF', 'Las facturas en PDF') }}<template v-if="preview.pdfParts > 1"> · {{ t(`in ${preview.pdfParts} parts`, `en ${preview.pdfParts} partes`) }}</template></span>
-            <UiBtn v-for="n in preview.pdfParts" :key="n" size="sm" :disabled="downloading !== null || exportsBlocked" :data-cy="`gestoria-pdfs-${n}`" @click="download(n - 1)">{{ downloading === n - 1 ? t('Preparing…', 'Preparando…') : preview.pdfParts > 1 ? t(`Part ${n}`, `Parte ${n}`) : t('Download PDFs', 'Descargar PDF') }}</UiBtn>
+            <UiBtn v-for="n in preview.pdfParts" :key="n" size="sm" :disabled="downloading !== null || exportsBlocked" :data-cy="`gestoria-pdfs-${n}`" @click="download(`pdf-${n - 1}`)">{{ downloading === `pdf-${n - 1}` ? t('Preparing…', 'Preparando…') : preview.pdfParts > 1 ? t(`Part ${n}`, `Parte ${n}`) : t('Download PDFs', 'Descargar PDF') }}</UiBtn>
+          </div>
+          <p v-if="preview?.imported.some((b) => b.count)" class="text-[13px] text-ink-muted" data-cy="gestoria-imported-files">{{ t('What came from your previous program goes in the ZIP in a CSV of its own.', 'Lo que viene de tu programa anterior va en el ZIP en su propio CSV.') }}</p>
+          <div v-if="preview?.originalParts" class="flex flex-wrap items-center gap-2 border-t border-line-divider pt-2.5">
+            <span class="text-[13px] text-ink-700">{{ t('The original PDFs from your previous program', 'Los PDF originales de tu programa anterior') }}<template v-if="preview.originalParts > 1"> · {{ t(`in ${preview.originalParts} parts`, `en ${preview.originalParts} partes`) }}</template></span>
+            <UiBtn v-for="n in preview.originalParts" :key="n" size="sm" :disabled="downloading !== null || exportsBlocked" :data-cy="`gestoria-originals-${n}`" @click="download(`original-${n - 1}`)">{{ downloading === `original-${n - 1}` ? t('Preparing…', 'Preparando…') : preview.originalParts > 1 ? t(`Part ${n}`, `Parte ${n}`) : t('Download originals', 'Descargar originales') }}</UiBtn>
           </div>
         </section>
 

@@ -25,6 +25,7 @@ import { takenBackRefusal, takenBackTap, tookBack, type BookedDetails } from '~/
 import { cleanSheet, sheetCards, sheetFromCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 import { askedTimes, daysNamed } from '~/utils/receptionistAskedTimes'
 import { asksAboutBonos, asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks } from '~/utils/receptionistHabits'
+import { earlierTimesSkipped, firstDayOf, lateOfferRefusal, saysWhen } from '~/utils/receptionistLateOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
 import type { FreeTimesSource, PartOfDay } from '~/utils/receptionistFullClaims'
 import { matchClinicName, offeredAtClinic } from '~/utils/typeClinics'
@@ -109,6 +110,8 @@ export interface Scenario {
   onDuty?: string[]
   /** The whole diary taken from now to this day, YYYY-MM-DD, included. */
   fullUntil?: string
+  /** With fullUntil: the half hours left free all the same, as "YYYY-MM-DD HH:MM" on the clinic's clock, soonest first. */
+  gaps?: string[]
 }
 
 /** The pay link the stand-in book_appointment hands out for a deposit. */
@@ -164,7 +167,15 @@ function typesOf(scenario: Scenario): SlotType[] {
   return ALL_TYPES.map((type) => (scenario.onDuty!.includes(type.id) ? { ...type, dutyStarts: { [CLINIC.id]: starts } } : type))
 }
 
-function availability(types: SlotType[], from?: Date, days = baseConfig.bookingWindowDays, practitionerIds: string[] | null = null, at: { clinics: typeof TWO_CLINICS.clinics; practitioners: typeof PRACTITIONERS; several: boolean; fullUntil?: string } = { clinics: [CLINIC], practitioners: PRACTITIONERS, several: false }): ReceptionistAvailability | null {
+/** From now to the end of `until`, in stretches around the half hours left free. */
+function takenStretches(until: string, gaps: string[] = []): { starts_at: string; ends_at: string }[] {
+  const starts = gaps.map((gap) => wallClockToUtc(gap.slice(0, 10), gap.slice(11), TIME_ZONE))
+  const from = [NOW.getTime(), ...starts.map((start) => start + 1_800_000)]
+  const to = [...starts, startOfLocalDate(shiftDate(until, 1), TIME_ZONE).getTime()]
+  return from.map((start, i) => ({ starts_at: new Date(start).toISOString(), ends_at: new Date(to[i]!).toISOString() }))
+}
+
+function availability(types: SlotType[], from?: Date, days = baseConfig.bookingWindowDays, practitionerIds: string[] | null = null, at: { clinics: typeof TWO_CLINICS.clinics; practitioners: typeof PRACTITIONERS; several: boolean; fullUntil?: string; gaps?: string[] } = { clinics: [CLINIC], practitioners: PRACTITIONERS, several: false }): ReceptionistAvailability | null {
   return receptionistSlotGroups({
     now: NOW,
     clinics: at.clinics,
@@ -172,7 +183,7 @@ function availability(types: SlotType[], from?: Date, days = baseConfig.bookingW
     practitioners: at.practitioners.filter((p) => !practitionerIds || practitionerIds.includes(p.id)).map((p) => ({ id: p.id, businessHours: p.businessHours, clinicIds: p.clinicIds })),
     types,
     appointments: BOOKED,
-    blocks: at.fullUntil ? at.clinics.map((c) => ({ clinicId: c.id, practitionerId: null, starts_at: NOW.toISOString(), ends_at: startOfLocalDate(shiftDate(at.fullUntil!, 1), TIME_ZONE).toISOString() })) : [],
+    blocks: at.fullUntil ? at.clinics.flatMap((c) => takenStretches(at.fullUntil!, at.gaps).map((stretch) => ({ clinicId: c.id, practitionerId: null, ...stretch }))) : [],
     bookingWindowDays: days,
     minimumNoticeMinutes: baseConfig.minimumNoticeMinutes,
     from,
@@ -196,7 +207,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const practitioners = several ? TWO_CLINICS.practitioners : PRACTITIONERS
   const covered = theirClinics.filter((c) => offeredAtClinic(config.clinicIds, c.id))
   /** The diary at every clinic it works for, or at the one named. */
-  const diaryAt = (clinicId?: string | null) => ({ clinics: covered.filter((c) => !clinicId || c.id === clinicId), practitioners, several, fullUntil: scenario.fullUntil })
+  const diaryAt = (clinicId?: string | null) => ({ clinics: covered.filter((c) => !clinicId || c.id === clinicId), practitioners, several, fullUntil: scenario.fullUntil, gaps: scenario.gaps })
   // As production's clinicForCall (receptionistClinics.ts).
   const clinicNamed = (named?: string): { id: string; name: string } | null | { error: string } => {
     if (!several || !named) return null
@@ -294,6 +305,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const theirWords = scenario.conversation.slice(lastClinic + 1).filter((t) => t.from === 'them').map((t) => t.text)
   const depositOf = (type: SlotType): TypeDeposit | null => scenario.deposit && scenario.deposit.typeId === type.id ? { amountCents: scenario.deposit.amountCents, hoursToPay: scenario.deposit.hoursToPay } : null
   let partOfDayRefused = false
+  let lateOfferRefused = false
   /** The clinics that time is free at. */
   const freeClinics = (type: SlotType, date: string, time: string, clinicId?: string | null) => {
     const day = availability([type], startOfLocalDate(date, TIME_ZONE), 1, own, diaryAt(clinicId))
@@ -426,6 +438,17 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
       const clinicOf = (slot: { date: string; time: string }) => whereOf.get(`${slot.date} ${slot.time}`)
       const free = checked ? slots.filter((slot) => (several && !moving ? Boolean(clinicOf(slot)) : freeAt(type!, slot.date, slot.time))) : slots
       if (!free.length) return { content: `None of those times is free for ${type!.name}. Do not offer them: look at the Booking list or call find_free_times again, and offer times that are listed.`, isError: true }
+      // As production: a new visit, with nothing said about when, starts with the first free times.
+      if (checked && !moving && !lateOfferRefused && !stillBooked.length && new Set(free.map(clinicOf)).size === 1 && !saysWhen(theirWords, today)) {
+        const at = theirClinics.find((c) => c.name === clinicOf(free[0]!))
+        const days = Math.round((Date.parse(firstDayOf(free)) - Date.parse(today)) / 86_400_000)
+        const before = days > 0 ? availability([type!], NOW, days, own, diaryAt(at?.id)) : null
+        const skipped = earlierTimesSkipped(free, (before?.groups ?? []).flatMap((g) => g.days.flatMap((d) => d.times.map((time) => ({ date: d.date, time: time.replace(/\*+$/, '') })))), asksPartOfDay(theirWords) ?? usualPart)
+        if (skipped.length) {
+          lateOfferRefused = true
+          return { content: lateOfferRefusal(skipped), isError: true }
+        }
+      }
       const whoAt = (slot: { date: string; time: string }) => (type?.dutyStarts ? null : own || clinicOf(slot) === 'Centro' ? 'Marta Ríos' : 'Laura Vidal')
       const deposit = !moving && type ? depositOf(type) : null
       onOffered(free, { slots: free.map((slot) => ({ ...slot, practitionerName: checked ? whoAt(slot) : null, ...(clinicOf(slot) ? { clinicName: clinicOf(slot) } : {}) })), typeName: moving ? null : type?.name ?? null, moveVisitOn: moving ? stamp(moving.startsAt) : null, pinned: false, anyChiropractor: false, auto: checked, ...(deposit ? { deposit } : {}) })

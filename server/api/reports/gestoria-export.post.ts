@@ -4,11 +4,13 @@ import { createZip, toCsv, type ZipEntry } from '~/server/utils/zipStore'
 import { loadFacturaDocumentData } from '~/server/utils/facturaData'
 import { generateInvoicePdf } from '~/server/utils/invoiceData'
 import { mapWithConcurrency } from '~/server/utils/concurrency'
-import { DEFAULT_CLINIC_TIMEZONE, nextDate, startOfLocalDate } from '~/utils/clinicClock'
 import { eurPlain, facturaBookRows, ivaSummary, ivaSummaryRows, paymentsByMethod, type GestoriaFactura, type GestoriaPayment } from '~/utils/gestoriaExport'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { methodLabelEs, visitRows, visitsSummary } from '~/utils/visitsExport'
 import { loadPeriodVisits } from '~/server/utils/periodVisits'
+import { loadImportedInvoices } from '~/server/utils/importedInvoices'
+import { reportPeriod } from '~/server/utils/reportPeriod'
+import { IMPORTED_CSV_NAMES, importedBlockSummary, importedCsvRows, importedOriginalParts } from '~/utils/importedInvoices'
 
 // Reports > Gestoría: a period's facturas for the clinic's accountant
 // (utils/gestoriaExport.ts). { from, to } as YYYY-MM-DD on the clinic's clock.
@@ -22,6 +24,11 @@ import { loadPeriodVisits } from '~/server/utils/periodVisits'
 //   pdfPart: n      instead, a ZIP of the facturas' PDFs, the n-th group
 //                   of PDF_PART (0-based). A PDF takes ~85 ms to make, and
 //                   a function has ~10 s, so a period's PDFs come in parts.
+//   originalsPart: n  the same for the PDFs the clinic issued in the program
+//                   it had before, as they were imported.
+// What that program invoiced (utils/importedInvoices.ts) goes in CSVs of its
+// own, facturas and mere charges apart, and in no figure of QuiroFlow's: the
+// numbering is another and its base and IVA are not on record.
 // Billing and reports access both, as the income reports and the facturas
 // themselves need.
 const LINK_SECONDS = 3600
@@ -33,19 +40,48 @@ const MISSING_DNI_SHOWN = 50
 
 export default defineEventHandler(async (event) => {
   const { supabase, teamMember, subscription } = await requireAllPermissions(event, ['reports_access', 'billing_access'])
-  const body = await readBody<{ from?: string; to?: string; pdfPart?: number; preview?: boolean }>(event)
+  const body = await readBody<{ from?: string; to?: string; pdfPart?: number; originalsPart?: number; preview?: boolean }>(event)
   // The preview is the page's own figures; the ZIP is the export.
   if (!body?.preview) assertDataExportAllowed(subscription)
-  const iso = /^\d{4}-\d{2}-\d{2}$/
-  if (!body?.from || !body.to || !iso.test(body.from) || !iso.test(body.to) || body.to < body.from) {
-    throw createError({ statusCode: 400, statusMessage: 'from and to are required (YYYY-MM-DD)' })
-  }
+  const { from: fromDay, to: toDay, start, end, tz } = await reportPeriod(supabase, body?.from, body?.to)
   const accountId = teamMember.account_id
+  const service = serverSupabaseServiceRole<Database>(event)
+  const partOf = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 ? n : null)
 
-  const { data: clinic } = await supabase.from('clinics').select('timezone').is('archived_at', null).order('created_at').limit(1).maybeSingle()
-  const tz = clinic?.timezone || DEFAULT_CLINIC_TIMEZONE
-  const start = startOfLocalDate(body.from, tz).toISOString()
-  const end = startOfLocalDate(nextDate(body.to), tz).toISOString()
+  /** Keeps the ZIP privately, clears the ones left from before, and hands back a link. */
+  async function handOver(entries: ZipEntry[], suffix = '') {
+    const zip = createZip(entries)
+    const folder = `${accountId}/exports`
+    const { data: old } = await service.storage.from('patient-files').list(folder, { limit: 100 })
+    const stale = (old ?? []).filter((f) => f.created_at && Date.now() - Date.parse(f.created_at) > KEEP_HOURS * 3_600_000).map((f) => `${folder}/${f.name}`)
+    if (stale.length) await service.storage.from('patient-files').remove(stale)
+    const fileName = `gestoria-${fromDay}-a-${toDay}${suffix}.zip`
+    const path = `${folder}/${Date.now()}-${fileName}`
+    const { error: uploadError } = await service.storage.from('patient-files').upload(path, zip, { contentType: 'application/zip' })
+    if (uploadError) throw createError({ statusCode: 500, statusMessage: 'Could not store the export.' })
+    const { data: signed } = await service.storage.from('patient-files').createSignedUrl(path, LINK_SECONDS, { download: fileName })
+    if (!signed?.signedUrl) throw createError({ statusCode: 500, statusMessage: 'Could not create the download link.' })
+    return { url: signed.signedUrl, fileName, expiresInSeconds: LINK_SECONDS }
+  }
+
+  const part = partOf(body?.pdfPart)
+  const originalsPart = partOf(body?.originalsPart)
+  // Not for a part of QuiroFlow's own PDFs, which holds nothing else.
+  const imported = part === null ? await loadImportedInvoices(supabase, service, accountId, start, end, tz) : []
+
+  if (originalsPart !== null && !body?.preview) {
+    const files = importedOriginalParts(imported)[originalsPart]
+    if (!files) throw createError({ statusCode: 400, statusMessage: 'No such part' })
+    const read = await mapWithConcurrency(files, 6, async ({ name, file }) => {
+      const { data } = await service.storage.from('patient-files').download(file.storage_path)
+      return { name, data: data ? new Uint8Array(await data.arrayBuffer()) : null }
+    })
+    // One that cannot be read is named, never left out unsaid.
+    const missing = read.filter((r) => !r.data).map((r) => r.name.split('/').pop()!)
+    const entries = read.flatMap((r) => (r.data ? [{ name: r.name, data: r.data }] : []))
+    if (!entries.length) throw createError({ statusCode: 500, statusMessage: 'Could not read the original invoices.' })
+    return { ...(await handOver(entries, `-originales-${originalsPart + 1}`)), count: entries.length, missing }
+  }
 
   // Every factura of the period, a page at a time (PostgREST answers 1,000).
   type Row = { id: string; number: string; kind: string; issued_at: string; description: string | null; amount_cents: number; tax_base_cents: number | null; tax_rate_bp: number | null; tax_amount_cents: number | null; tax_exemption_code: string | null; recipient_name: string | null; recipient_nif: string | null; rectifies_factura_id: string | null; rectification_type: string | null; rectified_base_cents: number | null; rectified_tax_cents: number | null; payment_id: string | null; annulled_at: string | null }
@@ -96,17 +132,19 @@ export default defineEventHandler(async (event) => {
     if (!data || data.length < 1000) break
   }
 
-  const part = typeof body.pdfPart === 'number' && Number.isInteger(body.pdfPart) && body.pdfPart >= 0 ? body.pdfPart : null
   // The visits, for the page's counts and visitas.csv -- not for a part of PDFs.
   const visits = part === null ? await loadPeriodVisits(supabase, accountId, start, end) : []
 
-  if (body.preview) {
+  if (body?.preview) {
     const v = visitsSummary(visits, Date.now())
     return {
       count: facturas.length,
       iva: ivaSummary(facturas),
       byMethod: paymentsByMethod(payments),
       pdfParts: Math.ceil(facturas.length / PDF_PART),
+      // No rows: the page only sums them.
+      imported: imported.map(importedBlockSummary),
+      originalParts: importedOriginalParts(imported).length,
       visits: { attended: v.attended, unmarked: v.unmarked, missingDniCount: v.missingDni.length, missingDni: v.missingDni.slice(0, MISSING_DNI_SHOWN) },
     }
   }
@@ -127,6 +165,11 @@ export default defineEventHandler(async (event) => {
       }))),
     },
     { name: 'visitas.csv', data: toCsv(visitRows(visits, { timeZone: tz, money: true })) },
+    // Only for a clinic that imported something in the period.
+    ...(['factura', 'cargo'] as const).flatMap((kind) => {
+      const rows = importedCsvRows(imported.filter((b) => b.kind === kind), tz)
+      return rows.length ? [{ name: IMPORTED_CSV_NAMES[kind], data: toCsv(rows) }] : []
+    }),
   ]
   if (part !== null) {
     const slice = facturas.slice(part * PDF_PART, (part + 1) * PDF_PART)
@@ -137,18 +180,6 @@ export default defineEventHandler(async (event) => {
     })
     for (const p of pdfs) if (p) entries.push(p)
   }
-  const zip = createZip(entries)
-
-  const service = serverSupabaseServiceRole<Database>(event)
-  const folder = `${accountId}/exports`
-  const { data: old } = await service.storage.from('patient-files').list(folder, { limit: 100 })
-  const stale = (old ?? []).filter((f) => f.created_at && Date.now() - Date.parse(f.created_at) > KEEP_HOURS * 3_600_000).map((f) => `${folder}/${f.name}`)
-  if (stale.length) await service.storage.from('patient-files').remove(stale)
-  const fileName = part !== null ? `gestoria-${body.from}-a-${body.to}-pdf-${part + 1}.zip` : `gestoria-${body.from}-a-${body.to}.zip`
-  const path = `${folder}/${Date.now()}-${fileName}`
-  const { error: uploadError } = await service.storage.from('patient-files').upload(path, zip, { contentType: 'application/zip' })
-  if (uploadError) throw createError({ statusCode: 500, statusMessage: 'Could not store the export.' })
-  const { data: signed } = await service.storage.from('patient-files').createSignedUrl(path, LINK_SECONDS, { download: fileName })
-  if (!signed?.signedUrl) throw createError({ statusCode: 500, statusMessage: 'Could not create the download link.' })
-  return { url: signed.signedUrl, fileName, count: facturas.length, visits: visitsSummary(visits, Date.now()).attended, expiresInSeconds: LINK_SECONDS }
+  const link = await handOver(entries, part !== null ? `-pdf-${part + 1}` : '')
+  return { ...link, count: facturas.length, visits: visitsSummary(visits, Date.now()).attended, imported: imported.reduce((n, b) => n + b.count, 0) }
 })

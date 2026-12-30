@@ -179,6 +179,13 @@ const openedOnce = new Set<string>()
       <p v-if="!formId" :class="HINT">{{ t('A health questionnaire or a consent, for instance: each patient gets a link to their own copy, which is filed on their record.', 'Un cuestionario de salud o un consentimiento, por ejemplo: cada paciente recibe un enlace a su propia copia, que se guarda en su ficha.') }}</p>
       <p v-else-if="formLinked" :class="HINT" data-test="email-form-linked">{{ t(`Each patient gets a link to their own copy of "${formTitle}", filed on their record. It is made when the email really goes out: a test shows an example link.`, `Cada paciente recibe un enlace a su propia copia de «${formTitle}», que se guarda en su ficha. Se crea cuando el email se envía de verdad: una prueba muestra un enlace de ejemplo.`) }}</p>
       <p v-else :class="NOTE" data-test="email-form-unlinked">{{ design ? t('Nothing in the email links to the form yet: add a button that opens "Fill in or sign a form".', 'Nada en el email enlaza al formulario todavía: añade un botón que abra «Rellenar o firmar un formulario».') : t('Nothing in the email links to the form yet: switch on its button above, or insert the form link field in the message.', 'Nada en el email enlaza al formulario todavía: activa su botón arriba o inserta el campo del enlace al formulario en el mensaje.') }}</p>
+      <label v-if="formId && !b.isLead.value" class="flex items-start gap-2 text-[13px] leading-snug text-ink-700">
+        <input type="checkbox" class="mt-0.5" :checked="config.skip_if_form_done === true" data-test="skip-if-form-done" @change="set({ skip_if_form_done: ($event.target as HTMLInputElement).checked || undefined })" />
+        <span class="flex flex-col gap-0.5">
+          {{ t('Do not send this message if the form is already filled in', 'No enviar este mensaje si ya ha rellenado el formulario') }}
+          <span :class="HINT">{{ t('For a form asked once, like the first visit one.', 'Para un formulario que se pide una sola vez, como el de primera visita.') }}</span>
+        </span>
+      </label>
       <p v-if="(formId || formLinked) && b.isLead.value" :class="NOTE" data-test="email-form-lead">{{ t('Leads have no patient record to attach a form to, so this email is not sent to them while it carries one.', 'Un lead no tiene ficha a la que adjuntar un formulario, así que este email no se le envía mientras lleve uno.') }}</p>
     </div>
 

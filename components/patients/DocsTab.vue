@@ -3,6 +3,7 @@ import type { Tables } from '~/types/database.types'
 
 import type { DocField } from '~/utils/docFields'
 import { patientAttributeMergeVars } from '~/utils/patientAttributes'
+import { openCopyToReuse } from '~/utils/formCopy'
 
 const props = defineProps<{ patientId: string }>()
 
@@ -276,6 +277,16 @@ async function newBlankDoc() {
 
 async function newFromTemplate(template: Template) {
   showNewMenu.value = false
+  // In the language chosen in the menu, when this form has it; the
+  // original otherwise (the menu says which).
+  const sent = docInLanguage(template, sendLanguage.value === 'es' ? null : sendLanguage.value)
+  // Sent before and not filled in: that copy goes out again, with whatever
+  // they have answered, rather than leaving two pending.
+  const open = openCopyToReuse(
+    docs.value.filter((d) => d.template_id === template.id && !d.completed_at),
+    { updatedAt: template.updated_at, language: sent.language },
+  )
+  if (open) return askToSend(open)
   const [{ data: patient }, { data: custom }] = await Promise.all([
     supabase
       .from('patients')
@@ -285,9 +296,6 @@ async function newFromTemplate(template: Template) {
     // {{attr_<key>}}: the clinic's own fields, as far as this person may read them.
     supabase.from('patient_attribute_values').select('value, patient_attributes(key, kind)').eq('patient_id', props.patientId),
   ])
-  // In the language chosen in the menu, when this form has it; the
-  // original otherwise (the menu says which).
-  const sent = docInLanguage(template, sendLanguage.value === 'es' ? null : sendLanguage.value)
   const rendered = renderTemplateFields(sent.fields, {
     ...patientAttributeMergeVars(custom ?? []),
     first_name: patient?.first_name ?? '',
@@ -384,7 +392,7 @@ function metaFor(doc: Doc) {
   // Who sent it as well as when: created_by has always been written and
   // never read back, so a form nobody recognised had no one to ask about it.
   const who = doc.created_by ? senders.value[doc.created_by] : null
-  const sent = `${t('Sent', 'Enviado')} ${formatLongDate(doc.updated_at)}`
+  const sent = `${t('Sent', 'Enviado')} ${formatLongDate(doc.created_at)}`
   return who ? `${sent} ${t('by', 'por')} ${who}` : sent
 }
 </script>

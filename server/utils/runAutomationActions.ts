@@ -4,6 +4,7 @@ import { toE164 } from '~/utils/phone'
 import { accountRegion } from '~/utils/money'
 import { renderTemplateFields } from '~/utils/docFields'
 import { docInLanguage, docTranslationsOf } from '~/utils/docTranslations'
+import { formStillValid, openCopyToReuse, type OpenFormCopy } from '~/utils/formCopy'
 import { patientAttributeMergeVars } from '~/utils/patientAttributes'
 import { templateLanguageToSend, templateVariantForLanguage } from '~/utils/templateLanguage'
 import { phoneForUrlButton } from '~/utils/whatsappUrlButton'
@@ -608,6 +609,7 @@ async function runForRecipient(
     // send-now, with the caller's own client) used to send the email
     // and silently lose the row, while the same rule run by a cron
     // recorded it. A test send (no ruleId) records nothing, as before.
+    if (!extraContext?.samples) await skipIfFormDone(supabase, accountId, recipient, config, [config.doc_template_id])
     const record = ruleId ? { supabase: serviceSupabase() ?? supabase, accountId, ruleId, actionId } : undefined
     // A marketing email carries a way out: the footer link and the
     // List-Unsubscribe headers, signed for this one recipient.
@@ -916,8 +918,8 @@ async function docTemplateForLanguage(
   supabase: any,
   docTemplateId: string,
   language: string | null | undefined,
-): Promise<{ templateId: string; title: string; fields: unknown; language: string | null } | null> {
-  const { data: template } = await supabase.from('doc_templates').select('title, fields, translations').eq('id', docTemplateId).maybeSingle()
+): Promise<{ templateId: string; title: string; fields: unknown; language: string | null; updatedAt: string | null } | null> {
+  const { data: template } = await supabase.from('doc_templates').select('title, fields, translations, updated_at').eq('id', docTemplateId).maybeSingle()
   if (!template) return null
   if (language && !docTranslationsOf(template.translations)[language]) {
     // Superseded by translations (20261116144215), whose migration folded
@@ -929,13 +931,28 @@ async function docTemplateForLanguage(
       .eq('language', language)
       .limit(1)
       .maybeSingle()
-    if (legacy) return { templateId: docTemplateId, title: legacy.title, fields: legacy.fields, language }
+    if (legacy) return { templateId: docTemplateId, title: legacy.title, fields: legacy.fields, language, updatedAt: null }
   }
   const sent = docInLanguage(template, language)
-  return { templateId: docTemplateId, ...sent }
+  return { templateId: docTemplateId, ...sent, updatedAt: template.updated_at ?? null }
 }
 
 export async function generateDocLink(supabase: any, accountId: string, patient: PatientForAction | undefined, docTemplateId: string): Promise<string | null> {
+  return (await patientFormCopy(supabase, accountId, patient, docTemplateId))?.token ?? null
+}
+
+/**
+ * The patient's open copy of a form: the one they already have (see
+ * utils/formCopy.ts), or a new one. `created` tells a caller that gives up on
+ * the send whether the copy is its own to delete -- one that was already
+ * there may hold the patient's answers.
+ */
+export async function patientFormCopy(
+  supabase: any,
+  accountId: string,
+  patient: PatientForAction | undefined,
+  docTemplateId: string,
+): Promise<{ token: string; created: boolean } | null> {
   // Patient-only by construction. A doc is the patient's own copy of a health
   // history or consent form and hangs off patient_id, so a lead has nothing
   // to attach one to -- the button falls back to Meta's example suffix
@@ -945,6 +962,17 @@ export async function generateDocLink(supabase: any, accountId: string, patient:
   // The copy names the form itself, so a wait or a branch on it sees it.
   const template = await docTemplateForLanguage(supabase, docTemplateId, patient.preferred_language)
   if (!template) return null
+  const { data: open } = await supabase
+    .from('patient_docs')
+    .select('public_token, created_at, updated_at, language')
+    .eq('account_id', accountId)
+    .eq('patient_id', patient.id)
+    .eq('template_id', docTemplateId)
+    .is('completed_at', null)
+    .order('updated_at', { ascending: false })
+    .limit(20)
+  const reuse = openCopyToReuse((open ?? []) as (OpenFormCopy & { public_token: string })[], template)
+  if (reuse) return { token: reuse.public_token, created: false }
   const { data: custom } = await supabase.from('patient_attribute_values').select('value, patient_attributes(key, kind)').eq('patient_id', patient.id)
   const rendered = renderTemplateFields(template.fields, {
     ...patientAttributeMergeVars(custom ?? []),
@@ -966,7 +994,33 @@ export async function generateDocLink(supabase: any, accountId: string, patient:
     .insert({ account_id: accountId, patient_id: patient.id, title: template.title, fields: rendered, template_id: template.templateId, language: template.language })
     .select('public_token')
     .single()
-  return doc?.public_token ?? null
+  return doc?.public_token ? { token: doc.public_token, created: true } : null
+}
+
+/**
+ * "Do not send it if the form is already filled in" (config.skip_if_form_done,
+ * the box under the step's form). Off unless ticked: a form sent every few
+ * weeks, a re-examination or a pain score, is meant to be asked again.
+ *
+ * Any copy counts, whichever message or person sent it, while the form's
+ * validity lasts. Asked before anything is prepared, and never of a test send.
+ */
+async function skipIfFormDone(supabase: any, accountId: string, recipient: Recipient, config: Record<string, any>, formIds: (string | null | undefined)[]) {
+  const ids = [...new Set(formIds.filter(Boolean))] as string[]
+  if (config.skip_if_form_done !== true || !ids.length || !recipient.patient) return
+  // The service role: whoever fired the rule may not see every form of the patient's.
+  const service = serviceSupabase() ?? supabase
+  const [{ data: forms }, { data: done }] = await Promise.all([
+    service.from('doc_templates').select('id, translation_of, valid_months').eq('account_id', accountId).or(`id.in.(${ids.join(',')}),translation_of.in.(${ids.join(',')})`),
+    service.from('patient_docs').select('template_id, completed_at').eq('account_id', accountId).eq('patient_id', recipient.patient.id).not('completed_at', 'is', null),
+  ])
+  const all = (forms ?? []) as { id: string; translation_of: string | null; valid_months: number | null }[]
+  const filledIn = (id: string) => {
+    const versions = all.filter((f) => f.id === id || f.translation_of === id).map((f) => f.id)
+    const validMonths = all.find((f) => f.id === id)?.valid_months
+    return ((done ?? []) as { template_id: string | null; completed_at: string }[]).some((d) => d.template_id && versions.includes(d.template_id) && formStillValid(d.completed_at, validMonths))
+  }
+  if (ids.every(filledIn)) throw new ActionSkipped('The patient has already filled in this form, so it was not asked for again.')
 }
 
 /**
@@ -983,10 +1037,9 @@ export async function generateDocLink(supabase: any, accountId: string, patient:
  * either would sit on nobody's record or on the wrong one. Both still run the
  * checks above, and a test send shows the example link (MergeContext.samples).
  *
- * An unfilled copy of the same form made for the same patient in the last day
- * is sent again rather than a second one made: a campaign email parked for
- * the day's quota (EmailDeferred) comes back through here tomorrow, and a
- * confirmation and a reminder that both carry the form are one form to fill.
+ * An unfilled copy the patient already has is sent again rather than a second
+ * one made (patientFormCopy): a confirmation and its reminders carry one form
+ * to fill.
  */
 async function emailFormLink(
   supabase: any,
@@ -1002,19 +1055,7 @@ async function emailFormLink(
     throw new ActionSkipped('This email carries a form, and a lead has no patient record to attach one to, so it was not sent.')
   }
   if (opts.rehearsal) return undefined
-  const since = new Date(Date.now() - 86_400_000).toISOString()
-  const { data: open } = await supabase
-    .from('patient_docs')
-    .select('public_token')
-    .eq('account_id', accountId)
-    .eq('patient_id', recipient.patient.id)
-    .eq('template_id', docTemplateId)
-    .is('completed_at', null)
-    .gte('created_at', since)
-    .order('created_at', { ascending: false })
-    .limit(1)
-    .maybeSingle()
-  const token = open?.public_token ?? (await generateDocLink(supabase, accountId, recipient.patient, docTemplateId))
+  const token = await generateDocLink(supabase, accountId, recipient.patient, docTemplateId)
   if (!token) throw new Error('The form chosen for this email could not be prepared for this patient (it may have been deleted), so the email was not sent.')
   return `${origin}/doc/${token}`
 }
@@ -1039,6 +1080,7 @@ async function runWhatsAppAction(
   const templateName: string | undefined = config.template_name
   let templateLanguage: string = config.template_language || 'es'
   if (!templateName) throw new Error('No WhatsApp template is chosen for this step.')
+  if (!toOverride && !context?.samples) await skipIfFormDone(supabase, accountId, recipient, config, Array.isArray(config.doc_template_ids) ? config.doc_template_ids : [])
 
   const { data: account } = await supabase
     .from('accounts')
@@ -1202,14 +1244,17 @@ async function runWhatsAppAction(
 
     // No dynamic URL button to attach a doc link to -- fall back to the
     // older behaviour of tacking it onto the message body instead.
-    if (dynamicUrlButtonIndexes.length === 0 && docTemplateIds[0]) {
+    // Only when the body has a blank left for it: a text that says "look in
+    // your email" has none, the link was trimmed off below, and the form made
+    // for it sat on the patient's record as pending with nobody holding it.
+    const bodyText: string = match?.components?.find((c: any) => c.type === 'BODY')?.text ?? ''
+    const bodySlots = new Set<string>()
+    for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) bodySlots.add(m[1])
+    if (dynamicUrlButtonIndexes.length === 0 && docTemplateIds[0] && bodySlots.size > variables.length) {
       const token = await docLink(docTemplateIds[0])
       if (token) variables.push(`${origin}/doc/${token}`)
     }
 
-    const bodyText: string = match?.components?.find((c: any) => c.type === 'BODY')?.text ?? ''
-    const bodySlots = new Set<string>()
-    for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) bodySlots.add(m[1])
     if (bodySlots.size > 0) {
       const trimmed = Array.from({ length: bodySlots.size }, (_, i) => variables[i] ?? recipient.firstName ?? '')
       bodyComponents.push({ type: 'body', parameters: trimmed.map((v) => ({ type: 'text', text: v })) })

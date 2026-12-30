@@ -5,7 +5,7 @@ import { findPatientIdsByPhone, pickInboundPatientId } from '~/server/utils/what
 import { isAnswered } from '~/server/utils/reminderAnswers'
 import { templateMediaFile } from '~/server/utils/whatsappTemplateMedia'
 import { templateForm } from '~/server/utils/whatsappTemplateForms'
-import { generateDocLink } from '~/server/utils/runAutomationActions'
+import { patientFormCopy } from '~/server/utils/runAutomationActions'
 import { resolveTemplateVariant } from '~/server/utils/appointmentNotifications'
 import { fillTemplateComponents } from '~/server/utils/whatsappTemplateFill'
 import { formButtonIndex } from '~/utils/whatsappTemplateSend'
@@ -208,6 +208,9 @@ export default defineEventHandler(async (event) => {
   // opens a form goes only to someone with a patient record to hold the copy.
   const formId = await templateForm(admin, teamMember.account_id, body.templateName, body.templateLanguage)
   let formToken: string | null = null
+  // Made by this send, so its to take back if the send is refused. One the
+  // patient already had may hold answers.
+  let formCreated = false
   if (formId) {
     const formPatientId = body.patientId ?? ownerPatientId
     if (!formPatientId) {
@@ -219,7 +222,9 @@ export default defineEventHandler(async (event) => {
       .eq('id', formPatientId)
       .eq('account_id', teamMember.account_id)
       .maybeSingle()
-    formToken = formPatient ? await generateDocLink(admin, teamMember.account_id, formPatient, formId) : null
+    const copy = formPatient ? await patientFormCopy(admin, teamMember.account_id, formPatient, formId) : null
+    formToken = copy?.token ?? null
+    formCreated = copy?.created ?? false
     if (!formToken) throw createError({ statusCode: 400, statusMessage: 'The form this template opens could not be prepared for this patient.' })
     // Where the form button sits among the template's buttons; an older
     // template made with the form button alone has it first.
@@ -232,7 +237,7 @@ export default defineEventHandler(async (event) => {
   const filled = await fillTemplateComponents(admin, teamMember.account_id, live, components, { firstName, phone: to })
   components = filled.components
   const discardForm = async () => {
-    if (formToken) await admin.from('patient_docs').delete().eq('public_token', formToken).eq('account_id', teamMember.account_id)
+    if (formToken && formCreated) await admin.from('patient_docs').delete().eq('public_token', formToken).eq('account_id', teamMember.account_id)
   }
   if (!components.some((c) => c.type === 'header') && (filled.missing.some((m) => m.startsWith('header')) || (!live && body.headerFormat))) {
     await discardForm()

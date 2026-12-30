@@ -1370,9 +1370,10 @@ function waitResumeAt(event: string, deadline: string | null | undefined): strin
 
 /**
  * The newest of the patient's forms completed since this run started -- of
- * one template, or of any. "Since this run started" is what ties it to the
- * form the run itself sent: an old copy of the same form, answered last year,
- * says nothing about this visit.
+ * one template, or of any. "Since this run started" is what ties it to this
+ * visit: the same form answered last year says nothing about it. Counted from
+ * when it was filled in, not from when the copy was made -- a run sends the
+ * open copy the patient already has (patientFormCopy).
  *
  * `ever` counts every copy instead. A first-visit form is filled in once, and
  * a second booking starts a new run: held to that run's start, a patient who
@@ -1387,7 +1388,7 @@ async function completedDocSince(supabase: any, run: SequenceRun, templateId?: s
     .not('completed_at', 'is', null)
   if (!opts.ever) {
     const { data: started } = await supabase.from('automation_sequence_runs').select('started_at').eq('id', run.id).maybeSingle()
-    query = query.gte('created_at', started?.started_at ?? new Date(0).toISOString())
+    query = query.gte('completed_at', started?.started_at ?? new Date(0).toISOString())
   }
   // Any version of the form: the patient may have been sent the one in
   // their own language.

@@ -272,10 +272,10 @@ Cypress.Commands.add('trustedClick', { prevSubject: 'element' }, (subject) => {
   })
 })
 
-// The calendar's view (Día, Semana laboral, Semana, Mes) through the toolbar's
+// The calendar's view (Día, Semana laboral, Semana) through the toolbar's
 // view menu. It was a <select> until the toolbar went to two rows (6 Dec
 // 2026), and seventy-odd specs picked the day view with it.
-Cypress.Commands.add('calendarView', (view: 'day' | 'workweek' | 'week' | 'month', options: Partial<Cypress.Timeoutable> = {}) => {
+Cypress.Commands.add('calendarView', (view: 'day' | 'workweek' | 'week', options: Partial<Cypress.Timeoutable> = {}) => {
   cy.get('[data-cy=calendar-view]', options).click()
   cy.get(`[data-cy=calendar-view-${view}]`).click()
   cy.get(`[data-cy=calendar-view][data-view=${view}]`).should('exist')
@@ -287,7 +287,7 @@ declare global {
     interface Chainable {
       /** A click made by the browser itself, for what `.click()` cannot show (see the command). */
       trustedClick(): Chainable<void>
-      calendarView(view: 'day' | 'workweek' | 'week' | 'month', options?: Partial<Cypress.Timeoutable>): Chainable<void>
+      calendarView(view: 'day' | 'workweek' | 'week', options?: Partial<Cypress.Timeoutable>): Chainable<void>
       login(email: string, password: string): Chainable<void>
       portalLogin(email: string, password: string, clinicCode: string): Chainable<void>
       logout(): Chainable<void>

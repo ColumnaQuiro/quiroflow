@@ -29,7 +29,7 @@ export interface OpenRoomCalendarOptions {
   /** The locations with the switch on (calendar_reference). */
   openClinicIds: () => string[]
   types: () => OpenRoomType[]
-  view: () => 'day' | 'workweek' | 'week' | 'month'
+  view: () => 'day' | 'workweek' | 'week'
   /** «Todas las clínicas»: its columns stay each clinic's rooms. */
   grouped: () => boolean
   bounds: () => { start: Date; end: Date }
@@ -53,7 +53,7 @@ export function useOpenRoomCalendar(options: OpenRoomCalendarOptions) {
   async function load() {
     const run = ++token
     const clinicId = options.clinicId()
-    if (!on.value || !clinicId || options.view() === 'month') {
+    if (!on.value || !clinicId) {
       rows.value = []
       return
     }

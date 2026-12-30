@@ -13,9 +13,7 @@
 // It owns only which popover is open. Everything it shows comes from the
 // page, and everything it does goes back as an event.
 
-type ViewKey = 'day' | 'workweek' | 'week' | 'month'
-/** What the view menu offers: a month is no longer one of them. */
-type ViewOption = Exclude<ViewKey, 'month'>
+type ViewKey = 'day' | 'workweek' | 'week'
 
 const props = defineProps<{
   rangeLabel: string
@@ -25,7 +23,7 @@ const props = defineProps<{
   isTodayShown: boolean
   anchorDate: Date
   viewMode: ViewKey
-  viewOptions: { key: ViewOption; label: string }[]
+  viewOptions: { key: ViewKey; label: string }[]
   viewButtonLabel: string
   listMode: boolean
   /** The «Clínica» menu: an account with several clinics, to someone who reaches several. */
@@ -54,14 +52,14 @@ const props = defineProps<{
   /** The months stand at the left of the grid (from xl up): the date is small
    *  here, and "Today" is under them instead of behind an icon. */
   monthsColumn: boolean
-  /** What "Imprimir" prints, or null where there is nothing to print (a month). */
+  /** What "Imprimir" prints, or null where there is nothing to print (a phone). */
   printMode: 'day' | 'week' | null
 }>()
 const emit = defineEmits<{
   step: [dir: -1 | 1]
   today: []
   'pick-date': [date: Date]
-  'pick-view': [view: ViewOption]
+  'pick-view': [view: ViewKey]
   'pick-list-mode': [on: boolean]
   'pick-clinic': [id: string | null]
   'toggle-cash': []
@@ -97,7 +95,7 @@ function fromToolbarMenu(action: () => void) {
   openPop.value = null
   action()
 }
-function pickView(key: ViewOption) {
+function pickView(key: ViewKey) {
   fromToolbarMenu(() => emit('pick-view', key))
 }
 function pickListMode(on: boolean) {
@@ -190,7 +188,7 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
 
     <!-- The view and "Calendario | Lista" in one menu (canvas C, 6 Dec
          2026): the button says what is on screen ("Semana", "Semana ·
-         Lista"), the menu holds both choices. A month has no list. -->
+         Lista"), the menu holds both choices. -->
     <div class="relative shrink-0" data-pop="view">
       <button
         type="button"
@@ -220,46 +218,44 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
         >
           <span class="w-3.5 shrink-0" aria-hidden="true">{{ viewMode === v.key ? '✓' : '' }}</span>{{ v.label }}
         </button>
-        <template v-if="viewMode !== 'month'">
+        <div class="my-1 h-px bg-line-divider" />
+        <button
+          v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
+          :key="String(v[0])"
+          type="button"
+          role="menuitemradio"
+          :aria-checked="listMode === v[0]"
+          :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
+          class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
+          :class="listMode === v[0] ? 'font-semibold text-brand-text' : 'text-ink-900'"
+          @click="pickListMode(v[0])"
+        >
+          <span class="w-3.5 shrink-0" aria-hidden="true">{{ listMode === v[0] ? '✓' : '' }}</span>{{ v[1] }}
+        </button>
+        <!-- Only where they fit: under xl the month is always a row. -->
+        <div class="hidden xl:block">
           <div class="my-1 h-px bg-line-divider" />
+          <!-- Set once and left: folded, so the menu opens with the views and nothing else to read. -->
+          <button type="button" role="menuitem" data-cy="calendar-months-menu" :aria-expanded="monthsOpen" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="monthsOpen = !monthsOpen">
+            <span class="w-3.5 shrink-0" aria-hidden="true" />
+            <span class="flex-1">{{ t('Months at the left', 'Meses a la izquierda') }}</span>
+            <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="text-ink-muted transition-transform" :class="monthsOpen ? 'rotate-180' : ''" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          </button>
           <button
-            v-for="v in ([[false, t('Calendar', 'Calendario')], [true, t('List', 'Lista')]] as const)"
-            :key="String(v[0])"
+            v-for="c in monthsOpen ? monthChoices : []"
+            :key="c.n"
             type="button"
             role="menuitemradio"
-            :aria-checked="listMode === v[0]"
-            :data-cy="v[0] ? 'calendar-show-list' : 'calendar-show-grid'"
-            class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] hover:bg-surface-subtle touch:h-11"
-            :class="listMode === v[0] ? 'font-semibold text-brand-text' : 'text-ink-900'"
-            @click="pickListMode(v[0])"
+            :aria-checked="months === c.n"
+            :data-cy="`calendar-months-${c.n}`"
+            class="flex min-h-9 w-full items-center gap-2.5 px-3.5 py-1.5 text-left text-[13px] hover:bg-surface-subtle touch:min-h-11"
+            :class="months === c.n ? 'font-semibold text-brand-text' : 'text-ink-900'"
+            @click="fromToolbarMenu(() => setMonths(c.n))"
           >
-            <span class="w-3.5 shrink-0" aria-hidden="true">{{ listMode === v[0] ? '✓' : '' }}</span>{{ v[1] }}
+            <span class="w-3.5 shrink-0" aria-hidden="true">{{ months === c.n ? '✓' : '' }}</span>
+            <span>{{ c.label }}<span v-if="c.hint" class="block text-[11.5px] font-normal text-ink-muted">{{ c.hint }}</span></span>
           </button>
-          <!-- Only where they fit: under xl the month is always a row. -->
-          <div class="hidden xl:block">
-            <div class="my-1 h-px bg-line-divider" />
-            <!-- Set once and left: folded, so the menu opens with the views and nothing else to read. -->
-            <button type="button" role="menuitem" data-cy="calendar-months-menu" :aria-expanded="monthsOpen" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="monthsOpen = !monthsOpen">
-              <span class="w-3.5 shrink-0" aria-hidden="true" />
-              <span class="flex-1">{{ t('Months at the left', 'Meses a la izquierda') }}</span>
-              <svg width="9" height="6" viewBox="0 0 11 7" fill="none" class="text-ink-muted transition-transform" :class="monthsOpen ? 'rotate-180' : ''" aria-hidden="true"><path d="M1 1L5.5 6L10 1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
-            </button>
-            <button
-              v-for="c in monthsOpen ? monthChoices : []"
-              :key="c.n"
-              type="button"
-              role="menuitemradio"
-              :aria-checked="months === c.n"
-              :data-cy="`calendar-months-${c.n}`"
-              class="flex min-h-9 w-full items-center gap-2.5 px-3.5 py-1.5 text-left text-[13px] hover:bg-surface-subtle touch:min-h-11"
-              :class="months === c.n ? 'font-semibold text-brand-text' : 'text-ink-900'"
-              @click="fromToolbarMenu(() => setMonths(c.n))"
-            >
-              <span class="w-3.5 shrink-0" aria-hidden="true">{{ months === c.n ? '✓' : '' }}</span>
-              <span>{{ c.label }}<span v-if="c.hint" class="block text-[11.5px] font-normal text-ink-muted">{{ c.hint }}</span></span>
-            </button>
-          </div>
-        </template>
+        </div>
       </div>
     </div>
 

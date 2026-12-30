@@ -304,11 +304,10 @@ function phoneMenu(action: () => void) {
 // whatever the user last picked, persisted in localStorage below so a
 // refresh doesn't silently snap back to a hardcoded default.
 const CALENDAR_VIEW_MODE_KEY = 'quiroflow-calendar-view-mode'
-const viewMode = ref<'day' | 'workweek' | 'week' | 'month'>('workweek')
+const viewMode = ref<'day' | 'workweek' | 'week'>('workweek')
 onMounted(() => {
   const stored = localStorage.getItem(CALENDAR_VIEW_MODE_KEY)
-  // 'month' is no longer offered (8 Dec 2026): a browser that last used it
-  // opens on the default instead.
+  // A browser that last used the month, which is gone, opens on the default.
   if (stored === 'day' || stored === 'workweek' || stored === 'week') viewMode.value = stored
   // A phone that has never chosen gets the day, which is the agenda there --
   // a week of room columns does not fit 375px.
@@ -322,7 +321,7 @@ const viewOptions = computed(() => [
 ])
 // "Calendario | Lista" (canvas B3 for a day, C2 for a week): the range as a
 // list of what is left to do, with the cash close beside it. Remembered per
-// browser like the view; a month has no list.
+// browser like the view.
 const CALENDAR_LIST_KEY = 'quiroflow-calendar-list'
 const listMode = ref(false)
 // The view and "Calendario | Lista" are one menu in the toolbar (canvas C,
@@ -330,7 +329,7 @@ const listMode = ref(false)
 // The button names both when the list is on: "Semana · Lista".
 const viewButtonLabel = computed(() => {
   const view = viewOptions.value.find((v) => v.key === viewMode.value)?.label ?? ''
-  return listMode.value && viewMode.value !== 'month' ? `${view} · ${t('List', 'Lista')}` : view
+  return listMode.value ? `${view} · ${t('List', 'Lista')}` : view
 })
 function pickView(key: (typeof viewOptions.value)[number]['key']) {
   viewMode.value = key
@@ -352,7 +351,7 @@ watch(listMode, (v) => {
     // Storage blocked: it lasts until the page is left.
   }
 })
-const showList = computed(() => listMode.value && viewMode.value !== 'month' && !isPhone.value)
+const showList = computed(() => listMode.value && !isPhone.value)
 
 // --- The column at the left: months, today, filters ---
 // Canvas 4RvjrkfM…, option B (22 Dec 2026): the months stand at the left of
@@ -367,7 +366,7 @@ const showList = computed(() => listMode.value && viewMode.value !== 'month' && 
 // room hidden from the column).
 const { months: monthsShown } = useCalendarMonths()
 const isWide = useMediaQuery('(min-width: 1280px)')
-const monthsColumn = computed(() => monthsShown.value > 0 && viewMode.value !== 'month' && !!store.currentClinicId)
+const monthsColumn = computed(() => monthsShown.value > 0 && !!store.currentClinicId)
 const columnShown = computed(() => monthsColumn.value && isWide.value)
 
 // Rooms taken off the grid from the column's checkboxes. Not remembered: a
@@ -398,7 +397,7 @@ function toggleRoom(id: string) {
 // remembered like the view.
 //
 // Day view only, for now: a week of several clinics is the clinics × days
-// grid planned for later (canvas option B). In a week, a month, the list or
+// grid planned for later (canvas option B). In a week, the list or
 // the phone agenda the choice is kept, but the calendar shows the sidebar's
 // clinic and the menu's button names it.
 const CALENDAR_ALL_CLINICS_KEY = 'quiroflow-calendar-all-clinics'
@@ -469,8 +468,8 @@ function toListVisit(a: AppointmentRow): ListVisit {
     hasNext: hasFutureAppointment(a),
   }
 }
-// A day (or the month) closes one day; a week shows each day's close.
-const cashSideMode = computed<'day' | 'week'>(() => (viewMode.value === 'day' || viewMode.value === 'month' ? 'day' : 'week'))
+// A day closes one day; a week shows each day's close.
+const cashSideMode = computed<'day' | 'week'>(() => (viewMode.value === 'day' ? 'day' : 'week'))
 const showCashSide = computed(() => cashSideOpen.value && can('payments_allocate') && !showList.value && !isPhone.value)
 const listVisits = computed(() =>
   showList.value || (showCashSide.value && cashSideMode.value === 'week')
@@ -844,10 +843,6 @@ onBeforeUnmount(() => weekScrollerObserver?.disconnect())
 
 const rangeLabel = computed(() => {
   if (viewMode.value === 'day') return formatLongWeekdayDate(anchorDate.value)
-  if (viewMode.value === 'month') {
-    const label = anchorDate.value.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { month: 'long', year: 'numeric' })
-    return label.charAt(0).toUpperCase() + label.slice(1)
-  }
   const days = visibleWeekDays.value
   return `${formatShortDate(weekStart.value)} – ${formatShortDate(days[days.length - 1])}`
 })
@@ -856,21 +851,9 @@ const rangeLabelShort = computed(() =>
   viewMode.value === 'day' ? anchorDate.value.toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short' }) : rangeLabel.value,
 )
 function stepDate(dir: -1 | 1) {
-  // From the 1st, so 31 January steps to February rather than into March.
-  if (viewMode.value === 'month') anchorDate.value = addMonths(startOfMonth(anchorDate.value), dir)
-  else anchorDate.value = addDays(anchorDate.value, viewMode.value === 'day' ? dir : dir * 7)
+  anchorDate.value = addDays(anchorDate.value, viewMode.value === 'day' ? dir : dir * 7)
 }
 
-// Month view (components/calendar/MonthOccupancy.vue): whose time it counts
-// is the tab that is open -- one practitioner, or everyone at the clinic.
-const monthPractitioners = computed(() => {
-  const pid = singlePractitionerId.value
-  return pid ? clinicTeamMembers.value.filter((m) => m.id === pid) : clinicTeamMembers.value
-})
-function openDayFromMonth(day: Date) {
-  anchorDate.value = day
-  viewMode.value = 'day'
-}
 function goToday() {
   anchorDate.value = new Date()
 }
@@ -983,7 +966,7 @@ function visitSpanMinutes(v: { starts_at: string; ends_at: string }): [number, n
 // Taken out on 6 Dec 2026 to keep the settings few, and back on 15 Dec: a
 // clinic whose Tuesdays start at 17:00 faced nine grey hours and asked for it.
 const openHourRange = computed(() => {
-  if (!settings.openHoursOnly || viewMode.value === 'month') return null
+  if (!settings.openHoursOnly) return null
   const days = viewMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value
   const windows: [string, string][] = []
   for (const d of days) {
@@ -1472,19 +1455,6 @@ function hasFutureAppointment(appt: AppointmentRow) {
 // The range in view: appointments and blocks side by side, not one after the
 // other -- neither needs anything from the other.
 function loadRange() {
-  // The month view fetches its own month; the grid's range is not on screen.
-  // Today's panels beside it still describe today, so they load as they
-  // would after the grid.
-  if (viewMode.value === 'month') {
-    if (todayStale && store.currentClinicId) {
-      todayStale = false
-      todayTakingsStale = false
-      loadToday()
-        .catch((e) => console.error('calendar: today failed', e))
-        .finally(() => (todayLoaded.value = true))
-    }
-    return Promise.resolve()
-  }
   void openRoom.load()
   return Promise.all([loadAppointments(), loadAvailabilityBlocks().catch((e) => console.error('calendar: availability failed', e))])
 }
@@ -1535,7 +1505,6 @@ const { take: takeNewVisitLink } = useNewVisitLink(() => mounted, async (link) =
     await nextTick()
   }
   if (who && ![ALL_PRACTITIONERS, who].includes(practitionerFilter.value) && clinicTeamMembers.value.some((m) => m.id === who)) practitionerFilter.value = who
-  if (viewMode.value === 'month') viewMode.value = 'day'
   anchorDate.value = new Date(`${date}T12:00:00`)
   openCreateAt(anchorDate.value, time, null, { practitionerId: who, appointmentTypeId: link.typeId, clinicId: at })
 })
@@ -1561,7 +1530,7 @@ watch([viewMode, anchorDate, practitionerFilter], () => {
   if (!mounted) return
   loadRange()
 })
-// «Todas las clínicas» on or off (or a week/month taking it off): the other
+// «Todas las clínicas» on or off (or a week taking it off): the other
 // clinics' rooms, a practitioner tab that still exists, and the range.
 watch(allClinicsOn, async () => {
   if (!mounted) return
@@ -1605,7 +1574,6 @@ async function openFromLink(id: string) {
   if (clinicTeamMembers.value.length > 0 && practitionerFilter.value !== ALL_PRACTITIONERS && practitionerFilter.value !== own) {
     practitionerFilter.value = clinicTeamMembers.value.some((m) => m.id === data.practitioner_id) ? data.practitioner_id! : ALL_PRACTITIONERS
   }
-  if (viewMode.value === 'month') viewMode.value = 'day'
   anchorDate.value = new Date(data.starts_at)
   if (data.class_session_id) {
     classPanelId.value = data.class_session_id
@@ -1926,7 +1894,7 @@ const dayTops = computed<HourTops>(() => {
 })
 const weekTops = computed<HourTops>(() => {
   if (dragState.value && heldTops && viewMode.value !== 'day') return heldTops
-  if (!rowsMode.value || viewMode.value === 'day' || viewMode.value === 'month') return gridLinearTops(gridHours.value, WEEK_HOUR_PX.value)
+  if (!rowsMode.value || viewMode.value === 'day') return gridLinearTops(gridHours.value, WEEK_HOUR_PX.value)
   return rowsTops(WEEK_HOUR_PX.value, WEEK_ROW_PX, visibleWeekDays.value)
 })
 
@@ -2425,7 +2393,7 @@ function processFromList(appt: AppointmentRow) {
 // for someone who may see the cash -- and only on the grid: the list reads
 // its own.
 const gridCloseRange = computed(() => {
-  if (viewMode.value === 'day' || viewMode.value === 'month' || showList.value || !can('payments_allocate')) return null
+  if (viewMode.value === 'day' || showList.value || !can('payments_allocate')) return null
   const days = visibleWeekDays.value
   if (!days.length) return null
   const first = days[0]!
@@ -2460,7 +2428,7 @@ const stripCloses = computed(() => {
 })
 const stripUnclosedDays = computed(() => [...stripCloses.value.values()].filter((c) => c === 'unclosed').length)
 // The cash icon: a past day on screen is that day's close, made late; today,
-// a future day or the month is today's shift. Its dot is something to look
+// or a future day is today's shift. Its dot is something to look
 // at -- a visit of today still to process, or a day of the week not closed.
 const cashSideDay = computed(() => (viewMode.value === 'day' && toDateKey(anchorDate.value) < toDateKey(now.value) ? anchorDate.value : null))
 const cashNeedsLooking = computed(() => todayUnprocessed.value > 0 || stripUnclosedDays.value > 0)
@@ -2761,7 +2729,7 @@ function bookPlace(f: PlaceDrawing['free'][number], roomId: string) {
 // ("17:00 · 3/4 Ajuste") instead of a row per visit, and a click on it opens
 // that day. Four rows per quarter hour do not fit a week; what it is read for
 // is how full each afternoon is.
-const weekPlacesOn = computed(() => rowsMode.value && viewMode.value !== 'day' && viewMode.value !== 'month' && hasPlaceTypes(placeTypes.value))
+const weekPlacesOn = computed(() => rowsMode.value && viewMode.value !== 'day' && hasPlaceTypes(placeTypes.value))
 function foldPlaces(list: AppointmentRow[]): AppointmentRow[] {
   const visits = list.map((a) => {
     const start = minuteOfGrid(a.starts_at)
@@ -4093,11 +4061,10 @@ function openAgendaItem(id: string) {
 const now = ref(new Date())
 // The phone header shows "Today" only when another day is on screen.
 const isTodayShown = computed(() => isSameDay(anchorDate.value, now.value))
-/** Whether the day, week or month on screen holds today: "Today" is offered only when it does not. */
+/** Whether the day or week on screen holds today: "Today" is offered only when it does not. */
 const rangeIncludesToday = computed(() => {
   const n = now.value
   if (viewMode.value === 'day') return isSameDay(anchorDate.value, n)
-  if (viewMode.value === 'month') return anchorDate.value.getFullYear() === n.getFullYear() && anchorDate.value.getMonth() === n.getMonth()
   return visibleWeekDays.value.some((d) => isSameDay(d, n))
 })
 
@@ -4105,13 +4072,11 @@ const rangeIncludesToday = computed(() => {
 // The toolbar's print icon, or Ctrl+P, prints what is on screen under the same
 // clinic and practitioner: a day as a sheet per practitioner (A), a week as
 // one sheet with a row per practitioner (E), or a sheet each with the notes
-// (useCalendarPrintNotes). A month has no sheet, and the
-// phone has no toolbar. PrintCalendarSheets (components/print) is mounted only while printing,
+// (useCalendarPrintNotes). The phone has no toolbar. PrintCalendarSheets (components/print) is mounted only while printing,
 // from what this page has already read: no request of its own.
 const printMode = computed<'day' | 'week' | null>(() => {
   if (isPhone.value) return null
-  if (viewMode.value === 'day') return 'day'
-  return viewMode.value === 'month' ? null : 'week'
+  return viewMode.value === 'day' ? 'day' : 'week'
 })
 const printing = ref(false)
 const printDays = computed(() => (printMode.value === 'day' ? [anchorDate.value] : visibleWeekDays.value))
@@ -4205,7 +4170,7 @@ onBeforeUnmount(() => {
 // over the grid). Hovering a visit marks there the days the patient comes,
 // and rings their visits on the grid -- "when is she coming back?" without
 // opening anything -- for as long as the visit stays hovered.
-const showMonths = computed(() => viewMode.value !== 'month' && !isPhone.value)
+const showMonths = computed(() => !isPhone.value)
 const showMonthStrip = computed(() => showMonths.value && !columnShown.value)
 const monthCount = computed<1 | 2>(() => (columnShown.value && monthsShown.value === 2 ? 2 : 1))
 const stripRange = computed<[Date, Date]>(() => {
@@ -4497,7 +4462,7 @@ function showNowLineOn(day: Date) {
     >
       <!-- Which visits stand out. In the list it has nothing to dim. -->
       <template #filter>
-        <div v-if="store.currentClinicId && !isPhone && !showList && viewMode !== 'month'" class="relative flex shrink-0">
+        <div v-if="store.currentClinicId && !isPhone && !showList" class="relative flex shrink-0">
           <UiSkeleton v-if="loading" class="h-8 w-8 rounded-ctl" />
           <CalendarFilterMenu v-else :items="filterItems" :total="rangeCounts.total" :total-label="countsNoun" :active="stageFilterDay ? null : stageFilter" data-cy="day-counts" @pick="pickFilter" />
           <CalendarUnprocessedList v-if="unprocessedListOpen" :title="unprocessedListTitle" :rows="rangeUnprocessed" :privacy="privacy" list-link @close="unprocessedListOpen = false" @process="processFromList" @see-list="unprocessedListOpen = false; listMode = true" />
@@ -4617,7 +4582,7 @@ function showNowLineOn(day: Date) {
     <!-- The range could not be read. Above the grid and the phone agenda
          alike, because both stay on their placeholders until it is. -->
     <div
-      v-if="store.currentClinicId && rangeFailed && viewMode !== 'month'"
+      v-if="store.currentClinicId && rangeFailed"
       role="alert"
       class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-b border-danger-border bg-danger-bg px-4 py-2 lg:px-6"
       data-cy="calendar-range-failed"
@@ -4632,10 +4597,9 @@ function showNowLineOn(day: Date) {
     </div>
     <!-- One row over the grid, only where it has something to say: the month
          as a strip where the months are not at the left, the filter on a
-         phone's week (from md up it is in the toolbar), today's takings over
-         the month view. -->
+         phone's week (from md up it is in the toolbar). -->
     <div
-      v-if="store.currentClinicId && !showAgenda && (showMonthStrip || isPhone || (viewMode === 'month' && takingsRows.length))"
+      v-if="store.currentClinicId && !showAgenda && (showMonthStrip || isPhone)"
       class="relative flex h-11 shrink-0 items-center gap-3 border-b border-line bg-surface pr-4 lg:pr-5 touch:h-14"
       :class="[showMonthStrip ? 'pl-2.5' : 'pl-4 lg:pl-5', monthsColumn ? 'xl:hidden' : '']"
       data-cy="calendar-foot"
@@ -4656,27 +4620,13 @@ function showNowLineOn(day: Date) {
         @shift="shiftStripMonth"
       />
       <span v-else class="flex-1" />
-      <template v-if="isPhone && viewMode !== 'month'">
+      <template v-if="isPhone">
         <UiSkeleton v-if="loading" class="h-8 w-8 shrink-0 rounded-ctl" />
         <div v-else class="relative flex shrink-0">
           <CalendarFilterMenu :items="filterItems" :total="rangeCounts.total" :total-label="countsNoun" :active="stageFilterDay ? null : stageFilter" data-cy="day-counts" @pick="pickFilter" />
           <CalendarUnprocessedList v-if="unprocessedListOpen" :title="unprocessedListTitle" :rows="rangeUnprocessed" :privacy="privacy" @close="unprocessedListOpen = false" @process="processFromList" />
         </div>
       </template>
-      <NuxtLink
-        v-if="!isPhone && viewMode === 'month' && takingsRows.length"
-        to="/reports/daily-transactions"
-        data-cy="glance-takings"
-        :title="t('Open Daily transactions', 'Abrir Transacciones del día')"
-        class="-mr-2 flex shrink-0 items-baseline gap-3 whitespace-nowrap rounded-ctlSm px-2 py-1 text-[12.5px] text-ink-muted hover:bg-chip-bg"
-      >
-        <span class="text-ink-faint">{{ t('Today', 'Hoy') }}</span>
-        <span v-for="row in takingsRows" :key="row.key" :data-cy="`glance-${row.key}`" class="flex items-baseline gap-1.5">
-          {{ row.label }}
-          <UiSkeleton v-if="!takings.loaded.value" class="h-3.5 w-12 self-center rounded-ctlSm" />
-          <span v-else class="tabular-nums font-normal text-ink-900">{{ row.value }}</span>
-        </span>
-      </NuxtLink>
     </div>
 
     <div class="flex flex-1 overflow-hidden">
@@ -4690,15 +4640,6 @@ function showNowLineOn(day: Date) {
         <div v-if="!store.currentClinicId" class="p-6 text-[13px] text-ink-faint">
           {{ t('No clinic selected.', 'Ninguna clínica seleccionada.') }}
         </div>
-
-        <CalendarMonthOccupancy
-          v-else-if="viewMode === 'month'"
-          :month="anchorDate"
-          :clinic-id="store.currentClinicId"
-          :clinic-hours="store.currentClinic?.business_hours as BusinessHours | null | undefined"
-          :practitioners="monthPractitioners"
-          @open-day="openDayFromMonth"
-        />
 
         <div v-else-if="showAgenda && loading" class="space-y-2 overflow-hidden p-3" aria-busy="true">
           <UiSkeleton class="mb-3 h-10 rounded-ctl" />
@@ -5349,7 +5290,7 @@ function showNowLineOn(day: Date) {
           <CalendarDisplayOptions
             :settings="settings"
             :toggles="displayToggles"
-            :stack-mode="viewMode === 'month' ? null : stackMode"
+            :stack-mode="stackMode"
             @toggle="(k) => (settings[k] = !settings[k])"
             @update:stack-mode="(m) => (stackMode = m)"
           />
@@ -5419,7 +5360,7 @@ function showNowLineOn(day: Date) {
     <LazyCalendarSettingsPanel
       v-if="settingsPanelOpen"
       :model-value="calendarView"
-      :stack-mode="viewMode === 'month' ? null : stackMode"
+      :stack-mode="stackMode"
       :show="showVisits"
       :open-hours-only="settings.openHoursOnly"
       @toggle-show="toggleShowVisits"

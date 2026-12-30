@@ -158,16 +158,14 @@ const isToday = computed(() => day.value === todayDate.value)
 // scan for gaps the week list cannot show. An iPad has room for the week's
 // columns and the practitioners', so it offers day and week only.
 const VIEW_KEY = 'quiroflow_agenda_view'
-const view = ref<'day' | 'three' | 'week' | 'month'>('day')
+const view = ref<'day' | 'three' | 'week'>('day')
 onMounted(() => {
   try {
     const saved = localStorage.getItem(VIEW_KEY)
-    if (saved === 'month' && placing.value) return
-    if (saved === 'week' || saved === 'three' || saved === 'month') view.value = saved
+    // A phone that last used the month, which is gone, opens on the day.
+    if (saved === 'week' || saved === 'three') view.value = saved
   } catch {}
 })
-// Placing needs hours to tap: a month left open gives way to the day.
-watch(placing, (p) => { if (p && view.value === 'month') view.value = 'day' })
 watch(view, (v) => {
   selectedId.value = null
   try {
@@ -191,9 +189,6 @@ watch(rowsMode, (v) => {
   } catch {}
 })
 const isWeek = computed(() => view.value === 'week')
-// A month of days, each with how full it is (AgendaMonth); a tap opens the day.
-const isMonth = computed(() => view.value === 'month')
-const monthShown = computed(() => new Date(Number(day.value.slice(0, 4)), Number(day.value.slice(5, 7)) - 1, 1))
 const isThree = computed(() => view.value === 'three' && !wide.value)
 // Columns by date rather than by practitioner.
 const multiDay = computed(() => isWeek.value || isThree.value)
@@ -212,12 +207,11 @@ const weekStart = computed(() => {
 const weekDates = computed(() => Array.from({ length: 7 }, (_, i) => addDaysToDate(weekStart.value, i)))
 // Every date on screen.
 const spanDates = computed(() => (isWeek.value ? weekDates.value : isThree.value ? [0, 1, 2].map((i) => addDaysToDate(day.value, i)) : [day.value]))
-const shownToday = computed(() => (isMonth.value ? day.value.slice(0, 7) === todayDate.value.slice(0, 7) : multiDay.value ? spanDates.value.includes(todayDate.value) : isToday.value))
+const shownToday = computed(() => (multiDay.value ? spanDates.value.includes(todayDate.value) : isToday.value))
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Date(`${date}T12:00:00Z`).toLocaleDateString(locale.value, { ...o, timeZone: 'UTC' })
 const title = computed(() => {
-  if (isMonth.value) return capital(fmt(day.value, { month: 'short', year: 'numeric' })) // the long month is cut beside the arrows
   if (!multiDay.value) return capital(shortDayLabel(new Date(`${day.value}T12:00:00Z`), locale.value, 'UTC'))
   const dates = spanDates.value
   const first = dates[0]
@@ -248,7 +242,7 @@ function openDay(date: string) {
 
 // -- Width: columns from iPad portrait, the side panel from landscape --------
 const wide = ref(false)
-const viewOptions = computed(() => (wide.value ? (['day', 'week', 'month'] as const) : (['day', 'three', 'week', 'month'] as const)))
+const viewOptions = computed(() => (wide.value ? (['day', 'week'] as const) : (['day', 'three', 'week'] as const)))
 // Three days remembered from the phone reads as the day on an iPad.
 const activeView = computed(() => (view.value === 'three' && wide.value ? 'day' : view.value))
 const panelWide = ref(false)
@@ -640,7 +634,7 @@ function dismissGutterTip() {
 }
 
 // A day inside the week already shown needs no new read.
-watch([() => clinicIds.value.join(), () => (isMonth.value ? 'month' : isWeek.value ? `w${weekStart.value}` : isThree.value ? `3${day.value}` : day.value)], () => load(), { immediate: true })
+watch([() => clinicIds.value.join(), () => (isWeek.value ? `w${weekStart.value}` : isThree.value ? `3${day.value}` : day.value)], () => load(), { immediate: true })
 
 // Kept current while it is open: a booking made elsewhere shows up here.
 let poll: ReturnType<typeof setInterval> | undefined
@@ -660,7 +654,7 @@ onBeforeUnmount(() => {
 })
 
 function shiftDay(n: number) {
-  day.value = isMonth.value ? addMonthsToDate(`${day.value.slice(0, 7)}-01`, n) : addDaysToDate(day.value, n * (isWeek.value ? 7 : isThree.value ? 3 : 1))
+  day.value = addDaysToDate(day.value, n * (isWeek.value ? 7 : isThree.value ? 3 : 1))
   selectedId.value = null
 }
 // Swiping sideways does what the arrows do (8 Dec 2026): over the agenda, the
@@ -1377,7 +1371,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
     </div>
     <!-- Day bar, white like the page (assets/css/main.css): the date where the
          other tabs have their name, then the corner they share. Booking and
-         blocking are in the «+» on a phone, buttons on an iPad; so the arrows, but for the month. -->
+         blocking are in the «+» on a phone, buttons on an iPad; so the arrows. -->
     <StaffTopBar class="qf-plane">
       <div class="relative flex min-w-0 flex-1">
         <button type="button" class="flex max-w-full items-center gap-1 rounded-ctl py-1 text-left" :aria-label="t(`${title}. Choose a date`, `${title}. Elegir fecha`)" data-cy="agenda-day" @click="openPicker">
@@ -1389,10 +1383,10 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         <input ref="datePicker" type="date" :value="day" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" tabindex="-1" aria-hidden="true" data-cy="agenda-date-input" @change="jumpTo" />
       </div>
       <button v-if="!shownToday" type="button" class="h-11 shrink-0 rounded-ctl px-2 md:px-3 text-[15px] font-normal text-ink-900 active:bg-surface-subtle" data-cy="agenda-today" @click="day = today(); selectedId = null">{{ t('Today', 'Hoy') }}</button>
-      <button type="button" class="h-11 w-9 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex md:w-11" :class="isMonth ? 'flex' : 'hidden'" :aria-label="isMonth ? t('Previous month', 'Mes anterior') : isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
+      <button type="button" class="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex" :aria-label="isWeek ? t('Previous week', 'Semana anterior') : isThree ? t('Previous three days', 'Tres días antes') : t('Previous day', 'Día anterior')" data-cy="agenda-prev" @click="shiftDay(-1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
       </button>
-      <button type="button" class="h-11 w-9 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex md:w-11" :class="isMonth ? 'flex' : 'hidden'" :aria-label="isMonth ? t('Next month', 'Mes siguiente') : isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
+      <button type="button" class="hidden h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle md:flex" :aria-label="isWeek ? t('Next week', 'Semana siguiente') : isThree ? t('Next three days', 'Tres días después') : t('Next day', 'Día siguiente')" data-cy="agenda-next" @click="shiftDay(1)">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
       </button>
       <template v-if="!readOnly">
@@ -1415,7 +1409,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <!-- The week, always on screen: a tap is that day. The chosen day is a
            brand circle, today's number is brand-coloured; how full each day
            is stays in its label for screen readers, not as dots. -->
-      <div v-if="!isMonth" class="flex gap-0.5 px-2 short:hidden" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd($event, 'week')">
+      <div class="flex gap-0.5 px-2 short:hidden" role="group" :aria-label="t('This week', 'Esta semana')" data-cy="agenda-week-strip" @touchstart.passive="onSwipeStart" @touchend.passive="onSwipeEnd($event, 'week')">
         <button
           v-for="d in weekStrip"
           :key="d.date"
@@ -1486,7 +1480,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
         <div v-glide role="tablist" :aria-label="t('View', 'Vista')" class="grid h-11 shrink-0 items-center short:order-3" data-cy="agenda-views">
           <div class="flex gap-0.5 rounded-ctl bg-chip-bg p-[3px]">
             <button v-for="v in viewOptions" :key="v" type="button" role="tab" :aria-selected="activeView === v" class="h-[34px] whitespace-nowrap rounded-ctlSm px-2 text-[13px] font-normal md:px-3" :class="activeView === v ? 'bg-surface text-ink-900 shadow-card' : 'text-ink-muted'" :data-cy="`agenda-view-${v}`" @click="view = v">
-              {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : v === 'week' ? t('Week', 'Semana') : t('Month', 'Mes') }}
+              {{ v === 'day' ? t('Day', 'Día') : v === 'three' ? t('3 days', '3 días') : t('Week', 'Semana') }}
             </button>
           </div>
         </div>
@@ -1508,17 +1502,6 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       <div class="flex min-w-0 flex-1 flex-col bg-surface short:pr-[env(safe-area-inset-right)]">
         <AppSkeletonList v-if="contextLoading || loading" :rows="6" class="flex-1" />
         <p v-else-if="loadError" class="m-4 rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text">{{ loadError }}</p>
-        <AgendaMonth
-          v-else-if="isMonth && context?.clinicId"
-          :month="monthShown"
-          :clinic-id="context.clinicId"
-          :clinic-hours="clinicHours"
-          :practitioners="scopePractitioner ? practitioners.filter((p) => p.id === scopePractitioner) : practitioners"
-          :today="todayDate"
-          @open-day="openDay"
-          @touchstart.passive="onSwipeStart"
-          @touchend.passive="onSwipeEnd($event, 'view')"
-        />
         <template v-else>
           <div v-if="showColumnHeads" class="flex shrink-0 border-b border-line" :class="narrowWeek ? 'pl-8' : 'pl-12'">
             <template v-for="c in columns" :key="c.key">
@@ -1640,7 +1623,7 @@ onBeforeUnmount(() => document.removeEventListener('touchmove', onTouchMove))
       </div>
 
       <!-- The selected visit, beside the day (iPad landscape) -->
-      <aside v-if="panelWide && !isMonth" class="flex w-[300px] shrink-0 flex-col gap-2.5 border-l border-line bg-surface-page p-3.5" data-cy="agenda-panel">
+      <aside v-if="panelWide" class="flex w-[300px] shrink-0 flex-col gap-2.5 border-l border-line bg-surface-page p-3.5" data-cy="agenda-panel">
         <template v-if="selected">
           <div class="rounded-card border border-line bg-surface p-3.5 shadow-card">
             <p class="text-[15px] font-normal text-ink-900">{{ shown(fullNameOf(selected.patients)) }}</p>

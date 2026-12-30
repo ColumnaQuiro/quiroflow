@@ -71,7 +71,7 @@ const methods = computed(() => [...new Set(people.value.flatMap((p) => Object.ke
       </section>
       <section class="min-w-0 flex-1 basis-[300px]" data-pdf-block>
         <h2 class="mb-1 mt-8 text-[15px] font-semibold text-ink-900">{{ t('Set aside this month', 'Aparta este mes') }}</h2>
-        <CollabRow :label="t('Bono reserve', 'Reserva de bonos')" :info="t('Bonos sold less sessions done. Below zero, that much can come back from the reserve.', 'Bonos vendidos menos sesiones hechas. Si sale negativo, ese importe puede volver de la reserva.')" :value="r.reserveMoveCents < 0 ? minus(-r.reserveMoveCents) : formatMoney(r.reserveMoveCents)" />
+        <CollabRow :label="t('Bono reserve', 'Reserva de bonos')" :info="t('Paid for bonos less sessions done. Below zero, that much can come back from the reserve.', 'Cobrado por bonos menos sesiones hechas. Si sale negativo, ese importe puede volver de la reserva.')" :value="r.reserveMoveCents < 0 ? minus(-r.reserveMoveCents) : formatMoney(r.reserveMoveCents)" />
         <CollabRow :label="t('Tax withheld from collaborators', 'Retenciones de colaboradores')" :info="t('Paid to the tax office.', 'Se ingresan en Hacienda.')" :value="formatMoney(r.withholdingCents)" />
         <CollabRow :label="t('Tax provision', 'Provisión de impuestos')" :value="formatMoney(r.provisionCents)" />
         <CollabRow :label="r.setAsideCents < 0 ? t('Bring back from the other account', 'Recupera de la cuenta aparte') : t('Move to the other account', 'Pasa a la cuenta aparte')" :value="formatMoney(Math.abs(r.setAsideCents))" strong cy="accounts-aside" />

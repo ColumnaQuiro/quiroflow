@@ -25,7 +25,7 @@ const t = useT()
 const exportsBlocked = useExportsBlocked()
 const { labelFor, ensureLoaded } = usePaymentMethods()
 const logAccess = useAccessLog()
-const tz = DEFAULT_CLINIC_TIMEZONE
+const { timeZone } = useAccountTimeZone()
 
 interface FacturaRow {
   id: string
@@ -103,6 +103,7 @@ async function load() {
         .lt('issued_at', to.toISOString())
         .order('issued_at', { ascending: false })
         .order('number', { ascending: false })
+        .order('id')
         .range(f, tt) as any,
     )
     await ensureLoaded()
@@ -184,12 +185,12 @@ const methodCounts = computed(() => {
   return [...counts.entries()].map(([m, count]) => ({ method: m, count })).sort((a, b) => b.count - a.count || labelFor(a.method).localeCompare(labelFor(b.method)))
 })
 
-const dateOf = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' })
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { timeZone: timeZone.value || DEFAULT_CLINIC_TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric' })
 const KIND_LABEL = computed<Record<string, string>>(() => ({ full: t('Full', 'Completa'), simplified: t('Simplified', 'Simplificada'), rectificativa: t('Corrective', 'Rectificativa') }))
 const rateOf = (r: FacturaRow) => (r.tax_exemption_code ? t('Exempt', 'Exenta') : `${((r.tax_rate_bp ?? 0) / 100).toLocaleString('es-ES')} %`)
 
 function downloadCsv() {
-  const csv = Papa.unparse(facturaBookRows(filtered.value.map(asGestoria), tz), { delimiter: ';' })
+  const csv = Papa.unparse(facturaBookRows(filtered.value.map(asGestoria), timeZone.value || DEFAULT_CLINIC_TIMEZONE), { delimiter: ';' })
   // The BOM tells Excel it is UTF-8, so the accents survive.
   const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')

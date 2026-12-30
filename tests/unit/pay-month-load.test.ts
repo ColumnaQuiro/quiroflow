@@ -71,6 +71,20 @@ const month = (): Tables => ({
 })
 
 describe('loadPayMonth', () => {
+  it('keeps somebody removed since in the months they worked, and only those', async () => {
+    const tables = month()
+    tables.team_members = { data: [
+      { id: A, full_name: 'Ana Prueba', is_practitioner: true, deleted_at: '2026-12-10T10:00:00Z' },
+      { id: 'gone-with-nothing', full_name: 'Bea Prueba', is_practitioner: true, deleted_at: '2026-03-10T10:00:00Z' },
+    ], error: null }
+    const r = await loadPayMonth(fakeSupabase(tables).client, '2026-11', 'Europe/Madrid')
+    expect(r.members.map((m) => m.id)).toEqual([A])
+
+    // Removed before the month, but with something of theirs in it.
+    tables.team_members = { data: [{ id: A, full_name: 'Ana Prueba', is_practitioner: true, deleted_at: '2026-10-10T10:00:00Z' }], error: null }
+    expect((await loadPayMonth(fakeSupabase(tables).client, '2026-11', 'Europe/Madrid')).members.map((m) => m.id)).toEqual([A])
+  })
+
   it('works out each person\'s facts from the month', async () => {
     const { client } = fakeSupabase(month())
     const r = await loadPayMonth(client, '2026-11', 'Europe/Madrid')

@@ -31,9 +31,16 @@ const types = ref<ReportStatisticsType[]>([])
 //
 // One request (report_statistics_rows) for the appointments and their types;
 // see readReportStatisticsRows.
+const failed = ref(false)
 async function loadAppointments() {
   appointmentsLoading.value = true
-  const rows = await readReportStatisticsRows(supabase)
+  failed.value = false
+  const rows = await readReportStatisticsRows(supabase).catch(() => null)
+  if (!rows) {
+    failed.value = true
+    appointmentsLoading.value = false
+    return
+  }
   allAppointments.value = rows.appointments
   types.value = rows.types
   appointmentsLoading.value = false
@@ -152,6 +159,9 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
+      <ReportsLoadFailed v-if="failed" @retry="loadAppointments" />
+      <div v-else>
+
       <p class="mt-4 text-[12px] text-ink-faint2">
         {{ t('Counts attended visits. Compared with the same dates a month earlier:', 'Cuenta visitas atendidas. Comparado con las mismas fechas del mes anterior:') }}
         {{ previousRangeLabel }}
@@ -174,7 +184,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
             <p v-if="tile.booked || tile.missed" class="mt-1 text-[11px] text-ink-faint2">
               <span v-if="tile.booked">{{ t(`+${tile.booked} booked`, `+${tile.booked} reservadas`) }}</span>
               <span v-if="tile.booked && tile.missed"> · </span>
-              <span v-if="tile.missed">{{ t(`${tile.missed} cancelled`, `${tile.missed} canceladas`) }}</span>
+              <span v-if="tile.missed">{{ t(`${tile.missed} cancelled or no-show`, `${tile.missed} canceladas o no presentadas`) }}</span>
             </p>
           </template>
         </div>
@@ -239,6 +249,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <NuxtLink to="/reports/debtors" class="underline hover:text-ink-600">{{ t('Debtors', 'Deudores') }}</NuxtLink> {{ t('and', 'y') }}
         <NuxtLink to="/reports/memberships" class="underline hover:text-ink-600">{{ t('Memberships', 'Membresías') }}</NuxtLink>.
       </p>
+      </div>
     </div>
   </div>
 </template>

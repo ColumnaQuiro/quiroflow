@@ -9,6 +9,7 @@
 // (no PDF on the app yet).
 import { Bar } from 'vue-chartjs'
 import '../../../utils/chartSetup'
+import { fetchAllRows } from '../../../composables/useFetchAllRows'
 
 definePageMeta({ layout: 'practitioner' })
 
@@ -51,14 +52,17 @@ async function load() {
   failed.value = false
   const prevStart = addMonths(rangeStart.value, -1)
 
+  // Every page of them: one read stops at 1,000 rows. An eliminated visit is not one.
   let current_ = supabase
     .from('appointments')
     .select('starts_at, status')
+    .is('deleted_at', null)
     .gte('starts_at', rangeStart.value.toISOString())
     .lt('starts_at', rangeEnd.value.toISOString())
   let previous = supabase
     .from('appointments')
     .select('*', { count: 'exact', head: true })
+    .is('deleted_at', null)
     .gte('starts_at', prevStart.toISOString())
     .lt('starts_at', rangeStart.value.toISOString())
   // reports_own_only: this report has no practitioner picker to pin, so the
@@ -67,16 +71,20 @@ async function load() {
     current_ = current_.eq('practitioner_id', reportsPractitionerId.value)
     previous = previous.eq('practitioner_id', reportsPractitionerId.value)
   }
-  const [{ data: current, error: currentError }, { count: prevCount, error: prevError }] = await Promise.all([current_, previous])
+  const byStart = current_.order('starts_at').order('id')
+  const [current, { count: prevCount, error: prevError }] = await Promise.all([
+    fetchAllRows<AppointmentRow>((from, to) => byStart.range(from, to)).catch(() => null),
+    previous,
+  ])
   if (mine !== run) return
 
   // A refused read is a failure to say so, not an empty month.
-  if (currentError || prevError) {
+  if (!current || prevError) {
     failed.value = true
     loading.value = false
     return
   }
-  rows.value = (current ?? []) as AppointmentRow[]
+  rows.value = current
   prevMonthCount.value = prevCount ?? 0
   loading.value = false
 }

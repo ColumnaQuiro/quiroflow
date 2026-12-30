@@ -17,13 +17,13 @@ definePageMeta({ layout: 'practitioner' })
 
 // What counts as a payment, a visit, a new patient and a sale is written
 // down in usePayMonth. The month is the clinic's calendar month, in the same
-// zone the web uses (DEFAULT_CLINIC_TIMEZONE), so the two agree.
+// zone the web uses (useAccountTimeZone), so the two agree.
 const PATH = '/reports/commissions'
 const t = useT()
 const supabase = useSupabaseClient()
 const teamDir = useTeamDirectory()
 const { canOpen, context } = useReportAccess()
-const tz = DEFAULT_CLINIC_TIMEZONE
+const { timeZone } = useAccountTimeZone()
 
 const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 // Last month by default: pay is worked out once a month has closed.
@@ -63,7 +63,7 @@ async function load() {
   failed.value = false
   try {
     // The team from the app's directory (cached), the rest as the web reads it.
-    const r = await loadPayMonth(supabase, month.value, tz, { readMembers: () => teamDir.read('active') })
+    const r = await loadPayMonth(supabase, month.value, timeZone.value || DEFAULT_CLINIC_TIMEZONE, { readMembers: () => teamDir.read() })
     if (mine !== run) return
     members.value = r.members
     plans.value = r.plans
@@ -78,7 +78,7 @@ async function load() {
 // Only once the role is known to include it (owners): a refused read would
 // come back empty and read as "nobody earned anything".
 watch(() => !!context.value && canOpen(PATH), (ok) => { if (ok) load() }, { immediate: true })
-watch(month, () => { if (context.value && canOpen(PATH)) load() })
+watch([month, timeZone], () => { if (context.value && canOpen(PATH)) load() })
 
 // Everyone with a plan, and every practitioner without one.
 const rows = computed(() =>

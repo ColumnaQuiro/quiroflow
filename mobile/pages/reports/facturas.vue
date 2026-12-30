@@ -25,7 +25,7 @@ const t = useT()
 const { canOpen, context } = useReportAccess()
 const { shown } = usePrivacyMode()
 const { labelFor, ensureLoaded } = usePaymentMethods()
-const tz = DEFAULT_CLINIC_TIMEZONE
+const { timeZone } = useAccountTimeZone()
 
 interface FacturaRow {
   id: string
@@ -73,6 +73,7 @@ async function load() {
         .lt('issued_at', to.toISOString())
         .order('issued_at', { ascending: false })
         .order('number', { ascending: false })
+        .order('id')
         .range(f, tt) as any,
     )
     await ensureLoaded()
@@ -139,7 +140,7 @@ const limit = ref(PAGE)
 watch([range, kind, search], () => { limit.value = PAGE })
 const visible = computed(() => filtered.value.slice(0, limit.value))
 
-const dateOf = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { timeZone: tz, day: '2-digit', month: '2-digit', year: 'numeric' })
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { timeZone: timeZone.value || DEFAULT_CLINIC_TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric' })
 const KIND_LABEL = computed<Record<string, string>>(() => ({ full: t('Full', 'Completa'), simplified: t('Simplified', 'Simplificada'), rectificativa: t('Corrective', 'Rectificativa') }))
 const rateOf = (r: FacturaRow) => (r.tax_exemption_code ? t('Exempt', 'Exenta') : `${((r.tax_rate_bp ?? 0) / 100).toLocaleString('es-ES')} %`)
 const KINDS = ['full', 'simplified', 'rectificativa'] as const
@@ -185,7 +186,7 @@ function sharePending() {
 }
 
 function shareCsv() {
-  const csv = reportCsv(facturaBookRows(filtered.value.map(asGestoria), tz), ';')
+  const csv = reportCsv(facturaBookRows(filtered.value.map(asGestoria), timeZone.value || DEFAULT_CLINIC_TIMEZONE), ';')
   // The BOM tells Excel it is UTF-8, so the accents survive.
   const blob = new Blob(['﻿', csv], { type: 'text/csv;charset=utf-8' })
   const count = filtered.value.length

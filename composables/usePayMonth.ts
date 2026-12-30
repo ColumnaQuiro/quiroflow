@@ -2,7 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database, Json } from '../types/database.types'
 import { fetchAllRows } from './useFetchAllRows'
 import { startOfLocalDate } from '../utils/clinicClock'
-import { practitionerForPayment } from '../utils/incomeAttribution'
+import { practitionerForPayment, visitBehind } from '../utils/incomeAttribution'
 import { isReceipt } from '../utils/paymentReceipts'
 import { visitValues, type VisitInvoiceRow, type VisitSessionRow } from '../utils/visitValue'
 import { payFactsByMember, type PayFacts, type PayPlan, type PayTierMode } from '../utils/payPlan'
@@ -20,7 +20,7 @@ import { payFactsByMember, type PayFacts, type PayPlan, type PayTierMode } from 
 // first attended visit ever is in the month; a sale is a bono or membership,
 // to whoever recorded it. The month is the clinic's calendar month.
 
-export interface PayMonthMember { id: string; full_name: string; is_practitioner: boolean }
+export interface PayMonthMember { id: string; full_name: string; is_practitioner: boolean; deleted_at?: string | null }
 export interface PayMonth {
   members: PayMonthMember[]
   plans: Map<string, PayPlan>
@@ -135,7 +135,7 @@ export async function loadSeenBefore(supabase: Supabase, patientIds: (string | n
 export interface LoadPayMonthOptions {
   /**
    * Where the team comes from. The app passes its cached directory
-   * (useTeamDirectory().read('active'): the same rows, without one more
+   * (useTeamDirectory().read(): the same rows, former colleagues included, without one more
    * request); the default reads team_members, which is all the server can do.
    */
   readMembers?: () => PromiseLike<{ data: PayMonthMember[] | null; error: unknown }>
@@ -153,30 +153,35 @@ export async function loadPayMonth(supabase: Supabase, month: string, tz: string
   const { from, to } = payMonthBounds(month, tz)
   const f0 = from.toISOString()
   const t0 = to.toISOString()
-  type Pay = { amount_cents: number; method: string; invoices: { status: string; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
+  type Pay = { amount_cents: number; method: string; invoices: { status: string; appointment_id: string | null; appointments: { practitioner_id: string | null } | null } | null; patients: { default_practitioner_id: string | null } | null }
   const [m, p, history, own, pays, visits, bonos, memberships] = await Promise.all([
     opts.readMembers
       ? opts.readMembers()
       : // team-directory-ok: loadPayMonth also runs on the server (gestoria pack), where there is no directory
-        supabase.from('team_members').select('id, full_name, is_practitioner').is('deleted_at', null).order('full_name'),
+        supabase.from('team_members').select('id, full_name, is_practitioner, deleted_at').order('full_name'),
     supabase.from('pay_plans').select(PAY_PLAN_COLUMNS),
     supabase.from('pay_plan_history').select('team_member_id, until_month, plan').gt('until_month', `${month}-01`),
     fetchAllRows<{ patient_id: string; team_member_id: string }>((f, tt) => supabase.from('patient_own_claims').select('patient_id, team_member_id').eq('status', 'approved').order('patient_id').range(f, tt) as never),
-    fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).range(f, tt) as never),
-    fetchAllRows<{ id: string; starts_at: string; practitioner_id: string | null; patient_id: string | null }>((f, tt) => supabase.from('appointments').select('id, starts_at, practitioner_id, patient_id').eq('status', 'completed').is('deleted_at', null).gte('starts_at', f0).lt('starts_at', t0).range(f, tt) as never),
-    fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('package_purchases').select('price_cents, created_by').gte('purchased_at', f0).lt('purchased_at', t0).range(f, tt) as never),
-    fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('patient_memberships').select('price_cents, created_by').gte('started_at', f0).lt('started_at', t0).range(f, tt) as never),
+    fetchAllRows<Pay>((f, tt) => supabase.from('payments').select('amount_cents, method, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(practitioner_id)), patients!payments_patient_id_fkey(default_practitioner_id)').gte('paid_at', f0).lt('paid_at', t0).order('id').range(f, tt) as never),
+    fetchAllRows<{ id: string; starts_at: string; practitioner_id: string | null; patient_id: string | null }>((f, tt) => supabase.from('appointments').select('id, starts_at, practitioner_id, patient_id').eq('status', 'completed').is('deleted_at', null).gte('starts_at', f0).lt('starts_at', t0).order('id').range(f, tt) as never),
+    fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('package_purchases').select('price_cents, created_by').gte('purchased_at', f0).lt('purchased_at', t0).order('id').range(f, tt) as never),
+    fetchAllRows<{ price_cents: number; created_by: string | null }>((f, tt) => supabase.from('patient_memberships').select('price_cents, created_by').gte('started_at', f0).lt('started_at', t0).order('id').range(f, tt) as never),
   ])
   if (m.error) throw m.error
   if (p.error) throw p.error
   if (history.error) throw history.error
+  // Somebody removed from the team since is still in the months they worked:
+  // on it at some point in the month, or credited with something in it. Left
+  // out, their figures vanished and the month no longer added up to Income.
+  const team = (facts: Map<string, PayFacts>) => ((m.data as PayMonthMember[] | null) ?? []).filter((x) => !x.deleted_at || Date.parse(x.deleted_at) >= from.getTime() || facts.has(x.id))
   // A closed month is what it was when it was closed.
   const frozen = closed?.snapshot as unknown as ClosedPayMonth | undefined
   if (frozen?.plans) {
+    const facts = new Map(Object.entries(frozen.facts))
     return {
-      members: (m.data as PayMonthMember[] | null) ?? [],
+      members: team(facts),
       plans: new Map(Object.entries(frozen.plans).map(([id, plan]) => [id, payPlanFromRow(plan)])),
-      facts: new Map(Object.entries(frozen.facts)),
+      facts,
       unattributedCents: frozen.unattributedCents,
     }
   }
@@ -187,17 +192,18 @@ export async function loadPayMonth(supabase: Supabase, month: string, tz: string
   const receipts = pays.filter((x) => x.invoices?.status !== 'void' && isReceipt(x.method))
   const attributed = receipts.map((x) => ({
     cents: x.amount_cents,
-    practitionerId: practitionerForPayment({ appointment: x.invoices?.appointments ? { practitioner_id: x.invoices.appointments.practitioner_id, clinic_id: null } : null, patient: x.patients ? { default_practitioner_id: x.patients.default_practitioner_id, clinic_id: null } : null }),
+    practitionerId: practitionerForPayment({ appointment: visitBehind(x.invoices?.appointment_id, x.invoices?.appointments ? { practitioner_id: x.invoices.appointments.practitioner_id, clinic_id: null } : null, null), patient: x.patients ? { default_practitioner_id: x.patients.default_practitioner_id, clinic_id: null } : null }),
   }))
-  return {
-    members: (m.data as PayMonthMember[] | null) ?? [],
-    plans: plansInMonth((p.data as unknown as PlanRow[] | null) ?? [], history.data ?? [], month),
-    facts: payFactsByMember({
+  const facts = payFactsByMember({
       payments: attributed,
       visits: visits.map((v) => ({ practitionerId: v.practitioner_id, patientId: v.patient_id, valueCents: values.get(v.id), at: v.starts_at, id: v.id, own: !!v.patient_id && !!v.practitioner_id && ownOf.get(v.patient_id) === v.practitioner_id })),
       seenBefore,
       sales: [...bonos, ...memberships].map((s) => ({ cents: s.price_cents, soldBy: s.created_by })),
-    }),
+  })
+  return {
+    members: team(facts),
+    plans: plansInMonth((p.data as unknown as PlanRow[] | null) ?? [], history.data ?? [], month),
+    facts,
     unattributedCents: attributed.filter((x) => !x.practitionerId).reduce((s, x) => s + x.cents, 0),
   }
 }

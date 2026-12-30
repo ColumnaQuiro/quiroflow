@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
+import { fetchAllRows } from '~/composables/useFetchAllRows'
 interface MembershipRow {
   id: string
   patient_id: string
@@ -24,7 +25,10 @@ const memberships = ref<MembershipRow[]>([])
 const payments = ref<PaymentRow[]>([])
 const patientsById = ref<Map<string, PatientRow>>(new Map())
 
-onMounted(async () => {
+const failed = ref(false)
+async function load() {
+  loading.value = true
+  failed.value = false
   // One request: each membership with its patient, its own payments and its
   // Stripe schedule's charges. These were four more rounds after the
   // memberships had loaded -- payments, patients and schedules by membership
@@ -34,13 +38,19 @@ onMounted(async () => {
     membership_payments: PaymentRow[]
     payment_schedules: { id: string; patient_membership_id: string | null; stripe_payment_events: { id: string; payment_schedule_id: string; period_start: string; amount_cents: number; status: string }[] }[]
   }
-  const { data } = await supabase
+  const rows = await fetchAllRows<Row>((from, to) => supabase
     .from('patient_memberships')
     .select(
       'id, patient_id, membership_name, price_cents, status, started_at, patients!patient_memberships_patient_id_fkey(id, first_name, last_name), membership_payments(id, patient_membership_id, period_start, amount_cents, status), payment_schedules!payment_schedules_patient_membership_id_fkey(id, patient_membership_id, stripe_payment_events(id, payment_schedule_id, period_start, amount_cents, status))',
     )
     .order('started_at', { ascending: false })
-  const rows = (data ?? []) as unknown as Row[]
+    .order('id')
+    .range(from, to) as unknown as PromiseLike<{ data: Row[] | null; error: unknown }>).catch(() => null)
+  if (!rows) {
+    failed.value = true
+    loading.value = false
+    return
+  }
   memberships.value = rows.map(({ patients: _patient, membership_payments: _payments, payment_schedules: _schedules, ...m }) => m)
   patientsById.value = new Map(rows.filter((m) => m.patients).map((m) => [m.patients!.id, m.patients!]))
 
@@ -58,7 +68,8 @@ onMounted(async () => {
   payments.value = [...rows.flatMap((m) => m.membership_payments), ...stripeAsPayments]
 
   loading.value = false
-})
+}
+onMounted(load)
 
 // The three headline figures. Their labels are on screen from the first
 // paint; only the numbers wait for the data.
@@ -75,9 +86,10 @@ function patientName(id: string) {
 
 const active = computed(() => memberships.value.filter((m) => m.status === 'active'))
 
-const thisMonthKey = new Date().toISOString().slice(0, 7)
+// The clinic's month: in UTC the first hours of the 1st are still last month.
+const today = useClinicToday()
 const monthlyRevenue = computed(() =>
-  payments.value.filter((p) => p.status === 'paid' && p.period_start.slice(0, 7) === thisMonthKey).reduce((sum, p) => sum + p.amount_cents, 0),
+  payments.value.filter((p) => p.status === 'paid' && p.period_start.slice(0, 7) === today.value.slice(0, 7)).reduce((sum, p) => sum + p.amount_cents, 0),
 )
 const failedPayments = computed(() => payments.value.filter((p) => p.status === 'failed'))
 
@@ -110,6 +122,9 @@ function membershipStatusLabel(status: string) {
 
     <div ref="pdfRoot" data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8">
       <p class="text-[13px] text-ink-muted2">{{ t('Manual and Stripe autopay combined.', 'Combina pagos manuales y cobro automático de Stripe.') }}</p>
+
+      <ReportsLoadFailed v-if="failed" @retry="load" />
+      <div v-else>
 
       <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <div v-for="tile in tiles" :key="tile.key" class="border-line-divider sm:border-l sm:px-6 sm:first:border-l-0 sm:first:pl-0" :aria-busy="loading || undefined" data-pdf-kpi>
@@ -153,6 +168,7 @@ function membershipStatusLabel(status: string) {
             </tr>
           </tbody>
         </table>
+      </div>
       </div>
     </div>
   </div>

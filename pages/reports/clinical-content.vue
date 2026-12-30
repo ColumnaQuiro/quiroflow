@@ -38,8 +38,19 @@ async function load() {
       ]),
     ),
   )
+  // A count that could not be read is not zero.
+  if (docCounts.some((c) => c.some((r) => r.error))) {
+    failed.value = true
+    loading.value = false
+    return
+  }
   docs.value = (tpls.data ?? []).map((tpl, i) => ({ id: tpl.id, title: tpl.title, sent: docCounts[i]![0].count ?? 0, done: docCounts[i]![1].count ?? 0 }))
   const readingCounts = await Promise.all((arts.data ?? []).map((a) => supabase.from('learn_sends').select('id', { count: 'exact', head: true }).eq('article_id', a.id)))
+  if (readingCounts.some((r) => r.error)) {
+    failed.value = true
+    loading.value = false
+    return
+  }
   readings.value = (arts.data ?? []).map((a, i) => ({ id: a.id, title: a.title, sent: readingCounts[i]!.count ?? 0 }))
   loading.value = false
 }

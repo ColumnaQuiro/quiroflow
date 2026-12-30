@@ -21,6 +21,7 @@ const { reportsPractitionerId } = useOwnScope()
 const practitionerFilter = ref(reportsPractitionerId.value ?? '')
 const clinicFilter = ref('')
 const loading = ref(true)
+const failed = ref(false)
 const rows = ref<FlowVisit[]>([])
 const completedTotal = ref(0)
 
@@ -28,8 +29,9 @@ let run = 0
 async function load() {
   const mine = ++run
   loading.value = true
+  failed.value = false
   const { from, to } = rangeBounds(range.value)
-  const [result, completed] = await Promise.all([
+  const read = await Promise.all([
     fetchAllRows<FlowVisit>((f, tt) => {
       let q = supabase
         .from('appointments')
@@ -41,7 +43,7 @@ async function load() {
         .lte('starts_at', to.toISOString())
       if (practitionerFilter.value) q = q.eq('practitioner_id', practitionerFilter.value)
       if (clinicFilter.value) q = q.eq('clinic_id', clinicFilter.value)
-      return q.range(f, tt)
+      return q.order('id').range(f, tt)
     }),
     // The denominator for "how much of the clinic uses the flow".
     (() => {
@@ -56,8 +58,14 @@ async function load() {
       if (clinicFilter.value) q = q.eq('clinic_id', clinicFilter.value)
       return q
     })(),
-  ])
+  ]).catch(() => null)
   if (mine !== run) return
+  if (!read || read[1].error) {
+    failed.value = true
+    loading.value = false
+    return
+  }
+  const [result, completed] = read
   rows.value = result
   completedTotal.value = completed.count ?? 0
   loading.value = false
@@ -128,6 +136,9 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <UiDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
+
+      <ReportsLoadFailed v-if="failed" @retry="load" />
+      <div v-else>
 
       <p v-if="!loading && report.tracked === 0" class="mt-4 text-[13.5px] text-ink-muted2" data-cy="patient-flow-empty">
         {{
@@ -223,6 +234,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </table>
         </div>
       </ReportsModule>
+      </div>
     </div>
   </div>
 </template>

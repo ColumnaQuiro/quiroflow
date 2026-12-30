@@ -1,6 +1,7 @@
 import { Capacitor } from '@capacitor/core'
 import { Directory, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import { csvSafe } from '../../utils/csvSafe'
 
 // Handing a file a report made (a CSV, the gestoría's ZIP, a factura's PDF)
 // to the person holding the phone. The web does it with an <a download>
@@ -179,7 +180,7 @@ export function reportCsv(rows: Record<string, unknown>[], delimiter = ','): str
   const cols = Object.keys(rows[0]!)
   const cell = (v: unknown) => {
     if (v === null || v === undefined) return ''
-    const s = v instanceof Date ? JSON.stringify(v).slice(1, 25) : typeof v === 'object' ? JSON.stringify(v) : String(v)
+    const s = v instanceof Date ? JSON.stringify(v).slice(1, 25) : typeof v === 'object' ? JSON.stringify(v) : String(csvSafe(v))
     const quote = s.includes(delimiter) || /["\r\n﻿]/.test(s) || s.startsWith(' ') || s.endsWith(' ')
     return quote ? `"${s.replace(/"/g, '""')}"` : s
   }

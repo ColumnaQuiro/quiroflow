@@ -15723,6 +15723,7 @@
   "{0} can be moved up to {1} days ahead.": "{0} pode ser alterada para uma data até {1} dias à frente.",
   "{0} cancelled": "{0} canceladas",
   "{0} cancelled a paid visit": "{0} cancelou uma consulta paga",
+  "{0} cancelled or no-show": "{0} canceladas ou faltas",
   "{0} cancelled.": "{0} canceladas.",
   "{0} cannot be switched on yet: open them to finish them.": "{0} ainda não podem ser ativadas: abra-as para completá-las.",
   "{0} care plans are skipped because their patient is not here yet. Run Patients first.": "{0} planos de tratamento são ignorados porque o respectivo paciente ainda não está aqui. Execute primeiro Pacientes.",

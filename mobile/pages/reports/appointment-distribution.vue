@@ -48,7 +48,7 @@ async function load() {
       let query = supabase.from('appointments').select('starts_at, status').is('deleted_at', null).gte('starts_at', from.toISOString()).lte('starts_at', to.toISOString())
       if (practitionerFilter.value) query = query.eq('practitioner_id', practitionerFilter.value)
       if (clinicFilter.value) query = query.eq('clinic_id', clinicFilter.value)
-      return query.range(f, tt)
+      return query.order('id').range(f, tt)
     })
     if (mine !== run) return
     rows.value = result
@@ -124,17 +124,21 @@ const shiftChartOptions = computed(() => ({
   plugins: { legend: { position: 'bottom' as const, labels: { boxWidth: 12, font: { size: 11 } } } },
 }))
 
-const hourLabels = Array.from({ length: 12 }, (_, i) => `${(i + 8) % 12 || 12}${i + 8 < 12 ? 'am' : 'pm'}`)
+// 8:00 to 20:00, stretched to the earliest and latest visit there is.
+const hours = computed(() => {
+  const seen = rows.value.map((r) => new Date(r.starts_at).getHours())
+  const first = seen.reduce((a, h) => Math.min(a, h), 8)
+  const last = seen.reduce((a, h) => Math.max(a, h), 19)
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i)
+})
+const hourLabels = computed(() => hours.value.map((h) => `${h % 12 || 12}${h < 12 ? 'am' : 'pm'}`))
 const byHour = computed(() => {
-  const counts = new Array(12).fill(0)
-  for (const r of rows.value) {
-    const h = new Date(r.starts_at).getHours()
-    if (h >= 8 && h < 20) counts[h - 8]++
-  }
+  const counts = hours.value.map(() => 0)
+  for (const r of rows.value) counts[new Date(r.starts_at).getHours() - hours.value[0]!]!++
   return counts
 })
 const hourChartData = computed(() => ({
-  labels: hourLabels,
+  labels: hourLabels.value,
   datasets: [{ label: t('Appointments', 'Citas'), data: byHour.value, backgroundColor: '#4f46e5' }],
 }))
 const hourChartOptions = {

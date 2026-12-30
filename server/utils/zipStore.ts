@@ -1,3 +1,5 @@
+import { csvSafe } from '../../utils/csvSafe'
+
 // A ZIP archive with its entries stored, not compressed: what a patient's
 // data export needs (server/utils/patientExport.ts), without a dependency.
 // Most of what goes in -- photos, PDFs -- is compressed already, and the
@@ -102,7 +104,7 @@ export function toCsv(rows: Record<string, unknown>[]): string {
   const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))]
   const cell = (v: unknown) => {
     if (v === null || v === undefined) return ''
-    const s = typeof v === 'object' ? JSON.stringify(v) : String(v)
+    const s = typeof v === 'object' ? JSON.stringify(v) : String(csvSafe(v))
     return /[";\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
   }
   return '﻿' + [cols.join(';'), ...rows.map((r) => cols.map((c) => cell(r[c])).join(';'))].join('\r\n')

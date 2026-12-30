@@ -37,6 +37,9 @@ const supabase = useSupabaseClient()
 const t = useT()
 const { canOpen, context } = useReportAccess()
 const { shown } = usePrivacyMode()
+// Replies and WhatsApps are behind inbox_access: without it every figure here
+// would be a zero that is not one.
+const canReadMessages = computed(() => !!context.value && (context.value.isOwner || context.value.permissions.inbox_access === true))
 
 const range = ref(computePresetRange({ months: 1 }))
 const loading = ref(true)
@@ -48,7 +51,7 @@ const bookings = ref<RecallBooking[]>([])
 const patients = ref<RecallPatient[]>([])
 const picked = ref<Set<string> | null>(null)
 
-function chunk<T>(list: T[], size = 200): T[][] {
+function chunk<T>(list: T[], size = 150): T[][] {
   return Array.from({ length: Math.ceil(list.length / size) }, (_, i) => list.slice(i * size, i * size + size))
 }
 
@@ -62,12 +65,12 @@ async function load() {
     // Replies and bookings can come up to 30 days after the last message.
     const until = new Date(to.getTime() + RECALL_WINDOW_DAYS * 86_400_000)
     const [ruleRows, waRows, emailRows] = await Promise.all([
-      supabase.from('automation_rules').select('id, name, trigger_event, entry_mode').order('name'),
+      supabase.from('automation_rules').select('id, name, trigger, trigger_event, entry_mode').order('name'),
       fetchAllRows<{ rule_id: string; patient_id: string; created_at: string }>((f, tt) =>
-        supabase.from('whatsapp_messages').select('rule_id, patient_id, created_at').eq('direction', 'outbound').not('rule_id', 'is', null).not('patient_id', 'is', null).gte('created_at', from.toISOString()).lte('created_at', to.toISOString()).neq('status', 'failed').order('created_at').range(f, tt),
+        supabase.from('whatsapp_messages').select('rule_id, patient_id, created_at').eq('direction', 'outbound').not('rule_id', 'is', null).not('patient_id', 'is', null).gte('created_at', from.toISOString()).lte('created_at', to.toISOString()).not('status', 'in', '(failed,would_send)').order('created_at').order('id').range(f, tt),
       ),
       fetchAllRows<{ rule_id: string; patient_id: string; sent_at: string }>((f, tt) =>
-        supabase.from('email_messages').select('rule_id, patient_id, sent_at').not('rule_id', 'is', null).not('patient_id', 'is', null).eq('dry_run', false).is('failed_at', null).gte('sent_at', from.toISOString()).lte('sent_at', to.toISOString()).order('sent_at').range(f, tt),
+        supabase.from('email_messages').select('rule_id, patient_id, sent_at').not('rule_id', 'is', null).not('patient_id', 'is', null).eq('dry_run', false).is('failed_at', null).gte('sent_at', from.toISOString()).lte('sent_at', to.toISOString()).order('sent_at').order('id').range(f, tt),
       ),
     ])
     if (ruleRows.error) throw ruleRows.error
@@ -79,12 +82,16 @@ async function load() {
     const parts = await Promise.all(
       chunk(ids).map(async (some) => {
         const [r, b, p] = await Promise.all([
-          supabase.from('whatsapp_messages').select('patient_id, created_at').eq('direction', 'inbound').in('patient_id', some).gte('created_at', from.toISOString()).lte('created_at', until.toISOString()),
-          supabase.from('appointments').select('patient_id, created_at, starts_at, status, source, appointment_types(default_price_cents)').in('patient_id', some).is('deleted_at', null).gte('created_at', from.toISOString()).lte('created_at', until.toISOString()),
+          fetchAllRows<{ patient_id: string | null; created_at: string }>((f, tt) =>
+            supabase.from('whatsapp_messages').select('patient_id, created_at').eq('direction', 'inbound').in('patient_id', some).gte('created_at', from.toISOString()).lte('created_at', until.toISOString()).order('created_at').order('id').range(f, tt),
+          ),
+          fetchAllRows((f, tt) =>
+            supabase.from('appointments').select('patient_id, created_at, starts_at, status, source, appointment_types(default_price_cents)').in('patient_id', some).is('deleted_at', null).gte('created_at', from.toISOString()).lte('created_at', until.toISOString()).order('created_at').order('id').range(f, tt),
+          ),
           supabase.from('patients').select('id, first_name, last_name, do_not_contact').in('id', some),
         ])
-        if (r.error || b.error || p.error) throw r.error ?? b.error ?? p.error
-        return { r: r.data ?? [], b: b.data ?? [], p: p.data ?? [] }
+        if (p.error) throw p.error
+        return { r, b, p: p.data ?? [] }
       }),
     )
     if (mine !== run) return
@@ -111,7 +118,7 @@ async function load() {
 }
 // Only once the role is known to include it: a refused read would come back
 // empty and read as "no recall messages".
-const ready = computed(() => !!context.value && canOpen(PATH))
+const ready = computed(() => !!context.value && canOpen(PATH) && canReadMessages.value)
 watch(ready, (ok) => { if (ok) load() }, { immediate: true })
 watch(range, () => { if (ready.value) load() }, { deep: true })
 
@@ -185,7 +192,10 @@ const figureValue = 'tabular-nums text-[13.5px] font-normal text-ink-900'
       </button>
     </template>
 
-    <div class="flex flex-col gap-3" data-cy="recalls-report" :data-ready="loading ? undefined : 'true'">
+    <p v-if="context && !canReadMessages" class="rounded-card border border-line bg-surface px-3.5 py-3 text-[13.5px] text-ink-muted" data-cy="recalls-no-inbox">
+      {{ t('This report needs Inbox access — ask an owner to enable it for your role.', 'Este informe requiere acceso a la Bandeja de entrada — pide a un propietario que lo active para tu rol.') }}
+    </p>
+    <div v-else class="flex flex-col gap-3" data-cy="recalls-report" :data-ready="loading ? undefined : 'true'">
       <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert" data-cy="recalls-failed">
         {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
         <button type="button" class="ml-1 min-h-[44px] font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>

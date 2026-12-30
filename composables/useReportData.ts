@@ -62,7 +62,7 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
   const names: Names = { member: new Map(), clinic: new Map(), type: new Map(), service: new Map(), package: new Map(), method: (key) => labelFor(key) }
   const typeStage = new Map<string, string | null>()
 
-  const emptyMoney = (): Money => ({ payments: [], invoices: [], appointmentById: new Map(), patientById: new Map(), paidByInvoice: new Map(), lines: [], purchaseById: new Map() })
+  const emptyMoney = (): Money => ({ payments: [], invoices: [], appointmentIdByInvoice: new Map(), appointmentById: new Map(), patientById: new Map(), paidByInvoice: new Map(), lines: [], purchaseById: new Map() })
 
   async function loadNames() {
     const [tm, cl, ty, sv, pk] = await Promise.all([
@@ -112,7 +112,7 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
       paid_at: string
       invoice_id: string | null
       patient_id: string | null
-      invoices: { status: string; invoice_line_items: (MoneyLine & { package_purchases: { id: string; package_id: string | null; package_name: string } | null })[] } | null
+      invoices: { status: string; appointment_id: string | null; appointments: { id: string; appointment_type_id: string | null; practitioner_id: string | null; clinic_id: string | null } | null; invoice_line_items: (MoneyLine & { package_purchases: { id: string; package_id: string | null; package_name: string } | null })[] } | null
       patients: { id: string; default_practitioner_id: string | null; clinic_id: string | null } | null
     }
     interface InvRow {
@@ -131,7 +131,7 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
           supabase
             .from('payments')
             .select(
-              'amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, invoice_line_items(invoice_id, price_cents, quantity, service_id, package_purchase_id, package_purchases(id, package_id, package_name))), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)',
+              'amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(id, appointment_type_id, practitioner_id, clinic_id), invoice_line_items(invoice_id, price_cents, quantity, service_id, package_purchase_id, package_purchases(id, package_id, package_name))), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)',
             )
             .gte('paid_at', r.from.toISOString())
             .lte('paid_at', r.to.toISOString())
@@ -160,6 +160,9 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
     for (const row of kept) {
       m.payments.push({ amount_cents: row.amount_cents, method: row.method, at: Date.parse(row.paid_at), invoice_id: row.invoice_id, patient_id: row.patient_id })
       if (row.patients) m.patientById.set(row.patients.id, row.patients)
+      // The visit behind the receipt, whenever it was made.
+      if (row.invoice_id && row.invoices?.appointment_id) m.appointmentIdByInvoice!.set(row.invoice_id, row.invoices.appointment_id)
+      if (row.invoices?.appointments) m.appointmentById.set(row.invoices.appointments.id, row.invoices.appointments)
       if (row.invoice_id && row.invoices && !linesByInvoice.has(row.invoice_id)) {
         linesByInvoice.set(
           row.invoice_id,
@@ -269,6 +272,8 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
         .from('whatsapp_messages')
         .select('created_at, status, purpose')
         .eq('direction', 'outbound')
+        // Instagram, Messenger and web chat share this table.
+        .eq('channel', 'whatsapp')
         .gte('created_at', r.from.toISOString())
         .lte('created_at', r.to.toISOString())
         .order('id')
@@ -330,7 +335,7 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
   }
   async function loadCarePlans() {
     carePlans = await fetchAllRows<RecallRow>((f, t) =>
-      supabase.from('care_plan_continuity_alerts').select('default_practitioner_id').order('patient_id').range(f, t) as unknown as PromiseLike<{ data: RecallRow[] | null; error: unknown }>,
+      supabase.from('care_plan_continuity_alerts').select('default_practitioner_id, clinic_id').order('patient_id').range(f, t) as unknown as PromiseLike<{ data: RecallRow[] | null; error: unknown }>,
     )
   }
 
@@ -424,6 +429,7 @@ export function useReportDataHub(viewer?: ReportViewer): ReportDataHub {
     patients = []
     memberships = []
     recalls = []
+    bonos = { purchases: [], invoicesById: new Map(), schedulesByPurchase: new Map(), payments: [] }
     carePlans = []
     version.value++
     generation.value++

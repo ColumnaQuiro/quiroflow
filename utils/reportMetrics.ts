@@ -1,7 +1,8 @@
 import { bonoDueNowCents, type BonoOwedPayment } from './bonoOwed'
 import { installmentPlanOf } from './bonoInstallments'
-import { classifyPaymentForFilter, practitionerForPayment } from './incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from './incomeAttribution'
 import { isReceipt } from './paymentReceipts'
+import { paidShareByInvoice } from './serviceIncome'
 import { formatMoney } from './money'
 import { growthChannelOf } from './growthDashboard'
 import { LEAD_FUNNEL_STAGES, leadReach, type LeadFunnelStage } from './leadReach'
@@ -76,7 +77,9 @@ export interface MoneyLine {
 export interface Money {
   payments: MoneyPayment[]
   invoices: MoneyInvoice[]
-  /** The visits behind the period's own invoices only (Income's rule). */
+  /** Receipt -> its visit, for the receipts the period's payments settle, whenever made. */
+  appointmentIdByInvoice?: Map<string, string>
+  /** The visits behind the period's invoices and behind the ones its payments settle. */
   appointmentById: Map<string, { practitioner_id: string | null; clinic_id: string | null; appointment_type_id: string | null }>
   /** The patients behind the period's payments only (Income's rule). */
   patientById: Map<string, { default_practitioner_id: string | null; clinic_id: string | null }>
@@ -398,23 +401,23 @@ function pvaParts(data: ReportData, ctx: Ctx) {
   return { visits, newPatients: newPatients.size }
 }
 
-// Income's classify(): the visit behind a payment is found only through the
-// period's own invoices, and failing that the patient's own practitioner.
+// Income's classify(): the visit behind the receipt a payment settles,
+// whenever that was made, and failing that the patient's own practitioner.
 function moneyClassify(m: Money, ctx: Ctx, appointmentId: string | null, patientId: string | null) {
   return classifyPaymentForFilter({
     practitionerId: ctx.practitionerId || undefined,
     clinicId: ctx.clinicId || undefined,
-    appointment: appointmentId ? (m.appointmentById.get(appointmentId) ?? null) : null,
+    appointment: visitBehind(appointmentId, appointmentId ? m.appointmentById.get(appointmentId) : null, patientId ? m.patientById.get(patientId) : null),
     patient: patientId ? (m.patientById.get(patientId) ?? null) : null,
   })
 }
 function invoiceAppointment(m: Money) {
-  const byId = new Map(m.invoices.map((i) => [i.id, i.appointment_id]))
+  const byId = new Map<string, string | null>([...(m.appointmentIdByInvoice ?? []), ...m.invoices.map((i) => [i.id, i.appointment_id] as const)])
   return (invoiceId: string | null) => (invoiceId ? (byId.get(invoiceId) ?? null) : null)
 }
 function moneyDims(m: Money, appointmentId: string | null, patientId: string | null, method?: string): Rec['dims'] {
-  const appointment = appointmentId ? (m.appointmentById.get(appointmentId) ?? null) : null
   const patient = patientId ? (m.patientById.get(patientId) ?? null) : null
+  const appointment = visitBehind(appointmentId, appointmentId ? m.appointmentById.get(appointmentId) : null, patient)
   return {
     practitioner: practitionerForPayment({ appointment, patient }) ?? '',
     clinic: (appointment ? appointment.clinic_id : patient?.clinic_id) ?? '',
@@ -439,8 +442,8 @@ function lineService(data: ReportData, m: Money, li: MoneyLine) {
     const purchase = m.purchaseById.get(li.package_purchase_id)
     if (purchase) return purchase.package_id && data.names.package.has(purchase.package_id) ? `package:${purchase.package_id}` : `name:${purchase.package_name}`
   }
-  const inv = m.invoices.find((i) => i.id === li.invoice_id)
-  const typeId = inv?.appointment_id ? m.appointmentById.get(inv.appointment_id)?.appointment_type_id : null
+  const appointmentId = m.appointmentIdByInvoice?.get(li.invoice_id) ?? m.invoices.find((i) => i.id === li.invoice_id)?.appointment_id
+  const typeId = appointmentId ? m.appointmentById.get(appointmentId)?.appointment_type_id : null
   if (typeId && data.names.type.has(typeId)) return `type:${typeId}`
   return ''
 }
@@ -864,13 +867,13 @@ export const METRICS: MetricDef[] = [
     label: ['Care plans behind schedule', 'Planes de cuidado con retraso'],
     description: ['Care plans past their next due visit with nothing booked', 'Planes de cuidado con la siguiente visita vencida y sin cita'],
     unit: 'count',
-    splits: ['none', 'practitioner'],
+    splits: ['none', 'practitioner', 'clinic'],
     needs: ['carePlans'],
     snapshot: true,
     records: (data, ctx) =>
       data.carePlans
-        .filter((r) => !ctx.practitionerId || r.default_practitioner_id === ctx.practitionerId)
-        .map((r) => ({ dims: { practitioner: r.default_practitioner_id ?? '' }, v: 1 })),
+        .filter((r) => (!ctx.practitionerId || r.default_practitioner_id === ctx.practitionerId) && (!ctx.clinicId || r.clinic_id === ctx.clinicId))
+        .map((r) => ({ dims: { practitioner: r.default_practitioner_id ?? '', clinic: r.clinic_id ?? '' }, v: 1 })),
   },
 
   // --- Money -----------------------------------------------------------------
@@ -885,11 +888,11 @@ export const METRICS: MetricDef[] = [
     records: (data, ctx, split) => {
       const { m, apptOf, payments } = filteredPayments(data, ctx)
       if (split === 'service') {
-        // Income's "By service": the full lines of every invoice the period's
-        // payments settle -- credit included, since a session paid from a
-        // bono is still a session -- not the payments themselves.
-        const settled = new Set(payments.map((p) => p.invoice_id))
-        return m.lines.filter((li) => settled.has(li.invoice_id)).map((li) => ({ dims: { service: lineService(data, m, li) }, v: li.price_cents * li.quantity }))
+        // Income's "By service": the lines of every invoice the period's
+        // payments settle, each for the part of it they paid -- credit
+        // included, since a session paid from a bono is still a session.
+        const share = paidShareByInvoice(payments, m.lines)
+        return m.lines.filter((li) => share.has(li.invoice_id)).map((li) => ({ dims: { service: lineService(data, m, li) }, v: li.price_cents * li.quantity * share.get(li.invoice_id)! }))
       }
       return payments.filter((p) => isReceipt(p.method)).map((p) => ({ at: p.at, dims: moneyDims(m, apptOf(p.invoice_id), p.patient_id, p.method), v: p.amount_cents }))
     },
@@ -1404,12 +1407,23 @@ function timeBuckets(split: SplitKey, ctx: Ctx): { key: string; label: string; f
   return out
 }
 
-function fixedBuckets(split: SplitKey, t: Ctx['t']): { key: string; label: string }[] {
+function fixedBuckets(split: SplitKey, t: Ctx['t'], recs: Rec[] = []): { key: string; label: string }[] {
   if (split === 'weekday') {
     const names: [string, string][] = [['Mon', 'lun'], ['Tue', 'mar'], ['Wed', 'mié'], ['Thu', 'jue'], ['Fri', 'vie'], ['Sat', 'sáb'], ['Sun', 'dom']]
     return names.map(([en, es], i) => ({ key: String(i), label: t(en, es) }))
   }
-  if (split === 'hour') return Array.from({ length: 12 }, (_, i) => ({ key: String(i + 8), label: `${String(i + 8).padStart(2, '0')}:00` }))
+  if (split === 'hour') {
+    // 8:00 to 20:00, stretched to the earliest and latest there is.
+    let first = 8
+    let last = 19
+    for (const r of recs) {
+      if (r.at === undefined) continue
+      const h = new Date(r.at).getHours()
+      first = Math.min(first, h)
+      last = Math.max(last, h)
+    }
+    return Array.from({ length: last - first + 1 }, (_, i) => ({ key: String(i + first), label: `${String(i + first).padStart(2, '0')}:00` }))
+  }
   if (split === 'shift') {
     return [
       { key: 'morning', label: t('Morning (before 12pm)', 'Mañana (antes de las 12h)') },
@@ -1429,11 +1443,7 @@ function recKey(r: Rec, split: SplitKey): string | null {
     const d = new Date(r.at).getDay()
     return String(d === 0 ? 6 : d - 1)
   }
-  if (split === 'hour') {
-    if (r.at === undefined) return null
-    const h = new Date(r.at).getHours()
-    return h >= 8 && h < 20 ? String(h) : null
-  }
+  if (split === 'hour') return r.at === undefined ? null : String(new Date(r.at).getHours())
   if (split === 'shift') return r.at === undefined ? null : shiftOf(new Date(r.at).getHours())
   return r.dims[split] ?? ''
 }
@@ -1556,7 +1566,7 @@ export function computeMetric(def: MetricDef, split: SplitKey, data: ReportData,
   if (effectiveSplit === 'month' || effectiveSplit === 'week' || effectiveSplit === 'day') {
     rows = timeBuckets(effectiveSplit, ctx).map((b) => ({ key: b.key, label: b.label, value: groups.has(b.key) ? reduceRecs(groups.get(b.key)!, def.reduce) : empty }))
   } else if (TIME_SPLITS.includes(effectiveSplit)) {
-    rows = fixedBuckets(effectiveSplit, ctx.t).map((b) => ({ key: b.key, label: b.label, value: groups.has(b.key) ? reduceRecs(groups.get(b.key)!, def.reduce) : empty }))
+    rows = fixedBuckets(effectiveSplit, ctx.t, recs).map((b) => ({ key: b.key, label: b.label, value: groups.has(b.key) ? reduceRecs(groups.get(b.key)!, def.reduce) : empty }))
   } else {
     rows = [...groups.entries()]
       .map(([key, list]) => ({ key, label: labelFor(effectiveSplit, key, data.names, ctx.t), value: reduceRecs(list, def.reduce) }))
@@ -1606,7 +1616,8 @@ export function canPivot(def: MetricDef): boolean {
 
 /** The splits a metric can take across the top, beside `split` down the side. */
 export function pivotColumnsFor(def: MetricDef, split: SplitKey): SplitKey[] {
-  if (!canPivot(def) || split === 'none') return []
+  // By service counts invoice lines, which carry no practitioner or date to cut by.
+  if (!canPivot(def) || split === 'none' || split === 'service') return []
   return def.splits.filter((s) => s !== 'none' && s !== split && s !== 'service')
 }
 
@@ -1636,7 +1647,7 @@ export function computePivot(def: MetricDef, split: SplitKey, columns: SplitKey,
 
   let cols: PivotColumn[]
   if (TIME.includes(columns)) cols = timeBuckets(columns, ctx).map((b) => ({ key: b.key, label: b.label }))
-  else if (TIME_SPLITS.includes(columns)) cols = fixedBuckets(columns, ctx.t).map((b) => ({ key: b.key, label: b.label }))
+  else if (TIME_SPLITS.includes(columns)) cols = fixedBuckets(columns, ctx.t, recs).map((b) => ({ key: b.key, label: b.label }))
   else {
     const rank = (k: string) => (columns === 'stage' ? (STAGE_ORDER.indexOf(k) + 1 || STAGE_ORDER.length + 1) : 0)
     cols = [...byCol.entries()]
@@ -1648,7 +1659,7 @@ export function computePivot(def: MetricDef, split: SplitKey, columns: SplitKey,
   const rowKeys = TIME.includes(split)
     ? timeBuckets(split, ctx).map((b) => ({ key: b.key, label: b.label }))
     : TIME_SPLITS.includes(split)
-      ? fixedBuckets(split, ctx.t).map((b) => ({ key: b.key, label: b.label }))
+      ? fixedBuckets(split, ctx.t, recs).map((b) => ({ key: b.key, label: b.label }))
       : null
   let rows: PivotRow[] = (rowKeys ?? [...byRow.keys()].map((key) => ({ key, label: labelFor(split, key, data.names, ctx.t) }))).map(({ key, label }) => ({
     key,

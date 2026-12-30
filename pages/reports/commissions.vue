@@ -11,7 +11,7 @@ import { EMPTY_PAY_FACTS, PAY_LINE_LABELS, loadPayMonth, type PayMonthMember } f
 const t = useT()
 const exportsBlocked = useExportsBlocked()
 const supabase = useSupabaseClient()
-const tz = DEFAULT_CLINIC_TIMEZONE
+const { timeZone } = useAccountTimeZone()
 
 // Last month by default: pay is worked out once a month has closed.
 const lastMonth = () => {
@@ -37,7 +37,7 @@ async function load() {
   loading.value = true
   failed.value = false
   try {
-    const r = await loadPayMonth(supabase, month.value, tz)
+    const r = await loadPayMonth(supabase, month.value, timeZone.value || DEFAULT_CLINIC_TIMEZONE)
     if (mine !== run) return
     members.value = r.members
     plans.value = r.plans
@@ -52,7 +52,7 @@ async function load() {
 // A clinic with collaborators has its own (components/collab/Commissions.vue).
 const store = useAccountStore()
 onMounted(() => { if (!store.collaborators.enabled) load() })
-watch(month, load)
+watch([month, timeZone], () => { if (!store.collaborators.enabled) load() })
 
 // Everyone with a plan, and every practitioner without one (to set it up).
 const rows = computed(() =>

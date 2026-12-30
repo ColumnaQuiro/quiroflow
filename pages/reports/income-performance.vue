@@ -5,10 +5,9 @@ import '~/utils/chartSetup'
 import { computePresetRange, monthKeysInRange, rangeBounds } from '~/composables/useDateRangePresets'
 import { fetchAllRows } from '~/composables/useFetchAllRows'
 import { isReceipt } from '~/utils/paymentReceipts'
-import { classifyPaymentForFilter, practitionerForPayment } from '~/utils/incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from '~/utils/incomeAttribution'
 
-interface PaymentRow { amount_cents: number; method: string; paid_at: string; invoice_id: string | null; patient_id: string | null; invoices?: { status: string } | null }
-interface InvoiceRow { id: string; appointment_id: string | null }
+interface PaymentRow { amount_cents: number; method: string; paid_at: string; invoice_id: string | null; patient_id: string | null; invoices?: { status: string; appointment_id: string | null; appointments: AppointmentRow | null } | null }
 interface AppointmentRow { id: string; practitioner_id: string | null; clinic_id: string | null }
 interface PatientRow { id: string; default_practitioner_id: string | null; clinic_id: string | null }
 interface TeamMemberRow { id: string; full_name: string; color: string }
@@ -26,9 +25,8 @@ const { locked: moneyLocked, reason: moneyLockReason } = useReportMoneyLock()
 const practitionerFilter = ref(reportsPractitionerId.value ?? '')
 const clinicFilter = ref('')
 const loading = ref(true)
+const failed = ref(false)
 const payments = ref<PaymentRow[]>([])
-const invoices = ref<InvoiceRow[]>([])
-const appointments = ref<AppointmentRow[]>([])
 const patients = ref<PatientRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
@@ -39,38 +37,30 @@ async function load() {
   if (moneyLocked.value) return
   const mine = ++run
   loading.value = true
+  failed.value = false
   const { from, to } = rangeBounds(range.value)
 
-  // Two requests side by side, each carrying what attribution reads off it:
-  // the payments their patient (the answer for money with no visit behind
-  // it), the invoices their appointment (the answer for money that has one).
-  // Those lookups used to follow as two more rounds of id-list requests.
-  // Appointments are still reached only through the invoices in range, and
-  // patients only through the payments in range, as before.
+  // Each payment carries what attribution reads off it: the visit behind the
+  // receipt it settles, whenever that receipt was made, and its patient (the
+  // answer for money with no visit behind it).
   type EmbeddedPayment = PaymentRow & { patients: PatientRow | null }
-  type EmbeddedInvoice = InvoiceRow & { appointments: AppointmentRow | null }
-  const [p, inv] = await Promise.all([
-    fetchAllRows<EmbeddedPayment>(
+  const p = await fetchAllRows<EmbeddedPayment>(
       (f, t) =>
         supabase
           .from('payments')
-          .select('amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)')
+          .select('amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id)), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)')
           .gte('paid_at', from.toISOString())
           .lte('paid_at', to.toISOString())
+          .order('id')
           .range(f, t) as unknown as PromiseLike<{ data: EmbeddedPayment[] | null; error: unknown }>,
-    ),
-    fetchAllRows<EmbeddedInvoice>(
-      (f, t) =>
-        supabase
-          .from('invoices')
-          .select('id, appointment_id, appointments!invoices_appointment_id_fkey(id, practitioner_id, clinic_id)')
-          .neq('status', 'void')
-          .gte('created_at', from.toISOString())
-          .lte('created_at', to.toISOString())
-          .range(f, t) as unknown as PromiseLike<{ data: EmbeddedInvoice[] | null; error: unknown }>,
-    ),
-  ])
+  ).catch(() => null)
   if (mine !== run) return
+  // A refused read is not "no income": say so instead of drawing zeros.
+  if (!p) {
+    failed.value = true
+    loading.value = false
+    return
+  }
   // The void rule moved out of the query when the join went from inner to
   // left: a payment with no invoice has nothing to void and must survive it.
   const notVoid = (row: PaymentRow) => row.invoices?.status !== 'void'
@@ -79,16 +69,12 @@ async function load() {
   // than at each total, because every number on this widget is takings.
   const inRangePayments = p.filter((row) => notVoid(row) && isReceipt(row.method))
 
-  const appointmentById = new Map<string, AppointmentRow>()
-  for (const i of inv) if (i.appointments) appointmentById.set(i.appointments.id, i.appointments)
   const patientById = new Map<string, PatientRow>()
   for (const row of inRangePayments) if (row.patients) patientById.set(row.patients.id, row.patients)
 
   // All at once, so the chart never draws this range's money against the
   // last range's appointments.
   payments.value = inRangePayments.map(({ patients: _patient, ...row }) => row)
-  invoices.value = inv.map(({ appointments: _appointment, ...row }) => row)
-  appointments.value = [...appointmentById.values()]
   patients.value = [...patientById.values()]
   loading.value = false
 }
@@ -104,13 +90,10 @@ onMounted(() => {
 })
 watch(range, load)
 
-const invoiceById = computed(() => new Map(invoices.value.map((i) => [i.id, i])))
-const appointmentById = computed(() => new Map(appointments.value.map((a) => [a.id, a])))
 const patientById = computed(() => new Map(patients.value.map((p) => [p.id, p])))
 
 function appointmentFor(payment: PaymentRow) {
-  const invoice = payment.invoice_id ? invoiceById.value.get(payment.invoice_id) : undefined
-  return invoice?.appointment_id ? (appointmentById.value.get(invoice.appointment_id) ?? null) : null
+  return visitBehind(payment.invoices?.appointment_id, payment.invoices?.appointments, payment.patient_id ? patientById.value.get(payment.patient_id) : null)
 }
 const filteredPayments = computed(() =>
   payments.value.filter(
@@ -212,6 +195,9 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
 
+      <ReportsLoadFailed v-if="failed" @retry="load" />
+      <div v-else>
+
       <UiEmptyState
         v-if="!loading && filteredPayments.length === 0"
         class="mt-4"
@@ -235,6 +221,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </ul>
         </ReportsModule>
       </template>
+      </div>
     </div>
   </div>
 </template>

@@ -73,7 +73,7 @@ const balancesFailed = ref(false)
 
 // The web's paging helper, throwing on a refused page instead of stopping
 // there (see the header).
-async function fetchAllRows<T>(table: TableOrView, select: string, filter?: (q: any) => any): Promise<T[]> {
+async function fetchAllRows<T>(table: TableOrView, select: string, filter?: (q: any) => any, order = 'id'): Promise<T[]> {
   const PAGE_SIZE = 1000
   const rows: T[] = []
   for (let page = 0; ; page++) {
@@ -81,8 +81,9 @@ async function fetchAllRows<T>(table: TableOrView, select: string, filter?: (q: 
     // -- a variable that can be either can't satisfy either overload as a
     // whole, so this one spot casts through `any`; the generic <T> above is
     // what keeps each call site's result shape honest.
-    let query = supabase.from(table as any).select(select).range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    let query = supabase.from(table as any).select(select)
     if (filter) query = filter(query)
+    query = query.order(order).range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
     const { data, error } = await query
     if (error) throw error
     rows.push(...((data as T[]) ?? []))
@@ -102,7 +103,7 @@ async function load() {
         return r.data ?? []
       }),
       fetchAllRows<{ patient_id: string; number: string; country_code: string }>('patient_contact_numbers', 'patient_id, number, country_code'),
-      fetchAllRows<{ patient_id: string }>('appointments', 'patient_id', (q) => q.neq('status', 'cancelled').gt('starts_at', new Date().toISOString())),
+      fetchAllRows<{ patient_id: string }>('appointments', 'patient_id', (q) => q.neq('status', 'cancelled').is('deleted_at', null).gt('starts_at', new Date().toISOString())),
     ])
 
     const { data: categoryTemplates, error: templatesError } = await supabase.from('doc_templates').select('id, category').not('category', 'is', null)
@@ -137,7 +138,7 @@ async function ensureBalancesLoaded() {
   balancesLoading.value = true
   balancesFailed.value = false
   try {
-    const rows = await fetchAllRows<{ patient_id: string; balance_cents: number }>('patient_live_balances', 'patient_id, balance_cents')
+    const rows = await fetchAllRows<{ patient_id: string; balance_cents: number }>('patient_live_balances', 'patient_id, balance_cents', undefined, 'patient_id')
     balanceByPatient.value = new Map(rows.map((r) => [r.patient_id, r.balance_cents]))
     balancesLoaded.value = true
   } catch {
@@ -146,6 +147,11 @@ async function ensureBalancesLoaded() {
   balancesLoading.value = false
 }
 
+/** An instant as YYYY-MM-DD on this device's clock, which is how the range is written. */
+function localDay(iso: string) {
+  const d = new Date(iso)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
 const ageOf = (p: PatientRow) => patientAge(p.date_of_birth)
 const memberById = computed(() => new Map(teamMembers.value.map((m) => [m.id, m.full_name])))
 
@@ -182,9 +188,11 @@ const FILTERS = computed(() => [
 const matchingPatients = computed(() => {
   let rows = patients.value
   if (dateRange.value) {
-    const from = `${dateRange.value.from}T00:00:00`
-    const to = `${dateRange.value.to}T23:59:59.999`
-    rows = rows.filter((p) => p.created_at >= from && p.created_at <= to)
+    const { from, to } = dateRange.value
+    rows = rows.filter((p) => {
+      const day = localDay(p.created_at)
+      return day >= from && day <= to
+    })
   }
   if (filterMissingEmail.value) rows = rows.filter((p) => !p.email)
   if (filterMissingPhone.value) rows = rows.filter((p) => !patientIdsWithPhone.value.has(p.id))
@@ -269,7 +277,7 @@ async function generateExport() {
       [t('Date of birth', 'Fecha de nacimiento')]: p.date_of_birth ?? '',
       [t('Age', 'Edad')]: ageOf(p) ?? '',
       [t('Practitioner', 'Profesional')]: p.default_practitioner_id ? (memberById.value.get(p.default_practitioner_id) ?? '') : t('Unassigned', 'Sin asignar'),
-      [withCurrencySymbol(t('Balance (€)', 'Saldo (€)'))]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2),
+      [withCurrencySymbol(t('Balance (€)', 'Saldo (€)'))]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2).replace('.', ','),
       [t('Has next appointment', 'Tiene próxima cita')]: patientIdsWithFutureAppointment.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Data protection form signed', 'Formulario de protección de datos firmado')]: patientIdsWithDataProtection.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Consent form signed', 'Formulario de consentimiento firmado')]: patientIdsWithConsent.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
@@ -277,8 +285,10 @@ async function generateExport() {
       [t('Tags', 'Etiquetas')]: p.tags.join('; '),
       [t('ID', 'ID')]: p.id,
     })),
+    // As the web's: what Excel opens in columns.
+    ';',
   )
-  const blob = new Blob([csv], { type: 'text/csv' })
+  const blob = new Blob(['\uFEFF', csv], { type: 'text/csv' })
   const filename = `patients-export-${today.value}-${generatedExports.value.length + 1}.csv`
 
   generatedExports.value.unshift({

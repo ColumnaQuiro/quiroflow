@@ -79,6 +79,16 @@ const clinicFilter = ref('')
 watch(reportsPractitionerId, (id) => { if (id) practitionerFilter.value = id }, { immediate: true })
 const pagePractitioner = computed(() => reportsPractitionerId.value || practitionerFilter.value || null)
 
+// The web's useReportMoneyLock, from the context: pinned to someone who sees no
+// patients there is no money to show, and 0 € would read as an empty month.
+const moneyLocked = computed(() => !!reportsPractitionerId.value && context.value?.isPractitioner === false)
+const moneyLockReason = computed(() =>
+  t(
+    'Your role only shows your own figures (“Only their own figures”), and you have no visits of your own as a practitioner.',
+    'Tu rol solo muestra tus propias cifras («Solo sus propios datos») y no tienes visitas propias como profesional.',
+  ),
+)
+
 const COMPARE_OPTIONS = computed(() => [
   { id: 'previous_period', name: t('Compare: previous period', 'Comparar: periodo anterior') },
   { id: 'previous_year', name: t('Compare: a year before', 'Comparar: un año antes') },
@@ -213,6 +223,8 @@ function narrow(b: ReportBlock): boolean {
           :practitioner-id="pagePractitioner"
           :clinic-id="clinicFilter || null"
           :own-only="!!reportsPractitionerId"
+          :money-locked="moneyLocked"
+          :money-lock-reason="moneyLockReason"
         />
       </div>
     </template>

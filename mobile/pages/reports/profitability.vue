@@ -50,7 +50,7 @@ async function load() {
   failed.value = false
   let loaded: ProfitabilityMonth | null = null
   try {
-    loaded = await loadProfitabilityMonth(supabase, context.value.accountId, month.value, timeZone.value || DEFAULT_CLINIC_TIMEZONE, { readMembers: () => teamDir.read('active') })
+    loaded = await loadProfitabilityMonth(supabase, context.value.accountId, month.value, timeZone.value || DEFAULT_CLINIC_TIMEZONE, { readMembers: () => teamDir.read() })
   } catch {
     // Said below: an empty month would read as "nobody brought anything in".
   }

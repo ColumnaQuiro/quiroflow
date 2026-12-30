@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import Papa from 'papaparse'
+import { csvSafeRows } from '~/utils/csvSafe'
 import { patientAge } from '~/utils/patientAge'
 import { computePresetRange, STANDARD_PRESETS, type DateRange } from '~/composables/useDateRangePresets'
 import type { Database } from '~/types/database.types'
@@ -75,8 +76,9 @@ const balanceByPatient = ref<Map<string, number>>(new Map())
 // even be used this visit.
 const balancesLoading = ref(false)
 const balancesLoaded = ref(false)
+const balancesFailed = ref(false)
 
-async function fetchAllRows<T>(table: TableOrView, select: string, filter?: (q: any) => any): Promise<T[]> {
+async function fetchAllRows<T>(table: TableOrView, select: string, filter?: (q: any) => any, order = 'id'): Promise<T[]> {
   const PAGE_SIZE = 1000
   const rows: T[] = []
   for (let page = 0; ; page++) {
@@ -85,9 +87,13 @@ async function fetchAllRows<T>(table: TableOrView, select: string, filter?: (q: 
     // need) can't satisfy either overload as a whole, so this one spot casts
     // through `any`; the generic <T> above is what actually keeps each call
     // site's result shape honest.
-    let query = supabase.from(table as any).select(select).range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    let query = supabase.from(table as any).select(select)
     if (filter) query = filter(query)
-    const { data } = await query
+    query = query.order(order).range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    // A refused page stops the whole export: what is missing would be written as
+    // "no phone" or 0,00 €.
+    const { data, error } = await query
+    if (error) throw error
     rows.push(...((data as T[]) ?? []))
     if (!data || data.length < PAGE_SIZE) break
   }
@@ -107,21 +113,35 @@ async function fetchFirstVisits() {
   const PAGE_SIZE = 1000
   const rows: { patient_id: string; first_visit_at: string }[] = []
   for (let page = 0; ; page++) {
-    const { data } = await supabase.rpc('patient_first_visits').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    const { data, error } = await supabase.rpc('patient_first_visits').order('patient_id').range(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE - 1)
+    if (error) throw error
     rows.push(...(data ?? []))
     if (!data || data.length < PAGE_SIZE) break
   }
   return rows
 }
 
+const failed = ref(false)
 async function load() {
   loading.value = true
+  failed.value = false
+  try {
+    await readAll()
+  } catch {
+    failed.value = true
+  }
+  loading.value = false
+}
+async function readAll() {
 
   const [patientRows, memberRows, contactRows, futureAppts, firstVisits] = await Promise.all([
     fetchAllRows<PatientRow>('patients', 'id, first_name, last_name, email, default_practitioner_id, date_of_birth, created_at, status, tags, referral_source, referred_by_patient_id'),
-    teamDir.read().then((r) => r.data ?? []),
+    teamDir.read().then((r) => {
+      if (r.error) throw r.error
+      return r.data ?? []
+    }),
     fetchAllRows<{ patient_id: string; number: string; country_code: string }>('patient_contact_numbers', 'patient_id, number, country_code'),
-    fetchAllRows<{ patient_id: string }>('appointments', 'patient_id', (q) => q.neq('status', 'cancelled').gt('starts_at', new Date().toISOString())),
+    fetchAllRows<{ patient_id: string }>('appointments', 'patient_id', (q) => q.neq('status', 'cancelled').is('deleted_at', null).gt('starts_at', new Date().toISOString())),
     fetchFirstVisits(),
   ])
   patients.value = patientRows
@@ -131,7 +151,8 @@ async function load() {
   patientIdsWithFutureAppointment.value = new Set(futureAppts.map((r) => r.patient_id))
   firstVisitByPatient.value = new Map(firstVisits.map((r) => [r.patient_id, localDay(r.first_visit_at)]))
 
-  const { data: categoryTemplates } = await supabase.from('doc_templates').select('id, category').not('category', 'is', null)
+  const { data: categoryTemplates, error: templatesError } = await supabase.from('doc_templates').select('id, category').not('category', 'is', null)
+  if (templatesError) throw templatesError
   const dataProtectionTemplateIds = new Set((categoryTemplates ?? []).filter((t) => t.category === 'data_protection').map((t) => t.id))
   const consentTemplateIds = new Set((categoryTemplates ?? []).filter((t) => t.category === 'consent').map((t) => t.id))
 
@@ -142,17 +163,20 @@ async function load() {
   )
   patientIdsWithDataProtection.value = new Set(completedDocs.filter((d) => d.template_id && dataProtectionTemplateIds.has(d.template_id)).map((d) => d.patient_id))
   patientIdsWithConsent.value = new Set(completedDocs.filter((d) => d.template_id && consentTemplateIds.has(d.template_id)).map((d) => d.patient_id))
-
-  loading.value = false
 }
 onMounted(load)
 
 async function ensureBalancesLoaded() {
   if (balancesLoaded.value || balancesLoading.value) return
   balancesLoading.value = true
-  const rows = await fetchAllRows<{ patient_id: string; balance_cents: number }>('patient_live_balances', 'patient_id, balance_cents')
-  balanceByPatient.value = new Map(rows.map((r) => [r.patient_id, r.balance_cents]))
-  balancesLoaded.value = true
+  balancesFailed.value = false
+  try {
+    const rows = await fetchAllRows<{ patient_id: string; balance_cents: number }>('patient_live_balances', 'patient_id, balance_cents', undefined, 'patient_id')
+    balanceByPatient.value = new Map(rows.map((r) => [r.patient_id, r.balance_cents]))
+    balancesLoaded.value = true
+  } catch {
+    balancesFailed.value = true
+  }
   balancesLoading.value = false
 }
 
@@ -218,9 +242,11 @@ const matchingPatients = computed(() => {
       return !!day && day >= from && day <= to
     })
   } else if (dateRange.value) {
-    const from = `${dateRange.value.from}T00:00:00`
-    const to = `${dateRange.value.to}T23:59:59.999`
-    rows = rows.filter((p) => p.created_at >= from && p.created_at <= to)
+    const { from, to } = dateRange.value
+    rows = rows.filter((p) => {
+      const day = localDay(p.created_at)
+      return day >= from && day <= to
+    })
   }
   if (filterMissingEmail.value) rows = rows.filter((p) => !p.email)
   if (filterMissingPhone.value) rows = rows.filter((p) => !patientIdsWithPhone.value.has(p.id))
@@ -309,9 +335,16 @@ async function generateExport() {
     return
   }
   await ensureBalancesLoaded()
+  // The Balance column and "needs to pay" read them: without them everyone
+  // would be exported owing 0,00.
+  if (!balancesLoaded.value) {
+    exportError.value = t("Couldn't load the balances, so the export was not made.", 'No se han podido cargar los saldos, así que no se ha generado la exportación.')
+    generating.value = false
+    return
+  }
   const rows = matchingPatients.value
   const csv = Papa.unparse(
-    rows.map((p) => ({
+    csvSafeRows(rows.map((p) => ({
       [t('First name', 'Nombre')]: p.first_name,
       [t('Last name', 'Apellidos')]: p.last_name ?? '',
       [t('Email', 'Correo electrónico')]: p.email ?? '',
@@ -323,18 +356,20 @@ async function generateExport() {
       [t('Referred by', 'Recomendado por')]: p.referred_by_patient_id ? (nameById.value.get(p.referred_by_patient_id) ?? '') : '',
       [t('First visit', 'Primera visita')]: firstVisitByPatient.value.get(p.id) ?? '',
       [t('Created', 'Fecha de alta')]: localDay(p.created_at),
-      [withCurrencySymbol(t('Balance (€)', 'Saldo (€)'))]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2),
+      [withCurrencySymbol(t('Balance (€)', 'Saldo (€)'))]: ((balanceByPatient.value.get(p.id) ?? 0) / 100).toFixed(2).replace('.', ','),
       [t('Has next appointment', 'Tiene próxima cita')]: patientIdsWithFutureAppointment.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Data protection form signed', 'Formulario de protección de datos firmado')]: patientIdsWithDataProtection.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Consent form signed', 'Formulario de consentimiento firmado')]: patientIdsWithConsent.value.has(p.id) ? t('Yes', 'Sí') : t('No', 'No'),
       [t('Status', 'Estado')]: p.status,
       [t('Tags', 'Etiquetas')]: p.tags.join('; '),
       [t('ID', 'ID')]: p.id,
-    })),
+    }))),
+    // Semicolons, a BOM and decimal commas, as every other export: what Excel opens in columns.
+    { delimiter: ';' },
   )
   logAccess('export', null, { export: 'data_exports', rows: rows.length })
   pushExport(
-    csv,
+    `\uFEFF${csv}`,
     `patients-export-${today.value}-${generatedExports.value.length + 1}.csv`,
     rows.length,
     [dateRange.value ? `${dateBasis.value === 'first_visit' ? t('First visit', 'Primera visita') : t('Created', 'Fecha de alta')}: ${dateRangeLabel.value}` : null, ...activeFilterLabels.value].filter(Boolean).join(' · ') || t('All patients', 'Todos los pacientes'),
@@ -374,6 +409,7 @@ const fieldId = useId()
         <UiSkeleton class="h-9 w-full max-w-xs rounded-ctl" />
       </div>
 
+      <ReportsLoadFailed v-else-if="failed" class="mx-auto max-w-3xl" @retry="load" />
       <div v-else class="mx-auto max-w-3xl space-y-6">
         <div class="border-t border-line-divider pt-4">
           <h3 class="text-[15px] font-semibold text-ink-900">{{ t('Generate New Export', 'Generar nueva exportación') }}</h3>

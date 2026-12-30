@@ -3,6 +3,7 @@ import type { Database } from '../types/database.types'
 import { currentContract, type StaffContract } from '../utils/staffContracts'
 import type { ProfitInput } from '../utils/staffProfitability'
 import { workdaysOf, workdayMonthBounds, type WorkEntry } from '../utils/workday'
+import { fetchAllRows } from './useFetchAllRows'
 import { loadPayMonth } from './usePayMonth'
 
 // What Reports > Profitability is worked out from (utils/staffProfitability.ts),
@@ -22,21 +23,23 @@ export async function loadProfitabilityMonth(
   opts?: Parameters<typeof loadPayMonth>[3],
 ): Promise<ProfitabilityMonth> {
   const { first, last } = workdayMonthBounds(month)
-  const [pay, c, con, es] = await Promise.all([
+  const [pay, c, con, entries] = await Promise.all([
     loadPayMonth(supabase, month, timeZone, opts),
     supabase.from('staff_monthly_costs').select('team_member_id, cost_cents').eq('account_id', accountId).eq('month', first),
     supabase.from('staff_contracts').select('id, team_member_id, employment_type, modality, starts_on, ends_on, weekly_hours, job_title, convenio, created_at').eq('account_id', accountId),
-    supabase.from('time_entries').select('id, team_member_id, kind, at, work_date').eq('account_id', accountId).is('superseded_by', null).gte('work_date', first).lte('work_date', last).order('at'),
+    // Paged: a dozen people clocking four times a day pass 1,000 in a month.
+    fetchAllRows<WorkEntry & { team_member_id: string }>((f, t) =>
+      supabase.from('time_entries').select('id, team_member_id, kind, at, work_date').eq('account_id', accountId).is('superseded_by', null).gte('work_date', first).lte('work_date', last).order('at').order('id').range(f, t) as never,
+    ),
   ])
   // Contracts too: without them everyone reads as an employee, and the cost
   // column offers to type a coste empresa for an autónomo.
-  const refused = c.error ?? con.error ?? es.error
+  const refused = c.error ?? con.error
   if (refused) throw refused
   const costs = new Map(((c.data as { team_member_id: string; cost_cents: number }[] | null) ?? []).map((r) => [r.team_member_id, Number(r.cost_cents)]))
   const byMember = new Map<string, StaffContract[]>()
   for (const k of (con.data as StaffContract[] | null) ?? []) byMember.set(k.team_member_id, [...(byMember.get(k.team_member_id) ?? []), k])
   const employmentType = new Map<string, string>([...byMember].map(([id, list]) => [id, currentContract(list, last)?.employment_type ?? 'employee']))
-  const entries = (es.data as (WorkEntry & { team_member_id: string })[] | null) ?? []
   const minutesClocked = new Map<string, number>()
   for (const id of new Set(entries.map((e) => e.team_member_id))) minutesClocked.set(id, workdaysOf(entries.filter((e) => e.team_member_id === id)).reduce((s, d) => s + d.workedMinutes, 0))
   return { input: { members: pay.members, employmentType, plans: pay.plans, facts: pay.facts, costs, minutesClocked }, costs }

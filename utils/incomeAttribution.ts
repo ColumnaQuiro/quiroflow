@@ -31,6 +31,23 @@ export interface IncomeFilterInput {
   patient: { default_practitioner_id: string | null; clinic_id: string | null } | null
 }
 
+type Visit = { practitioner_id: string | null; clinic_id: string | null }
+
+/**
+ * The visit behind a receipt, as the two functions below want it.
+ *
+ * A receipt that names a visit the reader is not shown belongs to a colleague:
+ * a practitioner limited to their own patients reads the payment of a patient
+ * of theirs, but not the visit somebody else gave them. Read as "no visit" it
+ * fell back to the patient's own practitioner, so they saw as theirs what the
+ * owner's Income gives to the colleague. It is a visit whose practitioner is
+ * unknown, which matches nobody's filter.
+ */
+export function visitBehind(appointmentId: string | null | undefined, visit: Visit | null | undefined, patient: { clinic_id?: string | null } | null | undefined): Visit | null {
+  if (visit) return visit
+  return appointmentId ? { practitioner_id: null, clinic_id: patient?.clinic_id ?? null } : null
+}
+
 export type IncomeMatch = 'matches' | 'excluded' | 'unattributable'
 
 /**

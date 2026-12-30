@@ -86,8 +86,8 @@ const unavailable = computed<string | null>(() => {
 // what an own-only viewer sees.
 const practitioner = computed(() => props.practitionerId || props.block.config.filters?.practitionerId || null)
 const clinic = computed(() => props.clinicId || props.block.config.filters?.clinicId || null)
-// A clinic-wide figure under a practitioner filter shows the whole clinic, and says so.
-const wholeClinicDespiteFilter = computed(() => !!def.value?.clinicWide && !!practitioner.value)
+// A clinic-wide figure under a practitioner or clinic filter shows the whole clinic, and says so.
+const wholeClinicDespiteFilter = computed(() => !!def.value?.clinicWide && !!(practitioner.value || clinic.value))
 
 // Only the filters and numbers the metric says it reads: a block saved with a
 // filter its metric has since dropped must not narrow anything silently.
@@ -117,7 +117,8 @@ function ctxFor(r: { from: Date; to: Date }): Ctx {
     to: r.to,
     practitionerId: def.value?.clinicWide ? null : practitioner.value,
     clinicId: def.value?.clinicWide ? null : clinic.value,
-    method: props.block.config.filters?.method ?? null,
+    // Only for a metric made of payments; a saved filter on any other would zero it.
+    method: def.value?.splits.includes('method') ? (props.block.config.filters?.method ?? null) : null,
     ...own.value,
     now: new Date(),
     t,
@@ -288,7 +289,7 @@ useDismissOnOutside(menuRoot, menuOpen)
     data-cy="report-block"
     :data-metric="block.config.metric"
     :data-pdf-block="chart === 'number' ? undefined : chart === 'table' ? 'table' : 'image'"
-    :data-pdf-title="block.title"
+    :data-pdf-title="periodTag ? `${block.title} · ${periodTag}` : block.title"
     :data-pdf-kpi="chart === 'number' ? '' : undefined"
     :aria-busy="loading || undefined"
   >
@@ -306,6 +307,7 @@ useDismissOnOutside(menuRoot, menuOpen)
       >
         {{ block.title }}
       </h3>
+      <span v-if="wholeClinicDespiteFilter && chart !== 'number'" class="shrink-0 text-[12px] text-ink-muted2" data-cy="report-block-whole-clinic">{{ t('Whole clinic', 'Toda la clínica') }}</span>
       <span v-if="periodTag" class="shrink-0 rounded-ctlSm bg-warning-bg px-1.5 py-0.5 text-[11px] font-normal text-warning-text">{{ periodTag }}</span>
       <span v-if="block.origin && !editing && chart !== 'number'" class="hidden shrink-0 rounded-ctlSm bg-chip-bg px-1.5 py-0.5 text-[11px] font-normal text-chip-text sm:inline" data-pdf-skip>{{ block.origin }}</span>
       <div v-if="editing" ref="menuRoot" class="relative -mr-1.5 -mt-1 shrink-0" data-pdf-skip>

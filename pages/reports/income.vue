@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
-import { classifyPaymentForFilter, practitionerForPayment } from '~/utils/incomeAttribution'
+import { classifyPaymentForFilter, practitionerForPayment, visitBehind } from '~/utils/incomeAttribution'
 import { isReceipt } from '~/utils/paymentReceipts'
+import { paidShareByInvoice } from '~/utils/serviceIncome'
 import { Bar } from 'vue-chartjs'
 import { chartColor, periodBarColor } from '~/utils/chartSetup'
 import { computePresetRange, monthKeysInRange, rangeBounds } from '~/composables/useDateRangePresets'
@@ -31,6 +32,7 @@ const clinicFilter = ref('')
 // The money (with everything read off it) arrives in one go; the names that
 // label it -- team, services, bonos, visit types -- separately.
 const baseLoading = ref(true)
+const failed = ref(false)
 const namesLoading = ref(true)
 const payments = ref<PaymentRow[]>([])
 const invoices = ref<InvoiceRow[]>([])
@@ -44,6 +46,9 @@ const packages = ref<{ id: string; name: string }[]>([])
 const appointmentTypes = ref<{ id: string; name: string }[]>([])
 const invoiceAppointmentTypes = ref<{ invoice_id: string; appointment_type_id: string | null }[]>([])
 const appointments = ref<AppointmentRow[]>([])
+// Receipt -> the visit it charges, for the period's receipts and for older
+// ones its payments settle.
+const appointmentIdByInvoice = ref(new Map<string, string>())
 const patients = ref<PatientRow[]>([])
 const teamMembers = ref<TeamMemberRow[]>([])
 
@@ -65,12 +70,13 @@ const teamMembers = ref<TeamMemberRow[]>([])
 // 9.7 s before the page could finish. Embedded, the database resolves the
 // same foreign keys in the same query, under the same row-level security.
 //
-// What each panel reads is unchanged, and so is its scope: appointments only
-// through the period's own invoices (a payment settling an older invoice is
-// attributed by its patient, as it always was), patients only through the
-// period's payments, line items only for invoices those payments settle.
+// A payment settling an older receipt is attributed by that receipt's visit,
+// like any other: until Dec 2026 it went to the patient's own practitioner,
+// and the month's figures disagreed with Commissions, Profitability and Daily
+// Transactions. Patients come only through the period's payments, line items
+// only for the receipts those payments settle.
 interface EmbeddedPaymentRow extends Omit<PaymentRow, 'invoices'> {
-  invoices: { status: string; invoice_line_items: (LineItemRow & { package_purchases: { id: string; package_id: string | null; package_name: string } | null })[] } | null
+  invoices: { status: string; appointment_id: string | null; appointments: (AppointmentRow & { appointment_type_id: string | null }) | null; invoice_line_items: (LineItemRow & { package_purchases: { id: string; package_id: string | null; package_name: string } | null })[] } | null
   patients: PatientRow | null
 }
 interface EmbeddedInvoiceRow extends InvoiceRow {
@@ -85,18 +91,20 @@ async function load() {
   if (moneyLocked.value) return
   const mine = ++run
   baseLoading.value = true
+  failed.value = false
   const { from, to } = rangeBounds(range.value)
 
-  const [p, inv] = await Promise.all([
+  const read = await Promise.all([
     fetchAllRows<EmbeddedPaymentRow>(
       (f, t) =>
         supabase
           .from('payments')
           .select(
-            'amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, invoice_line_items(invoice_id, price_cents, quantity, service_id, package_purchase_id, package_purchases(id, package_id, package_name))), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)',
+            'amount_cents, method, paid_at, invoice_id, patient_id, invoices!payments_invoice_id_fkey(status, appointment_id, appointments!invoices_appointment_id_fkey(id, appointment_type_id, practitioner_id, clinic_id), invoice_line_items(invoice_id, price_cents, quantity, service_id, package_purchase_id, package_purchases(id, package_id, package_name))), patients!payments_patient_id_fkey(id, default_practitioner_id, clinic_id)',
           )
           .gte('paid_at', from.toISOString())
           .lte('paid_at', to.toISOString())
+          .order('id')
           .range(f, t) as unknown as PromiseLike<{ data: EmbeddedPaymentRow[] | null; error: unknown }>,
     ),
     fetchAllRows<EmbeddedInvoiceRow>(
@@ -107,10 +115,18 @@ async function load() {
           .neq('status', 'void')
           .gte('created_at', from.toISOString())
           .lte('created_at', to.toISOString())
+          .order('id')
           .range(f, t) as unknown as PromiseLike<{ data: EmbeddedInvoiceRow[] | null; error: unknown }>,
     ),
-  ])
+  ]).catch(() => null)
   if (mine !== run) return
+  // A refused read is not "no income": say so instead of drawing zeros.
+  if (!read) {
+    failed.value = true
+    baseLoading.value = false
+    return
+  }
+  const [p, inv] = read
   // The void rule is applied here rather than in the query: the join is a
   // left one, and a payment with no invoice has nothing to void and must
   // survive it.
@@ -123,13 +139,20 @@ async function load() {
   for (const row of kept) if (row.patients) patientById.set(row.patients.id, row.patients)
   patients.value = [...patientById.values()]
 
-  // The visits behind the period's invoices, and what type each was.
+  // The visits behind the period's invoices and behind the ones its payments
+  // settle, and what type each was.
   const appointmentById = new Map<string, AppointmentRow & { appointment_type_id: string | null }>()
   for (const i of inv) if (i.appointments) appointmentById.set(i.appointments.id, i.appointments)
+  const visitOfInvoice = new Map<string, string>()
+  for (const i of inv) if (i.appointment_id) visitOfInvoice.set(i.id, i.appointment_id)
+  for (const row of kept) {
+    if (!row.invoice_id || !row.invoices?.appointment_id) continue
+    visitOfInvoice.set(row.invoice_id, row.invoices.appointment_id)
+    if (row.invoices.appointments) appointmentById.set(row.invoices.appointments.id, row.invoices.appointments)
+  }
   appointments.value = [...appointmentById.values()]
-  invoiceAppointmentTypes.value = inv
-    .filter((i) => i.appointment_id)
-    .map((i) => ({ invoice_id: i.id, appointment_type_id: appointmentById.get(i.appointment_id!)?.appointment_type_id ?? null }))
+  appointmentIdByInvoice.value = visitOfInvoice
+  invoiceAppointmentTypes.value = [...visitOfInvoice].map(([invoice_id, id]) => ({ invoice_id, appointment_type_id: appointmentById.get(id)?.appointment_type_id ?? null }))
 
   // Every payment against the period's invoices, whenever it was taken.
   invoicePayments.value = inv.flatMap((i) => i.payments)
@@ -156,25 +179,34 @@ async function load() {
 // None of these depend on the range, so they are not refetched with it.
 async function loadNames() {
   const [sv, tm, pkg, apptTypes] = await Promise.all([
-    supabase.from('services_products').select('id, name').then((r) => r.data ?? []),
-    teamDir.read().then((r) => r.data ?? []),
-    supabase.from('packages').select('id, name').then((r) => r.data ?? []),
-    typeDir.read().then((r) => r.data ?? []),
+    supabase.from('services_products').select('id, name'),
+    teamDir.read(),
+    supabase.from('packages').select('id, name'),
+    typeDir.read(),
   ])
-  services.value = sv
-  teamMembers.value = tm
-  packages.value = pkg
-  appointmentTypes.value = apptTypes
+  // A missing name list would label real money "Unknown": fail instead.
+  if (sv.error || tm.error || pkg.error || apptTypes.error) {
+    failed.value = true
+    return
+  }
+  services.value = sv.data ?? []
+  teamMembers.value = tm.data ?? []
+  packages.value = pkg.data ?? []
+  appointmentTypes.value = apptTypes.data ?? []
   namesLoading.value = false
 }
 
+function retry() {
+  load()
+  if (namesLoading.value) loadNames()
+}
 onMounted(() => {
   load()
   loadNames()
   loadFilterOptions()
   ensurePaymentMethodsLoaded()
 })
-watch(range, load)
+watch(range, retry)
 // No watcher on the filters: they are applied client-side against maps this
 // load() has already built, so changing one re-computes rather than refetches.
 
@@ -186,7 +218,6 @@ const byServiceLoading = computed(() => byPractitionerLoading.value)
 
 const appointmentById = computed(() => new Map(appointments.value.map((a) => [a.id, a])))
 const patientById = computed(() => new Map(patients.value.map((p) => [p.id, p])))
-const invoiceById = computed(() => new Map(invoices.value.map((i) => [i.id, i])))
 const paidByInvoice = computed(() => {
   const map = new Map<string, number>()
   for (const row of invoicePayments.value) {
@@ -204,12 +235,12 @@ function classify(appointmentId: string | null, patientId: string | null) {
   return classifyPaymentForFilter({
     practitionerId: practitionerFilter.value || undefined,
     clinicId: clinicFilter.value || undefined,
-    appointment: appointmentId ? (appointmentById.value.get(appointmentId) ?? null) : null,
+    appointment: visitBehind(appointmentId, appointmentId ? appointmentById.value.get(appointmentId) : null, patientId ? patientById.value.get(patientId) : null),
     patient: patientId ? (patientById.value.get(patientId) ?? null) : null,
   })
 }
 function appointmentIdOf(invoiceId: string | null): string | null {
-  return (invoiceId ? invoiceById.value.get(invoiceId) : undefined)?.appointment_id ?? null
+  return (invoiceId ? appointmentIdByInvoice.value.get(invoiceId) : undefined) ?? null
 }
 const filteredPayments = computed(() => payments.value.filter((p) => classify(appointmentIdOf(p.invoice_id), p.patient_id) === 'matches'))
 const filteredInvoices = computed(() => invoices.value.filter((i) => classify(i.appointment_id, i.patient_id) === 'matches'))
@@ -336,7 +367,7 @@ const byPractitioner = computed(() => {
   for (const p of receipts.value) {
     const appointmentId = appointmentIdOf(p.invoice_id)
     const practitionerId = practitionerForPayment({
-      appointment: appointmentId ? (appointmentById.value.get(appointmentId) ?? null) : null,
+      appointment: visitBehind(appointmentId, appointmentId ? appointmentById.value.get(appointmentId) : null, p.patient_id ? patientById.value.get(p.patient_id) : null),
       patient: p.patient_id ? (patientById.value.get(p.patient_id) ?? null) : null,
     })
     const label = practitionerId ? (memberById.value.get(practitionerId) ?? t('Unknown', 'Desconocido')) : t('Unassigned', 'Sin asignar')
@@ -404,14 +435,16 @@ const byServiceHint = computed(() =>
 )
 
 const byService = computed(() => {
-  const paidInvoiceIds = new Set(filteredPayments.value.map((p) => p.invoice_id))
+  // Each line for the part of its receipt paid in the period.
+  const share = paidShareByInvoice(filteredPayments.value, lineItems.value)
   const totals = new Map<string, number>()
   for (const li of lineItems.value) {
-    if (!paidInvoiceIds.has(li.invoice_id)) continue
+    const part = share.get(li.invoice_id)
+    if (part === undefined) continue
     const label = lineLabel(li)
-    totals.set(label, (totals.get(label) ?? 0) + li.price_cents * li.quantity)
+    totals.set(label, (totals.get(label) ?? 0) + li.price_cents * li.quantity * part)
   }
-  return [...totals.entries()].map(([label, cents]) => ({ label, cents })).sort((a, b) => b.cents - a.cents)
+  return [...totals.entries()].map(([label, cents]) => ({ label, cents: Math.round(cents) })).sort((a, b) => b.cents - a.cents)
 })
 
 // What "Download PDF" reads: the sections below marked data-pdf-block,
@@ -436,6 +469,9 @@ const pdfRoot = ref<HTMLElement | null>(null)
         <UiDateRangeSelect v-model="range" />
         <ReportsPractitionerClinicFilters v-model:practitioner-id="practitionerFilter" :locked-to="reportsPractitionerId" v-model:clinic-id="clinicFilter" :practitioners="practitioners" :clinics="clinics" />
       </div>
+
+      <ReportsLoadFailed v-if="failed" @retry="retry" />
+      <div v-else>
 
       <div class="mt-4 grid grid-cols-1 gap-y-5 border-b border-line-divider pb-6 sm:grid-cols-3">
         <ReportsStat :label="t('Total charged', 'Total facturado')" :loading="totalsLoading">
@@ -516,6 +552,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
           </ul>
         </ReportsModule>
       </template>
+      </div>
     </div>
   </div>
 </template>

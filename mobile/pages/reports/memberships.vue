@@ -90,9 +90,10 @@ function patientName(id: string) {
 }
 
 const active = computed(() => memberships.value.filter((m) => m.status === 'active'))
-const thisMonthKey = new Date().toISOString().slice(0, 7)
+// The clinic's month: in UTC the first hours of the 1st are still last month.
+const today = useClinicToday()
 const monthlyRevenue = computed(() =>
-  payments.value.filter((p) => p.status === 'paid' && p.period_start.slice(0, 7) === thisMonthKey).reduce((sum, p) => sum + p.amount_cents, 0),
+  payments.value.filter((p) => p.status === 'paid' && p.period_start.slice(0, 7) === today.value.slice(0, 7)).reduce((sum, p) => sum + p.amount_cents, 0),
 )
 const failedPayments = computed(() => payments.value.filter((p) => p.status === 'failed'))
 

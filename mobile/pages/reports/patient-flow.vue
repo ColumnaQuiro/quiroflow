@@ -55,7 +55,7 @@ async function load() {
           .lte('starts_at', to.toISOString())
         if (practitionerFilter.value) q = q.eq('practitioner_id', practitionerFilter.value)
         if (clinicFilter.value) q = q.eq('clinic_id', clinicFilter.value)
-        return q.range(f, tt)
+        return q.order('id').range(f, tt)
       }),
       // The denominator for "how much of the clinic uses the flow".
       (() => {

@@ -55,7 +55,11 @@ async function load() {
     const p = await authedFetch<Preview>('/api/reports/gestoria-export', { method: 'POST', body: { ...range.value, preview: true } })
     if (mine === run) preview.value = p
   } catch (e: any) {
-    if (mine === run) error.value = e?.data?.statusMessage ?? t("Couldn't load the period.", 'No se ha podido cargar el periodo.')
+    if (mine === run) {
+      // Not the figures of the period before, under this one's name.
+      preview.value = null
+      error.value = e?.data?.statusMessage ?? t("Couldn't load the period.", 'No se ha podido cargar el periodo.')
+    }
   } finally {
     if (mine === run) loading.value = false
   }
@@ -118,7 +122,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
         <section class="overflow-hidden border-t border-line-divider">
           <div class="flex items-baseline justify-between px-4 pt-3.5">
             <h2 class="text-[15px] font-semibold capitalize tracking-tightTitle text-ink-900">{{ periodLabel }}</h2>
-            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-count"><span class="tabular-nums">{{ preview?.count ?? 0 }}</span> {{ t('facturas', 'facturas') }}</span>
+            <span class="whitespace-nowrap text-[13px] text-ink-muted" data-cy="gestoria-count"><span class="tabular-nums">{{ preview?.count ?? (error ? '–' : 0) }}</span> {{ t('facturas', 'facturas') }}</span>
           </div>
           <!-- Scrolls inside the card on a phone: five money columns do not fit
           in 343px, and the card clips what overflows it. -->

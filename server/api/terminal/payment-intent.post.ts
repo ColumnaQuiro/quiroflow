@@ -2,11 +2,19 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { currencyForRegion, stripeCurrency } from '~/utils/money'
 import { inPersonPlatformFeeCents } from '~/utils/inPersonFee'
-import { terminalStripeFor } from '~/server/utils/stripeTerminal'
+import { chargeableReceipt, terminalStripeFor } from '~/server/utils/stripeTerminal'
+import { TERMINAL_MIN_CENTS } from '~/server/utils/terminalRules'
 
-// The charge for what one receipt still owes, to be taken by Tap to Pay on
-// the phone. The amount is worked out here from the receipt and its payments,
-// never taken from the app.
+// The charge to be taken by Tap to Pay on the phone. Opened one of two ways:
+//
+//   - { invoiceId }: for what one receipt still owes, worked out here from
+//     the receipt and its payments, never taken from the app.
+//   - { amountCents }: ahead of the receipt, the moment Tap to Pay is picked,
+//     so the phone can show the card screen as soon as the charge is pressed
+//     (Tap to Pay on iPhone App Requirements 5.6: within a second). Nothing
+//     is charged on that amount's word: the app has to tie it to a receipt
+//     (/api/terminal/attach) before it confirms the card, and that refuses
+//     any amount but what the receipt owes.
 //
 // metadata.invoice_id is what records it: /api/terminal/record as soon as the
 // phone says it went through, and the webhook's payment_intent.succeeded if
@@ -17,45 +25,35 @@ import { terminalStripeFor } from '~/server/utils/stripeTerminal'
 // on a Connect account; a clinic on its own keys has none to give.
 export default defineEventHandler(async (event) => {
   const { supabase, teamMember } = await requirePermission(event, 'billing_access')
-  const body = await readBody<{ invoiceId?: string }>(event)
-  if (!body?.invoiceId) throw createError({ statusCode: 400, statusMessage: 'invoiceId is required' })
-
-  // Through the staff member's own client: their patient scope decides
-  // whether they may charge this receipt.
-  const { data: invoice } = await supabase
-    .from('invoices')
-    .select('id, account_id, patient_id, invoice_number, status, total_cents, is_refund')
-    .eq('id', body.invoiceId)
-    .eq('account_id', teamMember.account_id)
-    .maybeSingle()
-  if (!invoice) throw createError({ statusCode: 404, statusMessage: 'Invoice not found' })
-  if (invoice.is_refund || invoice.status !== 'unpaid') throw createError({ statusCode: 400, statusMessage: 'This invoice is already settled.' })
+  const body = await readBody<{ invoiceId?: string; amountCents?: number }>(event)
+  const ahead = !body?.invoiceId && body?.amountCents != null
+  if (!body?.invoiceId && !ahead) throw createError({ statusCode: 400, statusMessage: 'invoiceId is required' })
+  if (ahead && (!Number.isSafeInteger(body.amountCents) || body.amountCents! < TERMINAL_MIN_CENTS)) {
+    throw createError({ statusCode: 400, statusMessage: 'amountCents is not an amount that can be charged' })
+  }
 
   const service = serverSupabaseServiceRole<Database>(event)
-  const [{ data: payments }, { data: fees }] = await Promise.all([
-    service.from('payments').select('amount_cents').eq('invoice_id', invoice.id),
+  const [receipt, { data: fees }, { account, stripe, options }] = await Promise.all([
+    body.invoiceId ? chargeableReceipt(event, supabase, teamMember.account_id, body.invoiceId) : null,
     service.from('platform_payment_fees').select('in_person_bps, in_person_fixed_cents').eq('account_id', teamMember.account_id).maybeSingle(),
+    terminalStripeFor(event, teamMember.account_id),
   ])
-  const remainingCents = invoice.total_cents - (payments ?? []).reduce((sum, p) => sum + p.amount_cents, 0)
-  // Stripe's minimum charge, in euros and in dollars alike.
-  if (remainingCents < 50) throw createError({ statusCode: 400, statusMessage: 'There is nothing left to charge on this invoice.' })
-
-  const { account, stripe, options } = await terminalStripeFor(event, teamMember.account_id)
-  const feeCents = account.stripe_connect_account_id ? inPersonPlatformFeeCents(remainingCents, fees) : 0
+  const amountCents = receipt ? receipt.remainingCents : body.amountCents!
+  const feeCents = account.stripe_connect_account_id ? inPersonPlatformFeeCents(amountCents, fees) : 0
   try {
     const intent = await stripe.paymentIntents.create(
       {
-        amount: remainingCents,
+        amount: amountCents,
         currency: stripeCurrency(currencyForRegion(account.region)),
         payment_method_types: ['card_present'],
         capture_method: 'automatic',
-        description: `${account.name} · ${invoice.invoice_number}`,
+        description: receipt ? `${account.name} · ${receipt.invoice_number}` : account.name,
         ...(feeCents > 0 ? { application_fee_amount: feeCents } : {}),
-        metadata: { invoice_id: invoice.id, account_id: account.id, source: 'terminal', taken_by: teamMember.id },
+        metadata: { ...(receipt ? { invoice_id: receipt.id } : {}), account_id: account.id, source: 'terminal', taken_by: teamMember.id },
       },
       options,
     )
-    return { id: intent.id, clientSecret: intent.client_secret, amountCents: remainingCents }
+    return { id: intent.id, clientSecret: intent.client_secret, amountCents }
   } catch (err: any) {
     throw createError({ statusCode: 400, statusMessage: err?.message ?? 'Could not start the payment' })
   }

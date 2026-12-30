@@ -6,6 +6,9 @@ import { triggerTagMatches } from '~/utils/automationTriggerMatch'
 import { eventDelayMinutes, isUpcomingVisitAtom, ruleAtom } from '~/utils/automationTrigger'
 import {
   MAX_STEP_ATTEMPTS,
+  TEMPLATE_WAIT_ATTEMPTS,
+  TEMPLATE_WAIT_MINUTES,
+  templateNotAtMeta,
   RUN_COLUMNS,
   SEQUENCE_TICK_MINUTES,
   delayMinutes,
@@ -740,7 +743,15 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
 
     if (result.status === 'failed') {
       attempts += 1
-      const exhausted = attempts >= MAX_STEP_ATTEMPTS
+      // A template Meta does not hold right now is usually one being edited or
+      // made again, back within hours: tried every few hours, inside
+      // sending hours, not given up on in the first one.
+      const templateGone = templateNotAtMeta(result.detail)
+      const maxAttempts = templateGone ? TEMPLATE_WAIT_ATTEMPTS : MAX_STEP_ATTEMPTS
+      const retryMinutes = templateGone ? TEMPLATE_WAIT_MINUTES : SEQUENCE_TICK_MINUTES
+      const soonest = new Date(Date.now() + retryMinutes * 60_000)
+      const retryAt = templateGone ? nextAllowedSendTime(soonest, rule.quiet_hours ?? BUDGET_SEND_WINDOW, tz) : soonest
+      const exhausted = attempts >= maxAttempts
       // The cursor does NOT move: the next attempt -- automatic, or a
       // person's Retry -- starts at this step, and only this step. Everything
       // before it was saved as it went, so nothing is sent twice.
@@ -752,7 +763,7 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
             : {
                 attempts,
                 last_error: result.detail,
-                resume_at: new Date(Date.now() + SEQUENCE_TICK_MINUTES * 60_000).toISOString(),
+                resume_at: retryAt.toISOString(),
                 current_action_id: action.id,
                 waiting_for: null,
               },
@@ -763,8 +774,8 @@ async function walkRun(supabase: any, run: SequenceRun, origin: string, opts: { 
         position: eventPosition,
         action,
         detail: exhausted
-          ? `${result.detail} -- attempt ${attempts} of ${MAX_STEP_ATTEMPTS}; stopped until someone retries it.`
-          : `${result.detail} -- attempt ${attempts} of ${MAX_STEP_ATTEMPTS}; trying again in ${SEQUENCE_TICK_MINUTES} minutes.`,
+          ? `${result.detail} -- attempt ${attempts} of ${maxAttempts}; stopped until someone retries it.`
+          : `${result.detail} -- attempt ${attempts} of ${maxAttempts}; trying again ${templateGone ? `at ${retryAt.toISOString()}` : `in ${retryMinutes} minutes`}.`,
       })
       return
     }
@@ -1184,7 +1195,7 @@ async function applyStep(supabase: any, run: SequenceRun, rule: EngineRule, subj
         // A push to the chosen team members' devices (web and app), and --
         // unless the step says `create_task: false` -- a task in their Mi día,
         // so a notification nobody saw is still waiting there.
-        const memberIds = await notifyRecipients(supabase, run, config)
+        const { ids: memberIds, instead } = await notifyRecipients(supabase, run, config)
         if (memberIds.length === 0) return { status: 'skipped', detail: 'Nobody to notify: no team member matches this step.' }
         const withTask = notifyCreatesTask(config)
         if (rule.dry_run) return testMode(`${memberIds.length} team member(s) were not notified${withTask ? ' and no task was created' : ''}.`)
@@ -1196,7 +1207,7 @@ async function applyStep(supabase: any, run: SequenceRun, rule: EngineRule, subj
         // pushed, so the retry does not push twice.
         let taskDetail = ''
         if (withTask) {
-          const created = await createNotifyTasks(supabase, run, subject, config, title)
+          const created = await createNotifyTasks(supabase, run, subject, config, title, instead ? memberIds : null)
           if (created.error) return { status: 'failed', detail: `Could not create the Mi día task: ${created.error}` }
           taskDetail = ` Created ${created.count} Mi día task(s).`
         }
@@ -1209,7 +1220,8 @@ async function applyStep(supabase: any, run: SequenceRun, rule: EngineRule, subj
             ...(subject.kind === 'patient' ? { patientId: subject.patient.id } : { leadId: subject.lead.id }),
           },
         })
-        return { status: 'applied', detail: `Notified ${memberIds.length} team member(s) on ${pushed.attempted} device(s).${taskDetail}` }
+        const why = instead ? 'Nobody on the team has that role any more, or that person has left, so the owner was told instead. ' : ''
+        return { status: 'applied', detail: `${why}Notified ${memberIds.length} team member(s) on ${pushed.attempted} device(s).${taskDetail}` }
       }
 
       case 'lead_stage':
@@ -1294,9 +1306,11 @@ async function createNotifyTasks(
   subject: Subject,
   config: Record<string, any>,
   title: string,
+  /** The people told in place of the ones the step names, a task each. */
+  insteadIds: string[] | null = null,
 ): Promise<{ count: number; error: string | null }> {
-  const to = (config.to ?? {}) as { team_member_id?: string; role_id?: string; practitioner_of_appointment?: boolean; patients_practitioner?: boolean }
-  const people = new Set<string>()
+  const to = (insteadIds ? {} : (config.to ?? {})) as { team_member_id?: string; role_id?: string; practitioner_of_appointment?: boolean; patients_practitioner?: boolean }
+  const people = new Set<string>(insteadIds ?? [])
   if (to.team_member_id) people.add(to.team_member_id)
   if (to.practitioner_of_appointment && run.appointment_id) {
     const { data } = await supabase.from('appointments').select('practitioner_id').eq('id', run.appointment_id).maybeSingle()
@@ -1336,8 +1350,14 @@ async function createNotifyTasks(
   return { count: error ? 0 : rows.length, error: error?.message ?? null }
 }
 
-/** Which team members a notify step reaches. */
-async function notifyRecipients(supabase: any, run: SequenceRun, config: Record<string, any>): Promise<string[]> {
+/**
+ * Which team members a notify step reaches. A role nobody holds, or a person
+ * who has left, reaches nobody: "call this lead" was dropped 116 times in two
+ * weeks that way, with nothing on screen saying so. The clinic's owners are
+ * told instead (`instead`). A patient with no practitioner of their own is
+ * different -- nobody was ever named -- and still reaches nobody.
+ */
+async function notifyRecipients(supabase: any, run: SequenceRun, config: Record<string, any>): Promise<{ ids: string[]; instead: boolean }> {
   const to = (config.to ?? {}) as { team_member_id?: string; role_id?: string; practitioner_of_appointment?: boolean; patients_practitioner?: boolean }
   const ids = new Set<string>()
   if (to.team_member_id) ids.add(to.team_member_id)
@@ -1353,10 +1373,20 @@ async function notifyRecipients(supabase: any, run: SequenceRun, config: Record<
     const { data } = await supabase.from('patients').select('default_practitioner_id').eq('id', run.patient_id).maybeSingle()
     if (data?.default_practitioner_id) ids.add(data.default_practitioner_id)
   }
-  if (ids.size === 0) return []
   // Only this clinic's people, whatever the config says.
-  const { data: members } = await supabase.from('team_members').select('id').eq('account_id', run.account_id).is('deleted_at', null).in('id', [...ids])
-  return (members ?? []).map((m: { id: string }) => m.id)
+  if (ids.size) {
+    const { data: members } = await supabase.from('team_members').select('id').eq('account_id', run.account_id).is('deleted_at', null).in('id', [...ids])
+    if (members?.length) return { ids: members.map((m: { id: string }) => m.id), instead: false }
+  }
+  if (!to.role_id && !to.team_member_id) return { ids: [], instead: false }
+  // An id from another clinic names nobody here, and nobody is told instead.
+  for (const [table, id] of [['account_roles', to.role_id], ['team_members', to.team_member_id]] as const) {
+    if (!id) continue
+    const { data: named } = await supabase.from(table).select('account_id').eq('id', id).maybeSingle()
+    if (named && named.account_id !== run.account_id) return { ids: [], instead: false }
+  }
+  const { data: owners } = await supabase.from('team_members').select('id').eq('account_id', run.account_id).eq('is_owner', true).is('deleted_at', null)
+  return { ids: (owners ?? []).map((m: { id: string }) => m.id), instead: true }
 }
 
 /**

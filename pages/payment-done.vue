@@ -34,6 +34,8 @@ const other = computed(() => {
   if (route.query.status === 'already_paid') return { tone: 'success' as const, title: t('Already paid', 'Ya está pagada'), body: t('This invoice has already been paid. Nothing else to do.', 'Esta factura ya está pagada. No tienes que hacer nada más.') }
   if (route.query.status === 'invalid') return { tone: 'danger' as const, title: t('Link not valid', 'Enlace no válido'), body: t('This payment link is not valid. Ask the clinic for a new one.', 'Este enlace de pago no es válido. Pide uno nuevo a la clínica.') }
   if (route.query.status === 'unavailable') return { tone: 'neutral' as const, title: t('Card payment unavailable', 'Pago con tarjeta no disponible'), body: t('This clinic does not take card payments online right now. Please contact them.', 'Esta clínica no acepta ahora pagos con tarjeta online. Ponte en contacto con ella.') }
+  // One link for several invoices, stopped after paying an earlier one.
+  if (route.query.status === 'cancelled_rest') return { tone: 'neutral' as const, title: t('One payment left', 'Queda un pago por hacer'), body: t('What you paid before went through. This last one was not charged: open the link again to pay it.', 'Lo que has pagado antes se ha cobrado bien. Este último no se ha cobrado: abre otra vez el enlace para pagarlo.') }
   // Could not be confirmed either way: say where to look rather than guess.
   if (checking.value && checked.value === 'unknown') return { tone: 'neutral' as const, title: t('Payment pending confirmation', 'Pago pendiente de confirmar'), body: t('Go back to the app: it will show whether the payment went through.', 'Vuelve a la app: allí verás si el pago se ha completado.') }
   return null

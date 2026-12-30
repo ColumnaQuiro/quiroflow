@@ -16,6 +16,7 @@ export interface TeamDirectoryMember {
   full_name: string
   color: string
   is_practitioner: boolean
+  role_id: string | null
   deleted_at: string | null
 }
 
@@ -44,7 +45,7 @@ export function useTeamDirectory() {
       pending = (async () => {
         const { data, error } = await supabase
           .from('team_members')
-          .select('id, full_name, color, is_practitioner, deleted_at')
+          .select('id, full_name, color, is_practitioner, role_id, deleted_at')
           .order('full_name')
         if (error) throw error
         members.value = (data ?? []) as TeamDirectoryMember[]

@@ -24,6 +24,15 @@ function setWho(value: string) {
   else if (value.startsWith('member:')) set({ to: { team_member_id: value.slice(7) } })
   else set({ to: {} })
 }
+// Whom the step names but does not reach: the engine tells the owners instead
+// (notifyRecipients), and that is said here. Not until the team is loaded.
+const nobody = computed(() => {
+  const { members, roles } = b.lookup.value
+  if (!members.length) return ''
+  if (to.value.role_id && roles.length && !members.some((m) => m.role_id === to.value.role_id)) return t('Nobody on the team has this role, so the owner will be told instead.', 'Nadie del equipo tiene este rol, así que se avisará al propietario.')
+  if (to.value.team_member_id && !members.some((m) => m.id === to.value.team_member_id)) return t('This person is no longer on the team, so the owner will be told instead.', 'Esta persona ya no está en el equipo, así que se avisará al propietario.')
+  return ''
+})
 const createsTask = computed(() => config.value.create_task !== false)
 const hasDue = computed(() => Number(config.value.due_in_minutes) > 0)
 function setDue(on: boolean) {
@@ -47,6 +56,7 @@ function setDue(on: boolean) {
         </optgroup>
       </UiSelect>
     </label>
+    <p v-if="nobody" class="rounded-ctl border border-warning-border bg-warning-bg px-3 py-2 text-[12.5px] leading-snug text-warning-text" data-test="notify-nobody">{{ nobody }}</p>
     <p :class="HINT">{{ t('A role gets one shared task that anyone in it can tick; a person gets their own.', 'Un rol recibe una tarea compartida que cualquiera puede marcar; una persona, la suya.') }}</p>
 
     <label :class="LABEL">

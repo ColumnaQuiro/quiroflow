@@ -296,7 +296,7 @@ export function useAutomationBuilder() {
     lookup.value = {
       ...lookup.value,
       appointmentTypes: ((types.data ?? []) as { id: string; name: string }[]),
-      members: (members.data ?? []) as { id: string; full_name: string }[],
+      members: (members.data ?? []) as { id: string; full_name: string; role_id: string | null }[],
       practitioners: ((members.data ?? []) as { id: string; full_name: string; is_practitioner: boolean }[]).filter((m) => m.is_practitioner),
       roles: (roles.data ?? []) as { id: string; name: string }[],
       memberships: (memberships.data ?? []) as { id: string; name: string }[],

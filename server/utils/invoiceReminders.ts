@@ -6,7 +6,7 @@ import { accountCurrency } from '~/server/utils/accountMoney'
 import { overdueWindow } from '~/utils/invoiceReminders'
 import { rulesOnMoment } from '~/server/utils/automationAtomRules'
 import { isDateAtom } from '~/utils/automationTrigger'
-import { invoicePayToken } from '~/server/utils/invoicePayLink'
+import { invoicePayToken, payLinkFor } from '~/server/utils/invoicePayLink'
 import { fetchAllRows, fetchByIds } from '~/composables/useFetchAllRows'
 
 const SEND_CONCURRENCY = 5
@@ -25,7 +25,8 @@ const SEND_CONCURRENCY = 5
 // debt at once: switching a reminder on must not message every patient who
 // has owed something since the PracticeHub import. A day the cron missed is
 // caught by the window's slack; automation_invoice_sends keeps each
-// (automation, invoice) to one message whatever the cron does.
+// (automation, invoice) to one message whatever the cron does, and invoices of
+// the same person found in the same run share it.
 //
 // Skipped: paid or void invoices, refunds, nothing left to pay (under 50
 // cents, Stripe's minimum), and patients whose reminders are paused
@@ -35,7 +36,7 @@ export async function runInvoiceReminders(service: any, origin: string, now = ne
   const rules = (await rulesOnMoment(service, 'invoice', 'issued')).filter((r) => isDateAtom(r.atom))
   if (rules.length === 0) return 0
 
-  type DueInvoice = { id: string; patient_id: string; invoice_number: string; total_cents: number; pay_token: string | null }
+  type DueInvoice = { id: string; patient_id: string; invoice_number: string; total_cents: number; pay_token: string | null; created_at: string }
   const due: { rule: { id: string; account_id: string; filters: AutomationFilters; unpaid: boolean }; invoice: DueInvoice }[] = []
   for (const atomRule of rules) {
     const unpaid = (atomRule.filters as AutomationFilters | null)?.invoice_unpaid === true
@@ -45,7 +46,7 @@ export async function runInvoiceReminders(service: any, origin: string, now = ne
     const invoices = await fetchAllRows<DueInvoice>((first, last) => {
       const query = service
         .from('invoices')
-        .select('id, patient_id, invoice_number, total_cents, pay_token')
+        .select('id, patient_id, invoice_number, total_cents, pay_token, created_at')
         .eq('account_id', rule.account_id)
         .eq('is_refund', false)
         .gte('created_at', from.toISOString())
@@ -73,32 +74,57 @@ export async function runInvoiceReminders(service: any, origin: string, now = ne
     return currencies.get(accountId)!
   }
 
-  const flags = await mapWithConcurrency(due, SEND_CONCURRENCY, async ({ rule, invoice }) => {
-    const patient = patientsById.get(invoice.patient_id) as ({ id: string; invoice_reminders_paused: boolean } & Record<string, any>) | undefined
+  // One message per person, not one per invoice: three visits left unpaid the
+  // same week used to be three reminders in the same second. The invoices a
+  // rule chases go together -- their numbers, the total owed, and one link that
+  // takes them one after another (api/pay/[token].get.ts). A follow-up that is
+  // not a chase (no "still unpaid") stays one per invoice.
+  const groups = new Map<string, typeof due>()
+  for (const d of due) {
+    const key = d.rule.unpaid ? `${d.rule.id}:${d.invoice.patient_id}` : `${d.rule.id}:invoice:${d.invoice.id}`
+    const group = groups.get(key)
+    if (group) group.push(d)
+    else groups.set(key, [d])
+  }
+
+  const flags = await mapWithConcurrency([...groups.values()], SEND_CONCURRENCY, async (group) => {
+    const { rule } = group[0]!
+    const patient = patientsById.get(group[0]!.invoice.patient_id) as ({ id: string; invoice_reminders_paused: boolean } & Record<string, any>) | undefined
     if (!patient || (rule.unpaid && patient.invoice_reminders_paused)) return false
 
-    // What is still owed now: the invoice less what has been paid on it.
-    const { data: payments, error: paymentsError } = await service.from('payments').select('amount_cents').eq('invoice_id', invoice.id)
-    // Unread is not unpaid: nobody is asked for money they may have paid. Not
-    // claimed yet, so tomorrow's run looks again.
-    if (paymentsError) return false
-    const owed = invoice.total_cents - (payments ?? []).reduce((s: number, p: { amount_cents: number }) => s + p.amount_cents, 0)
-    if (rule.unpaid && owed < 50) return false
+    // What is still owed now: each invoice less what has been paid on it.
+    const owing: { invoice: DueInvoice; owed: number }[] = []
+    for (const { invoice } of group) {
+      const { data: payments, error: paymentsError } = await service.from('payments').select('amount_cents').eq('invoice_id', invoice.id)
+      // Unread is not unpaid: nobody is asked for money they may have paid. Not
+      // claimed yet, so tomorrow's run looks again.
+      if (paymentsError) continue
+      const owed = invoice.total_cents - (payments ?? []).reduce((s: number, p: { amount_cents: number }) => s + p.amount_cents, 0)
+      if (rule.unpaid && owed < 50) continue
+      owing.push({ invoice, owed })
+    }
+    if (owing.length === 0) return false
     if (!(await ruleFiltersMatch(service, patient.id, rule.filters))) return false
 
     // Claimed before sending, so two overlapping runs cannot both send.
     const { data: claimed } = await service
       .from('automation_invoice_sends')
-      .upsert({ rule_id: rule.id, invoice_id: invoice.id, account_id: rule.account_id }, { onConflict: 'rule_id,invoice_id', ignoreDuplicates: true })
-      .select('rule_id')
-    if (!claimed || claimed.length === 0) return false
+      .upsert(owing.map(({ invoice }) => ({ rule_id: rule.id, invoice_id: invoice.id, account_id: rule.account_id })), { onConflict: 'rule_id,invoice_id', ignoreDuplicates: true })
+      .select('invoice_id')
+    const mine = new Set((claimed ?? []).map((c: { invoice_id: string }) => c.invoice_id))
+    const chased = owing.filter(({ invoice }) => mine.has(invoice.id)).sort((a, b) => a.invoice.created_at.localeCompare(b.invoice.created_at))
+    if (chased.length === 0) return false
 
-    const token = await invoicePayToken(service, invoice)
+    const tokens: string[] = []
+    for (const { invoice } of chased) {
+      const token = await invoicePayToken(service, invoice)
+      if (token) tokens.push(token)
+    }
 
     await dispatchPatientRule(service, service, rule.account_id, rule.id, patient as any, origin, undefined, undefined, {
-      invoiceNumber: invoice.invoice_number,
-      invoiceAmountOwed: formatMoney(Math.max(0, owed), { currency: await currencyOf(rule.account_id) }),
-      invoicePayLink: token ? `${origin}/api/pay/${token}` : '',
+      invoiceNumber: chased.map(({ invoice }) => invoice.invoice_number).join(', '),
+      invoiceAmountOwed: formatMoney(Math.max(0, chased.reduce((s, c) => s + c.owed, 0)), { currency: await currencyOf(rule.account_id) }),
+      invoicePayLink: tokens.length ? payLinkFor(origin, tokens) : '',
     })
     return true
   })

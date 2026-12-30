@@ -69,6 +69,18 @@ export const NEWS_AREAS: Record<NewsArea, NewsText> = {
 // Any order: sorted newest first below.
 const ENTRIES: NewsEntry[] = [
   {
+    id: 'staff-every-plan',
+    date: '2026-12-30',
+    kind: 'improvement',
+    area: 'team',
+    title: ['Staff, in every plan', 'Personal, en todos los planes'],
+    body: [
+      'Holidays, each person’s file with their contract and payslips, the month’s pack for the gestoría and profitability by practitioner now come with Solo too. Owners see it.',
+      'Las vacaciones, la ficha de cada persona con su contrato y sus nóminas, el resumen del mes para la gestoría y la rentabilidad por profesional ya vienen también con Solo. Lo ven los propietarios.',
+    ],
+    where: { label: ['Your name, top right › Staff', 'Tu nombre, arriba a la derecha › Personal'], to: '/personal' },
+  },
+  {
     id: 'calendar-color-code',
     date: '2026-12-29',
     kind: 'improvement',

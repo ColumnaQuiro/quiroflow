@@ -21,7 +21,6 @@ export function useAccountStore() {
     teamMember: computed(() => (context.value ? { id: context.value.teamMemberId, full_name: context.value.fullName } : null)),
     isOwner: computed(() => context.value?.isOwner ?? false),
     currentClinicId: computed(() => context.value?.clinicId ?? null),
-    hasStaffSection: computed(() => context.value?.hasStaffSection ?? false),
     // permissions: what usePermission() reads (with isOwner). hasBlindSpot:
     // the Blind Spot tab and test (components/blindspot/).
     permissions: computed(() => context.value?.permissions ?? {}),

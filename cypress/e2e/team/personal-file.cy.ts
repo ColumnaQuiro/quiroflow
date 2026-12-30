@@ -158,19 +158,18 @@ describe('Personal: a person’s file', () => {
     })
   })
 
-  it('shows a Solo clinic what Personal is instead of the section', () => {
+  it('gives a Solo clinic Personal, the profitability report and the pack', () => {
     clinicWithLucia().then(({ account, lucia }) => {
       cy.task('db:setSubscriptionPlan', { accountId: account.accountId, planId: 'starter' })
       cy.task('db:setSubscriptionStatus', { accountId: account.accountId, status: 'active' })
       cy.login(account.email, account.password)
       cy.visit('/personal')
-      cy.get('[data-cy=staff-plan-gate]', { timeout: 20000 }).should('be.visible')
-      cy.get('[data-cy=staff-people]').should('not.exist')
+      cy.get('[data-cy=staff-person][data-name="Lucía Fisio"]', { timeout: 20000 }).should('be.visible')
       cy.visit(`/personal/${lucia.id}`)
-      cy.get('[data-cy=staff-plan-gate]', { timeout: 20000 }).should('be.visible')
+      cy.get('[data-cy=staff-file-profile]', { timeout: 20000 }).should('be.visible')
       cy.visit('/reports/profitability')
-      cy.get('[data-cy=staff-plan-gate]', { timeout: 20000 }).should('be.visible')
-      cy.request({ url: '/api/staff/gestoria-pack?month=2026-10&format=json', failOnStatusCode: false }).its('status').should('eq', 402)
+      cy.get('[data-cy=profitability-month]', { timeout: 20000 }).should('be.visible')
+      cy.request('/api/staff/gestoria-pack?month=2026-10&format=json').its('status').should('eq', 200)
     })
   })
 })

@@ -128,15 +128,11 @@ export const useAccountStore = defineStore('account', {
       state.comped ||
       ((state.subscriptionStatus === 'trialing' || state.growthAddon || planIncludesGrowth(state.planId) || state.receptionistAddon)
         && state.subscriptionStatus !== 'locked' && state.subscriptionStatus !== 'canceled'),
-    // Personal (staff files, documents, the gestoría pack, profitability):
-    // Practice and Clinic, a trial, or comped -- staffSectionIncluded, which
-    // the server routes for the pack apply too.
     // Blind Spot (punto ciego): the same reading as blindSpotIncluded(), which
     // requireBlindSpot() and account_has_blind_spot() share.
     hasBlindSpot: (state) =>
       blindSpotIncluded({ plan_id: state.planId, blind_spot_addon: state.blindSpotAddon, status: state.subscriptionStatus, comped: state.comped }),
     isBlindSpotOnly: (state) => state.product === 'blind_spot',
-    hasStaffSection: (state) => staffSectionIncluded({ plan_id: state.planId, status: state.subscriptionStatus, comped: state.comped }),
     // Only meaningful while still trialing -- null once on a real plan (no
     // trial_ends_at) or once it has ended (the grace week is trialEnded), so
     // the banner can just check `!== null`.

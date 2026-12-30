@@ -1,6 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
-import { staffSectionIncluded } from '~/utils/growthPlans'
 import { loadPayMonth } from '~/composables/usePayMonth'
 import { loadLeaveCarryIn } from '~/composables/useLeaveCarryIn'
 import { DEFAULT_CLINIC_TIMEZONE, clinicDateOf } from '~/utils/clinicClock'
@@ -20,7 +19,6 @@ import { accountCurrency } from '~/server/utils/accountMoney'
 // team at any point in the month, including someone who left during it.
 export default defineEventHandler(async (event) => {
   const { supabase: caller, teamMember, subscription } = await requireActiveAccount(event)
-  if (!staffSectionIncluded(subscription)) throw createError({ statusCode: 402, statusMessage: 'Personal comes with the Practice and Clinic plans.' })
   if (!teamMember.is_owner) throw createError({ statusCode: 403, statusMessage: 'Owners only' })
   const supabase = caller as unknown as SupabaseClient<Database>
   const query = getQuery(event)

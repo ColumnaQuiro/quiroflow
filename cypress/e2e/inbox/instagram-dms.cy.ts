@@ -320,6 +320,21 @@ describe('Instagram DMs in the Inbox', () => {
     cy.task('db:stopMetaGraphStub')
   })
 
+  it('shows the Instagram profile photo of whoever wrote', () => {
+    cy.task('db:startMetaGraphStub', { instagramPeople: { 'igsid-face': { name: 'Marina Retratada' } } })
+    deliver([message('igsid-face', 'Hola, quería información')])
+    cy.login(staff!.email, staff!.password)
+    cy.visit('/inbox')
+    // Our own copy: Meta's address for it stops working after a few days.
+    cy.contains('[data-test=lead-row]', 'Marina Retratada')
+      .find('[data-cy=patient-avatar] img')
+      .should('have.attr', 'src')
+      .and('match', /\/patient-photos\/[^/]+\/leads\//)
+    cy.contains('[data-test=lead-row]', 'Marina Retratada').click()
+    cy.get('[data-test=lead-thread] [data-cy=patient-avatar] img').should(($img) => expect(($img[0] as HTMLImageElement).naturalWidth).to.be.greaterThan(0))
+    cy.task('db:stopMetaGraphStub')
+  })
+
   it('refuses to reply outside the 24h window, in words', () => {
     // Instagram's own error for this is a numeric code. Somebody who has just
     // typed a reply deserves to be told why it cannot go.

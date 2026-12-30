@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
   const { data: leads, error } = await supabase
     .from('leads')
     .select(
-      'id, full_name, phone, source, stage, ai_state, estimated_value_cents, patient_id, ai_taken_over_at, ai_draft_body, team_members:ai_taken_over_by(full_name), whatsapp_messages!inner(direction, body_preview, channel, created_at, status, media_type)',
+      'id, full_name, phone, source, stage, ai_state, estimated_value_cents, patient_id, ai_taken_over_at, ai_draft_body, photo_storage_path, team_members:ai_taken_over_by(full_name), whatsapp_messages!inner(direction, body_preview, channel, created_at, status, media_type)',
     )
     .eq('account_id', teamMember.account_id)
     .is('deleted_at', null)
@@ -55,6 +55,8 @@ export default defineEventHandler(async (event) => {
         leadId: lead.id,
         name: lead.full_name,
         initials: initials || '?',
+        // Their Instagram photo, when there is one (server/utils/instagramPhoto.ts).
+        photoPath: lead.photo_storage_path,
         channel: last.channel,
         aiState: lead.ai_state,
         takenOverBy: lead.team_members?.full_name ?? null,

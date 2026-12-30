@@ -13,7 +13,7 @@ import { inboxSnoozedNotice, readInboxSnoozes, setInboxSnooze, snoozeStateOf, ty
 import { INBOX_MARKED_UNREAD_AT, readInboxReads, writeInboxReads } from '~/utils/inboxReads'
 import { threadTailSince, mergeThreadTail } from '~/utils/inboxThreadTail'
 import { replyWindowPill, REPLY_WINDOW_MS, REPLY_WINDOW_WARN_MS } from '~/utils/inboxReplyWindow'
-import { inboxChannelName, inboxLeadWindowPill, inboxMessageWindowPill } from '~/utils/inboxListFormat'
+import { inboxAvatarInitials, inboxChannelName, inboxLeadWindowPill, inboxMessageWindowPill } from '~/utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '~/utils/whatsappInbound'
 
 // The Inbox: one row per conversation from the inbox_conversations view
@@ -894,6 +894,8 @@ const selected = computed<Conversation | null>(() => {
   if (draftConversation.value?.key === selectedKey.value) return draftConversation.value
   return keptSelected.value?.key === selectedKey.value && !notKept.value.has(keptSelected.value.key) ? keptSelected.value : null
 })
+// Their photos, for the rows on screen and the open thread.
+const { photoOf } = useInboxPhotos(supabase, () => [...filteredConversations.value, ...(selected.value ? [selected.value] : [])])
 // An open patient the list does not hold gets its receptionist state read too.
 watch(() => selected.value?.patientId ?? null, (id) => {
   openPatientId = id
@@ -2084,6 +2086,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             :patient-paused-by="patientPausedBy"
             :my-name="myName" :quiet="!!receptionistQuiet"
             :unsent="unsentElsewhere"
+            :photo-of="photoOf"
             :lead-owners="leadOwners"
             :lead-snoozes="leadSnoozes"
             :lead-reads="leadReads"
@@ -2133,6 +2136,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           v-model:text="composerText"
           :thread="leadThread"
           :conversation="selectedLead.key"
+          :photo-path="selectedLead.photoPath"
           :notes="threadNotes"
           :team="team"
           :my-id="myId"
@@ -2280,6 +2284,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             :label="t('Back to conversations', 'Volver a conversaciones')"
             @click="selectedKey = null"
           />
+          <PatientsAvatar v-if="photoOf(selected)" class="mr-2" :photo-path="photoOf(selected)" :initials="inboxAvatarInitials(selected.name)" :size="36" tone="muted" />
           <div class="mr-2 flex min-w-0 flex-1 flex-col gap-0.5">
             <p class="truncate text-[15px] font-semibold text-ink-900 pii" data-cy="thread-name">{{ selected.name }}</p>
             <div class="flex min-w-0 items-center text-[12.5px] text-ink-muted">

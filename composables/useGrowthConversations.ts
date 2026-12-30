@@ -19,6 +19,8 @@ export interface LeadConversation {
   leadId: string
   name: string
   initials: string
+  /** Their Instagram photo, in the patient-photos bucket. */
+  photoPath?: string | null
   channel: string
   aiState: AiState
   /** Who took the thread off the AI, once someone has. */

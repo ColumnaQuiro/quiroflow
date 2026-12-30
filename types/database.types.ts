@@ -6388,6 +6388,8 @@ export type Database = {
           owner_team_member_id: string | null
           patient_id: string | null
           phone: string | null
+          photo_checked_at: string | null
+          photo_storage_path: string | null
           reference: string
           source: string | null
           stage: string
@@ -6420,6 +6422,8 @@ export type Database = {
           owner_team_member_id?: string | null
           patient_id?: string | null
           phone?: string | null
+          photo_checked_at?: string | null
+          photo_storage_path?: string | null
           reference: string
           source?: string | null
           stage?: string
@@ -6452,6 +6456,8 @@ export type Database = {
           owner_team_member_id?: string | null
           patient_id?: string | null
           phone?: string | null
+          photo_checked_at?: string | null
+          photo_storage_path?: string | null
           reference?: string
           source?: string | null
           stage?: string

@@ -123,11 +123,12 @@ const stage = computed(() => appointmentStage(a.value))
 // What they owe overall, when the caller did not say (Mi día has no money on
 // it): read here, for a role that may see it.
 const owedRead = ref<number | null>(null)
-onMounted(async () => {
+async function loadOwed() {
   if (props.owesCents !== null || !can('billing_history_view')) return
   const { data } = await supabase.from('patient_live_balances').select('outstanding_cents').eq('patient_id', a.value.patient_id).maybeSingle()
   owedRead.value = Math.max(0, (data as { outstanding_cents: number | null } | null)?.outstanding_cents ?? 0)
-})
+}
+onMounted(loadOwed)
 const owes = computed(() => props.owesCents ?? owedRead.value ?? 0)
 
 // The clinic's optional steps (accounts.calendar_flow_steps): the arrival and
@@ -413,6 +414,32 @@ const debtNeedsMethod = computed(() => checkoutChoice.value !== 'money' || (cred
 watch(paymentMethods, (list) => {
   if (!debtMethod.value) debtMethod.value = list.some((m) => m.key === 'card') ? 'card' : (list[0]?.key ?? 'cash')
 }, { immediate: true })
+
+// -- «Añadir un pago» --------------------------------------------------------------
+// A payment nobody wrote down, added from the visit it belongs to
+// (useAddPayment), as the web's window has it: offered once the visit is done,
+// today's or a past one. Its form takes the sheet, and the one button saves it.
+const pay = useAddPayment({
+  patientId: () => a.value.patient_id,
+  accountId: () => context.value?.accountId,
+  teamMemberId: () => context.value?.teamMemberId,
+  visit: () => a.value,
+  charged: () => charged.value,
+  allowed: () => chargingReady.value && !readOnly.value && can('billing_access') && can('payments_allocate'),
+  visitDueCents: () => co.unpaidOf(a.value.status),
+  payVisit: co.payVisitOn,
+  onRecorded: () => {
+    void co.refresh()
+    void loadDebts()
+    void loadOwed()
+    emit('changed')
+  },
+})
+const { open: payOpen, canAdd: canAddPayment } = pay
+const nothingToCharge = computed(() => chargingReady.value && (charged.value || !(checkoutOffered.value || aheadOffered.value || paidAhead.value || finishable.value)))
+function startPayment() {
+  if (!asksWho()) void pay.start()
+}
 
 // -- Qué sigue: the care plan ends with this visit --------------------------------
 // Its last numbered visit, with no phase queued after it -- counted as the
@@ -1059,7 +1086,8 @@ async function run() {
       <p v-if="formsLine" class="text-[13px] text-ink-muted">{{ formsLine }}</p>
     </div>
 
-    <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
+    <AddPaymentStep v-if="payOpen" :pay="pay" />
+    <div v-show="!payOpen" class="min-h-0 flex-1 overflow-y-auto px-5 pb-4">
       <AttendedBy
         v-if="isDutyVisit && a.status !== 'cancelled' && a.status !== 'no_show'"
         :appointment="a"
@@ -1314,9 +1342,18 @@ async function run() {
         <p v-else-if="finishable && !charged" class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-finish">
           {{ t('Already paid. All that is left is to close the visit.', 'Ya está pagada. Solo falta cerrar la visita.') }}
         </p>
-        <p v-else class="rounded-[12px] bg-surface-subtle px-3.5 py-3 text-[13.5px] text-ink-700" data-cy="visit-checkout-nothing">
-          {{ charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.') }}
-        </p>
+        <CalendarVisitPaid
+          v-if="nothingToCharge || canAddPayment"
+          touch
+          :class="nothingToCharge ? '' : 'pt-3'"
+          :pay="pay"
+          :session="co.sessionTaken.value"
+          :payments="co.payments.value"
+          :empty="!nothingToCharge ? '' : charged ? t('Charged.', 'Cobrada.') : t('Nothing to charge on this visit.', 'No hay nada que cobrar en esta visita.')"
+          :can-add="canAddPayment"
+          :data-cy="nothingToCharge ? 'visit-checkout-nothing' : undefined"
+          @add="startPayment"
+        />
         <!-- Their older unpaid charges, in the same press -->
         <div v-if="otherDebtCents > 0" class="pt-2" data-cy="visit-checkout-debt">
           <label class="flex min-h-11 items-center gap-2.5 text-[14px] text-ink-900">
@@ -1475,7 +1512,7 @@ async function run() {
     </div>
 
     <!-- No vino / Mover, and the one button -->
-    <div class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
+    <div v-show="!payOpen" class="shrink-0 border-t border-line bg-surface px-3 pt-2.5" style="padding-bottom: max(env(safe-area-inset-bottom), 0.75rem)">
       <TapToPayFooter :tap="tap" />
       <CollabReceiptPicker v-if="willCharge && !tap.chosen.value && receipt.offered.value" class="px-1 pb-1" :file="receipt.file.value" :progress="receipt.progress.value" :error="receipt.error.value" :disabled="busy" @choose="receipt.choose" />
       <p v-if="error || blockedReason" role="alert" class="px-1 pb-2 text-[13px]" :class="error ? 'text-ink-900' : 'text-ink-muted'" data-cy="visit-checkout-error">{{ error || blockedReason }}</p>

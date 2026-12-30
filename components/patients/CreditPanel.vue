@@ -2,7 +2,7 @@
 import { formatMoney } from '../../utils/money'
 import { settleInvoiceIfCovered } from '../../utils/settleInvoice'
 import { backdatedPaidAt, futurePaymentDateMessage, isFuturePaymentDate, todayPaymentDate } from '../../utils/paymentDate'
-import { paymentRefusedMessage } from '../../utils/paymentReceipts'
+import { recordOnAccountPayment } from '../../utils/onAccountPayment'
 import { receiptRefusal } from '../../utils/receiptNow'
 
 // The Billing tab's credit panel: money handed over to keep on account, and
@@ -54,64 +54,26 @@ async function addCredit() {
   const paidAt = backdatedPaidAt(addDate.value)
   error.value = ''
   adding.value = true
-  // Money in is a payment, and a payment gets a factura -- whatever the
-  // method, whatever the reason. This used to write the credit row alone, so
-  // cash handed over here reached no payments ledger and no fiscal document:
-  // One patient's 150 EUR came in this way and had neither. The gap then
-  // compounded, because spending that credit issues no factura either, on the
-  // stated grounds that the money "was already documented when it was paid
-  // in" -- which only becomes true now.
-  //
-  // The credit row is still what the patient can draw on; the payment is the
-  // record that the money arrived.
-  const { data: creditPayment, error: paymentError } = await supabase
-    .from('payments')
-    .insert({
-      account_id: store.accountId!,
-      patient_id: props.patientId,
-      invoice_id: null,
-      amount_cents: amountCents,
-      method: addMethod.value,
-      purpose: 'on_account' as const,
-      ...(paidAt ? { paid_at: paidAt } : {}),
-    })
-    .select('id')
-    .single()
-  // No payment, no credit: the credit row restates the payment, and written
-  // alone it is money the patient never handed over.
-  if (paymentError || !creditPayment) {
-    error.value = paymentRefusedMessage(paymentError, t)
+  const { paymentId, problem } = await recordOnAccountPayment(supabase, { issueFactura, t }, {
+    accountId: store.accountId!,
+    patientId: props.patientId,
+    teamMemberId: store.teamMember?.id ?? null,
+    amountCents,
+    method: addMethod.value,
+    reason: addReason.value || null,
+    paidAt,
+  })
+  if (problem) error.value = problem
+  if (!paymentId) {
     adding.value = false
     return
   }
-  const { error: creditRowError } = await supabase.from('account_credits').insert({
-    account_id: store.accountId!,
-    patient_id: props.patientId,
-    amount_cents: amountCents,
-    reason: addReason.value || null,
-    method: addMethod.value,
-    // The row restates the payment above rather than adjusting anything, and
-    // says so -- otherwise the balance counts the same euros twice, once as
-    // money in and once as credit. See the column comment.
-    payment_id: creditPayment.id,
-    created_by: store.teamMember?.id ?? null,
-  })
-  // The money did arrive, so its factura is still issued below; the credit
-  // row failing is reported rather than hidden.
-  if (creditRowError) error.value = t('The payment was recorded but the credit could not be added', 'El pago se registró, pero no se pudo añadir el crédito') + `: ${creditRowError.message}`
-  await issueFactura({
-    accountId: store.accountId!,
-    patientId: props.patientId,
-    paymentId: creditPayment.id,
-    amountCents,
-    purpose: 'on_account',
-  })
   addAmount.value = ''
   addReason.value = ''
   addMethod.value = 'cash'
   addDate.value = todayPaymentDate()
   adding.value = false
-  emit('added', !!creditRowError)
+  emit('added', !!problem)
 }
 
 async function applyCredit() {

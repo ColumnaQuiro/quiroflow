@@ -45,9 +45,10 @@ describe('QuiroFlow’s own WhatsApp templates', () => {
         cy.get('[data-cy="default-template-name"]').should('contain', 'revision_paciente')
         cy.get('[data-cy="default-template-body"]').should('contain.value', '[First name]')
         // Without its blank it cannot go: QuiroFlow fills it on every send.
+        // Taking the blank out is fine: it is just not filled.
         cy.get('[data-cy="default-template-body"]').clear().type('Hola, ya toca tu revisión.')
-        cy.get('[data-cy="default-template-submit"]').should('contain', 'Send to Meta').click()
-        cy.get('[data-cy="default-template-problems"]').should('contain', '[First name]')
+        cy.get('[data-cy="default-template-problems"]').should('not.exist')
+        cy.get('[data-cy="default-template-preview"]').should('contain', 'Hola, ya toca tu revisión.')
         cy.get('[data-cy="default-template-body"]').clear().type('Hola [First name], ya toca tu revisión. ¿Te buscamos hora?')
         cy.get('[data-cy="default-template-preview"]').should('contain', 'Hola Laura, ya toca tu revisión.')
         cy.get('[data-cy="default-template-submit"]').click()

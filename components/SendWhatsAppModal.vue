@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Tables } from '~/types/database.types'
+import { valuesInSlots } from '~/utils/whatsappTemplateSlots'
 
 interface Template {
   name: string
@@ -10,8 +11,8 @@ interface Template {
   mediaHeaderFormat: 'IMAGE' | 'DOCUMENT' | 'VIDEO' | 'LOCATION' | null
   /** The file the template was created with in QuiroFlow, when it was. */
   headerMedia?: { filename: string }
-  /** What QuiroFlow fills it with, when it was created here: its place among them. */
-  sendValues?: { location?: { latitude: number; longitude: number; name: string; address: string } | null } | null
+  /** What QuiroFlow fills it with, when it was created here: its place, and which blanks were left in. */
+  sendValues?: { slots?: number[]; location?: { latitude: number; longitude: number; name: string; address: string } | null } | null
 }
 
 // The attachment choice that means "the template's own file" rather than one
@@ -114,7 +115,7 @@ function selectTemplate(key: string) {
   selectedTemplateKey.value = key
   const t = templates.value.find((tpl) => templateKey(tpl) === key)
   const count = t?.variableCount ?? 0
-  variables.value = Array.from({ length: count }, (_, i) => guesses.value[i] ?? '')
+  variables.value = valuesInSlots(guesses.value, count, t?.sendValues?.slots).map((v) => v ?? '')
   attachmentFileId.value = t?.headerMedia ? TEMPLATE_FILE : ''
   // A template made in QuiroFlow brings the place it was made with.
   const kept = t?.sendValues?.location

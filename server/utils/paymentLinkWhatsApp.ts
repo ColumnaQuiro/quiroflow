@@ -19,7 +19,7 @@ import { invoiceToPay } from '~/server/utils/invoiceCheckout'
 import { invoicePayToken } from '~/server/utils/invoicePayLink'
 import { patientWhatsAppNumber } from '~/server/utils/invoiceWhatsApp'
 import { storedMessageText } from '~/server/utils/storedMessageText'
-import { fillTemplateComponents } from '~/server/utils/whatsappTemplateFill'
+import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { sendWhatsAppTemplate } from '~/server/utils/whatsappSend'
 
 const BLOCKER_MESSAGES: Record<PaymentLinkBlocker, string> = {
@@ -76,6 +76,7 @@ export async function preparePaymentLink(event: H3Event, { supabase, teamMember 
     accountRegionOf(supabase, accountId),
   ])
   const clinic = clinics?.find((c) => c.id === visit?.clinic_id) ?? clinics?.[0]
+  const kept = await templateSendValues(serverSupabaseServiceRole<Database>(event), accountId, PAYMENT_LINK_TEMPLATE, variant.language).catch(() => null)
   const variables = paymentLinkVariables(
     variant.bodyText,
     {
@@ -89,6 +90,7 @@ export async function preparePaymentLink(event: H3Event, { supabase, teamMember 
       region,
     },
     variant.language,
+    kept?.slots,
   )
   if (!variables) return blocked('no_template')
 

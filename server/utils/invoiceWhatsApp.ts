@@ -19,8 +19,9 @@ import { toE164 } from '~/utils/phone'
 import { formatMoney } from '~/utils/money'
 import { sanitizeStorageFilename } from '~/utils/storageFilename'
 import { templateMediaFormat } from '~/utils/whatsappTemplateSend'
+import { valuesInSlots } from '~/utils/whatsappTemplateSlots'
 import { resolveTemplateVariant } from '~/server/utils/appointmentNotifications'
-import { fillTemplateComponents } from '~/server/utils/whatsappTemplateFill'
+import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { sendWhatsAppTemplate, uploadMediaToMeta } from '~/server/utils/whatsappSend'
 import { generateInvoicePdf, type InvoiceDocumentData } from '~/server/utils/invoiceData'
 import { storedMessageText } from '~/server/utils/storedMessageText'
@@ -120,11 +121,11 @@ export async function invoiceWhatsAppReadiness(supabase: SupabaseClient<Database
  * or one whose value is empty -- takes the first name, because Meta refuses
  * a send with an empty parameter (131008).
  */
-export function invoiceTemplateVariables(bodyText: string, values: { firstName: string; document: string; total: string; clinicName: string }): string[] {
+export function invoiceTemplateVariables(bodyText: string, values: { firstName: string; document: string; total: string; clinicName: string }, order?: number[] | null): string[] {
   const guesses = [values.firstName, values.document, values.total, values.clinicName]
   const slots = new Set<string>()
   for (const m of bodyText.matchAll(/\{\{(\d+)\}\}/g)) slots.add(m[1]!)
-  return Array.from({ length: slots.size }, (_, i) => guesses[i]?.trim() || values.firstName || values.document)
+  return valuesInSlots(guesses, slots.size, order).map((v) => v?.trim() || values.firstName || values.document)
 }
 
 /**
@@ -172,6 +173,12 @@ export async function sendInvoiceByWhatsApp(
   }
   const language = variant?.language ?? defaultLanguage
 
+  // Service role only for what is kept with the template
+  // (whatsapp_template_send_values): which blanks it has, a button's link, a
+  // code. After the route's guard, so the audit trail names the person sending.
+  const admin = serverSupabaseServiceRole<Database>(event)
+  const kept = await templateSendValues(admin, teamMember.account_id, templateName, language).catch(() => null)
+
   const document = data.documentTitle ?? `Recibo ${data.invoiceNumber}`
   const variables = invoiceTemplateVariables(variant?.bodyText ?? '', {
     // Who it is sent to, not who the document is addressed to: a factura in
@@ -180,15 +187,11 @@ export async function sendInvoiceByWhatsApp(
     document,
     total: formatMoney(data.totalCents, { currency: data.currency }),
     clinicName: data.clinic?.name ?? '',
-  })
+  }, kept?.slots)
 
   const pdf = await generateInvoicePdf(data)
   const filename = `${data.invoiceNumber}.pdf`
 
-  // Service role only for what the template kept when it was made here
-  // (whatsapp_template_send_values) -- a button's link, a code. After the
-  // route's guard, so the audit trail names the person sending.
-  const admin = serverSupabaseServiceRole<Database>(event)
   let missing: string[] = []
   let wamid: string | null = null
   try {
@@ -196,7 +199,7 @@ export async function sendInvoiceByWhatsApp(
     const mediaId = await uploadMediaToMeta(waAccount, pdf, 'application/pdf', filename)
     const header = { type: 'header', parameters: [{ type: 'document', document: { id: mediaId, filename } }] }
     wamid = await sendWhatsAppTemplate(waAccount, to, templateName, language, variables, header, async (components) => {
-      const filled = await fillTemplateComponents(admin, teamMember.account_id, variant?.template ?? null, components, { firstName: variables[0] ?? null, phone: to })
+      const filled = await fillTemplateComponents(admin, teamMember.account_id, variant?.template ?? null, components, { firstName: (patient.first_name ?? '').trim() || data.patient.firstName, phone: to })
       missing = filled.missing
       if (missing.length) throw new Error('template part missing')
       return filled.components

@@ -306,7 +306,7 @@ function sample(text: string) {
 const whatsappPreview = computed(() => {
   if (chosen.value && !isOwnDefault.value) return chosen.value.bodyText
   const body = chosen.value?.bodyText ?? defaultTemplateBody(d.value, 'es')
-  return defaultTemplatePreview(body, d.value, 'es')
+  return defaultTemplatePreview(body, d.value, 'es', chosen.value?.sendValues?.slots)
 })
 // The text itself (utils/smsText.ts), with a visit tomorrow at 10:30. It is
 // the wording the phone companies approved with the number, so it is shown
@@ -430,7 +430,7 @@ const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
 
       <!-- What fills each blank, for the two messages filled from an appointment. -->
       <template v-if="isAppointment && chosen">
-        <SettingsWhatsAppTemplateFields :name="chosen.name" :language="chosen.language" :body-text="chosen.bodyText" :model-value="fields" @update:model-value="setFields" />
+        <SettingsWhatsAppTemplateFields :name="chosen.name" :language="chosen.language" :body-text="chosen.bodyText" :slots="chosen.sendValues?.slots" :model-value="fields" @update:model-value="setFields" />
         <fieldset v-if="otherLanguages.length" class="flex flex-col gap-1.5" data-cy="whatsapp-template-languages">
           <legend class="pb-1 text-[13px] text-ink-500">{{ t('For patients in another language, send instead:', 'A los pacientes de otro idioma, enviar en su lugar:') }}</legend>
           <label v-for="x in otherLanguages" :key="`${x.name}|${x.language}`" class="flex items-center gap-2 text-[13.5px] text-ink-900">

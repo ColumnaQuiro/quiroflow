@@ -35,6 +35,8 @@ describe('The WhatsApp with a payment link', () => {
 
   it('refuses a template with other blanks, or a value Meta would refuse', () => {
     expect(paymentLinkVariables('Hola {{1}}, paga aquí: {{2}}.', facts, 'es')).toBeNull()
+    // The same two blanks, once the clinic took the purpose and its name out.
+    expect(paymentLinkVariables('Hola {{1}}, paga aquí: {{2}}.', facts, 'es', [1, 3])).toEqual([facts.firstName, facts.link])
     expect(paymentLinkVariables('{{1}} {{2}} {{3}} {{4}} {{5}}', facts, 'es')).toBeNull()
     expect(paymentLinkVariables('Hola {{1}} {{2}} {{4}}', facts, 'es')).toBeNull()
     expect(paymentLinkVariables(PAYMENT_LINK_WORDING.body.es, { ...facts, firstName: ' ' }, 'es')).toBeNull()

@@ -12,6 +12,7 @@
 
 import type { AccountRegion } from './money'
 import { regionalLocale } from './uiLanguage'
+import { valuesInSlots } from './whatsappTemplateSlots'
 
 export const PAYMENT_LINK_TEMPLATE = 'enlace_de_pago_o_tarjeta'
 
@@ -52,12 +53,14 @@ export function paymentLinkPurpose(facts: PaymentLinkFacts, templateLanguage: st
  * above: a clinic's own template that happens to have this name would go out
  * with the link in the wrong place, or be refused by Meta.
  */
-export function paymentLinkVariables(bodyText: string, facts: PaymentLinkFacts, templateLanguage: string): string[] | null {
+export function paymentLinkVariables(bodyText: string, facts: PaymentLinkFacts, templateLanguage: string, order?: number[] | null): string[] | null {
   const slots = new Set([...bodyText.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1])))
   const values = [facts.firstName, paymentLinkPurpose(facts, templateLanguage), facts.link, facts.clinicName]
-  if (slots.size < 3 || slots.size > values.length) return null
+  if (slots.size > values.length) return null
   for (let n = 1; n <= slots.size; n++) if (!slots.has(n)) return null
-  const used = values.slice(0, slots.size)
+  // Any of them can be taken out but the link itself.
+  const used = valuesInSlots(values, slots.size, order).map((v) => v ?? '')
+  if (!used.includes(facts.link)) return null
   // Meta refuses a send with an empty blank (131008).
   return used.every((v) => v.trim()) ? used : null
 }

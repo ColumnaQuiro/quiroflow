@@ -15,12 +15,15 @@
 //   deposits                DEPOSIT_TEMPLATE_BODIES.sources
 //   payment link            paymentLinkVariables (paymentLinkMessage.ts)
 // So a default can use its slots in any order, but each slot means one thing.
+// A clinic can take slots out: the ones left are renumbered for Meta and what
+// each one is goes with the template (utils/whatsappTemplateSlots.ts).
 // In the editor a slot is shown as its name in brackets, "[Nombre]", and
 // turned back into its {{n}} on the way to Meta.
 
 import { DEPOSIT_TEMPLATES, DEPOSIT_TEMPLATE_BODIES } from '~/utils/depositRelease'
 import { PAYMENT_LINK_TEMPLATE, PAYMENT_LINK_WORDING } from '~/utils/paymentLinkMessage'
-import { templateDraftProblems, type Bilingual, type TemplateDraft, type TemplateHeaderKind } from '~/utils/whatsappTemplateDraft'
+import { slotOrder } from '~/utils/whatsappTemplateSlots'
+import { exampleCount, slotsFromBody, templateDraftProblems, type Bilingual, type TemplateDraft, type TemplateHeaderKind } from '~/utils/whatsappTemplateDraft'
 
 export type DefaultTemplateKey = 'confirmation' | 'reminder' | 'recall' | 'invoice' | 'payment_link' | 'deposit_pending' | 'deposit_released' | 'deposit_paid' | 'staff_booking' | 'staff_lead'
 
@@ -61,6 +64,8 @@ export interface TemplateUseColumns {
 export interface TemplateSlot {
   label: Bilingual
   example: { es: string; en: string }
+  /** The message is nothing without it: a payment link with no link. The rest can be taken out. */
+  required?: boolean
 }
 
 export interface DefaultTemplate {
@@ -145,6 +150,7 @@ const SLOT = {
       es: 'https://pay.quiroflow.com/abc123',
       en: 'https://pay.quiroflow.com/abc123',
     },
+    required: true,
   },
   payFor: {
     label: { en: 'What for', es: 'Para qué' },
@@ -395,13 +401,10 @@ export function defaultTemplateFromEditable(text: string, d: DefaultTemplate, la
   return out
 }
 
-/**
- * Which slots an edited text lost. Every slot has to stay: Meta numbers them
- * 1..n with none missing, and the sender fills all of them by position.
- */
+/** Which slots the message cannot go without an edited text lost. */
 export function defaultTemplateMissingSlots(body: string, d: DefaultTemplate): TemplateSlot[] {
   const present = new Set([...body.matchAll(/\{\{\s*(\d+)\s*\}\}/g)].map((m) => Number(m[1])))
-  return d.slots.filter((_, i) => !present.has(i + 1))
+  return d.slots.filter((slot, i) => slot.required && !present.has(i + 1))
 }
 
 /** A {{n}} this default has no slot for: typed by hand, Meta would refuse it or it would be filled with the wrong thing. */
@@ -425,13 +428,15 @@ export function defaultTemplateDraft(d: DefaultTemplate, language: string, body:
     examples: defaultTemplateExamples(d, language),
     footer: '',
     buttons: [],
+    slots: slotsFromBody(body) ?? null,
   }
 }
 
-/** The body with its samples in place, for the phone preview. */
-export function defaultTemplatePreview(body: string, d: DefaultTemplate, language: string): string {
+/** The body with its samples in place, for the phone preview. `slots` for one Meta has with blanks taken out. */
+export function defaultTemplatePreview(body: string, d: DefaultTemplate, language: string, slots?: readonly number[] | null): string {
   const examples = defaultTemplateExamples(d, language)
-  return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (whole, n: string) => examples[Number(n) - 1] ?? whole)
+  const order = slotOrder(exampleCount(body), slots)
+  return body.replace(/\{\{\s*(\d+)\s*\}\}/g, (whole, n: string) => examples[(order[Number(n) - 1] ?? 0) - 1] ?? whole)
 }
 
 /** What is wrong with one language of a default before Meta sees it. Empty when it can go. */

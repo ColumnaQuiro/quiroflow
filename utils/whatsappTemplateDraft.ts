@@ -8,6 +8,8 @@
 // parameter", subcode 2388043) -- so catching it here is the difference
 // between "the footer is too long" and a failed submission nobody can read.
 
+import { slotOrder } from './whatsappTemplateSlots'
+
 export type TemplateCategory = 'UTILITY' | 'MARKETING'
 /**
  * What sits above the text: nothing, a line of text (which may carry one
@@ -38,6 +40,8 @@ export interface TemplateDraft {
   footer: string
   /** The buttons under the message, in the order the patient sees them. */
   buttons?: TemplateButton[]
+  /** Which of the message's own blanks each {{n}} is, once some were taken out (TemplateSendValues.slots). Never read from a request. */
+  slots?: number[] | null
   /**
    * Before every kind of button existed, the only one: a form button. Still
    * read, so a draft posted by an older page means what it meant -- and
@@ -107,6 +111,14 @@ export interface TemplateSendValues {
    * Set in Settings > Messages, for any template -- not only one made here.
    */
   body?: (string | null)[]
+  /**
+   * Which original blank each {{n}} of the body is, once the clinic took some
+   * out: [1, 2, 3, 5] is a reminder without its {{4}}. Meta wants the blanks
+   * numbered 1..n with none missing, so the ones left are renumbered on the
+   * way there; this is what keeps {{4}} meaning the practitioner. Unset: they
+   * are all there. `body` above goes by the original numbers.
+   */
+  slots?: number[]
   /**
    * The same message in other languages, made as templates of their own name.
    * A patient whose language this one has no variant in gets the linked one.
@@ -216,6 +228,47 @@ export function exampleCount(body: string): number {
   return vars.length ? Math.max(...vars) : 0
 }
 
+/** The {{n}} a body still has, lowest first: [1, 2, 3, 5] once {{4}} is taken out. */
+export function keptVariables(body: string): number[] {
+  return bodyVariables(body).sort((a, b) => a - b)
+}
+
+/** `slots` when it says something: undefined when every blank is where it always was. */
+const slotsUnlessPlain = (slots: number[]): number[] | undefined => (slots.some((s, i) => s !== i + 1) ? slots : undefined)
+
+/** The slots of a message sent with some of its own blanks taken out. */
+export function slotsFromBody(body: string): number[] | undefined {
+  return slotsUnlessPlain(keptVariables(body))
+}
+
+/**
+ * The slots after an edit of a template Meta has with `before` in its body.
+ * A blank that stays keeps its meaning. One added takes the lowest meaning
+ * free, so putting back the one taken out gives back what it carried.
+ */
+export function slotsAfterEdit(before: string, after: string, slots: readonly number[] | null | undefined): number[] | undefined {
+  const had = slotOrder(exampleCount(before), slots)
+  const kept = keptVariables(after)
+  const used = new Set(kept.flatMap((n) => had[n - 1] ?? []))
+  const next = kept.map((n) => {
+    if (had[n - 1]) return had[n - 1]!
+    let free = 1
+    while (used.has(free)) free++
+    used.add(free)
+    return free
+  })
+  return slotsUnlessPlain(next)
+}
+
+/** The body and its samples as Meta takes them: the blanks renumbered 1..n, whichever were taken out. */
+export function bodyForMeta(body: string, examples: readonly string[]): { text: string; examples: string[] } {
+  const kept = keptVariables(body)
+  return {
+    text: body.trim().replace(/\{\{\s*(\d+)\s*\}\}/g, (_, n: string) => `{{${kept.indexOf(Number(n)) + 1}}}`),
+    examples: kept.map((n) => (examples[n - 1] ?? '').trim()),
+  }
+}
+
 /** Whether a text heading has its one {{1}}. */
 export const headerHasVariable = (text: string | null | undefined) => /\{\{\s*1\s*\}\}/.test(text ?? '')
 
@@ -313,14 +366,6 @@ export function templateDraftProblems(draft: TemplateDraft, { editing = false }:
     if (body.length > BODY_MAX) {
       problems.push({ en: `The message is ${body.length} characters; WhatsApp allows ${BODY_MAX}.`, es: `El mensaje tiene ${body.length} caracteres; WhatsApp permite ${BODY_MAX}.` })
     }
-    const vars = bodyVariables(body)
-    const sorted = [...vars].sort((a, b) => a - b)
-    if (sorted.some((n, i) => n !== i + 1)) {
-      problems.push({
-        en: 'Number the variables in order from {{1}}, with none missing.',
-        es: 'Numera las variables en orden desde {{1}}, sin saltarte ninguna.',
-      })
-    }
     // Meta refuses a body that opens or closes on a variable ("Variables can't
     // be at the start or end of the template").
     if (/^\{\{\s*\d+\s*\}\}/.test(body) || /\{\{\s*\d+\s*\}\}[.!?…]?$/.test(body)) {
@@ -329,10 +374,11 @@ export function templateDraftProblems(draft: TemplateDraft, { editing = false }:
         es: 'El mensaje no puede empezar ni terminar con una variable. Añade alguna palabra antes o después.',
       })
     }
-    const needed = exampleCount(body)
-    for (let i = 0; i < needed; i++) {
-      if (!(draft.examples[i] ?? '').trim()) {
-        problems.push({ en: `Give an example for {{${i + 1}}} so Meta can review it.`, es: `Pon un ejemplo para {{${i + 1}}} para que Meta pueda revisarla.` })
+    // A gap in the numbers is fine: the clinic took that one out, and the
+    // rest are renumbered on the way to Meta (bodyForMeta).
+    for (const n of keptVariables(body)) {
+      if (!(draft.examples[n - 1] ?? '').trim()) {
+        problems.push({ en: `Give an example for {{${n}}} so Meta can review it.`, es: `Pon un ejemplo para {{${n}}} para que Meta pueda revisarla.` })
       }
     }
   }
@@ -537,12 +583,11 @@ export function templateComponents(draft: TemplateDraft, headerHandle: string | 
     // Nothing else: the place itself goes with each send.
     components.push({ type: 'HEADER', format: 'LOCATION' })
   }
-  const body = draft.body.trim()
-  const needed = exampleCount(body)
+  const body = bodyForMeta(draft.body, draft.examples)
   components.push({
     type: 'BODY',
-    text: body,
-    ...(needed > 0 ? { example: { body_text: [draft.examples.slice(0, needed).map((e) => e.trim())] } } : {}),
+    text: body.text,
+    ...(body.examples.length ? { example: { body_text: [body.examples] } } : {}),
   })
   const footer = draft.footer.trim()
   if (footer) components.push({ type: 'FOOTER', text: footer })
@@ -572,6 +617,7 @@ export function sendValuesFromDraft(draft: TemplateDraft): TemplateSendValues | 
     return null
   })
   if (buttons.some(Boolean)) values.buttons = buttons
+  if (draft.slots?.length) values.slots = draft.slots
   return Object.keys(values).length ? values : null
 }
 

@@ -128,6 +128,8 @@ async function tellPatient(event: H3Event, service: any, origin: string, account
       template_language: 'es',
       match_patient_language: true,
       variables: DEPOSIT_TEMPLATE_BODIES[notice.template].sources.map((source) => ({ source })),
+      // Listed by the message's own blanks, whichever the clinic took out.
+      variables_by_slot: true,
     },
   } as ActionRow
   const problems = await runActionsList(service, accountId, [action], patient, origin, false, notice.appointmentId, undefined, undefined, notice.extra)

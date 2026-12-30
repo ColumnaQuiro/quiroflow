@@ -44,8 +44,8 @@ describe('a WhatsApp template draft', () => {
     expect(es(draft({ body: 'Aquí tienes la guía, {{1}}.' }))[0]).toMatch(/no puede empezar ni terminar/)
   })
 
-  it('wants the variables numbered from 1 with none missing', () => {
-    expect(es(draft({ body: 'Hola {{2}}, aquí tienes la guía.', examples: ['', 'Ana'] }))[0]).toMatch(/en orden/)
+  it('takes a gap in the numbers: a variable was taken out', () => {
+    expect(templateDraftProblems(draft({ body: 'Hola {{2}}, aquí tienes la guía.', examples: ['', 'Ana'] }))).toEqual([])
     expect(templateDraftProblems(draft({ body: 'Hola {{1}}, tu cita es el {{2}} a las {{2}} h.', examples: ['Ana', 'lunes'] }))).toEqual([])
   })
 

@@ -220,45 +220,51 @@ export async function organizateReadInto(
       // Per patient. Only those who were ever seen have a history to walk.
       const everyone = await store.load<{ id: string; primera: string; ultima: string }>(pass, 'list')
       const targets = list === 'patients' ? everyone : everyone.filter((x) => x.primera || x.ultima)
-      const at = p.cursor ? (JSON.parse(p.cursor) as { i: number }) : { i: 0 }
+      // `m`: months of that patient's history already read, for a slice that ends inside one.
+      const at = p.cursor ? (JSON.parse(p.cursor) as { i: number; m?: number }) : { i: 0 }
+      const keep = () => { Object.assign(p, { page: at.i + 1, cursor: JSON.stringify(at) }); beat(p) }
       Object.assign(p, { page: at.i + 1, pageCount: targets.length })
       while (at.i < targets.length) {
         if (late()) return false
-        // A batch is written once it is whole; one cut short is read again.
-        // The documents of one busy patient can outlast a slice's share, so
-        // they are saved a patient at a time.
-        const batch = targets.slice(at.i, at.i + (list === 'patients' ? BATCH : 1))
         if (list === 'patients') {
+          // What a slice has time for is saved, even if that is not a whole batch.
+          const start = at.i
           const rows: OrganizateRecord[] = []
-          for (const x of batch) {
+          for (const x of targets.slice(start, start + BATCH)) {
+            if (rows.length && late()) break
             rows.push({
               id: x.id,
               patient: need(pages.parseOrganizatePatient(await client.page(`opcion=pacientes&vista=pacientes_edit&id_pac=${x.id}`), x.id), 'a patient\'s details') as OrganizateRecord['patient'],
               bonos: need(pages.parseOrganizateBonos(await client.page(`opcion=pacientes&vista=bonos_list&tb=c&id_pac=${x.id}`)), 'a patient\'s bonos'),
             })
-            Object.assign(p, { page: at.i + rows.length + 1 })
+            p.page = start + rows.length + 1
             beat(p)
           }
-          await save('records', at.i + 1, rows)
-        } else {
-          const { id } = batch[0]!
-          const history = await client.page(`opcion=pacientes&vista=historial_list&id_pac=${id}`)
-          const form = pages.organizateHistoryForm(history)
-          if (!form) throw changed('a patient\'s history')
-          const docs: unknown[] = []
-          for (const month of pages.parseOrganizateMonths(history)) {
-            const html = await client.page('', [
-              ...withFields(form, { vista: 'historial_bloque', sc: '1', codigo: month, id_pac: id }),
-              ...DOCUMENT_KINDS.map((k): [string, string] => ['filtros[]', k]),
-            ])
-            docs.push(...pages.parseOrganizateDocs(html, month).map((d) => ({ ...d, patientId: id })))
-          }
-          if (docs.length) await save('docs', at.i + 1, docs)
+          await save('records', start + 1, rows)
+          at.i += rows.length
+          p.done = (p.done ?? 0) + rows.length
+          keep()
+          continue
         }
-        at.i += batch.length
-        p.done = (p.done ?? 0) + batch.length
-        Object.assign(p, { page: at.i + 1, cursor: JSON.stringify(at) })
-        beat(p)
+        const { id } = targets[at.i]!
+        const history = await client.page(`opcion=pacientes&vista=historial_list&id_pac=${id}`)
+        const form = pages.organizateHistoryForm(history)
+        if (!form) throw changed('a patient\'s history')
+        // Oldest first: a month added while the read is stopped goes at the end.
+        const months = pages.parseOrganizateMonths(history).sort()
+        for (let m = at.m ?? 0; m < months.length; m++) {
+          if (m > (at.m ?? 0) && late()) { at.m = m; keep(); return false }
+          const html = await client.page('', [
+            ...withFields(form, { vista: 'historial_bloque', sc: '1', codigo: months[m]!, id_pac: id }).filter(([k]) => k !== 'filtros[]'),
+            ...DOCUMENT_KINDS.map((k): [string, string] => ['filtros[]', k]),
+          ])
+          const docs = pages.parseOrganizateDocs(html, months[m]!).map((d) => ({ ...d, patientId: id }))
+          if (docs.length) await save('docs', (at.i + 1) * 1000 + m, docs)
+        }
+        at.i++
+        delete at.m
+        p.done = (p.done ?? 0) + 1
+        keep()
       }
     }
     next()

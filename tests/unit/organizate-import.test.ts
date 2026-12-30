@@ -264,6 +264,30 @@ describe('the read', () => {
     expect(s.windows[0]).toBe('01/12/2026-28/02/2027')
   })
 
+  it('stops inside a long history, and reads the rest of it once', async () => {
+    const store = memoryOrganizateStore()
+    const p: ImportJobProgress = {}
+    const s = site()
+    const asked: string[] = []
+    let clock = 0
+    // Every page of a history takes a while, so a slice ends after one month.
+    const page = async (query: string, sent?: [string, string][]) => {
+      const f = Object.fromEntries(sent ?? [])
+      if (f.vista === 'historial_bloque') { asked.push(f.codigo!); clock += 60_000 }
+      const html = await s.page(query, sent)
+      return query.includes('historial_list') ? html + ['2026-11', '2026-10'].map((m) => `<a onclick="mostrar_mes('${m}')"></a>`).join('') : html
+    }
+    const real = Date.now
+    Date.now = () => real() + clock
+    try {
+      let slices = 1
+      while (!(await organizateReadInto({ page }, store, p, Date.now() + 30_000, () => {}, new Date(NOW)))) slices++
+      expect(slices).toBe(3)
+    } finally { Date.now = real }
+    expect(asked).toEqual(['2026-10', '2026-11', '2026-12'])
+    expect((await store.load(p.pass!, 'docs')).length).toBe(3)
+  })
+
   it('does not take a page it does not know for an empty clinic', async () => {
     const s = { page: async () => '<p>Mantenimiento</p>' }
     await expect(organizateReadInto(s, memoryOrganizateStore(), {}, Date.now() + 60_000, () => {})).rejects.toThrow('not as expected')

@@ -82,6 +82,13 @@ describe('offer_times, with nothing said about when', () => {
     expect((await tool(LATE)).isError).toBe(false)
   })
 
+  it('looks no further than a month ahead, however late the offer', async () => {
+    free = { '2027-01-04': ['16:30'], '2027-12-01': ['10:00'] }
+    const { tool } = await offer(ctx(['Para pedir una cita']))
+    expect((await tool({ times: [{ date: '2027-12-01', time: '10:00' }], appointment_type: 'Ajuste' })).isError).toBe(true)
+    expect(Math.max(...calendarReads.mock.calls.map(([range]) => range.days))).toBe(31)
+  })
+
   it('counts only the part of the day they asked for', async () => {
     free = { '2027-01-04': ['16:30'], '2027-01-12': ['13:00'], '2027-01-13': ['12:00'] }
     const { tool } = await offer(ctx(['Una cita por la mañana, por favor']))

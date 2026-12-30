@@ -1954,7 +1954,7 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
         if (!moving && !ctx.lateOfferRefused && oneClinic && !ctx.booked.appointments.length && !saysWhen(theirWords, today)) {
           const daysBefore = Math.round((Date.parse(firstDayOf(free)) - Date.parse(today)) / 86_400_000)
           if (daysBefore > LATE_OFFER_DAYS) {
-            const before = await loadReceptionistCalendar(ctx.service, ctx.accountId, configAtClinic(ctx.config, free[0]!.clinicId ?? undefined), [typeThere], new Date(), { from: new Date(), days: daysBefore, maxTimesPerList: 400 }, candidates.length ? candidates : own, ctx.conversation?.key ?? null, onDutyWith)
+            const before = await loadReceptionistCalendar(ctx.service, ctx.accountId, configAtClinic(ctx.config, free[0]!.clinicId ?? undefined), [typeThere], new Date(), { from: new Date(), days: Math.min(daysBefore, ASKED_WEEKDAYS_AHEAD), maxTimesPerList: 400 }, candidates.length ? candidates : own, ctx.conversation?.key ?? null, onDutyWith)
             const earlier = (before.availability?.groups ?? []).flatMap((group) => group.days.flatMap((day) => day.times.map((time) => ({ date: day.date, time: time.replace(/\*+$/, '') }))))
             const skipped = earlierTimesSkipped(free, earlier, asksPartOfDay(theirWords) ?? usualPart)
             if (skipped.length) {

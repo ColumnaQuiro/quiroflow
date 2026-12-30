@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { DocField } from '~/utils/docFields'
 import { clearHiddenDocAnswers, firstDocAnswerProblem, type DocAnswerProblem } from '~/utils/docVisibility'
+import { answersOf, changedAnswers, type SavedAnswers } from '~/utils/docDraft'
 
 definePageMeta({ layout: false })
 
@@ -45,7 +46,61 @@ onMounted(async () => {
   docLanguage.value = parsed.language || 'es'
   fields.value = Array.isArray(parsed.fields) ? parsed.fields : []
   accountName.value = parsed.account_name
+  savedAnswers = answersOf(fields.value)
   phase.value = parsed.completed_at ? 'done' : 'fill'
+})
+
+// Saved as it is written, so closing the page or a submit that did not go
+// through loses nothing: the same link opens where they left it.
+const DRAFT_DELAY_MS = 2500
+const draft = ref<'idle' | 'saving' | 'saved' | 'failed'>('idle')
+let savedAnswers: SavedAnswers = {}
+let draftTimer: ReturnType<typeof setTimeout> | null = null
+let draftSave: Promise<void> | null = null
+
+function onFields(next: DocField[]) {
+  fields.value = next
+  error.value = ''
+  scheduleDraft()
+}
+function scheduleDraft(delay = DRAFT_DELAY_MS) {
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = setTimeout(saveDraft, delay)
+}
+async function saveDraft() {
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = null
+  if (phase.value !== 'fill' || saving.value) return
+  // One at a time, so an older save cannot land after a newer one.
+  if (draftSave) return scheduleDraft()
+  const changed = changedAnswers(savedAnswers, fields.value)
+  if (!changed.length) return
+  const sent = answersOf(fields.value)
+  draft.value = 'saving'
+  draftSave = (async () => {
+    const { error: rpcError } = await supabase.rpc('save_public_patient_doc_draft', { p_token: token, p_fields: changed as any })
+    if (!rpcError) {
+      savedAnswers = sent
+      draft.value = 'saved'
+    } else if (rpcError.message.includes('already been completed')) {
+      // Sent from another tab or phone meanwhile.
+      phase.value = 'done'
+    } else {
+      draft.value = 'failed'
+      scheduleDraft(10_000)
+    }
+  })()
+  await draftSave
+  draftSave = null
+}
+// A phone going to another app may never come back to this page.
+function onHidden() {
+  if (document.visibilityState === 'hidden') saveDraft()
+}
+onMounted(() => document.addEventListener('visibilitychange', onHidden))
+onBeforeUnmount(() => {
+  document.removeEventListener('visibilitychange', onHidden)
+  if (draftTimer) clearTimeout(draftTimer)
 })
 
 // What a patient is told when the form cannot go yet: the first question
@@ -75,6 +130,9 @@ async function submit() {
     return
   }
   saving.value = true
+  if (draftTimer) clearTimeout(draftTimer)
+  draftTimer = null
+  if (draftSave) await draftSave
   const { error: rpcError } = await supabase.rpc('save_public_patient_doc', {
     p_token: token,
     p_fields: clearHiddenDocAnswers(fields.value) as any,
@@ -82,7 +140,8 @@ async function submit() {
   })
   saving.value = false
   if (rpcError) {
-    error.value = rpcError.message
+    error.value = t('The form has not been sent. Check your connection and press Submit again.', 'El formulario no se ha enviado. Comprueba la conexión y pulsa Enviar otra vez.')
+    scheduleDraft()
     return
   }
   phase.value = 'done'
@@ -114,12 +173,26 @@ async function submit() {
         <div class="mt-4 rounded-card border border-line bg-surface p-6">
           <h1 class="text-xl font-semibold text-ink-900">{{ title }}</h1>
           <div class="mt-4">
-            <DocBlocks :fields="fields" mode="fill" @update:fields="fields = $event" />
+            <DocBlocks :fields="fields" mode="fill" @update:fields="onFields" />
           </div>
-          <p v-if="error" class="mt-3 text-sm text-danger-text">{{ error }}</p>
           <UiBtn type="button" variant="primary" class="mt-5 w-full" :lang="preference" :disabled="saving" @click="submit">
             {{ saving ? t('Submitting…', 'Enviando…') : t('Submit', 'Enviar') }}
           </UiBtn>
+          <p class="mt-3 text-center text-[13px]" :class="draft === 'failed' ? 'text-danger-text' : 'text-ink-muted'" data-cy="doc-draft-state" :data-state="draft">
+            {{
+              draft === 'failed'
+                ? t('Your latest answers are not saved yet. Check your connection.', 'Tus últimas respuestas aún no se han guardado. Comprueba la conexión.')
+                : draft === 'idle'
+                  ? t('Your answers are saved as you write. To send the form to the clinic, press Submit.', 'Tus respuestas se guardan mientras escribes. Para enviar el formulario a la clínica, pulsa Enviar.')
+                  : t('Answers saved. The clinic receives the form when you press Submit.', 'Respuestas guardadas. La clínica recibe el formulario cuando pulsas Enviar.')
+            }}
+          </p>
+        </div>
+        <!-- Over the page, not beside the button: the page has just scrolled
+             to the question it is about, and down there nobody saw why the
+             form had not been sent. -->
+        <div v-if="error" role="alert" class="sticky bottom-4 mt-4 rounded-card border border-danger-border bg-danger-bg p-4 text-sm font-medium text-danger-text" data-cy="doc-error">
+          {{ t('Not sent yet.', 'Aún no se ha enviado.') }} {{ error }}
         </div>
       </template>
     </div>

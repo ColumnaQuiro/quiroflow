@@ -28,8 +28,8 @@ export interface Condition {
   doc_template_id?: string
   doc_field_id?: string
   /**
-   * 'doc_completed' only: count just the copies made since the automation
-   * started, for a form that is asked again and again (a progress review).
+   * 'doc_completed' only: count just the copies filled in since the
+   * automation started, for a form that is asked again and again (a progress review).
    * Without it, filled in once is filled in.
    */
   since_start?: boolean

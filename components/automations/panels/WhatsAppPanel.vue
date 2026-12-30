@@ -466,6 +466,13 @@ function templateEdited(result: EditedTemplateResult) {
         <span v-if="!bodyDocSlot && slotSource(i - 1) === '' && keptSuffix(i - 1)" :class="HINT" :data-test="`button-slot-${i - 1}-kept`">{{ t(`By default it ends in ${keptSuffix(i - 1)}, as the template was made.`, `Por defecto termina en ${keptSuffix(i - 1)}, como se hizo la plantilla.`) }}</span>
       </div>
       <p v-if="bodyDocSlot" :class="HINT">{{ t('Sent as the last variable, after the ones above.', 'Se envía como la última variable, después de las de arriba.') }}</p>
+      <label v-if="docIds.some(Boolean) && !b.isLead.value" class="flex items-start gap-2 text-[13px] leading-snug text-ink-700">
+        <input type="checkbox" class="mt-0.5" :checked="config.skip_if_form_done === true" data-test="skip-if-form-done" @change="set({ skip_if_form_done: ($event.target as HTMLInputElement).checked || undefined })" />
+        <span class="flex flex-col gap-0.5">
+          {{ t('Do not send this message if the form is already filled in', 'No enviar este mensaje si ya ha rellenado el formulario') }}
+          <span :class="HINT">{{ t('For a form asked once, like the first visit one.', 'Para un formulario que se pide una sola vez, como el de primera visita.') }}</span>
+        </span>
+      </label>
     </div>
 
     <div class="flex flex-col gap-2.5 border-t border-line-divider pt-4" data-test="whatsapp-session">

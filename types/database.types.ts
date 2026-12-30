@@ -14308,6 +14308,10 @@ export type Database = {
         Args: { p_complete?: boolean; p_fields: Json; p_token: string }
         Returns: undefined
       }
+      save_public_patient_doc_draft: {
+        Args: { p_fields: Json; p_token: string }
+        Returns: undefined
+      }
       seed_account_roles: {
         Args: { target_account_id: string }
         Returns: string

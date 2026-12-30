@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { staffSectionIncluded } from '../../utils/growthPlans'
 import { leaveCarryIn, type TeamAbsence } from '../../utils/teamLeave'
 
 const absence = (over: Partial<TeamAbsence>): TeamAbsence => ({ id: 'a', team_member_id: 'ana', kind: 'vacation', starts_on: '2025-08-04', ends_on: '2025-08-15', half_day: false, status: 'approved', ...over })
@@ -23,17 +22,5 @@ describe('holiday carried over', () => {
       absence({ id: 'ny', starts_on: '2025-12-29', ends_on: '2026-01-02' }),
     ]
     expect(leaveCarryIn(list, 3, 2026, new Set(['2025-12-31']), 10)).toBe(1)
-  })
-})
-
-describe('who gets Personal', () => {
-  it('Practice and Clinic, a trial, or a comped account; not Solo', () => {
-    expect(staffSectionIncluded({ plan_id: 'pro', status: 'active' })).toBe(true)
-    expect(staffSectionIncluded({ plan_id: 'clinic', status: 'past_due' })).toBe(true)
-    expect(staffSectionIncluded({ plan_id: 'starter', status: 'active' })).toBe(false)
-    expect(staffSectionIncluded({ plan_id: 'starter', status: 'trialing' })).toBe(true)
-    expect(staffSectionIncluded({ plan_id: 'starter', status: 'active', comped: true })).toBe(true)
-    expect(staffSectionIncluded({ plan_id: 'pro', status: 'canceled' })).toBe(false)
-    expect(staffSectionIncluded(null)).toBe(false)
   })
 })

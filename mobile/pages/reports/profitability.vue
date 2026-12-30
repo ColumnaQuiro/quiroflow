@@ -60,8 +60,7 @@ async function load() {
   loading.value = false
 }
 const allowed = computed(() => !!context.value && canOpen(PATH))
-const included = computed(() => context.value?.hasStaffSection ?? false)
-watch([allowed, month, timeZone], () => { if (allowed.value && included.value) load() }, { immediate: true })
+watch([allowed, month, timeZone], () => { if (allowed.value) load() }, { immediate: true })
 
 const result = computed(() => (data.value ? profitability(data.value.input) : null))
 const totals = computed(() => {
@@ -106,11 +105,9 @@ async function save() {
 
 <template>
   <ReportScreen :title="t('Profitability', 'Rentabilidad')" :path="PATH" :description="t('What each practitioner brings in, beside what they cost', 'Lo que aporta cada profesional, frente a lo que cuesta')">
-    <template v-if="included" #filters>
+    <template #filters>
       <ReportSelect v-model="month" :options="monthOptions" :label="t('Month', 'Mes')" data-cy="profitability-month" />
     </template>
-    <StaffPlanGate v-if="!included" />
-    <template v-else>
     <p v-if="failed" class="rounded-card border border-danger-border bg-danger-bg px-3.5 py-3 text-[13.5px] text-danger-text" role="alert">
       {{ t('Could not load the report.', 'No se ha podido cargar el informe.') }}
       <button type="button" class="ml-1 font-normal underline" @click="load">{{ t('Try again', 'Reintentar') }}</button>
@@ -166,7 +163,6 @@ async function save() {
         </ul>
       </ReportsModule>
       <p class="px-1 text-[12.5px] leading-snug text-ink-muted">{{ t('Income is the payments received. Cost is what the gestoría gives for the month; without it, it is estimated from the pay plan and leaves out Social Security.', 'Los ingresos son los cobros recibidos. El coste es el que da la gestoría para el mes; sin él, se estima con la retribución y no incluye la Seguridad Social.') }}</p>
-    </template>
 
     <Teleport to="body">
       <AppSheet v-if="editing" as="form" :width="420" :label="t('Cost to the clinic', 'Coste empresa')" cy="profitability-cost-sheet" @close="editing = null" @submit.prevent="save">

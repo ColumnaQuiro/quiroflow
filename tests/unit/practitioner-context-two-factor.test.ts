@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref, watch } from 'vue'
 import { twoFactorSessionKey } from '../../composables/useTwoFactor'
-import { planIncludesGrowth, staffSectionIncluded } from '../../utils/growthPlans'
+import { planIncludesGrowth } from '../../utils/growthPlans'
 import { accountRegion } from '../../utils/money'
 import { DEFAULT_CLINIC_TIMEZONE } from '../../utils/clinicClock'
 
@@ -77,7 +77,6 @@ beforeEach(() => {
   vi.stubGlobal('useSupabaseUser', () => claims)
   vi.stubGlobal('twoFactorSessionKey', twoFactorSessionKey)
   vi.stubGlobal('planIncludesGrowth', planIncludesGrowth)
-  vi.stubGlobal('staffSectionIncluded', staffSectionIncluded)
   vi.stubGlobal('accountRegion', accountRegion)
   vi.stubGlobal('DEFAULT_CLINIC_TIMEZONE', DEFAULT_CLINIC_TIMEZONE)
   const region = ref('es')

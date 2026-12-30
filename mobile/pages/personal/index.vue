@@ -59,7 +59,7 @@ async function download(path: string, filename: string) {
   <div class="flex h-full min-h-0 flex-col bg-surface-page" data-cy="staff-page">
     <AppPageHeader :title="t('Staff', 'Personal')" back @back="router.back()" />
 
-    <div v-if="context?.isOwner && context.hasStaffSection" v-glide role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-3 md:px-5">
+    <div v-if="context?.isOwner" v-glide role="tablist" class="flex shrink-0 gap-1 border-b border-line bg-surface px-3 md:px-5">
       <button
         v-for="tb in tabs"
         :key="tb.key"
@@ -80,11 +80,6 @@ async function download(path: string, filename: string) {
       <p v-else-if="!context?.isOwner" class="mx-auto mt-10 max-w-[420px] text-center text-[14px] text-ink-muted" data-cy="staff-owners-only">
         {{ t('Staff is for the clinic’s owners.', 'Personal es solo para los propietarios de la clínica.') }}
       </p>
-      <!-- No link to plans: the app does not sell subscriptions. -->
-      <div v-else-if="!context.hasStaffSection" class="mx-auto mt-10 flex max-w-[420px] flex-col gap-2 text-center" data-cy="staff-plan-gate">
-        <h2 class="text-[16px] font-semibold text-ink-900">{{ t('Staff comes with Practice and Clinic', 'Personal viene con Practice y Clinic') }}</h2>
-        <p class="text-[14px] text-ink-muted">{{ t('Everyone’s holidays for the year, a file per person with their contract and documents, payslips they see in the app, and the month’s pack for the gestoría.', 'Las vacaciones de todo el equipo en el año, una ficha por persona con su contrato y sus documentos, nóminas que ven en la app y el resumen del mes para la gestoría.') }}</p>
-      </div>
       <div v-else class="mx-auto max-w-[1100px]">
         <StaffPeople v-if="tab === 'people'" :account-id="context.accountId" :time-zone="timeZone" @open-leave="tab = 'leave'" />
         <template v-else-if="tab === 'gestoria'">

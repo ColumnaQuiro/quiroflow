@@ -115,8 +115,7 @@ const dd = 'text-[14px] text-ink-900'
     </header>
 
     <div class="flex-1 overflow-y-auto bg-surface-page px-4 pb-24 pt-4 sm:px-6">
-      <StaffPlanGate v-if="!store.hasStaffSection" class="mt-8" />
-      <UiEmptyState v-else-if="loaded && !person" :title="t('This person is not on your team.', 'Esta persona no está en tu equipo.')" data-cy="staff-file-missing">
+      <UiEmptyState v-if="loaded && !person" :title="t('This person is not on your team.', 'Esta persona no está en tu equipo.')" data-cy="staff-file-missing">
         <template #actions>
           <UiBtn to="/personal">{{ t('Back to Staff', 'Volver a Personal') }}</UiBtn>
         </template>

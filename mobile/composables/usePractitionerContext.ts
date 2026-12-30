@@ -39,11 +39,6 @@ export interface PractitionerContext {
    */
   hasGrowth: boolean
   /**
-   * Whether the plan includes Personal (staffSectionIncluded): the web
-   * store's hasStaffSection. Solo owners get the gate instead.
-   */
-  hasStaffSection: boolean
-  /**
    * Whether the account has Blind Spot (blindSpotIncluded, utils/blindSpotPlan.ts):
    * the web store's hasBlindSpot, which shows the patient's Punto ciego tab
    * and lets a test be taken. The database asks the same question.
@@ -209,7 +204,6 @@ export function usePractitionerContext() {
       permissions: ((boot as { permissions?: Record<string, unknown> } | null)?.permissions ?? {}) as Record<string, unknown>,
       hasReceptionist: receptionistFrom((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription),
       hasGrowth: growthFrom((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription),
-      hasStaffSection: staffSectionIncluded((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription ?? null),
       hasBlindSpot: blindSpotIncluded((boot as { subscription?: BootstrapSubscription | null } | null)?.subscription ?? null),
       clinicTypes: (boot as { account?: { clinic_types?: string[] | null } | null } | null)?.account?.clinic_types ?? null,
       hiddenModules: (boot as { account?: { hidden_modules?: string[] | null } | null } | null)?.account?.hidden_modules ?? [],

@@ -168,7 +168,7 @@ export async function organizateReadInto(
     return client.page('', withFields(form, fields))
   }
   const report = (id: number, fields: Record<string, string> = {}) => post(`opcion=estadisticas&vista=resultados&id=${id}`, { pag_act: '1', pag_reg: '0', ...fields })
-  const need = <R>(rows: R[] | null, what: string): R[] => { if (!rows) throw changed(what); return rows }
+  const need = <R>(read: R | null, what: string): R => { if (!read) throw changed(what); return read }
 
   while ((p.listIndex ?? 0) < ORGANIZATE_LISTS.length) {
     if (late()) return false
@@ -234,7 +234,7 @@ export async function organizateReadInto(
             if (rows.length && late()) break
             rows.push({
               id: x.id,
-              patient: need(pages.parseOrganizatePatient(await client.page(`opcion=pacientes&vista=pacientes_edit&id_pac=${x.id}`), x.id), 'a patient\'s details') as OrganizateRecord['patient'],
+              patient: need(pages.parseOrganizatePatient(await client.page(`opcion=pacientes&vista=pacientes_edit&id_pac=${x.id}`), x.id), 'a patient\'s details'),
               bonos: need(pages.parseOrganizateBonos(await client.page(`opcion=pacientes&vista=bonos_list&tb=c&id_pac=${x.id}`)), 'a patient\'s bonos'),
             })
             p.page = start + rows.length + 1

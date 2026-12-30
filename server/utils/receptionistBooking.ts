@@ -32,6 +32,7 @@ import { markLinkSent, requestDeposit } from '~/server/utils/depositRelease'
 import { takenBackRefusal, tookBack, type BookedDetails, type StoredOffer, type StoredOfferSlot } from '~/utils/receptionistOffers'
 import { ILL_OR_EMERGENCY_NOTE, askedPairs, askedTimes, daysNamed, endsBeforeWork, illOrEmergency, keepsOtherVisit, pairLabel, startsWorkAt } from '~/utils/receptionistAskedTimes'
 import { asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks, weekStartOf } from '~/utils/receptionistHabits'
+import { LATE_OFFER_DAYS, earlierTimesSkipped, firstDayOf, lateOfferRefusal, saysWhen } from '~/utils/receptionistLateOffer'
 import type { PartOfDay } from '~/utils/receptionistFullClaims'
 import { fitsAsked, saysTheyMissedIt, weekdaysAsked } from '~/utils/receptionistReplyChecks'
 
@@ -382,6 +383,8 @@ export interface BookingContext {
   weekdaysRefused?: boolean
   /** offer_times was refused once for leaving out a free time they asked for: the second call stands. */
   askedTimeRefused?: boolean
+  /** offer_times was refused once for skipping earlier free times nobody had turned down: the second call stands. */
+  lateOfferRefused?: boolean
   /** ask_why_cancelled is offered in this reply, so a cancelled first visit's reason is asked with it. */
   asksWhyCancelled?: boolean
   /**
@@ -1941,6 +1944,23 @@ export function offerTimesTool(ctx: BookingContext, onOffered: (slots: OfferedSl
               return { content: `Not offered: they asked for ${weekdays.map((d) => WEEKDAY_NAMES[d]).join(' or ')}${part ? ` in the ${part}` : ''}, and there is something free that fits: ${oneADay.map((slot) => `${slot.date} ${slot.time}`).join(', ')}. Call offer_times again with the earliest of those that suit them, even if they are some weeks away, and say in a few words why if they are. Offer another day only if they prefer to come sooner.`, isError: true }
             }
             askedLine += ` They asked for ${weekdays.map((d) => WEEKDAY_NAMES[d]).join(' or ')}${part ? ` in the ${part}` : ''}: nothing fits in the next ${ASKED_WEEKDAYS_AHEAD} days. Say so first, then offer these.`
+          }
+        }
+        // A new visit, with nothing said about when: the first free times.
+        // "Para pedir una cita" was offered the 12th and 13th of January
+        // with three times free in the week of the 4th (30 Dec 2026). Not
+        // for somebody with a visit ahead, whose next one goes after it.
+        const oneClinic = free.every((slot) => slot.clinicId === free[0]!.clinicId)
+        if (!moving && !ctx.lateOfferRefused && oneClinic && !ctx.booked.appointments.length && !saysWhen(theirWords, today)) {
+          const daysBefore = Math.round((Date.parse(firstDayOf(free)) - Date.parse(today)) / 86_400_000)
+          if (daysBefore > LATE_OFFER_DAYS) {
+            const before = await loadReceptionistCalendar(ctx.service, ctx.accountId, configAtClinic(ctx.config, free[0]!.clinicId ?? undefined), [typeThere], new Date(), { from: new Date(), days: Math.min(daysBefore, ASKED_WEEKDAYS_AHEAD), maxTimesPerList: 400 }, candidates.length ? candidates : own, ctx.conversation?.key ?? null, onDutyWith)
+            const earlier = (before.availability?.groups ?? []).flatMap((group) => group.days.flatMap((day) => day.times.map((time) => ({ date: day.date, time: time.replace(/\*+$/, '') }))))
+            const skipped = earlierTimesSkipped(free, earlier, asksPartOfDay(theirWords) ?? usualPart)
+            if (skipped.length) {
+              ctx.lateOfferRefused = true
+              return { content: lateOfferRefusal(skipped), isError: true }
+            }
           }
         }
         const { data: team } = await ctx.service.from('team_members').select('id, full_name').in('id', [...new Set(free.map((slot) => slot.practitionerId).filter((id): id is string => Boolean(id)))])

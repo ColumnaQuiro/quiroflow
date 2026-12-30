@@ -136,6 +136,32 @@ describe('Tasks from automations', () => {
     })
   })
 
+  it('a role nobody holds goes to the owner, who gets the task and the reason in the run', () => {
+    cy.task<{ id: string } | null>('db:roleByName', { accountId: account.accountId, name: 'Front Desk' }).then((role) => {
+      notifyRule({ to: { role_id: role!.id }, title: 'Llamar para reprogramar' }).then((rule) => {
+        patient().then((p) => {
+          fire({ triggerEvent: 'appointment.no_show', patientId: p.id })
+          tasks(rule.id).then((rows) => {
+            expect(rows).to.have.length(1)
+            expect(rows[0]!.role_id).to.be.null
+            expect(rows[0]!.team_member_id).to.eq(account.teamMemberId)
+            cy.task<RunEvent[]>('db:runEvents', { runId: rows[0]!.run_id }).then((ev) => {
+              expect(ev.find((e) => e.outcome === 'applied')!.detail).to.contain('the owner was told instead')
+            })
+          })
+        })
+        // And the step says so where the role is chosen.
+        cy.task<{ id: string }[]>('auto:actionsForRule', { ruleId: rule.id }).then(([step]) => {
+          cy.visit(`/automations/${rule.id}`)
+          cy.get(`[data-test="node-${step!.id}"]`).click()
+          cy.get('[data-test="notify-nobody"]').should('contain', 'the owner will be told instead')
+          cy.get('[data-test="notify-who"]').select(`member:${account.teamMemberId}`)
+          cy.get('[data-test="notify-nobody"]').should('not.exist')
+        })
+      })
+    })
+  })
+
   it('a role gets one task that everyone in it sees and any of them can tick off -- and nobody else', () => {
     staffOnRole('Front Desk', 'Recepcion Uno').then((desk1) => {
       staffOnRole('Front Desk', 'Recepcion Dos').then((desk2) => {

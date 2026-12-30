@@ -923,3 +923,32 @@ describe.skipIf(!key)('what came back in the week of Christmas', () => {
     expect(r.text).toMatch(/\d+\s*(?:€|euros)/i)
   })
 })
+
+// 30 Dec 2026: "Hola" and "Para pedir una cita", with three times free the
+// week after and the one after that wide open, and it offered the latter.
+describe.skipIf(!key)('the first free times', () => {
+  const NEARLY_FULL = { fullUntil: '2026-11-24', gaps: ['2026-11-17 16:30', '2026-11-20 12:30', '2026-11-20 13:30'] }
+
+  evalCase('offers the few times left this week before the open days after them', {
+    kind: 'patient',
+    returning: true,
+    ...NEARLY_FULL,
+    conversation: [{ from: 'them', text: 'Hola' }, { from: 'them', text: 'Para pedir una cita' }],
+  }, (r) => {
+    expect(r.refused).toBe(false)
+    expect(r.handedOver).toBeNull()
+    expect(r.run.offeredSlots.length).toBeGreaterThan(0)
+    expect(r.run.offeredSlots.map((slot) => slot.date).sort()[0]).toBe('2026-11-17')
+  })
+
+  evalCase('still offers later days to somebody who asks for them', {
+    kind: 'patient',
+    returning: true,
+    ...NEARLY_FULL,
+    conversation: [{ from: 'them', text: 'Hola, quería pedir cita, pero esta semana no puedo. ¿Qué tienes para la siguiente?' }],
+  }, (r) => {
+    expect(r.refused).toBe(false)
+    expect(r.run.offeredSlots.length).toBeGreaterThan(0)
+    for (const slot of r.run.offeredSlots) expect(slot.date >= '2026-11-23').toBe(true)
+  })
+})

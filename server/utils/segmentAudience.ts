@@ -187,7 +187,7 @@ export async function segmentAudience(
     // "Tipo de visita" narrows the history to those types, as ruleFiltersMatch does.
     const visitTypeIds = visitTypeIdsOf(f)
     const completed = await allRows<{ patient_id: string; starts_at: string }>((from, to) => {
-      let query = service.from('appointments').select('patient_id, starts_at').eq('account_id', accountId).eq('status', 'completed')
+      let query = service.from('appointments').select('patient_id, starts_at').eq('account_id', accountId).eq('status', 'completed').is('deleted_at', null)
       if (visitTypeIds) query = query.in('appointment_type_id', visitTypeIds)
       return query.order('id').range(from, to)
     })
@@ -220,7 +220,7 @@ export async function segmentAudience(
 
   if (candidates.length && f.no_prior_appointments) {
     const any = await allRows<{ patient_id: string }>((from, to) =>
-      service.from('appointments').select('patient_id').eq('account_id', accountId).order('id').range(from, to),
+      service.from('appointments').select('patient_id').eq('account_id', accountId).is('deleted_at', null).order('id').range(from, to),
     )
     const seen = new Set(any.map((a) => a.patient_id))
     candidates = candidates.filter((p) => !seen.has(p.id))

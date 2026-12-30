@@ -3632,6 +3632,8 @@ async function startMetaGraphStub(opts: {
   flowErrors?: { message: string }[]
   /** Refuse template sends, as Meta does for a paused template. */
   failSends?: boolean
+  /** Meta holds no template of the name and language sent, as while one is made again. */
+  templateMissing?: boolean
   /** The number is no longer ours at Meta: every send, and reading it, is refused that way. */
   numberGone?: boolean
   /**
@@ -3808,6 +3810,7 @@ async function startMetaGraphStub(opts: {
           metaGraphStubSends.push(raw)
         }
         if (opts.numberGone) return send(400, { error: { message: 'Unsupported post request. Object with ID does not exist.', code: 100, error_subcode: 33 } })
+        if (opts.templateMissing) return send(400, { error: { message: '(#132001) Template name does not exist in the translation', code: 132001 } })
         if (opts.failSends) return send(400, { error: { message: 'Template is paused.', code: 132015 } })
         send(200, { messages: [{ id: `${wamidPrefix}${metaGraphStubSends.length}` }] })
       })

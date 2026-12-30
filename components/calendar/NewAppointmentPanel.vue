@@ -417,7 +417,7 @@ async function describePatients(rows: PatientOption[]): Promise<PatientResult[]>
     ? await Promise.all([
         supabase.from('waitlist_entries').select('patient_id').in('patient_id', ids).eq('status', 'waiting'),
         supabase.from('package_purchases').select('patient_id, sessions_total, sessions_used, is_closed').in('patient_id', ids),
-        supabase.from('appointments').select('patient_id, starts_at, appointment_types(name)').in('patient_id', ids).eq('status', 'completed').order('starts_at', { ascending: false }).limit(200),
+        supabase.from('appointments').select('patient_id, starts_at, appointment_types(name)').in('patient_id', ids).eq('status', 'completed').is('deleted_at', null).order('starts_at', { ascending: false }).limit(200),
         supabase.from('patient_contact_numbers').select('patient_id, number').in('patient_id', ids),
       ])
     : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }]

@@ -197,7 +197,7 @@ export async function ruleFiltersMatch(
   // segmentAudience reads it the same way, so the count and the cron agree.
   if (needsVisitHistory(filters)) {
     const visitTypeIds = visitTypeIdsOf(filters)
-    let query = supabase.from('appointments').select('starts_at, appointment_type_id').eq('patient_id', patientId).eq('status', 'completed')
+    let query = supabase.from('appointments').select('starts_at, appointment_type_id').eq('patient_id', patientId).eq('status', 'completed').is('deleted_at', null)
     if (visitTypeIds) query = query.in('appointment_type_id', visitTypeIds)
     const { data: completed } = await query
     const visits: { starts_at: string; appointment_type_id: string | null }[] = completed ?? []
@@ -220,7 +220,7 @@ export async function ruleFiltersMatch(
   }
 
   if (filters.no_prior_appointments) {
-    let query = supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('patient_id', patientId)
+    let query = supabase.from('appointments').select('id', { count: 'exact', head: true }).eq('patient_id', patientId).is('deleted_at', null)
     if (appointmentId) query = query.neq('id', appointmentId)
     const { count } = await query
     if ((count ?? 0) > 0) return false

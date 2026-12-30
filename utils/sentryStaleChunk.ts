@@ -7,7 +7,10 @@
 // fetch dynamically imported module" (Chromium), "Importing a module script
 // failed." (Safari) or "error loading dynamically imported module" (Firefox)
 // -- JAVASCRIPT-NUXT-6, -8 and -C, each on the release before the one that
-// had just gone live.
+// had just gone live. On AWS the missing file comes back as an HTML page, so
+// WebKit (Safari, and every browser on iOS) can instead say "'text/html' is
+// not a valid JavaScript MIME type for module script" -- JAVASCRIPT-NUXT-4Q,
+// a tab still on v1.166.0 with v1.173.0 live.
 //
 // Dropped only when the build has in fact moved on, by the same check the
 // reload plugin makes. A chunk that fails while the tab IS on the live build
@@ -18,6 +21,7 @@ const CHUNK_ERROR_MESSAGES = [
   'Importing a module script failed',
   'error loading dynamically imported module',
   'Unable to preload CSS',
+  'is not a valid JavaScript MIME type for module script',
 ]
 
 /** True for a failed dynamic import, however the browser words it (or wraps it). */

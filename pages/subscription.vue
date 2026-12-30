@@ -2,6 +2,7 @@
 import { planIncludesGrowth } from '~/utils/growthPlans'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
 import { receptionistOnTrialAllowance } from '~/utils/receptionistAllowance'
+import type { BillingInfo } from '~/types/billingInfo'
 import { annualSavingPercent, clinicAllowance, limitsGrandfathered, meterPercent, planLimitsWaived, checkoutTrialEnd, formatBilling, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, trialGraceEndsAt, withIva, billingPrices } from '~/utils/billing'
 import type { PaymentEntry } from '~/components/subscription/PaymentsTable.vue'
 import type { PlanMeter } from '~/components/subscription/PlanCard.vue'
@@ -73,28 +74,6 @@ interface AddonRow {
   monthly_price_cents: number
   annual_price_cents: number
   stripe_monthly_price_id?: string | null
-}
-
-interface BillingInfo {
-  hasCustomer: boolean
-  /** False for a clinic in the Canaries, whose invoices carry no IVA. */
-  paysIva?: boolean
-  name?: string | null
-  email?: string | null
-  country?: string | null
-  taxId?: string | null
-  address?: { line1: string | null; line2: string | null; postalCode: string | null; city: string | null } | null
-  card?: { brand: string; last4: string | null; expMonth: number | null; expYear: number | null } | null
-  nextPaymentDate?: string | null
-  upcoming?: { totalCents: number; subtotalCents: number; taxCents: number; currency: string } | null
-  pastDue?: {
-    amountCents: number
-    attemptedAt: string | null
-    nextAttemptAt: string | null
-    declineReason: string | null
-    invoiceUrl: string | null
-    cancelAt: string | null
-  } | null
 }
 
 const route = useRoute()

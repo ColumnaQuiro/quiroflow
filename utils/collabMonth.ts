@@ -58,6 +58,10 @@ export interface MonthPurchase {
   sessionsTotal: number
   sessionsUsed: number
   closed: boolean
+  /** What has been paid of it to date: its price less what is owed and less any part written off. */
+  paidCents: number
+  /** Its payments by date, to know what was paid at another moment. */
+  payments: { at: string; cents: number }[]
 }
 export interface MonthSessionUse { purchaseId: string | null; usedAt: string; cents: number }
 
@@ -114,6 +118,7 @@ export interface ReserveBono {
 export interface CollabReserve {
   startCents: number
   startSessions: number
+  /** Money taken for bonos in the month, whenever they were sold. */
   soldCents: number
   sold: { name: string; count: number }[]
   doneCents: number
@@ -293,6 +298,11 @@ export function buildCollabMonth(input: CollabMonthInput): CollabMonth {
  * The bonos paid and not done yet. Worked out backwards from what each bono
  * has left today and the sessions used since, because a bono brought from
  * another system arrives half used with no rows for the sessions before.
+ *
+ * Only money that came in is in it: a bono nobody has paid yet is worth
+ * nothing here, and one paid in part is worth what was paid less the sessions
+ * already done. Until 30 Dec 2026 every bono counted at its full price, so
+ * the clinic was told to put aside money it had not been given.
  */
 export function buildReserve(input: Pick<CollabMonthInput, 'from' | 'to' | 'purchases' | 'sessionUses' | 'previousReserve'>): CollabReserve {
   const uses = new Map<string, MonthSessionUse[]>()
@@ -306,14 +316,26 @@ export function buildReserve(input: Pick<CollabMonthInput, 'from' | 'to' | 'purc
       const inMonth = since.filter((u) => u.usedAt < input.to)
       const left = Math.max(0, (p.closed ? 0 : p.sessionsTotal - p.sessionsUsed) + after.length)
       const sold = p.purchasedAt >= input.from
-      const doneCents = sum(inMonth, (u) => u.cents)
-      const endCents = Math.round(left * unit)
       const startSessions = sold ? 0 : left + inMonth.length
-      const startCents = sold ? 0 : Math.round(startSessions * unit)
+      const paidBy = (at: string) => Math.min(p.priceCents, Math.max(0, p.paidCents - sum(p.payments.filter((x) => x.at >= at), (x) => x.cents)))
+      const paidEnd = paidBy(input.to)
+      const paidStart = sold ? 0 : paidBy(input.from)
+      const usedEnd = (p.sessionsUsed - after.length) * unit
+      const usedStart = sold ? 0 : usedEnd - inMonth.length * unit
+      // Never more than its sessions left are worth: that is all it can owe.
+      const worth = (paid: number, used: number, sessions: number) => Math.round(Math.min(Math.max(0, paid - used), sessions * unit))
+      const endCents = worth(paidEnd, usedEnd, left)
+      const startCents = worth(paidStart, usedStart, startSessions)
+      const inCents = paidEnd - paidStart
+      // Sessions done, as far as they had been paid: what a session done
+      // before its bono is paid takes out, it takes when the money comes in.
+      const atUnit = Math.min(paidEnd, usedEnd) - Math.min(paidStart, usedStart)
+      const whole = Math.abs(atUnit - inMonth.length * unit) < 1
+      const doneCents = whole ? sum(inMonth, (u) => u.cents) : Math.round(atUnit)
       // Rounding a session's share is not a difference worth a word.
-      const gap = endCents - (startCents + (sold ? p.priceCents : 0) - doneCents)
+      const gap = endCents - (startCents + inCents - doneCents)
       const off = Math.abs(gap) <= p.sessionsTotal ? 0 : gap
-      return { p, left, sold, inMonth, doneCents, endCents, startSessions, startCents: startCents + (off ? 0 : gap), off }
+      return { p, left, sold, inMonth, inCents, doneCents, endCents, startSessions, startCents: startCents + (off ? 0 : gap), off }
     })
   const sold = new Map<string, number>()
   for (const r of rows) if (r.sold) sold.set(r.p.name, (sold.get(r.p.name) ?? 0) + 1)
@@ -331,7 +353,7 @@ export function buildReserve(input: Pick<CollabMonthInput, 'from' | 'to' | 'purc
     g.valueCents += r.endCents
     groups.set(key, g)
   }
-  const soldCents = sum(rows, (r) => (r.sold ? r.p.priceCents : 0))
+  const soldCents = sum(rows, (r) => r.inCents)
   const doneCents = sum(rows, (r) => r.doneCents)
   const endCents = sum(rows, (r) => r.endCents)
   const startCents = input.previousReserve?.cents ?? sum(rows, (r) => r.startCents)
@@ -365,7 +387,7 @@ export interface MonthResult {
   collectedCents: number
   withholdingCents: number
   payableCents: number
-  /** Bonos sold less sessions done. */
+  /** Paid for bonos less sessions done. */
   reserveMoveCents: number
   setAsideCents: number
 }

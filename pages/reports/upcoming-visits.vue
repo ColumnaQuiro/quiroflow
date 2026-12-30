@@ -48,6 +48,7 @@ async function load() {
     .from('appointments')
     .select('*', { count: 'exact', head: true })
     .is('deleted_at', null)
+    .not('status', 'in', '(cancelled,no_show)')
     .gte('starts_at', prevStart.toISOString())
     .lt('starts_at', rangeStart.value.toISOString())
   // reports_own_only: this report has no practitioner picker to pin, so the
@@ -77,7 +78,10 @@ async function load() {
 onMounted(load)
 watch(monthOffset, load)
 
-const totalCount = computed(() => rows.value.length)
+// A cancelled or missed visit is not one that will be seen: it stays in the
+// day chart, in its own colour, and out of every figure.
+const counted = computed(() => rows.value.filter((r) => r.status !== 'cancelled' && r.status !== 'no_show'))
+const totalCount = computed(() => counted.value.length)
 const changePct = computed(() => {
   if (prevMonthCount.value === 0) return null
   return Math.round(((totalCount.value - prevMonthCount.value) / prevMonthCount.value) * 100)
@@ -120,7 +124,7 @@ const WEEKDAY_LABELS = computed(() => [
 ])
 const byWeekday = computed(() => {
   const counts = new Array(7).fill(0)
-  for (const r of rows.value) {
+  for (const r of counted.value) {
     const jsDay = new Date(r.starts_at).getDay() // 0=Sun
     const idx = jsDay === 0 ? 6 : jsDay - 1
     counts[idx]++

@@ -35,7 +35,7 @@
       "Memberships",
       "[Active memberships | 5 ; Failed payments (all time) | 5 ; Revenue this month | 354,00 €]",
       "Appointment volume trend",
-      "[Daily average | 3.7 ; This month | 110 ; vs. last month | +3%]",
+      "[Daily average | 3.3 ; This month | 98 ; vs. last month | +4%]",
       "Monthly goals: (server clock)"
     ],
     "charts": []
@@ -106,7 +106,7 @@
       "Memberships",
       "[Active memberships | 5 ; Failed payments (all time) | 5 ; Revenue this month | 354,00 €]",
       "Appointment volume trend",
-      "[Daily average | 3.7 ; This month | 110 ; vs. last month | +3%]",
+      "[Daily average | 3.3 ; This month | 98 ; vs. last month | +4%]",
       "Monthly goals: (server clock)"
     ],
     "charts": []
@@ -179,7 +179,7 @@
       "Memberships",
       "[Active memberships | 5 ; Failed payments (all time) | 5 ; Revenue this month | 354,00 €]",
       "Appointment volume trend",
-      "[Daily average | 1.0 ; This month | 31 ; vs. last month | -21%]",
+      "[Daily average | 1.0 ; This month | 29 ; vs. last month | -17%]",
       "Monthly goals: (server clock)"
     ],
     "charts": []
@@ -793,11 +793,11 @@
       "Use it to gauge ad spend, spot maintenance-retention gaps, and predict how the month will close.",
       "June 2026",
       "Total this month",
-      "107",
+      "98",
       "vs. previous month",
-      "+1%",
+      "+4%",
       "Daily average",
-      "3.6",
+      "3.3",
       "By day of month",
       "height 288px",
       "By day of week",
@@ -805,7 +805,7 @@
       "height 256px"
     ],
     "charts": [
-      "Appointments: Fri=9, Mon=20, Sat=12, Sun=25, Thu=7, Tue=19, Wed=15",
+      "Appointments: Fri=9, Mon=16, Sat=11, Sun=23, Thu=7, Tue=17, Wed=15",
       "Cancelled / No-show: 10=0, 11=0, 12=0, 13=1, 14=0, 15=2, 16=1, 17=0, 18=0, 19=0, 1=1, 20=0, 21=0, 22=0, 23=0, 24=0, 25=0, 26=0, 27=0, 28=1, 29=1, 2=0, 30=0, 3=0, 4=0, 5=0, 6=0, 7=1, 8=0, 9=1 || Kept: 10=4, 11=1, 12=1, 13=3, 14=4, 15=3, 16=2, 17=4, 18=1, 19=5, 1=3, 20=2, 21=7, 22=5, 23=5, 24=3, 25=2, 26=0, 27=5, 28=5, 29=4, 2=2, 30=3, 3=4, 4=3, 5=3, 6=1, 7=7, 8=1, 9=5"
     ]
   },
@@ -815,11 +815,11 @@
       "May 2026",
       "Today",
       "Total this month",
-      "106",
+      "94",
       "vs. previous month",
-      "+39%",
+      "+36%",
       "Daily average",
-      "3.4",
+      "3.0",
       "By day of month",
       "height 288px",
       "By day of week",
@@ -827,7 +827,7 @@
       "height 256px"
     ],
     "charts": [
-      "Appointments: Fri=11, Mon=17, Sat=22, Sun=13, Thu=10, Tue=14, Wed=19",
+      "Appointments: Fri=7, Mon=16, Sat=20, Sun=12, Thu=9, Tue=12, Wed=18",
       "Cancelled / No-show: 10=0, 11=0, 12=0, 13=1, 14=0, 15=1, 16=0, 17=1, 18=0, 19=1, 1=1, 20=0, 21=0, 22=0, 23=0, 24=0, 25=1, 26=0, 27=0, 28=1, 29=0, 2=0, 30=1, 31=0, 3=0, 4=0, 5=1, 6=0, 7=0, 8=2, 9=1 || Kept: 10=5, 11=4, 12=3, 13=4, 14=2, 15=1, 16=2, 17=1, 18=4, 19=0, 1=0, 20=8, 21=2, 22=1, 23=1, 24=5, 25=6, 26=2, 27=3, 28=3, 29=2, 2=5, 30=5, 31=0, 3=1, 4=2, 5=7, 6=3, 7=2, 8=3, 9=7"
     ]
   },

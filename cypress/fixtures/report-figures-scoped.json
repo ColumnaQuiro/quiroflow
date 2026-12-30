@@ -46,7 +46,7 @@
       "15 Jun – 21 Jun",
       "[Average income per visit | 40,00 € ; Returning patients | 100% ; Visits | 1]",
       "Appointment volume trend",
-      "[Daily average | 1.0 ; This month | 31 ; vs. last month | -21%]"
+      "[Daily average | 1.0 ; This month | 29 ; vs. last month | -17%]"
     ],
     "charts": []
   },
@@ -172,9 +172,9 @@
       "Use it to gauge ad spend, spot maintenance-retention gaps, and predict how the month will close.",
       "June 2026",
       "Total this month",
-      "31",
+      "29",
       "vs. previous month",
-      "-18%",
+      "-17%",
       "Daily average",
       "1.0",
       "By day of month",
@@ -184,7 +184,7 @@
       "height 256px"
     ],
     "charts": [
-      "Appointments: Fri=4, Mon=5, Sat=4, Sun=5, Thu=2, Tue=8, Wed=3",
+      "Appointments: Fri=4, Mon=4, Sat=4, Sun=5, Thu=2, Tue=7, Wed=3",
       "Cancelled / No-show: 10=0, 11=0, 12=0, 13=0, 14=0, 15=0, 16=1, 17=0, 18=0, 19=0, 1=0, 20=0, 21=0, 22=0, 23=0, 24=0, 25=0, 26=0, 27=0, 28=0, 29=1, 2=0, 30=0, 3=0, 4=0, 5=0, 6=0, 7=0, 8=0, 9=0 || Kept: 10=0, 11=0, 12=0, 13=2, 14=1, 15=0, 16=1, 17=1, 18=0, 19=2, 1=1, 20=1, 21=1, 22=2, 23=1, 24=0, 25=2, 26=0, 27=1, 28=2, 29=1, 2=1, 30=2, 3=2, 4=0, 5=2, 6=0, 7=1, 8=0, 9=2"
     ]
   },
@@ -247,7 +247,7 @@
       "Memberships",
       "[Active memberships | 5 ; Failed payments (all time) | 5 ; Revenue this month | 354,00 €]",
       "Appointment volume trend",
-      "[Daily average | 3.7 ; This month | 110 ; vs. last month | +3%]"
+      "[Daily average | 3.3 ; This month | 98 ; vs. last month | +4%]"
     ],
     "charts": []
   }

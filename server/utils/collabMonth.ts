@@ -5,6 +5,7 @@ import { PAY_PLAN_COLUMNS, loadSeenBefore, loadVisitValues, payMonthBounds, plan
 import { DEFAULT_CLINIC_TIMEZONE, addMonthsToDate, clinicDateOf } from '~/utils/clinicClock'
 import { RECEIPT_METHODS, buildCollabMonth, type CollabMonth, type MonthPayment } from '~/utils/collabMonth'
 import { practitionerForPayment } from '~/utils/incomeAttribution'
+import { bonoOwedCents, type BonoOwedPayment } from '~/utils/bonoOwed'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { currentContract, type StaffContract } from '~/utils/staffContracts'
 
@@ -43,9 +44,14 @@ export async function loadCollabMonth(admin: Admin, accountId: string, month: st
     payment_receipts: { payment_id: string } | null
   }
   type Visit = { id: string; starts_at: string; practitioner_id: string | null; patient_id: string | null; appointment_types: { name: string } | null }
-  type Purchase = { id: string; package_name: string; patient_id: string; price_cents: number; purchased_at: string; sessions_total: number; sessions_used: number; is_closed: boolean; created_by: string | null }
+  type BonoPay = BonoOwedPayment & { id: string; method: string; paid_at: string }
+  type Purchase = { id: string; package_name: string; patient_id: string; price_cents: number; purchased_at: string; sessions_total: number; sessions_used: number; is_closed: boolean; created_by: string | null
+    owed_cents: number | null; invoice_id: string | null; external_reference: string | null
+    payments: BonoPay[]; invoices: { status: string; total_cents: number; payments: BonoPay[] } | null
+  }
   type Use = { package_purchase_id: string | null; used_at: string; amount_cents: number }
-  const PURCHASE = 'id, package_name, patient_id, price_cents, purchased_at, sessions_total, sessions_used, is_closed, created_by'
+  const BONO_PAY = 'id, amount_cents, method, paid_at, invoice_id, package_purchase_id, external_reference, purpose'
+  const PURCHASE = `id, package_name, patient_id, price_cents, purchased_at, sessions_total, sessions_used, is_closed, created_by, owed_cents, invoice_id, external_reference, payments!payments_package_purchase_id_fkey(${BONO_PAY}), invoices!package_purchases_invoice_id_fkey(status, total_cents, payments!payments_invoice_id_fkey(${BONO_PAY}))`
   const [account, members, plans, history, contracts, own, pays, visits, open, sold, uses, memberships] = await Promise.all([
     admin.from('accounts').select('tax_provision_pct').eq('id', accountId).single(),
     // team-directory-ok: on the server, where there is no directory
@@ -68,6 +74,18 @@ export async function loadCollabMonth(admin: Admin, accountId: string, month: st
   const lost = [...new Set(uses.map((u) => u.package_purchase_id).filter((id): id is string => !!id && !known.has(id)))]
   const finished = await fetchByIds<Purchase>(lost, (ids) => admin.from('package_purchases').select(PURCHASE).eq('account_id', accountId).in('id', ids) as never)
   const purchases = [...open, ...sold, ...finished]
+
+  // What each bono has been paid, by the rule every screen reads its debt with
+  // (utils/bonoOwed). A part written off is settled, not paid.
+  const bonoPaid = (p: Purchase): { paidCents: number; payments: { at: string; cents: number }[] } => {
+    const linked = [...new Map([...p.payments, ...(p.invoices && p.invoices.status !== 'void' ? p.invoices.payments : [])].map((x) => [x.id, x])).values()].filter((x) => x.purpose !== 'on_account')
+    const owed = bonoOwedCents({ purchaseId: p.id, invoiceId: p.invoice_id, priceCents: p.price_cents, owedCents: p.owed_cents, bonoExternalReference: p.external_reference, invoice: p.invoices, payments: linked })
+    const writtenOff = linked.filter((x) => x.method === 'write_off').reduce((s, x) => s + x.amount_cents, 0)
+    return {
+      paidCents: Math.max(0, p.price_cents - owed - writtenOff),
+      payments: linked.filter((x) => x.method !== 'write_off').map((x) => ({ at: new Date(x.paid_at).toISOString(), cents: x.amount_cents })),
+    }
+  }
 
   const visitIds = visits.map((v) => v.id)
   const [values, seenBefore, used] = await Promise.all([
@@ -123,7 +141,7 @@ export async function loadCollabMonth(admin: Admin, accountId: string, month: st
       plans: plansInMonth((plans.data ?? []) as never, history.data ?? [], month),
       employees,
       members: (members.data ?? []).map((m) => m.id),
-      purchases: purchases.map((p) => ({ id: p.id, name: p.package_name, patientId: p.patient_id, priceCents: p.price_cents, purchasedAt: new Date(p.purchased_at).toISOString(), sessionsTotal: p.sessions_total, sessionsUsed: p.sessions_used, closed: p.is_closed })),
+      purchases: purchases.map((p) => ({ id: p.id, name: p.package_name, patientId: p.patient_id, priceCents: p.price_cents, purchasedAt: new Date(p.purchased_at).toISOString(), sessionsTotal: p.sessions_total, sessionsUsed: p.sessions_used, closed: p.is_closed, ...bonoPaid(p) })),
       sessionUses: uses.map((u) => ({ purchaseId: u.package_purchase_id, usedAt: new Date(u.used_at).toISOString(), cents: u.amount_cents })),
       previousReserve: before ? { cents: before.reserve.endCents, sessions: before.reserve.endSessions } : null,
       provisionPct: Number(account.data?.tax_provision_pct ?? 25),

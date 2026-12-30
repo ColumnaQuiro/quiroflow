@@ -27,8 +27,10 @@ async function load() {
   const rangeEnd = addMonths(rangeStart, 1)
   const prevStart = addMonths(rangeStart, -1)
 
-  let currentQuery = supabase.from('appointments').select('*', { count: 'exact', head: true }).gte('starts_at', rangeStart.toISOString()).lt('starts_at', rangeEnd.toISOString())
-  let prevQuery = supabase.from('appointments').select('*', { count: 'exact', head: true }).gte('starts_at', prevStart.toISOString()).lt('starts_at', rangeStart.toISOString())
+  // The report's own rule (pages/reports/upcoming-visits.vue): cancelled,
+  // missed and eliminated visits do not count.
+  let currentQuery = supabase.from('appointments').select('*', { count: 'exact', head: true }).is('deleted_at', null).not('status', 'in', '(cancelled,no_show)').gte('starts_at', rangeStart.toISOString()).lt('starts_at', rangeEnd.toISOString())
+  let prevQuery = supabase.from('appointments').select('*', { count: 'exact', head: true }).is('deleted_at', null).not('status', 'in', '(cancelled,no_show)').gte('starts_at', prevStart.toISOString()).lt('starts_at', rangeStart.toISOString())
   // Declared and then ignored until the dashboard's "own" scope needed it:
   // a practitioner's dashboard counted the whole clinic's month here.
   if (props.practitionerId) {

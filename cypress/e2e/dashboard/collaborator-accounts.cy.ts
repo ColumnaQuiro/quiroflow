@@ -79,7 +79,8 @@ describe('Accounts with collaborators', () => {
       cy.get('[data-cy=commissions-brackets-row]').should('have.length', 3).eq(1).should('contain.text', 'Own').and('contain.text', '60 %')
       cy.get('[data-cy=commissions-draft]').click()
       money('invoice-draft-total', /2[.,]?669[.,]10/)
-      cy.get('[data-cy=invoice-draft]').type('{esc}')
+      cy.get('body').type('{esc}')
+      cy.get('[data-cy=invoice-draft]').should('not.exist')
 
       // Closed: its payments stay as they are, and it can be undone.
       cy.get('[data-cy=month-close]').click()
@@ -147,6 +148,31 @@ describe('Accounts with collaborators', () => {
       // The figures themselves are refused too, not only their screens.
       cy.request({ url: `/api/collaborators/year?year=${new Date().getFullYear()}`, failOnStatusCode: false }).its('status').should('eq', 403)
       cy.request({ method: 'POST', url: '/api/collaborators/close', body: { month: lastMonth() }, failOnStatusCode: false }).its('status').should('eq', 403)
+    })
+  })
+
+  it('counts a bono in the reserve only for what has been paid of it', () => {
+    seedClinic().then((c) => {
+      // 300 € for ten sessions, three times: paid in full with 4 done, 100 €
+      // paid with 2 done, and nothing paid yet.
+      const bono = (used: number, paidCents: number) =>
+        cy.task<{ id: string }[]>('db:insertRows', { table: 'package_purchases', rows: [{ account_id: c.accountId, patient_id: c.own, package_name: 'Bono 10', sessions_total: 10, sessions_used: used, price_cents: 30000, owed_cents: 30000 }] }).then(() => {
+          if (!paidCents) return
+          cy.task<{ id: string }[]>('db:selectRows', { table: 'package_purchases', columns: 'id', match: { account_id: c.accountId, sessions_used: used } }).then((rows) => {
+            cy.task('db:insertRows', { table: 'payments', rows: [{ account_id: c.accountId, patient_id: c.own, package_purchase_id: rows[0]!.id, amount_cents: paidCents, method: 'card', purpose: 'bono' }] })
+          })
+        })
+      bono(4, 30000)
+      bono(2, 10000)
+      bono(0, 0)
+      cy.login(c.email, c.password)
+      cy.visit('/reports/bono-reserve')
+      ready('report-reserve')
+      // 6 sessions at 30 € and the 40 € left of the 100 €; all 24 sessions are owed.
+      money('reserve-end', /220[.,]00/)
+      cy.get('[data-cy=reserve-bonos]').should('contain.text', '24')
+      cy.get('[data-cy=reserve-patients]').click()
+      cy.get('[data-cy=reserve-list]').should('contain.text', 'Laura Prats').and('contain.text', '220,00')
     })
   })
 

@@ -79,4 +79,56 @@ describe('Paying a bono after sessions were drawn on credit', () => {
       })
     })
   })
+
+  // Sessions imported from another system were each rounded to the cent, so a
+  // balance can sit 0,05 below zero with every bono paid. That is not a
+  // session anybody owes (20261230130000_bono_rounding_is_not_a_debt).
+  it('does not leave a session owed over a few cents of rounding', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Cinco', lastName: 'Centimos' }).then((patient: any) => {
+        cy.task('db:createInvoice', { accountId: account.accountId, patientId: patient.id, totalCents: 5, status: 'paid' })
+        cy.task('db:createPackagePurchase', {
+          accountId: account.accountId,
+          patientId: patient.id,
+          packageName: 'Bono 3',
+          sessionsTotal: 3,
+          sessionsUsed: 0,
+          priceCents: 12000,
+          owedCents: 12000,
+        }).then((pkg: any) => {
+          cy.task('db:createPayment', { accountId: account.accountId, patientId: patient.id, amountCents: 4000, method: 'cash', purpose: 'bono', packagePurchaseId: pkg.id })
+
+          cy.login(account.email, account.password)
+          cy.visit(`/patients/${patient.id}?tab=billing`)
+          cy.contains('[data-cy="bono-card"]', 'Bono 3').should('be.visible')
+
+          // 39,95 on the account against a 40,00 session.
+          cy.openLogSession()
+          cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
+          cy.contains('2 of 3 sessions left', { timeout: 15000 }).should('be.visible')
+          cy.task('db:invoicesFor', { patientId: patient.id }).then((invoices: any) => {
+            expect(invoices.map((i: any) => i.status), 'the session is paid').to.deep.eq(['paid', 'paid'])
+          })
+
+          // The next one has nothing behind it: owed, until its money arrives.
+          const yesterday = new Date()
+          yesterday.setDate(yesterday.getDate() - 1)
+          const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
+          cy.openLogSession()
+          cy.get('[data-cy="log-session-new"]').click()
+          cy.get('[data-cy="log-session-date"]').type(yesterdayStr)
+          cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
+          cy.contains('1 of 3 sessions left', { timeout: 15000 }).should('be.visible')
+          cy.task('db:invoicesFor', { patientId: patient.id }).then((invoices: any) => {
+            expect(invoices.filter((i: any) => i.status === 'unpaid'), 'real money missing is still owed').to.have.length(1)
+          })
+
+          cy.task('db:createPayment', { accountId: account.accountId, patientId: patient.id, amountCents: 4000, method: 'cash', purpose: 'bono', packagePurchaseId: pkg.id })
+          cy.task('db:invoicesFor', { patientId: patient.id }).then((invoices: any) => {
+            expect(invoices.map((i: any) => i.status), 'its money settles it, five cents short').to.deep.eq(['paid', 'paid', 'paid'])
+          })
+        })
+      })
+    })
+  })
 })

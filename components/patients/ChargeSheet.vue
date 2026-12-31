@@ -58,13 +58,13 @@ const receipts = computed(() => {
     cy: 'charge-receipt',
   }))
 })
-const money = (cents: number) => (cents / 100).toFixed(2)
+const fieldValue = (cents: number) => (cents / 100).toFixed(2)
 // Another receipt: what is owed on that one, paid the same way.
 function chooseReceipt(id?: string) {
   if (!id) return
   invoiceId.value = id
   const method = rows.value[0]?.method ?? defaultMethod.value
-  reset(money(method === 'credit' ? Math.min(dueCents.value, props.spendableCreditCents) : dueCents.value), method)
+  reset(fieldValue(method === 'credit' ? Math.min(dueCents.value, props.spendableCreditCents) : dueCents.value), method)
   if (method === 'credit' && props.spendableCreditCents < dueCents.value) amountOpen.value = true
 }
 // The one that was chosen has just been paid, here or on another screen.
@@ -98,7 +98,7 @@ const way = computed<string | undefined>({
     const row = rows.value[0]
     // Credit that does not reach the whole of it pays what it can, in sight.
     if (key === 'credit' && centsOf(row) > props.spendableCreditCents) {
-      row.amount = money(props.spendableCreditCents)
+      row.amount = fieldValue(props.spendableCreditCents)
       amountOpen.value = true
     }
     row.method = key
@@ -120,13 +120,13 @@ const secondTyped = ref(false)
 function typeAmount(i: number, value: string | number | undefined) {
   rows.value[i].amount = String(value ?? '')
   if (i > 0) secondTyped.value = true
-  else if (rows.value.length === 2 && !secondTyped.value) rows.value[1].amount = dueCents.value > centsOf(rows.value[0]) ? money(dueCents.value - centsOf(rows.value[0])) : ''
+  else if (rows.value.length === 2 && !secondTyped.value) rows.value[1].amount = dueCents.value > centsOf(rows.value[0]) ? fieldValue(dueCents.value - centsOf(rows.value[0])) : ''
 }
 function dropRow(i: number) {
   removeRow(i)
   if (rows.value.length === 1) {
     secondTyped.value = false
-    rows.value[0].amount = money(dueCents.value)
+    rows.value[0].amount = fieldValue(dueCents.value)
   }
 }
 const link = ref<{ send: () => void; copy: () => void; canSend: boolean; busy: boolean; link: string | null; nowhere: boolean } | null>(null)

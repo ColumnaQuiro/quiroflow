@@ -229,14 +229,14 @@ async function remove() {
 }
 
 const redating = ref<Assessment | null>(null)
-const nameOf = (a: Assessment) => (list.value.some((x) => x.id !== a.id && day(x.taken_at) === day(a.taken_at)) ? `${day(a.taken_at)}, ${new Date(a.taken_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { hour: '2-digit', minute: '2-digit' })}` : day(a.taken_at))
+const takenOn = (a: Assessment) => (list.value.some((x) => x.id !== a.id && day(x.taken_at) === day(a.taken_at)) ? `${day(a.taken_at)}, ${new Date(a.taken_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { hour: '2-digit', minute: '2-digit' })}` : day(a.taken_at))
 const menu = computed<UiMenuItemDef[]>(() => {
   const a = latest.value
   if (!a) return []
   const items: UiMenuItemDef[] = []
-  if (props.can('visit_notes_edit')) items.push({ label: t('Change the date', 'Cambiar la fecha'), note: nameOf(a), action: () => (redating.value = a), cy: 'squat-change-date' })
+  if (props.can('visit_notes_edit')) items.push({ label: t('Change the date', 'Cambiar la fecha'), note: takenOn(a), action: () => (redating.value = a), cy: 'squat-change-date' })
   if (props.can('visit_notes_delete')) {
-    const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete ${nameOf(x)}`, `Borrar la del ${nameOf(x)}`), action: () => (removing.value = x), danger: true, cy })
+    const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete ${takenOn(x)}`, `Borrar la del ${takenOn(x)}`), action: () => (removing.value = x), danger: true, cy })
     items.push(erase(a, 'squat-delete'))
     if (earlier.value) items.push(erase(earlier.value, 'squat-delete-earlier'))
   }

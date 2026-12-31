@@ -386,27 +386,27 @@ async function remove() {
 // the earlier can be shown to the patient or deleted from here too, and
 // choosing it on the right gives it the rest.
 const redating = ref<Assessment | null>(null)
-const nameOf = (a: Assessment) => (list.value.some((x) => x.id !== a.id && day(x.taken_at) === day(a.taken_at)) ? `${day(a.taken_at)}, ${new Date(a.taken_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { hour: '2-digit', minute: '2-digit' })}` : day(a.taken_at))
+const takenOn = (a: Assessment) => (list.value.some((x) => x.id !== a.id && day(x.taken_at) === day(a.taken_at)) ? `${day(a.taken_at)}, ${new Date(a.taken_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { hour: '2-digit', minute: '2-digit' })}` : day(a.taken_at))
 const menu = computed<UiMenuItemDef[]>(() => {
   const a = newest.value
   if (!a) return []
   const b = pair.value.length === 2 ? pair.value[0]! : null
   const share = (x: Assessment, cy: string): UiMenuItemDef => ({
-    label: x.shared_with_patient ? t(`Hide ${nameOf(x)} from the patient`, `Ocultar al paciente la del ${nameOf(x)}`) : t(`Show ${nameOf(x)} to the patient`, `Mostrar al paciente la del ${nameOf(x)}`),
+    label: x.shared_with_patient ? t(`Hide ${takenOn(x)} from the patient`, `Ocultar al paciente la del ${takenOn(x)}`) : t(`Show ${takenOn(x)} to the patient`, `Mostrar al paciente la del ${takenOn(x)}`),
     action: () => void setShared(x, !x.shared_with_patient),
     cy,
   })
-  const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete ${nameOf(x)}`, `Borrar la del ${nameOf(x)}`), action: () => (removing.value = x), danger: true, cy })
+  const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete ${takenOn(x)}`, `Borrar la del ${takenOn(x)}`), action: () => (removing.value = x), danger: true, cy })
   const items: UiMenuItemDef[] = []
   if (b) {
     items.push({ label: comparing.value ? t('Preparing…', 'Preparando…') : t('Comparison report (PDF)', 'Informe comparativo (PDF)'), action: openComparison, disabled: comparing.value, cy: 'posture-comparison-report' })
     if (can('visit_notes_access')) items.push({ label: currentSent.value ? t('Edit what was sent', 'Editar lo enviado') : t('Send to the patient', 'Enviar al paciente'), action: startSend, cy: 'posture-comparison-send' })
   }
-  items.push({ label: reporting.value === a.id ? t('Preparing the report…', 'Preparando el informe…') : t(`Report of ${nameOf(a)} (PDF)`, `Informe del ${nameOf(a)} (PDF)`), action: () => openReport(a), disabled: reporting.value === a.id, divider: !!b, cy: 'posture-report' })
+  items.push({ label: reporting.value === a.id ? t('Preparing the report…', 'Preparando el informe…') : t(`Report of ${takenOn(a)} (PDF)`, `Informe del ${takenOn(a)} (PDF)`), action: () => openReport(a), disabled: reporting.value === a.id, divider: !!b, cy: 'posture-report' })
   if (can('visit_notes_edit')) {
     items.push(share(a, 'posture-share'))
     if (b) items.push(share(b, 'posture-share-earlier'))
-    items.push({ label: t('Change the date', 'Cambiar la fecha'), note: nameOf(a), action: () => (redating.value = a), cy: 'posture-change-date' })
+    items.push({ label: t('Change the date', 'Cambiar la fecha'), note: takenOn(a), action: () => (redating.value = a), cy: 'posture-change-date' })
   }
   if (can('visit_notes_delete')) {
     items.push({ ...erase(a, 'posture-delete'), divider: true })

@@ -2,7 +2,7 @@
 import { planIncludesGrowth } from '~/utils/growthPlans'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
 import { receptionistOnTrialAllowance } from '~/utils/receptionistAllowance'
-import { SMS_MONTHLY_FEE_CENTS, SMS_PRICE_CENTS, smsSentCents } from '~/utils/smsBilling'
+import { SMS_MONTHLY_FEE_CENTS } from '~/utils/smsBilling'
 import type { BillingInfo } from '~/types/billingInfo'
 import { annualSavingPercent, clinicAllowance, limitsGrandfathered, meterPercent, planLimitsWaived, checkoutTrialEnd, formatBilling, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, trialGraceEndsAt, withIva, billingPrices } from '~/utils/billing'
 import type { PaymentEntry } from '~/components/subscription/PaymentsTable.vue'
@@ -286,14 +286,7 @@ const addonPricing = computed(() =>
 
 /** The clinic's texts (US only); a complimentary account pays for none. */
 const sms = computed(() => (comped.value ? null : (billingInfo.value?.sms ?? null)))
-/** The texts the bill below counts: the next invoice's, or this month's. */
-const smsLines = computed(() => {
-  if (!sms.value) return null
-  return sms.value.nextInvoice ?? { month: sms.value.month, sent: sms.value.sent, sentCents: smsSentCents(sms.value.sent), feeCents: SMS_MONTHLY_FEE_CENTS, inStripe: false }
-})
-const smsLinesCents = computed(() => (smsLines.value ? smsLines.value.feeCents + smsLines.value.sentCents : 0))
-/** Texts the next invoice will carry that Stripe has not been told of yet: it is told on the 1st. */
-const smsNotInStripeCents = computed(() => (sms.value?.nextInvoice && !sms.value.nextInvoice.inStripe ? smsLinesCents.value : 0))
+const { smsLinesCents, smsNotInStripeCents, smsRows } = useSmsBill(sms)
 
 const perMonthCents = computed(() =>
   planPricing.value ? pricePerMonth(planPricing.value, shape.value, addonPricing.value, verifactuFeePricing.value, receptionistPricing.value, brandingPricing.value, blindSpotPricing.value) : 0,
@@ -379,20 +372,7 @@ const planLineItems = computed<PriceRow[]>(() => {
       amountCents: locations * (annual ? verifactuFee.value.annual_price_cents : verifactuFee.value.monthly_price_cents),
     })
   }
-  if (smsLines.value) {
-    const { month, sent, sentCents, feeCents } = smsLines.value
-    const monthName = new Date(`${month}T12:00:00Z`).toLocaleDateString(uiLocaleTag(lang.value), { month: 'long', timeZone: 'UTC' })
-    const price = formatBilling(SMS_PRICE_CENTS)
-    items.push(
-      { key: 'sms-fee', label: t('Text messages, monthly fee', 'SMS, fijo mensual'), detail: t('Your number and its verification', 'Tu número y su verificación'), amountCents: feeCents },
-      {
-        key: 'sms-sent',
-        label: t('Texts sent', 'SMS enviados'),
-        detail: month === sms.value?.month ? t(`${sent} in ${monthName} so far × ${price}`, `${sent} en ${monthName}, hasta hoy × ${price}`) : t(`${sent} in ${monthName} × ${price}`, `${sent} en ${monthName} × ${price}`),
-        amountCents: sentCents,
-      },
-    )
-  }
+  items.push(...smsRows.value)
   return items
 })
 

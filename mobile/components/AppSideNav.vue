@@ -8,6 +8,7 @@ import type { AppNavItem } from '../composables/useAppNav'
 // (useClinicBrand); the staff side and every other clinic get QuiroFlow's mark.
 defineProps<{ items: AppNavItem[]; isActive: (to: string) => boolean; title: string; subtitle?: string; logo?: string | null }>()
 const t = useT()
+const { tapped } = useTabToTop()
 </script>
 
 <template>
@@ -36,6 +37,7 @@ const t = useT()
       class="relative flex h-11 items-center gap-2.5 rounded-ctl px-3 text-[14px] short:h-10 short:w-11 short:shrink-0 short:justify-center short:px-0"
       :class="isActive(item.to) ? 'bg-brand-tint font-medium text-brand-text' : 'text-ink-700 active:bg-surface-subtle'"
       :aria-current="isActive(item.to) ? 'page' : undefined"
+      @click="tapped(item.to)"
     >
       <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(item.to) ? 1.6 : 1.3" stroke-linejoin="round" aria-hidden="true">
         <path :d="item.icon" />

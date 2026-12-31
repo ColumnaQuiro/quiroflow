@@ -634,7 +634,7 @@ watch([leadConversations, leadReads, leadSnoozes], () => {
     const readAt = leadReads.value[c.key]
     if (readAt && Date.parse(readAt) === 0) c.unread = true
     else if (leadSnoozeState(c) === 'follow_up') c.unread = true
-    else if (c.unread && readAt && readAt >= c.lastMessageAt) c.unread = false
+    else if (c.unread && readAt && readAt >= (c.waitingSince ?? c.lastMessageAt)) c.unread = false
   }
 })
 

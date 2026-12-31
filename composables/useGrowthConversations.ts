@@ -26,6 +26,8 @@ export interface LeadConversation {
   /** Who took the thread off the AI, once someone has. */
   takenOverBy: string | null
   unread: boolean
+  /** Their message nobody has answered; an automatic send after it does not count. */
+  waitingSince?: string | null
   lastMessageAt: string
   /** Who wrote last -- `unread` stops saying once someone has read it. */
   lastDirection?: string

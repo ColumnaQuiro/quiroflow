@@ -8,6 +8,7 @@ const { items, isActive } = useStaffNav()
 const { step } = useStaffQuick()
 const open = computed(() => step.value === 'menu')
 const tabs = computed(() => items.value.filter((x) => x.inTabBar !== false))
+const { tapped } = useTabToTop()
 const t = useT()
 </script>
 
@@ -34,7 +35,7 @@ const t = useT()
         :to="tab.to"
         class="flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-1 text-[12px]"
         :class="isActive(tab.to) ? 'font-medium text-brand-text' : 'font-normal text-ink-muted'"
-        @click="step = null"
+        @click="open ? (step = null) : tapped(tab.to)"
         :aria-current="isActive(tab.to) ? 'page' : undefined"
       >
         <span class="relative flex">

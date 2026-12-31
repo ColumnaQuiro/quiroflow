@@ -13065,6 +13065,8 @@ export type Database = {
           conversation_key: string | null
           external_contact_id: string | null
           first_name: string | null
+          last_activity_at: string | null
+          waiting_since: string | null
           last_at: string | null
           last_body: string | null
           last_channel: string | null
@@ -13858,7 +13860,22 @@ export type Database = {
         }[]
       }
       get_my_two_factor_gate: { Args: never; Returns: string }
+      inbox_lead_activity: {
+        Args: { p_account_id: string }
+        Returns: {
+          last_activity_at: string
+          waiting_since: string | null
+          lead_id: string
+        }[]
+      }
       inbox_unread_count: { Args: never; Returns: number }
+      inbox_unread_message_counts: {
+        Args: { p_account_id: string; p_keys: string[] }
+        Returns: {
+          conversation_key: string
+          unread: number
+        }[]
+      }
       inbox_counts: {
         Args: { p_view: string; p_team_member_id: string }
         Returns: { all_count: number; mine: number; unassigned: number; unread: number }[]

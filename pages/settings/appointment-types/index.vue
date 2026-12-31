@@ -108,44 +108,11 @@ function move(index: number, delta: number) {
   applyOrder(moveItem(active.value, index, to))
 }
 
-// A row only becomes draggable while the mouse is down on its handle, so
-// selecting a name or dragging the link does not pick the row up.
-const armedId = ref<string | null>(null)
-function disarm() {
-  armedId.value = null
-}
-// A press on the handle released anywhere without a drag puts it down again.
-onMounted(() => window.addEventListener('mouseup', disarm))
-onBeforeUnmount(() => window.removeEventListener('mouseup', disarm))
-const dragIndex = ref<number | null>(null)
-const overIndex = ref<number | null>(null)
-function onDragStart(index: number, e: DragEvent) {
-  if (!canReorder.value || armedId.value === null) {
-    e.preventDefault()
-    return
-  }
-  dragIndex.value = index
-  e.dataTransfer?.setData('text/plain', String(index))
-  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
-}
-function onDragOver(index: number, e: DragEvent) {
-  if (dragIndex.value === null) return
-  e.preventDefault()
-  overIndex.value = index
-}
-function onDrop(index: number) {
-  const from = dragIndex.value
-  dragIndex.value = null
-  overIndex.value = null
-  armedId.value = null
-  if (from === null || from === index) return
-  applyOrder(moveItem(active.value, from, index))
-}
-function onDragEnd() {
-  dragIndex.value = null
-  overIndex.value = null
-  armedId.value = null
-}
+// The arrows on each row do the same without a pointer.
+const drag = useDragReorder({
+  onMove: (from, to) => applyOrder(moveItem(active.value, from, to)),
+  canMove: () => canReorder.value && !reordering.value,
+})
 
 // --- New type ----------------------------------------------------------------------
 const addOpen = ref(false)
@@ -289,27 +256,15 @@ async function reactivate(x: TypeRow) {
                   data-cy="type-row"
                   :data-type-id="x.id"
                   class="group relative grid min-h-[46px] grid-cols-[minmax(0,1fr)_56px_72px_92px] items-center border-b border-line-row text-[13.5px] transition-colors hover:bg-surface-subtle focus-within:bg-surface-subtle sm:grid-cols-[28px_minmax(0,1fr)_80px_96px_64px_92px]"
-                  :class="dragIndex === i ? 'opacity-40' : ''"
-                  :draggable="canReorder && armedId === x.id"
-                  @dragstart="onDragStart(i, $event)"
-                  @dragover="onDragOver(i, $event)"
-                  @drop.prevent="onDrop(i)"
-                  @dragend="onDragEnd"
+                  v-bind="drag.rowBindings(i)"
                 >
-                  <!-- Where it will land: above this row when moving up, below it when moving down. -->
-                  <span
-                    v-if="overIndex === i && dragIndex !== null && dragIndex !== i"
-                    class="pointer-events-none absolute inset-x-0 h-0.5 bg-ink-900"
-                    :class="dragIndex < i ? '-bottom-px' : '-top-px'"
-                    aria-hidden="true"
-                  />
                   <span
                     v-if="canReorder"
                     data-cy="type-drag-handle"
                     class="relative z-10 hidden h-[46px] w-7 cursor-grab sm:flex items-center justify-center text-ink-faint opacity-0 transition-opacity active:cursor-grabbing group-hover:opacity-100 group-focus-within:opacity-100"
                     :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
                     aria-hidden="true"
-                    @mousedown="armedId = x.id"
+                    v-bind="drag.handleBindings(i, shown.length)"
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
                   </span>

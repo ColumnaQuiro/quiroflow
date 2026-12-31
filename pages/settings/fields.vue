@@ -453,17 +453,16 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
                 :data-key="a.key"
                 :data-section="a.section"
                 class="relative min-h-[58px] border-t border-line-row py-1.5"
-                :class="[ownGrid, drag.dragIndex.value === i ? 'opacity-40' : '']"
-                v-bind="drag.rowBindings(a.id, i)"
+                :class="ownGrid"
+                v-bind="drag.rowBindings(i)"
               >
-                <span v-if="drag.dropLine(i)" class="pointer-events-none absolute inset-x-0 h-0.5 bg-ink-900" :class="drag.dropLine(i) === 'below' ? '-bottom-px' : '-top-px'" aria-hidden="true" />
                 <button
                   type="button"
                   data-cy="attr-drag-handle"
                   class="flex h-[34px] w-7 cursor-grab items-center justify-center rounded-ctl text-ink-faint active:cursor-grabbing hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900"
                   :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
                   :aria-label="t(`Move ${a.label} (↑ ↓)`, `Mover ${a.label} (↑ ↓)`)"
-                  v-bind="drag.handleBindings(a.id, i, active.length)"
+                  v-bind="drag.handleBindings(i, active.length)"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
                 </button>
@@ -605,16 +604,14 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
             v-for="(_o, i) in draft.options"
             :key="i"
             class="relative flex min-h-[52px] items-center gap-2 border-t border-line-row py-1.5"
-            :class="optionDrag.dragIndex.value === i ? 'opacity-40' : ''"
-            v-bind="optionDrag.rowBindings(`option-${i}`, i)"
+            v-bind="optionDrag.rowBindings(i)"
           >
-            <span v-if="optionDrag.dropLine(i)" class="pointer-events-none absolute inset-x-0 h-0.5 bg-ink-900" :class="optionDrag.dropLine(i) === 'below' ? '-bottom-px' : '-top-px'" aria-hidden="true" />
             <button
               type="button"
               class="flex h-[34px] w-7 shrink-0 cursor-grab items-center justify-center rounded-ctl text-ink-faint active:cursor-grabbing hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900"
               :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
               :aria-label="t(`Move option ${i + 1} (↑ ↓)`, `Mover la opción ${i + 1} (↑ ↓)`)"
-              v-bind="optionDrag.handleBindings(`option-${i}`, i, draft.options.length)"
+              v-bind="optionDrag.handleBindings(i, draft.options.length)"
             >
               <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
             </button>

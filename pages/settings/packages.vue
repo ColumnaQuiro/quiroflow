@@ -496,11 +496,9 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
               v-for="(p, i) in loading ? [] : ordered"
               :key="p.id"
               class="relative flex items-stretch border-t border-line-row"
-              :class="drag.dragIndex.value === i ? 'opacity-40' : ''"
               data-cy="package-item"
-              v-bind="byHand ? drag.rowBindings(p.id, i) : {}"
+              v-bind="byHand ? drag.rowBindings(i) : {}"
             >
-              <span v-if="byHand && drag.dropLine(i)" class="pointer-events-none absolute inset-x-0 h-0.5 bg-ink-900" :class="drag.dropLine(i) === 'below' ? '-bottom-px' : '-top-px'" aria-hidden="true" />
               <button
                 v-if="byHand"
                 type="button"
@@ -509,7 +507,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_28px] items-center gap-x-4 sm:grid-c
                 class="flex w-9 shrink-0 cursor-grab items-center justify-center text-ink-faint active:cursor-grabbing hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink-900"
                 :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
                 :aria-label="t(`Move ${p.name} (↑ ↓)`, `Mover ${p.name} (↑ ↓)`)"
-                v-bind="drag.handleBindings(p.id, i, ordered.length)"
+                v-bind="drag.handleBindings(i, ordered.length)"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
               </button>

@@ -211,17 +211,16 @@ const grid = 'grid grid-cols-[28px_minmax(0,1fr)_112px_76px] items-center gap-x-
                 :data-name="s.name"
                 data-status="active"
                 class="group relative min-h-[52px] border-t border-line-row py-1.5"
-                :class="[grid, drag.dragIndex.value === i ? 'opacity-40' : '']"
-                v-bind="drag.rowBindings(s.id, i)"
+                :class="grid"
+                v-bind="drag.rowBindings(i)"
               >
-                <span v-if="drag.dropLine(i)" class="pointer-events-none absolute inset-x-0 h-0.5 bg-ink-900" :class="drag.dropLine(i) === 'below' ? '-bottom-px' : '-top-px'" aria-hidden="true" />
                 <button
                   type="button"
                   data-cy="source-drag-handle"
                   class="flex h-[34px] w-7 cursor-grab items-center justify-center rounded-ctl text-ink-faint active:cursor-grabbing hover:text-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900"
                   :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
                   :aria-label="t(`Move ${s.name} (↑ ↓)`, `Mover ${s.name} (↑ ↓)`)"
-                  v-bind="drag.handleBindings(s.id, i, active.length)"
+                  v-bind="drag.handleBindings(i, active.length)"
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
                 </button>

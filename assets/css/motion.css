@@ -171,3 +171,24 @@ html[data-input='keyboard'] [role='menu'] {
     display: none;
   }
 }
+
+/* A row picked up to be moved (composables/useDragReorder.ts): off the list,
+   over its neighbours, and back down as it settles. */
+[data-lifted] {
+  position: relative;
+  z-index: 20;
+  background: rgb(var(--color-surface));
+  border-color: transparent;
+  border-radius: 8px;
+  transition: box-shadow 160ms ease-out;
+}
+[data-lifted='up'] {
+  box-shadow:
+    0 1px 3px rgba(20, 22, 30, 0.08),
+    0 12px 28px rgba(20, 22, 30, 0.16);
+}
+[data-reordering],
+[data-reordering] * {
+  cursor: grabbing !important;
+  user-select: none;
+}

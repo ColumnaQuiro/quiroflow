@@ -3,7 +3,7 @@ import { MOVE_LABEL, ROM_GEOMETRY, ROM_MOVES, ROM_VIEWBOX, crossPath, fullPath, 
 
 // The range-of-motion cross, drawn (utils/rangeOfMotion.ts): six lines from
 // the centre, each filled up to where it was marked, an × at the mark, a
-// circle in the clinic's colour where it hurts, and in grey the × of the
+// red circle where it hurts, and in grey the × of the
 // visit it is compared with. Editable, a tap near a quarter of a line marks
 // it there. Shared by the visit panel and Ficha › Progreso, on the web and
 // in the staff app (relative imports: in mobile/, `~` is mobile/).
@@ -46,7 +46,7 @@ const axes = computed(() =>
       <circle v-for="(p, i) in a.ticks" :key="i" :cx="p[0]" :cy="p[1]" r="2.2" class="fill-ink-faint" />
       <path v-if="a.ghost" :d="a.ghost" fill="none" class="stroke-ink-faint" stroke-width="2.4" stroke-linecap="round" data-cy="rom-ghost" />
       <path v-if="a.marked" :d="a.mark" fill="none" class="stroke-ink-900" stroke-width="2.8" stroke-linecap="round" data-cy="rom-mark" />
-      <circle v-if="a.pain && a.marked" :cx="a.painAt[0]" :cy="a.painAt[1]" r="11" fill="none" class="stroke-brand" stroke-width="2.2" data-cy="rom-pain" />
+      <circle v-if="a.pain && a.marked" :cx="a.painAt[0]" :cy="a.painAt[1]" r="11" fill="none" class="stroke-danger-text" stroke-width="2.2" data-cy="rom-pain" />
       <text :x="a.label[0]" :y="a.label[1]" :text-anchor="a.label[2]" class="fill-ink-700" font-size="13" font-weight="600">{{ a.text }}</text>
       <template v-if="editable">
         <circle

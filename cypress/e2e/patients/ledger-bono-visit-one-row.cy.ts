@@ -41,7 +41,7 @@ describe('A bono visit in the account ledger', () => {
               const number = receipts[0].invoice_number as string
 
               // One row for the visit, not a receipt row and a session row.
-              cy.contains('button', 'Account ledger').click()
+              cy.contains('[data-cy=ledger-row]', 'Bono').should('exist')
               // The visit and the bono's own payment: nothing else.
               cy.get('[data-cy=ledger-count]').should('contain.text', '2')
               cy.contains('Visit from Bono 10').should('not.exist')
@@ -52,8 +52,10 @@ describe('A bono visit in the account ledger', () => {
               cy.get('@visit').should('contain.text', 'Paid')
 
               // By bono, the visit and the bono's own payment are both under it.
+              cy.get('[data-cy=ledger-menu]').click()
               cy.get('[data-cy=ledger-view-bono]').click()
               cy.contains('[data-cy=ledger-group]', 'Bono 10').should('contain.text', '2 entries')
+              cy.get('[data-cy=ledger-menu]').click()
               cy.get('[data-cy=ledger-view-all]').click()
 
               // Everything the receipt row offered is still on it, plus the
@@ -68,9 +70,9 @@ describe('A bono visit in the account ledger', () => {
 
               // The balance is what it was: nothing owed, 360,00 left on the
               // bono. The receipt is paid and the session moves no money.
-              cy.contains('p', 'Outstanding').should('contain.text', '0,00')
+              cy.contains('span', 'Outstanding').should('contain.text', '0,00')
               cy.get('[data-cy=owed-receipt]').should('not.exist')
-              cy.contains('dd', '360,00').should('exist')
+              cy.get('[data-cy=money-account-figures]').should('have.attr', 'aria-label').and('contain', '360,00')
             })
           })
         })
@@ -107,7 +109,7 @@ describe('A bono visit in the account ledger', () => {
             .then(() => {
               cy.login(account.email, account.password)
               cy.visit(`/patients/${patient.id}?tab=money`)
-              cy.contains('button', 'Account ledger').click()
+              cy.contains('[data-cy=ledger-row]', 'Bono').should('exist')
 
               // Two visits, two rows, each as it always read.
               cy.get('[data-cy=ledger-count]').should('contain.text', '2')
@@ -127,10 +129,11 @@ describe('A bono visit in the account ledger', () => {
               cy.get('[data-cy=ledger-open-visit]').should('have.attr', 'href').and('include', '/calendar?appointment=')
 
               // By bono: the session under its bono, the imported receipt apart.
+              cy.get('[data-cy=ledger-menu]').click()
               cy.get('[data-cy=ledger-view-bono]').click()
               cy.contains('[data-cy=ledger-group]', 'Bono 10').should('contain.text', '1 entry')
               cy.contains('[data-cy=ledger-group]', 'Not on a bono').should('contain.text', '1 entry')
-              cy.contains('p', 'Outstanding').should('contain.text', '0,00')
+              cy.contains('span', 'Outstanding').should('contain.text', '0,00')
             })
         })
       })

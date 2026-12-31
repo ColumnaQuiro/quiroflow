@@ -74,30 +74,26 @@ async function assign() {
 </script>
 
 <template>
-  <section v-if="suggestions.length" class="flex flex-col gap-2.5 rounded-card border border-line bg-surface p-3.5" data-pdf-skip data-cy="posture-suggestions">
-    <div class="flex flex-wrap items-baseline gap-2">
-      <h4 class="text-[14px] font-semibold text-ink-900">{{ t('Suggested exercises', 'Ejercicios sugeridos') }}</h4>
-      <span class="text-[12px] text-ink-muted">{{ t('From what was measured. Tick what to give; you decide.', 'Según lo medido. Marca los que quieras darle; decides tú.') }}</span>
+  <section v-if="suggestions.length" class="flex flex-col" data-pdf-skip data-cy="posture-suggestions">
+    <div class="flex items-center gap-3 border-b border-line-divider pb-3">
+      <h4 class="text-[15px] font-medium text-ink-900">{{ t('Suggested exercises', 'Ejercicios sugeridos') }}</h4>
+      <UiInfoTip :text="t('From what was measured. Tick what to give; you decide.', 'Según lo medido. Marca los que quieras darle; decides tú.')" class="-ml-2" />
+      <span class="flex-1" />
+      <UiBtn :disabled="busy || !picked.length || !accountId" data-cy="posture-suggestions-assign" @click="assign">{{ busy ? t('Assigning…', 'Asignando…') : t(`Assign ${picked.length}`, `Asignar ${picked.length}`) }}</UiBtn>
     </div>
-    <ul class="flex flex-col gap-2.5">
-      <li v-for="s in suggestions" :key="s.key" class="flex flex-col gap-1.5" :data-cy="`posture-suggestion-${s.key}`">
-        <p class="text-[13px] text-ink-700"><span class="font-normal text-ink-900">{{ t(s.finding.en, s.finding.es) }}</span> · <span class="tabular-nums">{{ num(s.value) }}{{ s.unit === '°' ? '°' : ` ${s.unit}` }}</span></p>
-        <div class="flex flex-wrap gap-1.5">
-          <label
-            v-for="slug in s.slugs"
-            :key="slug"
-            class="flex h-9 items-center gap-1.5 rounded-ctl border px-3 text-[12.5px] font-normal touch:h-11"
-            :class="has.has(slug) ? 'border-line bg-surface-subtle text-ink-muted' : off.has(slug) ? 'border-line-control bg-surface text-ink-700' : 'border-brand bg-brand-tint text-brand-text'"
-            :data-cy="`posture-suggestion-exercise-${slug}`"
-          >
-            <input type="checkbox" class="size-4 accent-brand" :checked="!has.has(slug) && !off.has(slug)" :disabled="has.has(slug)" @change="toggle(slug)" />
-            {{ name(slug) }}<template v-if="has.has(slug)"> · {{ t('already has it', 'ya lo tiene') }}</template>
-          </label>
-        </div>
+    <ul class="flex flex-col">
+      <li v-for="s in suggestions" :key="s.key" :data-cy="`posture-suggestion-${s.key}`">
+        <label
+          v-for="slug in s.slugs"
+          :key="slug"
+          class="grid min-h-11 grid-cols-[16px_minmax(0,1fr)] items-center gap-x-3 border-b border-line-divider py-2.5 text-[13.5px] sm:grid-cols-[16px_minmax(0,1fr)_minmax(0,1fr)]"
+          :data-cy="`posture-suggestion-exercise-${slug}`"
+        >
+          <input type="checkbox" class="size-4 accent-ink-900" :checked="!has.has(slug) && !off.has(slug)" :disabled="has.has(slug)" @change="toggle(slug)" />
+          <span :class="has.has(slug) ? 'text-ink-muted' : 'text-ink-900'">{{ name(slug) }}<template v-if="has.has(slug)"> · {{ t('already has it', 'ya lo tiene') }}</template></span>
+          <span class="col-start-2 text-[12.5px] text-ink-muted sm:col-start-3 sm:text-[13.5px]">{{ t(s.finding.en, s.finding.es) }} · <span class="tabular-nums">{{ num(s.value) }}{{ s.unit === '°' ? '°' : ` ${s.unit}` }}</span></span>
+        </label>
       </li>
     </ul>
-    <div class="flex items-center gap-2">
-      <UiBtn variant="primary" :disabled="busy || !picked.length || !accountId" data-cy="posture-suggestions-assign" @click="assign">{{ busy ? t('Assigning…', 'Asignando…') : t(`Give ${picked.length} exercises`, `Asignar ${picked.length} ejercicios`) }}</UiBtn>
-    </div>
   </section>
 </template>

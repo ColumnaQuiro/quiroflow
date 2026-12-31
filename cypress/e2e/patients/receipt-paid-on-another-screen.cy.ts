@@ -53,9 +53,9 @@ describe('A receipt paid on another screen since this one opened', () => {
     open(({ patientId }) => `/patients/${patientId}?tab=billing`).then(({ invoiceId, payElsewhere }) => {
       cy.contains('INV-').should('exist')
       cy.contains('button', 'Take payment').click()
-      cy.contains('button', 'Record payment').should('not.be.disabled')
+      cy.get('[data-cy=charge-submit]').should('not.be.disabled')
       payElsewhere()
-      cy.contains('button', 'Record payment').click()
+      cy.get('[data-cy=charge-submit]').click()
       cy.contains('Nothing is left to pay on this receipt').should('be.visible')
       paidOnce(invoiceId)
     })
@@ -64,7 +64,7 @@ describe('A receipt paid on another screen since this one opened', () => {
   it('is not written off', () => {
     open(({ patientId }) => `/patients/${patientId}?tab=billing`).then(({ invoiceId, payElsewhere }) => {
       cy.get('[data-cy=ledger-row]').contains('INV-').click()
-      cy.get('[data-cy=ledger-row-detail]').contains('button', 'Write off').click()
+      cy.ledgerRowAction('Write off')
       payElsewhere()
       cy.get('[role=dialog]').contains('button', 'Write off').click()
       cy.contains('Nothing is left to pay on this receipt').should('exist')

@@ -51,6 +51,18 @@ function photo() {
   cy.get('[data-cy=posture-file]').selectFile(PHOTO, { force: true })
 }
 
+/** The record opens Valoraciones on Pain; posture is a tab of its own. */
+function openPosture() {
+  cy.get('[data-cy=progress-tab][data-ready=true]', { timeout: 20000 })
+  cy.clickUntil('[data-cy=posture-mode-posture]', '[data-cy=posture-mode-posture][aria-pressed=true]')
+  cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 }).should('be.visible')
+}
+/** One of the actions behind "···". */
+function menuAction(cyName: string) {
+  cy.clickUntil('[data-cy=posture-menu]', `[data-cy=${cyName}]`)
+  cy.get(`[data-cy=${cyName}]`).click()
+}
+
 describe('Posture assessment', () => {
   // On a phone the camera and the photo library are two buttons: one input
   // with `capture` opened the camera only, and the button said "or choose".
@@ -109,7 +121,7 @@ describe('Posture assessment', () => {
         cy.get('[data-cy=posture-save]').click()
 
         cy.location('search', { timeout: 20000 }).should('contain', 'tab=progress')
-        cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
+        openPosture()
         cy.get('[data-cy=posture-row]').should('have.length', 1)
         cy.get('[data-cy=posture-kpi-weight]').should('contain', 'kg')
         cy.get('[data-cy=posture-compare-photo] [data-cy=posture-overlay]').should('have.length', 1)
@@ -145,7 +157,7 @@ describe('Posture assessment', () => {
         const tab = { location: { href: '' }, close: () => {} }
         cy.window().then((win) => cy.stub(win, 'open').returns(tab))
         cy.intercept('POST', '/api/posture/*/report').as('report')
-        cy.get('[data-cy=posture-report]').click()
+        menuAction('posture-report')
         cy.wait('@report', { timeout: 40000 }).its('response.statusCode').should('eq', 200)
         cy.wrap(tab).its('location.href').should('contain', 'informe.pdf')
         cy.then(() => cy.request({ url: tab.location.href, encoding: 'binary' })).then((res) => {
@@ -154,7 +166,8 @@ describe('Posture assessment', () => {
         })
 
         // Shared with the patient, who sees it under Progreso.
-        cy.get('[data-cy=posture-share]').check()
+        menuAction('posture-share')
+        cy.get('[data-cy=posture-row]').should('contain', 'Patient can see it')
         cy.task<{ shared_with_patient: boolean }[]>('db:selectRows', { table: 'posture_assessments', columns: 'shared_with_patient', match: { patient_id: patient.id } }).its('0.shared_with_patient').should('eq', true)
         cy.clearAllCookies()
         cy.clearAllLocalStorage()
@@ -214,7 +227,7 @@ describe('Posture assessment', () => {
         cy.get('[data-cy=posture-save]').should('not.be.disabled').click()
 
         cy.location('search', { timeout: 20000 }).should('contain', 'tab=progress')
-        cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
+        openPosture()
         cy.task<{ taken_at: string; views: Record<string, unknown>; metrics: Record<string, Record<string, number>> }[]>('db:selectRows', {
           table: 'posture_assessments',
           columns: 'taken_at, views, metrics',
@@ -231,7 +244,7 @@ describe('Posture assessment', () => {
         // The record: the new one says it has no front, its tilts come from
         // the back, and the comparison with the earlier front says why the
         // frontal rows are not there.
-        cy.get('[data-cy=posture-row]').first().should('contain', 'from the back, no front')
+        cy.get('[data-cy=posture-row]').last().should('contain', 'from the back, no front')
         cy.get('[data-cy=posture-kpi-shoulders]').invoke('text').should('match', /°/)
         cy.get('[data-cy=posture-kpi-missing]').should('not.exist')
         cy.get('[data-cy=posture-comparison-row-headWeight]').should('exist')
@@ -267,7 +280,7 @@ describe('Posture assessment', () => {
         cy.get('[data-cy=posture-save]').should('not.be.disabled').click()
 
         cy.location('search', { timeout: 20000 }).should('contain', 'tab=progress')
-        cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
+        openPosture()
         cy.task<{ views: Record<string, unknown>; metrics: Record<string, unknown> }[]>('db:selectRows', {
           table: 'posture_assessments',
           columns: 'views, metrics',
@@ -307,7 +320,7 @@ describe('Posture assessment', () => {
         })
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=progress`)
-        cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
+        openPosture()
         cy.get('[data-cy=posture-trend]').should('have.attr', 'data-metric', 'headWeight')
         cy.get('[data-cy=posture-trend] circle').should('have.length', 2)
         cy.get('[data-cy=posture-trend-summary]').should('have.attr', 'data-better', 'true')
@@ -360,7 +373,7 @@ describe('Posture assessment', () => {
 
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=progress`)
-        cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
+        openPosture()
         // The first against the latest until someone picks otherwise.
         cy.get('[data-cy=posture-comparison]').should('exist')
         cy.get('[data-cy=posture-comparison-row-headWeight]').should('have.attr', 'data-verdict', 'better')
@@ -377,16 +390,16 @@ describe('Posture assessment', () => {
         cy.get('[data-cy=posture-ghost]').should('not.exist')
 
         // Another pair: the middle one against the latest.
-        cy.get('[data-cy=posture-row]').eq(2).find('input[type=checkbox]').first().uncheck()
+        cy.get('[data-cy=posture-from]').select(0)
         cy.get('[data-cy=posture-comparison]').should('not.exist')
-        cy.get('[data-cy=posture-row]').eq(1).find('input[type=checkbox]').first().check()
+        cy.get('[data-cy=posture-from]').select(2)
         cy.get('[data-cy=posture-comparison-row-shoulderTilt]').should('have.attr', 'data-verdict', 'better')
 
         // Its PDF: both photos of each view, drawn by the server, as a link.
         const tab = { location: { href: '' }, close: () => {} }
         cy.window().then((win) => cy.stub(win, 'open').returns(tab))
         cy.intercept('POST', '/api/posture/*/comparison').as('comparison')
-        cy.get('[data-cy=posture-comparison-report]').click()
+        menuAction('posture-comparison-report')
         cy.wait('@comparison', { timeout: 40000 }).then(({ response }) => {
           expect(response!.statusCode).to.eq(200)
           expect(response!.body.fileName).to.match(/^(posture-comparison|comparativa-postural)-2026-07-14-2026-09-08\.pdf$/)
@@ -406,7 +419,7 @@ describe('Posture assessment', () => {
         // "Enviar al paciente": this pair with a comment, as a row of its own.
         // The middle assessment is NOT shared on its own; the comparison is
         // what will let the patient see it.
-        cy.get('[data-cy=posture-comparison-send]').should('contain', 'Send to the patient').click()
+        menuAction('posture-comparison-send')
         cy.get('[data-cy=posture-comparison-note]').type('Mucho mejor el cuello. Seguimos con la pelvis.')
         cy.intercept('POST', '/api/posture/comparisons').as('send')
         cy.get('[data-cy=confirm-dialog-confirm]').click()
@@ -414,6 +427,7 @@ describe('Posture assessment', () => {
         cy.get('[data-cy=posture-sent-row]').should('have.length', 1).and('contain', 'Mucho mejor el cuello')
         cy.get('[data-cy=posture-comparison-sent-note]').should('contain', 'Sent to the patient')
         // The same two again edit the comment: one card for the patient, not two.
+        cy.clickUntil('[data-cy=posture-menu]', '[data-cy=posture-comparison-send]')
         cy.get('[data-cy=posture-comparison-send]').should('contain', 'Edit what was sent').click()
         cy.get('[data-cy=posture-comparison-note]').should('have.value', 'Mucho mejor el cuello. Seguimos con la pelvis.').type(' Nos vemos en un mes.')
         cy.get('[data-cy=confirm-dialog-confirm]').click()

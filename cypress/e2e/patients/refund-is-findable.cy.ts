@@ -42,7 +42,8 @@ describe('Finding the refund', () => {
       // Scrolled to first: the ledger sits below the bonos and memberships
       // now, so the row starts off-screen at 900px.
       cy.contains('tr', 'Receipt').scrollIntoView().should('be.visible').click()
-      cy.get('[data-cy=ledger-row-detail]').contains('button', /^Refund…$/).as('refund').should('be.visible')
+      cy.get('[data-cy=ledger-row-actions]').click()
+      cy.contains('[role=menuitem]', /^Refund…$/).as('refund').should('be.visible')
 
       // Visible in the sense that matters: be.visible would not catch the
       // button being pushed off the side of a table that widened the page.
@@ -67,7 +68,7 @@ describe('Finding the refund', () => {
       // The dead end: Void is refused and points at refunding instead, so a
       // refund has to be reachable from here.
       cy.contains('button', 'Void receipt').should('be.disabled')
-      cy.contains('button', 'Refund…').click()
+      cy.ledgerRowAction('Refund…')
 
       cy.location('pathname').should('eq', `/patients/${patient.id}`)
       cy.location('search').should('contain', `refund=${invoice.id}`)

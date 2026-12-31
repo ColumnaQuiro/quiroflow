@@ -26,9 +26,9 @@ describe('A payment records who took it', () => {
         // opens with nothing selected and Record payment disabled.
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').as('form')
+        cy.get('[data-cy=charge-sheet]').as('form')
         // The first row already defaults to the full balance in cash.
-        cy.get('@form').contains('button', 'Record payment').click()
+        cy.get('[data-cy=charge-submit]').click()
         cy.contains('button', 'Recording…').should('not.exist')
 
         // The ledger names the person, resolved through the embedded

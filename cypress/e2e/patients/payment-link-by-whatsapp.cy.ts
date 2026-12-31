@@ -1,4 +1,4 @@
-// "Send payment link" beside Take payment, in a patient's Money tab: the
+// The payment link, one of the ways to pay in Take payment, in a patient's Money tab: the
 // WhatsApp already written, or the link on its own to copy.
 //
 // Sends go to the local Graph stub (db:startMetaGraphStub): nothing here
@@ -52,19 +52,22 @@ describe('A payment link by WhatsApp', () => {
 
       // Not offered where the clinic takes no cards.
       cy.visit(`/patients/${patientId}?tab=money`)
-      cy.get('[data-cy="owed-receipt"]').should('have.length', 2)
-      cy.get('[data-cy="payment-link-open"]').should('not.exist')
+      cy.get('[data-cy="owed-receipt"]').should('contain', 'and 1 more')
+      cy.get('[data-cy="charge-open"]').click()
+      cy.get('[data-cy="charge-method-cash"]').should('exist')
+      cy.get('[data-cy="charge-method-link"]').should('not.exist')
 
       cy.task('db:setStripePublishableKey', { accountId: account.accountId, key: 'pk_test_payment_link' })
       cy.reload()
-      cy.get('[data-cy="payment-link-open"]').click()
-      cy.get('[data-cy="payment-link-receipt"]').should('have.length', 2)
+      cy.get('[data-cy="charge-open"]').click()
+      cy.get('[data-cy="charge-receipt"]').should('have.length', 2)
+      cy.get('[data-cy="charge-method-link"]').click()
       cy.get('[data-cy="send-message"]').should('contain', 'pagar el recibo INV-2041, 45,00')
-      cy.contains('[data-cy="payment-link-dialog"] label', 'INV-2042').click()
+      cy.contains('[data-cy="charge-sheet"] label', 'INV-2042').click()
       cy.get('[data-cy="send-message"]').should('contain', 'Hola Marta').and('contain', 'pagar el recibo INV-2042, 20,00').and('contain', '/api/pay/')
 
       cy.get('[data-cy="send-submit"]').click()
-      cy.get('[data-cy="payment-link-dialog"]').should('not.exist')
+      cy.get('[data-cy="charge-sheet"]').should('not.exist')
       cy.contains('Sent by WhatsApp').should('be.visible')
 
       tokenOf(second).then((token) => {
@@ -97,8 +100,9 @@ describe('A payment link by WhatsApp', () => {
           cy.stub(win.navigator.clipboard, 'writeText').as('copied').resolves()
         },
       })
-      cy.get('[data-cy="payment-link-open"]').click()
-      cy.get('[data-cy="payment-link-dialog"]').should('contain', 'has not approved')
+      cy.get('[data-cy="charge-open"]').click()
+      cy.get('[data-cy="charge-method-link"]').click()
+      cy.get('[data-cy="payment-link"]').should('contain', 'has not approved')
       cy.get('[data-cy="send-submit"]').should('not.exist')
       cy.get('[data-cy="send-copy"]').click()
       cy.contains('Link copied').should('be.visible')

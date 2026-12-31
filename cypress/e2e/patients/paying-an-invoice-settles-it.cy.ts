@@ -27,9 +27,9 @@ describe('Paying an invoice in full', () => {
           // list has loaded.
           cy.contains('INV-').should('exist')
           cy.contains('button', 'Take payment').click()
-          cy.contains('button', 'Record payment').parents('form').as('form')
+          cy.get('[data-cy=charge-sheet]').as('form')
           // The first row already defaults to the full balance in cash.
-          cy.get('@form').contains('button', 'Record payment').click()
+          cy.get('[data-cy=charge-submit]').click()
           cy.contains('button', 'Recording…').should('not.exist')
 
           cy.task('db:invoiceById', { invoiceId: invoice.id }).then((row: any) => {

@@ -15,10 +15,9 @@ describe('Paying more than a receipt owes', () => {
         cy.visit(`/patients/${patient.id}?tab=billing`)
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').as('paymentForm')
-        cy.get('@paymentForm').find('input[type="number"]').eq(0).clear().type('432')
+        cy.chargeAmount('432')
         cy.get('[data-cy=payment-excess]').should('contain', '60,00 €').and('contain', '372,00 €')
-        cy.get('@paymentForm').contains('button', 'Record payment').click()
+        cy.get('[data-cy=charge-submit]').click()
         cy.get('[data-cy=excess-credit]').should('contain', '372,00 €')
         return cy.wrap(patient, { log: false })
       }),

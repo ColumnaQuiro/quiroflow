@@ -27,8 +27,8 @@ describe('Changing a payment date', () => {
           // Taken as cash, which issues a factura for it.
           cy.contains('INV-').should('exist')
           cy.contains('button', 'Take payment').click()
-          cy.contains('button', 'Record payment').parents('form').as('form')
-          cy.get('@form').contains('button', 'Record payment').click()
+          cy.get('[data-cy=charge-sheet]').as('form')
+          cy.get('[data-cy=charge-submit]').click()
           cy.contains('button', 'Recording…').should('not.exist')
 
           cy.task('db:facturasFor', { patientId: patient.id }).then((before: any) => {

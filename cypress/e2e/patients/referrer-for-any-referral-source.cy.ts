@@ -13,6 +13,7 @@ describe('Referred by, for any referral source', () => {
           cy.login(account.email, account.password)
           cy.visit(`/patients/${patient.id}`)
           cy.get('button[aria-label="Edit all details"]', { timeout: 15000 }).click()
+          cy.get('[data-cy=patient-details-more]').click()
 
           cy.get('[data-cy=referral-source-select]').scrollIntoView().select('Instagram')
           cy.get('[data-cy=referred-by-picker]').should('not.exist')

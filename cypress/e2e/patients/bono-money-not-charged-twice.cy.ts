@@ -64,11 +64,13 @@ describe('Buying a bono', () => {
         // €150 cash handed over and put on account. This used to write the
         // credit row alone: no payment, no factura, and the money never
         // reached the takings -- one patient's €150 came in this way.
-        cy.contains('button', 'Add credit').click()
-        cy.get('input[type="number"]').first().clear().type('150')
-        // The panel's own submit carries the same words as the button that
-        // opened it, so take the last one.
-        cy.get('button:contains("Add credit")').last().click()
+        cy.get('[data-cy=charge-open]').click()
+        cy.get('[data-cy=charge-sheet]').then(($sheet) => {
+          if ($sheet.find('[data-cy=charge-other]').length) cy.get('[data-cy=charge-other]').click()
+        })
+        cy.get('[data-cy=charge-credit]').click()
+        cy.get('[data-cy=charge-sheet] input[type="number"]').first().clear().type('150')
+        cy.get('[data-cy=charge-sheet]').contains('button', 'Add credit').click()
         cy.contains('button', 'Adding…').should('not.exist')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {

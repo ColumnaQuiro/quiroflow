@@ -9,8 +9,9 @@
 // patient in four minutes. So the record moved into a dialog behind one
 // button, and Overview kept the six fields worth glancing at.
 //
-// Nothing about the form itself changed: same fields, same validation, same
-// save, same referral-campaign side effect. It is lifted, not rewritten.
+// The pencil beside the name opens it already editing, with what is usually
+// corrected on top (name, date of birth, phones, email, ID, address); the rest
+// waits behind «More details». Someone who may only look gets the read view.
 import { formatMoney } from '~/utils/money'
 import { ADULT_AGE, patientAge } from '~/utils/patientAge'
 import type { Tables } from '~/types/database.types'
@@ -187,8 +188,7 @@ const reminderHourChoices = computed(() => {
 // Someone who may only look gets the read view. They used to get the form as
 // well: the database changes nothing for them and says so with no error, so
 // Save answered "Patient saved".
-const canEdit = computed(() => can('patients_edit'))
-const editing = ref(can('patients_edit'))
+const editing = computed(() => can('patients_edit'))
 const saving = ref(false)
 const error = ref('')
 
@@ -253,65 +253,24 @@ const formState = () =>
     reminderHours.value, marketingChannels.value, status.value, isMinor.value, billToTutor.value, doNotContact.value, smsConsent.value,
     tutorChanged.value, referredByChanged.value,
   ])
-const pristine = ref(formState())
-const dirty = computed(() => editing.value && formState() !== pristine.value)
-// What the person was doing when asked: closing the dialog, or Cancel, which
-// only drops the form back to the read view.
-const discardAsk = ref<'close' | 'view' | null>(null)
-function leave(how: 'close' | 'view') {
-  discardAsk.value = null
-  if (how === 'view') editing.value = false
+const pristine = formState()
+const dirty = computed(() => editing.value && formState() !== pristine)
+const discardAsk = ref(false)
+function requestClose() {
+  if (dirty.value) discardAsk.value = true
   else emit('close')
 }
-function requestClose(how: 'close' | 'view') {
-  if (dirty.value) discardAsk.value = how
-  else leave(how)
-}
 
-async function startEditing() {
-  firstName.value = props.patient.first_name
-  lastName.value = props.patient.last_name ?? ''
-  preferredName.value = props.patient.preferred_name ?? ''
-  dateOfBirth.value = props.patient.date_of_birth ?? ''
-  email.value = props.patient.email ?? ''
-  address.value = props.patient.address ?? ''
-  postalCode.value = props.patient.postal_code ?? ''
-  city.value = props.patient.city ?? ''
-  country.value = props.patient.country ?? ''
-  nationalId.value = props.patient.national_id ?? ''
-  clinicId.value = props.patient.clinic_id ?? ''
-  tagsInput.value = props.patient.tags.join(', ')
-  occupation.value = props.patient.occupation ?? ''
-  emergencyContact.value = props.patient.emergency_contact ?? ''
-  referralSource.value = props.patient.referral_source ?? ''
-  preferredLanguage.value = props.patient.preferred_language
-  defaultPractitionerId.value = props.patient.default_practitioner_id ?? ''
-  invoiceEmailEnabled.value = props.patient.invoice_email_enabled
-  reminderChannel.value = patientMessageChannel(props.patient.reminder_channel, usChannels)
-  confirmationChannel.value = patientMessageChannel(props.patient.confirmation_channel, usChannels)
-  smsConsent.value = !!props.patient.sms_consent_at
-  reminderHours.value = props.patient.appointment_reminder_hours_before
-  marketingChannels.value = [...props.patient.marketing_channels]
-  status.value = props.patient.status
-  isMinor.value = props.patient.is_minor
-  billToTutor.value = props.patient.bill_to_tutor
-  doNotContact.value = props.patient.do_not_contact
-  selectedTutor.value = null
-  tutorChanged.value = false
-  referredByChanged.value = false
-  pristine.value = formState()
-  if (props.patient.tutor_patient_id) {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').eq('id', props.patient.tutor_patient_id).maybeSingle()
-    // Only if they have not already changed it: a Remove (or another pick)
-    // made while this lookup was on its way must not be undone by it.
-    if (data && !tutorChanged.value) selectedTutor.value = data
-  }
-  selectedReferredBy.value = null
-  if (props.patient.referred_by_patient_id) {
-    const { data } = await supabase.from('patients').select('id, first_name, last_name').eq('id', props.patient.referred_by_patient_id).maybeSingle()
-    if (data && !referredByChanged.value) selectedReferredBy.value = data
-  }
-  editing.value = true
+// The rest of the record, behind one line. Open from the start when the date
+// of birth and the under-age box disagree: that hint sits in there.
+const moreOpen = ref(false)
+const ageDisagrees = computed(() => typedAge.value !== null && typedAge.value < ADULT_AGE !== isMinor.value)
+watch(ageDisagrees, (on) => { if (on) moreOpen.value = true }, { immediate: true })
+// Phones save themselves; Enter in one must not save, and close, the form around it.
+function enterInPhones(e: KeyboardEvent) {
+  if (!(e.target instanceof HTMLInputElement)) return
+  e.preventDefault()
+  e.target.blur()
 }
 
 // The DNI/NIE is what a full factura sends to the AEAT as the recipient's
@@ -463,19 +422,12 @@ const formId = useId()
 </script>
 
 <template>
-  <UiModal :title="t('Patient details', 'Datos del paciente')" size="xl" align="top" :keep-on-backdrop="dirty" :busy="saving" cy="patient-details" @close="requestClose('close')">
-    <template v-if="!editing && canEdit" #header-actions>
-      <UiIconBtn icon="pencil" :label="t('Edit', 'Editar')" @click="startEditing" />
-    </template>
+  <UiModal :title="editing ? t(`Edit ${patient.first_name}'s details`, `Editar datos de ${patient.first_name}`) : t('Patient details', 'Datos del paciente')" :size="editing ? 'lg' : 'xl'" align="top" :keep-on-backdrop="dirty" :busy="saving" cy="patient-details" @close="requestClose">
 
     <div class="space-y-4">
     <div>
-      <!-- Phone numbers are a separate one-to-many table (patient_contact_numbers),
-           not a scalar field on `patients` -- it manages its own add/remove and
-           saves immediately (no Save button), but the add/remove controls are only
-           shown while editing, matching every other field on this card. -->
-      <div class="border-b border-line-divider pb-4">
-        <PatientsContactNumbersEditor :patient-id="patient.id" :editable="editing" />
+      <div v-if="!editing" class="border-b border-line-divider pb-4">
+        <PatientsContactNumbersEditor :patient-id="patient.id" :editable="false" />
       </div>
 
       <dl v-if="!editing" class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
@@ -582,7 +534,7 @@ const formId = useId()
       </dl>
 
       <form v-else :id="formId" novalidate class="mt-4 space-y-4" @submit.prevent="save">
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label :for="`${fieldId}-firstName`" :class="labelClass">{{ t('First name', 'Nombre') }}</label>
             <UiInput :id="`${fieldId}-firstName`" v-model="firstName" type="text" required data-autofocus class="mt-1 w-full" />
@@ -601,14 +553,40 @@ const formId = useId()
             <p v-if="birthDateCheck" class="mt-1 text-[12px] text-warning-text" data-cy="patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</p>
             <p v-else-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="patient-age">{{ ageText(typedAge) }}</p>
           </div>
-          <div>
-            <label :for="`${fieldId}-email`" :class="labelClass">{{ t('Email', 'Correo electrónico') }}</label>
-            <UiInput :id="`${fieldId}-email`" v-model="email" type="email" class="mt-1 w-full" />
+        </div>
+
+        <div class="space-y-4 border-t border-line-divider pt-4">
+          <!-- Phone numbers are a one-to-many table of their own
+               (patient_contact_numbers): each change saves at once. -->
+          <div @keydown.enter="enterInPhones">
+            <PatientsContactNumbersEditor :patient-id="patient.id" editable />
           </div>
-          <div>
-            <label :for="`${fieldId}-address`" :class="labelClass">{{ t('Street address', 'Dirección') }}</label>
-            <UiInput :id="`${fieldId}-address`" v-model="address" type="text" class="mt-1 w-full" />
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <label :for="`${fieldId}-email`" :class="labelClass">{{ t('Email', 'Correo electrónico') }}</label>
+              <UiInput :id="`${fieldId}-email`" v-model="email" type="email" class="mt-1 w-full" />
+            </div>
+            <div>
+              <label :for="`${fieldId}-nationalId`" :class="labelClass">{{ t('National ID', 'DNI/NIE') }}</label>
+              <UiInput :id="`${fieldId}-nationalId`" v-model="nationalId" type="text" data-cy="patient-national-id" class="mt-1 w-full" />
+              <p v-if="nationalIdMessage" data-cy="patient-national-id-warning" class="mt-1 text-[12px]" :class="nationalIdCheck.kind === 'invalid' ? 'text-danger-text' : 'text-warning-text'">
+                {{ nationalIdMessage }}
+              </p>
+            </div>
+            <div class="sm:col-span-2">
+              <label :for="`${fieldId}-address`" :class="labelClass">{{ t('Street address', 'Dirección') }}</label>
+              <UiInput :id="`${fieldId}-address`" v-model="address" type="text" class="mt-1 w-full" />
+            </div>
           </div>
+        </div>
+
+        <p v-if="!moreOpen" class="border-t border-line-divider pt-4 text-[13px] text-ink-muted2">
+          {{ t('Occupation, emergency contact, referral source, language, practitioner, consents…', 'Profesión, contacto de emergencia, cómo nos conoció, idioma, profesional, consentimientos…') }}
+          <UiBtn variant="link" tone="ink" inline class="underline decoration-line-control underline-offset-[3px]" aria-expanded="false" data-cy="patient-details-more" @click="moreOpen = true">{{ t('More details', 'Más datos') }}</UiBtn>
+        </p>
+
+        <template v-if="moreOpen">
+        <div class="border-t border-line-divider pt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label :for="`${fieldId}-postalCode`" :class="labelClass">{{ t('Postal code', 'Código postal') }}</label>
             <UiInput :id="`${fieldId}-postalCode`" v-model="postalCode" type="text" class="mt-1 w-full" />
@@ -620,13 +598,6 @@ const formId = useId()
           <div>
             <label :for="`${fieldId}-country`" :class="labelClass">{{ t('Country', 'País') }}</label>
             <UiInput :id="`${fieldId}-country`" v-model="country" type="text" class="mt-1 w-full" />
-          </div>
-          <div>
-            <label :for="`${fieldId}-nationalId`" :class="labelClass">{{ t('National ID', 'DNI/NIE') }}</label>
-            <UiInput :id="`${fieldId}-nationalId`" v-model="nationalId" type="text" data-cy="patient-national-id" class="mt-1 w-full" />
-            <p v-if="nationalIdMessage" data-cy="patient-national-id-warning" class="mt-1 text-[12px]" :class="nationalIdCheck.kind === 'invalid' ? 'text-danger-text' : 'text-warning-text'">
-              {{ nationalIdMessage }}
-            </p>
           </div>
           <div>
             <label :for="`${fieldId}-occupation`" :class="labelClass">{{ t('Occupation', 'Profesión') }}</label>
@@ -682,7 +653,7 @@ const formId = useId()
               <option v-for="clinic in store.clinics" :key="clinic.id" :value="clinic.id">{{ clinic.name }}</option>
             </UiSelect>
           </div>
-          <div class="sm:col-span-3">
+          <div class="sm:col-span-2">
             <label :for="`${fieldId}-tagsInput`" :class="labelClass">{{ t('Tags', 'Etiquetas') }}</label>
             <UiInput :id="`${fieldId}-tagsInput`" v-model="tagsInput" type="text" :placeholder="t('comma, separated, tags', 'etiquetas, separadas, por, comas')" class="mt-1 w-full" />
           </div>
@@ -795,12 +766,12 @@ const formId = useId()
             {{ t('Email receipt when an appointment is processed', 'Enviar recibo por correo al procesar una cita') }}
           </label>
         </div>
+        </template>
       </form>
     </div>
 
-    <!-- The clinic's own admin fields (Settings > Custom fields). Shown in
-         both modes: the dialog opens editing, and the card saves itself. -->
-    <PatientsCustomFieldsCard :patient-id="patient.id" section="admin" />
+    <!-- The clinic's own admin fields (Settings > Custom fields); the card saves itself. -->
+    <PatientsCustomFieldsCard v-if="!editing || moreOpen" :patient-id="patient.id" section="admin" />
 
     <div v-if="!editing" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div class="rounded-card border border-line bg-surface p-5">
@@ -840,7 +811,7 @@ const formId = useId()
 
     <template v-if="editing" #footer>
       <p v-if="error" role="alert" class="mr-auto text-[13px] text-danger-text" data-cy="patient-details-error">{{ error }}</p>
-      <UiBtn :disabled="saving" @click="requestClose('view')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn :disabled="saving" @click="requestClose">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       <UiBtn type="submit" :form="formId" variant="primary" :loading="saving" data-cy="patient-details-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
     </template>
   </UiModal>
@@ -852,8 +823,8 @@ const formId = useId()
       :title="t('Discard changes?', '¿Descartar los cambios?')"
       :confirm-label="t('Discard', 'Descartar')"
       :cancel-label="t('Keep editing', 'Seguir editando')"
-      @confirm="leave(discardAsk ?? 'close')"
-      @cancel="discardAsk = null"
+      @confirm="emit('close')"
+      @cancel="discardAsk = false"
     >
       <p class="text-[14px] leading-relaxed text-ink-500">{{ t('Your changes will be lost.', 'Tus cambios se perderán.') }}</p>
     </UiConfirmDialog>

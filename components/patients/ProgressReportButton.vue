@@ -5,6 +5,11 @@
 // ProgressTab.vue, which the staff app shares: reportPdf's html-to-image and
 // pdf-lib are not in the app's dependencies, and the account store it reads
 // is not in the app at all. Handed to the tab through its `report` slot.
+//
+// The file also carries posture's figures and curve, which are behind another
+// tab: what the tab marks `data-pdf-offstage` is hidden, and a hidden element
+// has no size and no picture, so it is laid out off screen while the file is
+// made and hidden again after.
 const props = defineProps<{
   root: HTMLElement | null
   plan: { name: string; total: number | null; done: number } | null
@@ -23,8 +28,20 @@ const busy = ref(false)
 const lastResult = ref('')
 
 const patientName = computed(() => fullNameOf(props.patient))
+const OFFSTAGE = { display: 'block', position: 'fixed', top: '0', left: '-10000px', width: '780px' }
+async function setOnStage(root: HTMLElement, on: boolean) {
+  for (const el of Array.from(root.querySelectorAll<HTMLElement>('[data-pdf-offstage]'))) {
+    for (const [key, value] of Object.entries(OFFSTAGE)) {
+      if (on) el.style.setProperty(key, value)
+      else el.style.removeProperty(key)
+    }
+  }
+  // Two frames: the curve redraws itself at its new width.
+  if (on) await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+}
 async function report() {
-  if (!props.root || busy.value) return
+  const root = props.root
+  if (!root || busy.value) return
   busy.value = true
   try {
     const clinic = store.clinics.find((c) => c.id === props.patient.clinic_id) ?? store.clinics.find((c) => c.logo_storage_path)
@@ -33,7 +50,8 @@ async function report() {
     // utils/reportPdf pulls in pdf-lib and html-to-image, ~245 KB gzipped, so it
     // is fetched when the button is pressed, not with the page.
     const { downloadReportPdf, pdfFileName } = await import('~/utils/reportPdf')
-    const result = await downloadReportPdf(props.root, {
+    await setOnStage(root, true)
+    const result = await downloadReportPdf(root, {
       title,
       lines: [
         [store.accountName, clinic?.name].filter(Boolean).join(' · '),
@@ -52,6 +70,7 @@ async function report() {
   } catch (e) {
     toast.showToast(`${t('The progress report PDF could not be made.', 'No se ha podido generar el PDF del informe.')} (${e instanceof Error ? e.message : String(e)})`, 'error')
   } finally {
+    void setOnStage(root, false)
     busy.value = false
   }
 }

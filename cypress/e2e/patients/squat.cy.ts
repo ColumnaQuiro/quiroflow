@@ -82,8 +82,9 @@ describe('Squat and posture extras', () => {
         cy.get('[data-cy=posture-save]').click()
 
         cy.location('search', { timeout: 20000 }).should('contain', 'tab=progress')
-        cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
         // A squat is not a posture assessment.
+        cy.clickUntil('[data-cy=posture-mode-posture]', '[data-cy=posture-mode-posture][aria-pressed=true]')
+        cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
         cy.get('[data-cy=posture-empty]').should('be.visible')
         cy.get('[data-cy=posture-mode-squat]').click()
         cy.get('[data-cy=squat-section][data-ready=true]', { timeout: 20000 })
@@ -177,6 +178,7 @@ describe('Squat and posture extras', () => {
         })
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=progress`)
+        cy.clickUntil('[data-cy=posture-mode-posture]', '[data-cy=posture-mode-posture][aria-pressed=true]')
         cy.get('[data-cy=posture-section][data-ready=true]', { timeout: 20000 })
         cy.get('[data-cy=posture-kpi-alignment]').invoke('text').should('match', /\d+\s*\/100/)
         // Symmetric from the front: half the weight on each foot.

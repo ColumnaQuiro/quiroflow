@@ -39,11 +39,8 @@ describe('A bono closed in PracticeHub', () => {
 
         // Only the live bono is money. 840 is the figure this used to show.
         //
-        // \u00a0 because money() formats through Intl, which puts a
-        // non-breaking space before the euro sign -- an ordinary space here
-        // matches nothing and the assertion times out. The pill below goes
-        // through formatEur, which uses a plain one.
-        cy.contains('dt', 'In bonos').parent().should('contain', '400,00\u00a0€')
+        // The figure sits in the (i) beside On account.
+        cy.get('[data-cy=money-account-figures]').should('have.attr', 'aria-label').and('contain', 'In bonos: 400,00')
         cy.contains('400,00 € available').should('be.visible')
         cy.contains('840,00 € available').should('not.exist')
 
@@ -89,7 +86,7 @@ describe('A bono closed in PracticeHub', () => {
         // EUR still sitting on the counter, and the bono's own button is
         // disabled rather than offering its eleven remaining sessions.
         cy.contains('Bono cerrado').should('be.visible')
-        cy.contains('dt', 'In bonos').parent().should('contain', '0,00\u00a0€')
+        cy.get('[data-cy=money-account-figures]').should('have.attr', 'aria-label').and('contain', 'In bonos: 0,00')
         cy.contains('440,00\u00a0€').should('not.exist')
         cy.openBonoMenu()
         cy.get('[data-cy="log-session-open"]').should('be.disabled')

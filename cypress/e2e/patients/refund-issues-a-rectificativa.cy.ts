@@ -22,8 +22,8 @@ describe('Refunding a paid visit', () => {
         // anything.
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').as('form')
-        cy.get('@form').contains('button', 'Record payment').click()
+        cy.get('[data-cy=charge-sheet]').as('form')
+        cy.get('[data-cy=charge-submit]').click()
         cy.contains('button', 'Recording…').should('not.exist')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
@@ -34,7 +34,7 @@ describe('Refunding a paid visit', () => {
         // Now give it back. The row actions live in the ledger row's detail
         // panel, so the receipt has to be opened before Refund… exists.
         cy.contains('tr', 'Receipt').click()
-        cy.contains('button', 'Refund…').click()
+        cy.ledgerRowAction('Refund…')
         cy.get('[data-cy=refund-reason]').type('sesión ya cubierta por el bono')
         cy.get('[data-cy=refund-modal]').contains('button', 'Refund').click()
         // The modal closes the instant Refund is clicked -- submitRefund

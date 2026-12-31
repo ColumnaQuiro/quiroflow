@@ -109,7 +109,8 @@ describe('Gift vouchers', () => {
       voucher({}).then((v) => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=money`)
-        cy.get('[data-cy=redeem-gift-open]', { timeout: 20000 }).click()
+        cy.get('[data-cy=charge-open]', { timeout: 20000 }).click()
+        cy.get('[data-cy=charge-gift]').click()
         cy.get('[data-cy=redeem-gift-code]').type(v.code.toLowerCase().replace('-', ' '))
         cy.get('[data-cy=redeem-gift-submit]').click()
         cy.get('[data-cy=redeem-gift-done]').should('contain', 'Redeemed: 50 €')
@@ -141,7 +142,8 @@ describe('Gift vouchers', () => {
         voucher({ kind: 'package', package_id: pkgs[0]!.id, value_cents: 20000, item_name: 'Bono 5 sesiones' }).then((v) => {
           cy.login(account.email, account.password)
           cy.visit(`/patients/${patient.id}?tab=money`)
-          cy.get('[data-cy=redeem-gift-open]', { timeout: 20000 }).click()
+          cy.get('[data-cy=charge-open]', { timeout: 20000 }).click()
+        cy.get('[data-cy=charge-gift]').click()
           cy.get('[data-cy=redeem-gift-code]').type(v.code)
           cy.get('[data-cy=redeem-gift-submit]').click()
           cy.get('[data-cy=redeem-gift-done]').should('contain', 'Bono 5 sesiones')

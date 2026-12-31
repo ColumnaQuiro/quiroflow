@@ -62,9 +62,8 @@ describe('A factura for each payment', () => {
         // NUMBER comes only from the query being waited for.
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').as('form')
-        cy.get('@form').find('select').last().select('Credit on account (100,00 € available)')
-        cy.get('@form').contains('button', 'Record payment').click()
+        cy.contains('[data-cy=charge-sheet] label', 'Credit on account').should('contain', '100,00').click()
+        cy.get('[data-cy=charge-submit]').click()
         cy.contains('button', 'Recording…').should('not.exist')
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'spending credit is not a new fiscal event').to.have.length(0)

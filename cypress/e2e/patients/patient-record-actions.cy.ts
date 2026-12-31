@@ -36,7 +36,7 @@ describe('What the patient record can still do', () => {
         cy.visit(`/patients/${patient.id}`)
         openMenu()
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').should('be.visible')
+        cy.get('[data-cy=charge-submit]').should('be.visible')
         cy.url().should('include', 'tab=money')
 
         // Book visit

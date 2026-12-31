@@ -23,8 +23,8 @@ describe('A factura outlives the payment it documents', () => {
         // Take the payment, which issues the factura.
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').as('form')
-        cy.get('@form').contains('button', 'Record payment').click()
+        cy.get('[data-cy=charge-sheet]').as('form')
+        cy.get('[data-cy=charge-submit]').click()
         cy.contains('button', 'Recording…').should('not.exist')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {

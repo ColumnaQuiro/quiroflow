@@ -6,6 +6,7 @@
 // (renderTemplateFields, prefilled from their record). Then the iPad locks
 // to /reception until the team unlocks it (useReceptionLock).
 import type { DocField } from '../../utils/docFields'
+import { patientAttributeLinkValues, patientAttributeMergeVars } from '../../utils/patientAttributes'
 
 const props = defineProps<{ patientId: string }>()
 const emit = defineEmits<{ close: [] }>()
@@ -39,6 +40,8 @@ const pending = ref<PendingDoc[]>([])
 const templates = ref<Template[]>([])
 const patient = ref<PatientRow | null>(null)
 const clinicName = ref('')
+// The clinic's own fields, as far as this person may read them.
+const custom = ref<{ value: string; patient_attributes: { key: string; kind: string } | null }[]>([])
 const chosenDocs = ref<Set<string>>(new Set())
 const chosenTemplates = ref<Set<string>>(new Set())
 const needsCode = !reception.hasCode()
@@ -51,14 +54,16 @@ const starting = ref(false)
 // may still be on its way.
 async function load() {
   if (!context.value) return
-  const [d, tp, p, a] = await Promise.all([
+  const [d, tp, p, a, c] = await Promise.all([
     supabase.from('patient_docs').select('id, title, public_token').eq('patient_id', props.patientId).is('completed_at', null).order('created_at'),
     // A translation made the old way, as a template of its own, is folded
     // into its form's translations (20261116144215); not a form to pick.
     supabase.from('doc_templates').select('id, title, fields, translations').is('translation_of', null).order('title'),
     supabase.from('patients').select('preferred_language, first_name,last_name, date_of_birth, email, address, city, postal_code, country, national_id, occupation, gender, emergency_contact').eq('id', props.patientId).maybeSingle(),
     supabase.from('accounts').select('name').eq('id', context.value.accountId).maybeSingle(),
+    supabase.from('patient_attribute_values').select('value, patient_attributes(key, kind)').eq('patient_id', props.patientId),
   ])
+  custom.value = (c.data as unknown as typeof custom.value | null) ?? []
   pending.value = (d.data as PendingDoc[] | null) ?? []
   templates.value = (tp.data as unknown as Template[] | null) ?? []
   patient.value = p.data as PatientRow | null
@@ -103,6 +108,7 @@ async function start() {
     // it, as an automation would send it; the original otherwise.
     const sent = docInLanguage(tpl, p.preferred_language)
     const fields = renderTemplateFields(sent.fields, {
+      ...patientAttributeMergeVars(custom.value),
       first_name: p.first_name ?? '',
       last_name: p.last_name ?? '',
       date_of_birth: p.date_of_birth ?? '',
@@ -118,7 +124,7 @@ async function start() {
       clinic_name: clinicName.value,
       // As the web writes it when the desk sends the document (DocsTab).
       today: new Date().toLocaleDateString(regionalLocale('es-ES')),
-    })
+    }, patientAttributeLinkValues(custom.value))
     const { data, error: e } = await supabase
       .from('patient_docs')
       .insert({ account_id: context.value.accountId, patient_id: props.patientId, title: sent.title, fields: fields as never, template_id: tpl.id, language: sent.language, created_by: context.value.teamMemberId, updated_by: context.value.teamMemberId } as never)

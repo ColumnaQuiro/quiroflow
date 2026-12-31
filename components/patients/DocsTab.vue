@@ -2,7 +2,7 @@
 import type { Tables } from '~/types/database.types'
 
 import type { DocField } from '~/utils/docFields'
-import { patientAttributeMergeVars } from '~/utils/patientAttributes'
+import { patientAttributeLinkValues, patientAttributeMergeVars } from '~/utils/patientAttributes'
 import { openCopyToReuse } from '~/utils/formCopy'
 
 const props = defineProps<{ patientId: string }>()
@@ -224,7 +224,7 @@ async function newFromTemplate(template: Template) {
     // clinic sends, not whatever locale this browser happens to run in --
     // written the way the clinic's region writes dates.
     today: new Date().toLocaleDateString(regionalLocale('es-ES')),
-  })
+  }, patientAttributeLinkValues(custom ?? []))
   const created = await createDoc(sent.title, rendered, template.id, sent.language)
   if (created) askToSend(created)
 }

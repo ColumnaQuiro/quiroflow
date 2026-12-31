@@ -20,38 +20,38 @@ export const FREQUENT_ZONES: ZoneOption[] = [
   { id: 'America/Santiago', city: 'Santiago', region: 'Chile' },
 ]
 
-// The same eight in the other interface languages, as [city, region]. The rest
-// of the list is the zones' own ids, which have no language.
-const FREQUENT_NAMES: Record<Exclude<UiLanguage, 'es'>, Record<string, [string, string]>> = {
+// The same eight in the other interface languages, too. The rest of the
+// list is the zones' own ids, which have no language.
+const FREQUENT_NAMES: Record<Exclude<UiLanguage, 'es'>, Record<string, { city: string; region: string }>> = {
   en: {
-    'Europe/Madrid': ['Madrid', 'Mainland Spain and Balearics'],
-    'Atlantic/Canary': ['Canary Islands', 'Spain'],
-    'Europe/Lisbon': ['Lisbon', 'Portugal'],
-    'Europe/London': ['London', 'United Kingdom'],
-    'America/Mexico_City': ['Mexico City', 'Mexico'],
+    'Europe/Madrid': { city: 'Madrid', region: 'Mainland Spain and Balearics' },
+    'Atlantic/Canary': { city: 'Canary Islands', region: 'Spain' },
+    'Europe/Lisbon': { city: 'Lisbon', region: 'Portugal' },
+    'Europe/London': { city: 'London', region: 'United Kingdom' },
+    'America/Mexico_City': { city: 'Mexico City', region: 'Mexico' },
   },
   pt: {
-    'Europe/Madrid': ['Madri', 'Espanha peninsular e Baleares'],
-    'Atlantic/Canary': ['Canárias', 'Espanha'],
-    'Europe/London': ['Londres', 'Reino Unido'],
-    'America/Mexico_City': ['Cidade do México', 'México'],
-    'America/Bogota': ['Bogotá', 'Colômbia'],
+    'Europe/Madrid': { city: 'Madri', region: 'Espanha peninsular e Baleares' },
+    'Atlantic/Canary': { city: 'Canárias', region: 'Espanha' },
+    'Europe/London': { city: 'Londres', region: 'Reino Unido' },
+    'America/Mexico_City': { city: 'Cidade do México', region: 'México' },
+    'America/Bogota': { city: 'Bogotá', region: 'Colômbia' },
   },
   de: {
-    'Europe/Madrid': ['Madrid', 'Spanisches Festland und Balearen'],
-    'Atlantic/Canary': ['Kanarische Inseln', 'Spanien'],
-    'Europe/Lisbon': ['Lissabon', 'Portugal'],
-    'Europe/London': ['London', 'Vereinigtes Königreich'],
-    'America/Mexico_City': ['Mexiko-Stadt', 'Mexiko'],
-    'America/Bogota': ['Bogotá', 'Kolumbien'],
-    'America/Argentina/Buenos_Aires': ['Buenos Aires', 'Argentinien'],
+    'Europe/Madrid': { city: 'Madrid', region: 'Spanisches Festland und Balearen' },
+    'Atlantic/Canary': { city: 'Kanarische Inseln', region: 'Spanien' },
+    'Europe/Lisbon': { city: 'Lissabon', region: 'Portugal' },
+    'Europe/London': { city: 'London', region: 'Vereinigtes Königreich' },
+    'America/Mexico_City': { city: 'Mexiko-Stadt', region: 'Mexiko' },
+    'America/Bogota': { city: 'Bogotá', region: 'Kolumbien' },
+    'America/Argentina/Buenos_Aires': { city: 'Buenos Aires', region: 'Argentinien' },
   },
 }
 
 /** A zone's city and region as a screen in that language names them. */
 export function zoneNameIn(zone: ZoneOption, lang: UiLanguage): { city: string; region: string } {
   const own = lang === 'es' ? undefined : FREQUENT_NAMES[lang][zone.id]
-  return own ? { city: own[0], region: own[1] } : { city: zone.city, region: zone.region }
+  return own ?? { city: zone.city, region: zone.region }
 }
 
 /** Every zone the runtime knows, frequent ones first; the frequent list alone where Intl cannot say. */

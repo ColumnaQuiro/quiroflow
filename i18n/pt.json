@@ -15902,6 +15902,7 @@
   "{0} bonos belong to patients not imported yet: run Patients first.": "{0} pacotes pertencem a pacientes ainda não importados: execute primeiro Pacientes.",
   "{0} bonos do not say how many sessions they hold ({1}): they come in as paid invoices, with no bono to draw sessions from. Create those bonos by hand.": "{0} pacotes não dizem quantas sessões têm ({1}): chegam como faturas pagas, sem pacote de onde descontar sessões. Crie esses pacotes manualmente.",
   "{0} bonos have no price in Organízate, neither in the catalogue nor in a payment: they come in at 0 €.": "{0} pacotes não têm preço no Organízate, nem no catálogo nem em um pagamento: chegam a 0 €.",
+  "{0} bonos lent to a patient (\"Cedido\") could not be matched to their owner's: link them by hand from the owner's bono.": "{0} pacotes cedidos a um paciente não puderam ser associados ao do dono: vincule-os manualmente a partir do pacote do dono.",
   "{0} bonos linked to it": "{0} pacotes vinculados a ele",
   "{0} bonos were bought in a sale that is not here (older than the sales read, or Payments not run yet): they come in charged, with no charge of their own to point to.": "{0} pacotes foram comprados em uma venda que não está aqui (mais antiga que as vendas lidas, ou Pagamentos ainda não executado): chegam como cobrados, sem uma cobrança própria para apontar.",
   "{0} bonos · {1} memberships · {2} skipped": "{0} pacotes · {1} assinaturas · {2} ignorados",

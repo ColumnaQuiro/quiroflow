@@ -4,7 +4,7 @@ import { memoryOrganizateStore, organizateReadInto, organizateRest, organizateSn
 import type { ImportJobProgress } from '../../utils/importJobReport'
 import { organizateImporter } from '../../utils/organizateImport'
 import { organizateBalanced, organizateHistoryForm, organizateListForm, parseOrganizateBonos, parseOrganizateDebts, parseOrganizateDocs, parseOrganizatePatient, parseOrganizatePayments } from '../../utils/organizatePages'
-import { organizateAppointmentRows, organizateBonoRows, organizateCents, organizateDate, organizateFileRows, organizateLedgerRows, organizatePatientFinder, type OrganizateSnapshot } from '../../utils/organizateRows'
+import { organizateAppointmentRows, organizateBonoRows, organizateCents, organizateDate, organizateFileRows, organizateLedgerRows, organizateLentBonos, organizatePatientFinder, type OrganizateSnapshot } from '../../utils/organizateRows'
 
 // Organízate pages as the site draws them, with invented people.
 
@@ -144,9 +144,39 @@ describe('what it becomes', () => {
       payments: [payment('8', { concepto: 'BONO 24', importe: '300.00' }), payment('9', { concepto: 'BONO 24', importe: '300.00' })],
     })
     expect(organizateBonoRows(s, ZONE)).toMatchObject([
-      { ref: 'OZ-bono-1-195', sessionsTotal: 24, sessionsUsed: 2, priceCents: 60000, expiresAt: '2027-12-01', chargeRef: 'OZ-charge-8' },
-      { ref: 'OZ-bono-2-196', sessionsUsed: 2, priceCents: 84000, chargeRef: null },
+      { ref: 'OZ-bono-1-195', sessionsTotal: 24, sessionsUsed: 2, priceCents: 60000, expiresAt: '2027-12-01' },
+      { ref: 'OZ-bono-2-196', sessionsUsed: 2, priceCents: 84000 },
     ])
+  })
+})
+
+describe('a bono lent to somebody else', () => {
+  const bono = (codigo: string, sesiones: string[], over = {}) => ({ codigo, nombre: 'BONO 10', comprado: codigo === 'Cedido' ? '' : '01/11/2026', caduca: '01/11/27', quedan: 7, total: 10, sesiones, ...over })
+  const [a, b, c] = ['02/11/26 10:00', '09/11/26 10:00', '16/11/26 10:00'] as const
+
+  it('is the owner\'s bono, found by its visits, and not another one', () => {
+    const s = snapshot({ records: [
+      { id: '1', patient: null, bonos: [bono('195', [a, b, c])] },
+      { id: '2', patient: null, bonos: [bono('Cedido', [b])] },
+      { id: '3', patient: null, bonos: [bono('196', [a, '10/11/26 10:00', c])] },
+    ] })
+    expect(organizateBonoRows(s, ZONE).map((x) => [x.ref, x.sessionsUsed, x.sharedWithRefs])).toEqual([['OZ-bono-1-195', 3, ['OZ-2']], ['OZ-bono-3-196', 3, []]])
+    expect(organizateLentBonos(s).lost).toBe(0)
+  })
+
+  it('is left out and counted when no bono fits, or two do', () => {
+    const lent = { id: '2', patient: null, bonos: [bono('Cedido', [a])] }
+    expect(organizateLentBonos(snapshot({ records: [lent, { id: '1', patient: null, bonos: [bono('195', [a, b, c], { caduca: '02/11/27' })] }] })).lost).toBe(1)
+    expect(organizateLentBonos(snapshot({ records: [lent, { id: '1', patient: null, bonos: [bono('195', [a, b, c]), bono('196', [a, b, c])] }] })).lost).toBe(1)
+  })
+
+  it('is written once and linked, however many times it runs', async () => {
+    const db = base()
+    const s = snapshot({ records: [{ id: '1', patient: null, bonos: [bono('195', [a, b, c])] }, { id: '2', patient: null, bonos: [bono('Cedido', [b])] }], payments: [payment('8', { concepto: 'BONO 10', fechasConcepto: ['01/11/2026'] })] })
+    for (const kind of ['patients', 'ledger', 'bonos'] as const) expect((await run(db, kind, s)).res.errors).toEqual([])
+    expect(db.package_purchases).toHaveLength(1)
+    expect(db.package_purchase_shares).toMatchObject([{ package_purchase_id: db.package_purchases![0]!.id, patient_id: db.patients!.find((p) => p.external_reference === 'OZ-2')!.id }])
+    expect((await run(db, 'bonos', s)).plan.total).toBe(0)
   })
 })
 
@@ -165,7 +195,11 @@ function fakeSupabase(tables: Record<string, Row[]>): any {
     let range: [number, number] | null = null
     const run = () => {
       if (op === 'insert') {
-        const added = [values].flat().map((v: Row, i: number) => ({ id: `${table}-${rows().length + i + 1}`, ...DEFAULTS[table], ...v }))
+        const added: Row[] = [values].flat().map((v: Row, i: number) => ({ id: `${table}-${rows().length + i + 1}`, ...DEFAULTS[table], ...v }))
+        // What production refuses, this refuses.
+        if (table === 'package_purchases' && added.some((r) => r.invoice_id)) return { data: null, error: { message: 'package_purchases_no_sale_invoice' } }
+        const refs = [...rows(), ...added].map((r) => r.external_reference).filter(Boolean)
+        if (new Set(refs).size !== refs.length) return { data: null, error: { message: `${table}: duplicate external_reference` } }
         rows().push(...added)
         return { data: single ? added[0] : added, error: null }
       }

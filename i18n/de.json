@@ -15902,6 +15902,7 @@
   "{0} bonos belong to patients not imported yet: run Patients first.": "{0} Pakete gehören zu noch nicht importierten Patienten: Führen Sie zuerst „Patienten“ aus.",
   "{0} bonos do not say how many sessions they hold ({1}): they come in as paid invoices, with no bono to draw sessions from. Create those bonos by hand.": "{0} Pakete geben nicht an, wie viele Sitzungen sie enthalten ({1}): Sie kommen als bezahlte Rechnungen an, ohne Paket, aus dem Sitzungen genutzt werden. Legen Sie diese Pakete von Hand an.",
   "{0} bonos have no price in Organízate, neither in the catalogue nor in a payment: they come in at 0 €.": "{0} Pakete haben in Organízate keinen Preis, weder im Katalog noch in einer Zahlung: Sie kommen mit 0 €.",
+  "{0} bonos lent to a patient (\"Cedido\") could not be matched to their owner's: link them by hand from the owner's bono.": "{0} an einen Patienten abgetretene Pakete konnten dem Paket des Inhabers nicht zugeordnet werden: Verknüpfen Sie sie von Hand über das Paket des Inhabers.",
   "{0} bonos linked to it": "{0} Pakete damit verknüpft",
   "{0} bonos were bought in a sale that is not here (older than the sales read, or Payments not run yet): they come in charged, with no charge of their own to point to.": "{0} Pakete wurden in einem Verkauf gekauft, der hier nicht vorliegt (älter als die gelesenen Verkäufe oder Zahlungen noch nicht ausgeführt): Sie kommen als bezahlt an, ohne eigene Forderung, auf die sie verweisen.",
   "{0} bonos · {1} memberships · {2} skipped": "{0} Pakete · {1} Mitgliedschaften · {2} übersprungen",

@@ -12,6 +12,7 @@ import {
   organizateFileRows,
   organizateKey,
   organizateLedgerRows,
+  organizateLentBonos,
   organizatePatientRow,
   type OrganizateAppointmentRow,
   type OrganizateFileRow,
@@ -30,7 +31,7 @@ import {
 
 export type OrganizateStepKind = 'patients' | 'appointments' | 'ledger' | 'bonos' | 'files'
 
-/** The order a full import runs them in: a payment finds its visit, and a bono the charge it was bought with. */
+/** The order a full import runs them in: a payment finds its visit. */
 export const ORGANIZATE_STEPS: OrganizateStepKind[] = ['patients', 'appointments', 'ledger', 'bonos', 'files']
 
 export type OrganizatePlan = QuirocitasPlan
@@ -484,13 +485,16 @@ export function organizateImporter(ctx: OrganizateImportContext) {
     }
     const newTypes = types.filter((p) => !typeId.has(p.ref))
     const haveBonos = new Map((await readAll<{ id: string; external_reference: string; sessions_used: number; is_closed: boolean }>('package_purchases', 'id, external_reference, sessions_used, is_closed', 'OZ-bono-')).map((b) => [b.external_reference, b]))
-    const invoices = new Map((await readAll<{ id: string; external_reference: string }>('invoices', 'id, external_reference', 'OZ-charge-')).map((i) => [i.external_reference, i.id]))
     const bonos = all.filter((b) => patients.has(b.patientRef) && !haveBonos.has(b.ref))
     // Sessions spent only ever rise: one spent here is not given back.
     const usage = all.flatMap((b) => {
       const was = haveBonos.get(b.ref)
       return was && !was.is_closed && b.sessionsUsed > was.sessions_used ? [{ id: was.id, used: b.sessionsUsed, closed: b.sessionsUsed >= b.sessionsTotal }] : []
     })
+    const linked = new Set((await readAll<{ package_purchase_id: string; patient_id: string }>('package_purchase_shares', 'package_purchase_id, patient_id')).map((x) => `${x.package_purchase_id}|${x.patient_id}`))
+    const links = all.filter((b) => patients.has(b.patientRef)).flatMap((b) => b.sharedWithRefs.filter((r) => patients.has(r)).map((r) => ({ bonoRef: b.ref, patientId: patients.get(r)! })))
+      .filter((l) => !linked.has(`${haveBonos.get(l.bonoRef)?.id}|${l.patientId}`))
+    const { lost } = organizateLentBonos(s)
     const waiting = all.filter((b) => !patients.has(b.patientRef)).length
     const open = bonos.filter((b) => b.sessionsUsed < b.sessionsTotal)
     const unpriced = bonos.filter((b) => !b.priceCents).length
@@ -501,6 +505,7 @@ export function organizateImporter(ctx: OrganizateImportContext) {
         { label: 'Bonos', value: nf.format(bonos.length), tone: 'good' },
         { label: t('With sessions left', 'Con sesiones por gastar'), value: nf.format(open.length) },
         { label: t('Sessions left', 'Sesiones por gastar'), value: nf.format(open.reduce((a, b) => a + b.sessionsTotal - b.sessionsUsed, 0)) },
+        ...(links.length ? [{ label: t('Shared with family', 'Compartidos'), value: nf.format(links.length) }] : []),
         ...(usage.length ? [{ label: t('Bonos with sessions used since', 'Bonos con sesiones gastadas desde entonces'), value: nf.format(usage.length), tone: 'good' as const }] : []),
       ],
       columns: [{ key: 'what', label: t('What', 'Qué'), wrap: true }, { key: 'amount', label: t('Price', 'Precio') }],
@@ -514,9 +519,10 @@ export function organizateImporter(ctx: OrganizateImportContext) {
           'Organízate descuenta la sesión del bono al dar la cita, y QuiroFlow cuando la visita ocurre: un bono con visitas por venir muestra aquí más sesiones restantes que allí.',
         ),
         ...(unpriced ? [t(`${nf.format(unpriced)} bonos have no price in Organízate, neither in the catalogue nor in a payment: they come in at 0 €.`, `${nf.format(unpriced)} bonos no tienen precio en Organízate, ni en el catálogo ni en un pago: llegan a 0 €.`)] : []),
+        ...(lost ? [t(`${nf.format(lost)} bonos lent to a patient ("Cedido") could not be matched to their owner's: link them by hand from the owner's bono.`, `${nf.format(lost)} bonos cedidos a un paciente no se han podido emparejar con el de su dueño: enlázalos a mano desde el bono del dueño.`)] : []),
         ...(waiting ? [t(`${nf.format(waiting)} bonos belong to patients not imported yet: run Patients first.`, `${nf.format(waiting)} bonos son de pacientes aún no importados: ejecuta Pacientes antes.`)] : []),
       ],
-      total: newTypes.length + bonos.length + usage.length,
+      total: newTypes.length + bonos.length + usage.length + links.length,
       async apply(progress, shouldStop) {
         const errors: string[] = []
         let written = 0
@@ -526,18 +532,25 @@ export function organizateImporter(ctx: OrganizateImportContext) {
           for (const d of data) typeId.set(d.external_reference!, d.id)
           written += data.length
         }, progress, shouldStop)
+        const idOf = new Map([...haveBonos].map(([ref, b]) => [ref, b.id]))
         await inChunks(bonos, async (chunk) => {
-          const { error } = await supabase.from('package_purchases').insert(chunk.map((b) => ({
+          const { data, error } = await supabase.from('package_purchases').insert(chunk.map((b) => ({
             account_id: accountId, patient_id: patients.get(b.patientRef)!, package_id: b.typeRef ? typeId.get(b.typeRef) ?? null : null, package_name: b.name,
             price_cents: b.priceCents, sessions_total: b.sessionsTotal, sessions_used: b.sessionsUsed, purchased_at: b.purchasedAt, expires_at: b.expiresAt,
-            invoice_id: b.chargeRef ? invoices.get(b.chargeRef) ?? null : null,
+            // No invoice_id: a bono never points at one (package_purchases_no_sale_invoice).
             // Its sale is the charge: a session drawn from it here charges
             // nothing more, and what is still owed is an unpaid charge.
             charged_at_purchase: true, owed_cents: 0, is_closed: b.sessionsUsed >= b.sessionsTotal, external_reference: b.ref,
-          })))
-          if (error) errors.push(error.message); else written += chunk.length
+          }))).select('id, external_reference')
+          if (error) { errors.push(error.message); return }
+          for (const d of data) idOf.set(d.external_reference!, d.id)
+          written += data.length
         }, (n) => progress(newTypes.length + n), shouldStop)
-        let done = newTypes.length + bonos.length
+        await inChunks(links.filter((l) => idOf.has(l.bonoRef)), async (chunk) => {
+          const { error } = await supabase.from('package_purchase_shares').insert(chunk.map((l) => ({ account_id: accountId, package_purchase_id: idOf.get(l.bonoRef)!, patient_id: l.patientId })))
+          if (error) errors.push(error.message); else written += chunk.length
+        }, (n) => progress(newTypes.length + bonos.length + n), shouldStop)
+        let done = newTypes.length + bonos.length + links.length
         await withConcurrency(usage, 8, async (b) => {
           if (shouldStop()) return
           const { error } = await supabase.from('package_purchases').update({ sessions_used: b.used, ...(b.closed ? { is_closed: true } : {}) }).eq('id', b.id).eq('account_id', accountId).lt('sessions_used', b.used)

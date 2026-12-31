@@ -23,6 +23,9 @@ export default defineEventHandler(async (event) => {
   // The account's currency (accounts.region), for each lead's value: read
   // alongside the leads rather than after them.
   const currencyRead = accountCurrency(supabase, teamMember.account_id)
+  // When somebody last wrote in each, an automatic send aside: what the app's
+  // Inbox orders by. Without it (a failed read) the newest message stands in.
+  const activityRead = supabase.rpc('inbox_lead_activity', { p_account_id: teamMember.account_id }).then((r) => r.data ?? [])
   const { data: leads, error } = await supabase
     .from('leads')
     .select(
@@ -39,6 +42,7 @@ export default defineEventHandler(async (event) => {
 
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
   const currency = await currencyRead
+  const activity = new Map((await activityRead).map((r) => [r.lead_id, r.last_activity_at]))
 
   const conversations = (leads ?? [])
     .map((lead) => {
@@ -64,6 +68,7 @@ export default defineEventHandler(async (event) => {
         // message is theirs and nobody has answered since.
         unread: last.direction === 'inbound',
         lastMessageAt: last.created_at,
+        lastActivityAt: activity.get(lead.id) ?? last.created_at,
         // For the "window closing" pill (utils/inboxReplyWindow.ts), which
         // needs who wrote last after `unread` has been read away.
         lastDirection: last.direction,

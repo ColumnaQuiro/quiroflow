@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { inboxSnoozedNotice, readInboxSnoozes, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
+import { isAutomaticSend, type ActivityMessage } from '../../utils/inboxActivity'
 import { INBOX_MARKED_UNREAD_AT, readInboxReads, writeInboxReads } from '../../utils/inboxReads'
 import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
@@ -24,6 +25,8 @@ interface Conversation {
   name: string
   channel: string
   lastMessage: Message
+  /** When somebody last wrote, which is what the list is ordered by: an automatic send does not count. */
+  activityAt?: string | null
   unread: boolean
   /** Snoozed by me and still out of sight, until then (inbox_snoozes). */
   snoozedUntil?: string | null
@@ -105,8 +108,40 @@ const loading = ref(true)
 const readTimestamps = ref<Record<string, string>>({})
 // Read status is each person's own (inbox_reads), the same as on the web:
 // opening a conversation marks it read for me, not for the whole team.
+// Read again with every refresh, so a conversation opened on the web or by
+// this person's other phone stops counting here too. What was marked here in
+// the last few seconds wins over a read that may have started before it.
+const readHere = new Map<string, number>()
 async function loadReadTimestamps() {
-  readTimestamps.value = await readInboxReads(supabase, props.teamMemberId)
+  const fromServer = await readInboxReads(supabase, props.teamMemberId)
+  if (!Object.keys(fromServer).length) return
+  const next = { ...fromServer }
+  for (const [key, at] of readHere) {
+    if (Date.now() - at > 10000) readHere.delete(key)
+    else if (readTimestamps.value[key]) next[key] = readTimestamps.value[key]!
+  }
+  readTimestamps.value = next
+}
+function setRead(keys: string[], at: string) {
+  for (const k of keys) readHere.set(k, Date.now())
+  readTimestamps.value = { ...readTimestamps.value, ...Object.fromEntries(keys.map((k) => [k, at])) }
+  return writeInboxReads(supabase, props.accountId, props.teamMemberId, keys, at)
+}
+// How many messages wait in each unread conversation, for the number on its
+// row (inbox_unread_message_counts). A failed read keeps the last numbers; a
+// conversation without one shows a dot.
+const unreadCounts = ref<Record<string, number>>({})
+let countsRun = 0
+async function loadUnreadCounts() {
+  const run = ++countsRun
+  const keys = conversations.value.filter((c) => c.unread).map((c) => c.key)
+  if (!keys.length) {
+    unreadCounts.value = {}
+    return
+  }
+  const { data, error } = await supabase.rpc('inbox_unread_message_counts', { p_account_id: props.accountId, p_keys: keys.slice(0, 500) })
+  if (run !== countsRun || error) return
+  unreadCounts.value = Object.fromEntries((data ?? []).map((r) => [r.conversation_key, r.unread]))
 }
 onMounted(loadReadTimestamps)
 // "Mark as unread" writes the epoch, and that holds whoever wrote last -- the
@@ -168,9 +203,10 @@ async function load(opts: { silent?: boolean } = {}) {
   loadAssignments()
   const run = ++loadRun
   if (!opts.silent) loading.value = true
-  const summaryData = await fetchSummaries()
+  const [summaryData] = await Promise.all([fetchSummaries(), opts.silent ? loadReadTimestamps() : null])
   if (run !== loadRun) return
   applySummaries(summaryData)
+  void loadUnreadCounts()
   if (!opts.silent) loading.value = false
   // The receptionist's handovers and drafts for patients come with every
   // refresh, as the leads' do with the list: a handover that arrives while
@@ -180,8 +216,8 @@ async function load(opts: { silent?: boolean } = {}) {
 }
 
 const { supportName } = useSupportContacts()
-interface LeadSummary { key: string; leadId: string; name: string; channel: string; unread: boolean; lastMessageAt: string; lastDirection?: string; lastMediaType?: string | null; preview: string; previewWasNotSent?: boolean; photoPath?: string | null; phone: string | null; patientId: string | null; aiState?: string | null; takenOverBy?: string | null; hasDraft?: boolean }
-function summaryConversation(o: { key: string; patientId: string | null; phone: string | null; externalId: string | null; leadId: string | null; name: string; channel: string; direction: string; status: string; body: string | null; template: string | null; media: string | null; at: string }): Conversation {
+interface LeadSummary { key: string; leadId: string; name: string; channel: string; unread: boolean; lastMessageAt: string; lastActivityAt?: string; lastDirection?: string; lastMediaType?: string | null; preview: string; previewWasNotSent?: boolean; photoPath?: string | null; phone: string | null; patientId: string | null; aiState?: string | null; takenOverBy?: string | null; hasDraft?: boolean }
+function summaryConversation(o: { key: string; patientId: string | null; phone: string | null; externalId: string | null; leadId: string | null; name: string; channel: string; direction: string; status: string; body: string | null; template: string | null; media: string | null; at: string; activityAt?: string | null }): Conversation {
   return {
     key: o.key,
     patientId: o.patientId,
@@ -207,14 +243,15 @@ function summaryConversation(o: { key: string; patientId: string | null; phone: 
       channel: o.channel,
       created_at: o.at,
     },
+    activityAt: o.activityAt ?? o.at,
     unread: false,
   }
 }
-const SUMMARY_COLUMNS = 'conversation_key, patient_id, phone_number, external_contact_id, first_name, last_name, last_channel, last_direction, last_status, last_body, last_template_name, last_media_type, last_at'
-type SummaryRow = { conversation_key: string; patient_id: string | null; phone_number: string | null; external_contact_id: string | null; first_name: string | null; last_name: string | null; last_channel: string | null; last_direction: string | null; last_status: string | null; last_body: string | null; last_template_name: string | null; last_media_type: string | null; last_at: string }
+const SUMMARY_COLUMNS = 'conversation_key, patient_id, phone_number, external_contact_id, first_name, last_name, last_channel, last_direction, last_status, last_body, last_template_name, last_media_type, last_at, last_activity_at'
+type SummaryRow = { conversation_key: string; patient_id: string | null; phone_number: string | null; external_contact_id: string | null; first_name: string | null; last_name: string | null; last_channel: string | null; last_direction: string | null; last_status: string | null; last_body: string | null; last_template_name: string | null; last_media_type: string | null; last_at: string; last_activity_at: string | null }
 function fromSummaryRow(row: SummaryRow): Conversation {
   const name = row.first_name ? fullNameOf(row) : row.phone_number || supportName(row.external_contact_id) || (row.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido'))
-  return summaryConversation({ key: row.conversation_key, patientId: row.patient_id, phone: row.phone_number, externalId: row.external_contact_id, leadId: null, name, channel: row.last_channel ?? 'whatsapp', direction: row.last_direction ?? 'inbound', status: row.last_status ?? 'sent', body: row.last_body, template: row.last_template_name, media: row.last_media_type, at: row.last_at })
+  return summaryConversation({ key: row.conversation_key, patientId: row.patient_id, phone: row.phone_number, externalId: row.external_contact_id, leadId: null, name, channel: row.last_channel ?? 'whatsapp', direction: row.last_direction ?? 'inbound', status: row.last_status ?? 'sent', body: row.last_body, template: row.last_template_name, media: row.last_media_type, at: row.last_at, activityAt: row.last_activity_at })
 }
 /** Adds conversations to the summaries, keeping one per key. */
 function mergeSummaries(more: Conversation[]) {
@@ -287,7 +324,7 @@ function applySummaries({ size, rows: page, leads, readAt }: Awaited<ReturnType<
   if (leads) leadPhotos.value = Object.fromEntries(leads.conversations.map((l) => [l.leadId, l.photoPath ?? null]))
   for (const l of leads?.conversations ?? []) {
     if (l.leadId && !leadNames.value[l.leadId]) leadNames.value = { ...leadNames.value, [l.leadId]: l.name }
-    list.push(summaryConversation({ key: l.key, patientId: null, phone: l.phone, externalId: null, leadId: l.leadId, name: l.name, channel: l.channel, direction: l.lastDirection ?? (l.unread ? 'inbound' : 'outbound'), status: l.previewWasNotSent ? 'would_send' : 'sent', body: l.preview, template: null, media: l.lastMediaType ?? null, at: l.lastMessageAt }))
+    list.push(summaryConversation({ key: l.key, patientId: null, phone: l.phone, externalId: null, leadId: l.leadId, name: l.name, channel: l.channel, direction: l.lastDirection ?? (l.unread ? 'inbound' : 'outbound'), status: l.previewWasNotSent ? 'would_send' : 'sent', body: l.preview, template: null, media: l.lastMediaType ?? null, at: l.lastMessageAt, activityAt: l.lastActivityAt }))
   }
   // Kept: what a search or "Load more" found earlier stays in the list.
   const fresh = new Set(list.map((c) => c.key))
@@ -484,6 +521,8 @@ const conversations = computed<Conversation[]>(() => {
         (last.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido')),
       channel: last.channel,
       lastMessage: last,
+      // One just written here, and not in the list yet, is somebody writing.
+      activityAt: sum && last.created_at <= sum.lastMessage.created_at ? sum.activityAt : last.created_at,
       unread: markedUnread(key) || (last.direction === 'inbound' && (!readTimestamps.value[key] || readTimestamps.value[key] < last.created_at)),
     })
   }
@@ -505,7 +544,8 @@ const conversations = computed<Conversation[]>(() => {
     c.followUp = state === 'follow_up'
     if (c.followUp) c.unread = true
     // A follow-up sits at the time it came due, as on the web.
-    sortAt.set(c.key, c.followUp ? Math.max(Date.parse(last.created_at), Date.parse(snoozes.value[c.key]!.snoozed_until)) : Date.parse(last.created_at))
+    const at = Date.parse(c.activityAt ?? last.created_at)
+    sortAt.set(c.key, c.followUp ? Math.max(at, Date.parse(snoozes.value[c.key]!.snoozed_until)) : at)
   }
   return list.sort((a, b) => sortAt.get(b.key)! - sortAt.get(a.key)!)
 })
@@ -525,20 +565,6 @@ function windowPill(c: Conversation) {
 // -- not just the last message -- so finding "that time they mentioned X"
 // works the same as finding a patient by name or number.
 const search = ref('')
-// The search field opens from the title row's magnifier (and stays open while
-// it holds text, so a search survives switching views).
-const searchOpen = ref(false)
-const searchInput = ref<HTMLInputElement | null>(null)
-const searchShown = computed(() => searchOpen.value || search.value.trim() !== '')
-function toggleSearch() {
-  if (searchShown.value) {
-    searchOpen.value = false
-    search.value = ''
-    return
-  }
-  searchOpen.value = true
-  nextTick(() => searchInput.value?.focus())
-}
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 watch(search, (term) => {
   clearTimeout(searchTimer)
@@ -574,18 +600,16 @@ const view = ref<'active' | 'archived' | 'snoozed'>('active')
 const unreadOnly = ref(false)
 // "Por caducar", as on the web: only what carries the "Caduca en" pill.
 const expiringOnly = ref(false)
-// The Inbox opens on "Needs reply", as the web one does (20261030170019): they
-// wrote last, or it is unread for me. Opened on everything, newest first, the
-// top of the list was the clinic's own reminders -- "Tú: Recordatorio de su
-// cita" -- with the patients' questions in between, and answering people is
-// the job. A thread whose last message is our automatic send is awaiting
-// them, so it folds out of this view by itself. One tap on "All" shows
-// everything; a search always looks everywhere (replyApplied).
+// The app's Inbox opens on everything, as WhatsApp does (31 Dec 2026). It had
+// opened on "Needs reply" because the clinic's own automatic reminders filled
+// the top of the list; they no longer move a conversation (activityAt), so
+// the top is the people who wrote. A search always looks everywhere
+// (replyApplied).
 //
 // "Who replies next" is deliberately not the same as unread: a conversation
 // I've read but not answered is exactly what "unread" alone would miss, and
 // one I marked unread on purpose belongs here whoever wrote last.
-const replyFilter = ref<'all' | 'needs_reply' | 'awaiting_patient'>('needs_reply')
+const replyFilter = ref<'all' | 'needs_reply' | 'awaiting_patient'>('all')
 const labelFilter = ref<string | null>(null)
 // Patients' conversations or leads' own threads (Growth): the web Inbox's
 // Patients / Leads chips.
@@ -678,11 +702,6 @@ function initialsOf(name: string) {
   const letters = name.split(/\s+/).filter((w) => /^\p{L}/u.test(w)).slice(0, 2).map((w) => w[0]!.toUpperCase())
   return letters.join('')
 }
-const memberInitials = (id: string | undefined) => {
-  const name = teamNames.value.find((m) => m.id === id)?.full_name ?? ''
-  return nameInitials(name)
-}
-
 const filteredConversations = computed(() => {
   let list = conversations.value.filter((c) => archivedKeys.value.has(c.key) === (view.value === 'archived') && (view.value === 'archived' || !!c.snoozedUntil === (view.value === 'snoozed')))
   if (view.value === 'snoozed') list = [...list].sort((a, b) => Date.parse(a.snoozedUntil!) - Date.parse(b.snoozedUntil!))
@@ -721,7 +740,6 @@ function rowStatus(c: Conversation): { key: string; tone: 'brand' | 'warning' | 
   if (c.snoozedUntil) return { key: 'snoozed', tone: 'muted', icon: 'clock', text: `${t('Back', 'Vuelve')} ${snoozeWhen(c.snoozedUntil)}` }
   return null
 }
-const STATUS_TONE: Record<'brand' | 'warning' | 'danger' | 'muted', string> = { brand: 'text-brand-text', warning: 'text-warning-text', danger: 'text-danger-text', muted: 'text-ink-muted2' }
 
 // Bulk select: tap "Select" to enter the mode, tap rows to check them, then
 // mark them all unread or delete them together instead of one swipe at a
@@ -1142,9 +1160,7 @@ async function onLinked(patientId: string) {
 // The tab's badge counts the same reads and archives: told after each change.
 const { refresh: refreshBadge } = useInboxUnread()
 async function markRead(key: string) {
-  const now = new Date().toISOString()
-  readTimestamps.value = { ...readTimestamps.value, [key]: now }
-  await writeInboxReads(supabase, props.accountId, props.teamMemberId, [key], now)
+  await setRead([key], new Date().toISOString())
   refreshBadge()
 }
 function openConversation(c: Conversation) {
@@ -1156,8 +1172,8 @@ function openConversation(c: Conversation) {
 // patient's record. (Same as the web Inbox.)
 async function bulkMarkUnreadSelected() {
   const keys = [...selectedKeys.value]
-  readTimestamps.value = { ...readTimestamps.value, ...Object.fromEntries(keys.map((k) => [k, INBOX_MARKED_UNREAD_AT])) }
-  await writeInboxReads(supabase, props.accountId, props.teamMemberId, keys, INBOX_MARKED_UNREAD_AT)
+  forgetCounts(keys)
+  await setRead(keys, INBOX_MARKED_UNREAD_AT)
   exitSelectionMode()
   refreshBadge()
 }
@@ -1182,12 +1198,12 @@ async function bulkArchiveSelected(archive: boolean) {
 
 // A line at the bottom for a moment: what a snooze did, or what quietly
 // failed (the app has no toast of its own).
-const notice = ref('')
+const notice = ref<{ text: string; undo?: () => void } | null>(null)
 let noticeTimer: ReturnType<typeof setTimeout> | undefined
-function showNotice(text: string) {
-  notice.value = text
+function showNotice(text: string, undo?: () => void) {
+  notice.value = { text, undo }
   clearTimeout(noticeTimer)
-  noticeTimer = setTimeout(() => (notice.value = ''), 3500)
+  noticeTimer = setTimeout(() => (notice.value = null), undo ? 5000 : 3500)
 }
 
 // Single-conversation archive toggle, used from the row swipe action.
@@ -1209,19 +1225,29 @@ async function snoozeKey(key: string, at: string | null) {
 }
 const snoozeWhen = (iso: string) => new Date(iso).toLocaleString(regionalLocale(t('en-GB', 'es-ES')), { weekday: 'short', day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
-async function toggleArchive(c: Conversation) {
-  swipedKey.value = null
-  const isArchived = archivedKeys.value.has(c.key)
-  const next = new Set(archivedKeys.value)
-  if (isArchived) next.delete(c.key)
-  else next.add(c.key)
-  archivedKeys.value = next
-  if (isArchived) {
-    await supabase.from('whatsapp_conversation_archives').delete().eq('team_member_id', props.teamMemberId).eq('conversation_key', c.key)
-  } else {
-    await supabase.from('whatsapp_conversation_archives').upsert({ account_id: props.accountId, team_member_id: props.teamMemberId, conversation_key: c.key } as never)
+// In or out of the archive at once, and back if it could not be saved.
+async function setArchived(key: string, archived: boolean) {
+  const put = (on: boolean) => {
+    const next = new Set(archivedKeys.value)
+    if (on) next.add(key)
+    else next.delete(key)
+    archivedKeys.value = next
   }
+  put(archived)
+  const { error } = archived
+    ? await supabase.from('whatsapp_conversation_archives').upsert({ account_id: props.accountId, team_member_id: props.teamMemberId, conversation_key: key } as never)
+    : await supabase.from('whatsapp_conversation_archives').delete().eq('team_member_id', props.teamMemberId).eq('conversation_key', key)
+  if (error) put(!archived)
   refreshBadge()
+  return !error
+}
+async function toggleArchive(key: string) {
+  const archive = !archivedKeys.value.has(key)
+  showNotice(archive ? t('Conversation archived', 'Conversación archivada') : t('Conversation unarchived', 'Conversación desarchivada'), () => {
+    notice.value = null
+    void setArchived(key, !archive)
+  })
+  if (!(await setArchived(key, archive))) showNotice(t('Could not save that. Try again.', 'No se ha podido guardar. Inténtalo otra vez.'))
 }
 
 // Mixed-selection rule matches the checkbox convention used elsewhere: if
@@ -1254,104 +1280,60 @@ async function createLabel(name: string, color: string, applyToKeys: string[]) {
 // instead of clearing it, since a conversation with no read record at all
 // is already "unread" by definition (see the `unread` computed above) --
 // backdating just re-triggers that same rule on demand.
+// What was read has no number any more: marked unread, it gets the dot.
+function forgetCounts(keys: string[]) {
+  unreadCounts.value = Object.fromEntries(Object.entries(unreadCounts.value).filter(([k]) => !keys.includes(k)))
+}
 async function toggleUnread(c: Conversation) {
-  swipedKey.value = null
+  closeSwipe()
+  rowMenu.value = null
   if (c.unread) {
     await markRead(c.key)
     return
   }
-  readTimestamps.value = { ...readTimestamps.value, [c.key]: INBOX_MARKED_UNREAD_AT }
-  await writeInboxReads(supabase, props.accountId, props.teamMemberId, [c.key], INBOX_MARKED_UNREAD_AT)
+  forgetCounts([c.key])
+  await setRead([c.key], INBOX_MARKED_UNREAD_AT)
   refreshBadge()
 }
 
-// Swipe-to-reveal on each conversation row, live-following the finger like
-// the native iOS gesture rather than only snapping at the end -- dragX
-// tracks the actual touch position during the gesture (with resistance past
-// either end, since there's nothing further to reveal beyond the buttons or
-// left of closed), and only touchend decides open/closed, by final distance
-// OR flick velocity so a fast short swipe commits the same as a slow long
-// one. justSwiped exists because a touchend that opens/closes the row is
-// immediately followed by a synthesized click on the same element; without
-// it, that click's own handler (see the template) would see swipedKey
-// already set and instantly close what touchend just opened.
-const ROW_ACTIONS_WIDTH = 152 // Unread + Archive, 76px each
-const swipedKey = ref<string | null>(null)
-const draggingKey = ref<string | null>(null)
-const rowDragX = ref(0)
-let rowTouchStartX = 0
-let rowTouchStartY = 0
-let rowSwiping = false
-let justSwiped = false
-let rowSamples: { x: number; t: number }[] = []
-function rowBaseOffset(key: string) {
-  return swipedKey.value === key ? -ROW_ACTIONS_WIDTH : 0
+// A row swiped to the left (composables/useRowSwipe.ts): Más, No leída and
+// Archivar, 76px each; all the way across archives it.
+const listEl = ref<HTMLElement | null>(null)
+const { close: closeSwipe, flyAway } = useRowSwipe(listEl, {
+  openWidth: 228,
+  enabled: () => !selectionMode.value && !rowMenu.value,
+  onFull: (key) => void toggleArchive(key),
+})
+// The sheet for one row: from Más, or whole with a finger held on it.
+const rowMenu = ref<{ key: string; full: boolean } | null>(null)
+const menuRow = computed(() => (rowMenu.value ? conversations.value.find((c) => c.key === rowMenu.value!.key) ?? null : null))
+function openRowMenu(key: string, full: boolean) {
+  closeSwipe()
+  rowMenu.value = { key, full }
 }
-function onRowTouchStart(e: TouchEvent, c: Conversation) {
-  if (selectionMode.value) return
-  rowTouchStartX = e.touches[0]?.clientX ?? 0
-  rowTouchStartY = e.touches[0]?.clientY ?? 0
-  rowSwiping = false
-  draggingKey.value = c.key
-  rowDragX.value = rowBaseOffset(c.key)
-  rowSamples = [{ x: rowTouchStartX, t: performance.now() }]
-}
-function onRowTouchMove(e: TouchEvent, c: Conversation) {
-  if (selectionMode.value) return
-  const t = e.touches[0]
-  if (!t) return
-  const dx = t.clientX - rowTouchStartX
-  const dy = Math.abs(t.clientY - rowTouchStartY)
-  if (!rowSwiping) {
-    if (dy > 20 && dy > Math.abs(dx)) {
-      draggingKey.value = null
-      return
-    }
-    if (Math.abs(dx) > 10) {
-      rowSwiping = true
-      draggingKey.value = c.key
-    }
-  }
-  if (!rowSwiping) return
-  let next = rowBaseOffset(c.key) + dx
-  if (next > 0) next *= 0.3
-  else if (next < -ROW_ACTIONS_WIDTH) next = -ROW_ACTIONS_WIDTH + (next + ROW_ACTIONS_WIDTH) * 0.3
-  rowDragX.value = next
-  rowSamples.push({ x: t.clientX, t: performance.now() })
-  if (rowSamples.length > 6) rowSamples.shift()
-}
-function onRowTouchEnd(e: TouchEvent, c: Conversation) {
-  if (selectionMode.value || !rowSwiping) {
-    draggingKey.value = null
-    return
-  }
-  justSwiped = true
-  const first = rowSamples[0]
-  const last = rowSamples[rowSamples.length - 1]
-  const dt = Math.max(1, last.t - first.t)
-  const velocity = (last.x - first.x) / dt // px/ms, negative = moving left (opening)
-  let willOpen: boolean
-  if (velocity < -0.5) willOpen = true
-  else if (velocity > 0.5) willOpen = false
-  else willOpen = rowDragX.value < -ROW_ACTIONS_WIDTH / 2
-  swipedKey.value = willOpen ? c.key : null
-  draggingKey.value = null
+function fromRowMenu(run: (key: string) => void) {
+  const key = rowMenu.value?.key
+  rowMenu.value = null
+  if (key) run(key)
 }
 function onRowClick(c: Conversation) {
-  if (selectionMode.value) {
-    toggleSelectKey(c.key)
-    return
-  }
-  if (justSwiped) {
-    justSwiped = false
-    return
-  }
-  if (swipedKey.value) {
-    swipedKey.value = null
-    return
-  }
-  openConversation(c)
+  if (selectionMode.value) toggleSelectKey(c.key)
+  else openConversation(c)
 }
+const labelsOf = (key: string) => (myLabelsByKey.value[key] ?? []).flatMap((id) => labels.value.filter((l) => l.id === id))
+
+// The head of the list folds block by block on the way down, the tab's own
+// icon brings it back, and a conversation that moves up slides there.
+const headEl = ref<HTMLElement | null>(null)
+const { folded, toTop } = useFoldingHead(listEl, headEl)
+const { onTabTapped } = useTabToTop()
+onTabTapped('/inbox', toTop)
+const listView = () => [view.value, segment.value, search.value.trim(), activeFilterChips.value.map((c) => c.key).join()].join('|')
+useRowGlide(listEl, () => filteredConversations.value.map((c) => c.key), listView)
+// Another view, or another search, starts at its own top.
+watch(listView, () => {
+  if (listEl.value) listEl.value.scrollTop = 0
+})
 
 const mediaUrls = ref<Record<string, string>>({})
 watch(thread, async (msgs) => {
@@ -1936,14 +1918,30 @@ function onMessageUpdate(payload: { new: Record<string, unknown> }) {
   scheduleLoad()
 }
 
+// A message that has just arrived is on its row before anything is read again:
+// its words, its time, one more in the badge. The refresh behind it confirms.
+function onMessageArrived(row: Record<string, unknown>, inApp = false) {
+  const m = (inApp ? { ...row, body_preview: row.body, channel: 'in_app', status: 'sent', template_name: null, media_type: null } : row) as unknown as Message & ActivityMessage
+  const key = keyOf(m)
+  const sum = summaries.value.find((c) => c.key === key)
+  if (sum && Date.parse(m.created_at) > Date.parse(sum.lastMessage.created_at)) {
+    const { direction, status, body_preview, template_name, media_type, channel: via, created_at } = m
+    const next: Conversation = { ...sum, channel: via, activityAt: isAutomaticSend(m) ? sum.activityAt : created_at, lastMessage: { ...sum.lastMessage, direction, status, body_preview, template_name, media_type, channel: via, created_at } }
+    summaries.value = summaries.value.map((c) => (c.key === key ? next : c))
+    if (direction === 'inbound') unreadCounts.value = { ...unreadCounts.value, [key]: (unreadCounts.value[key] ?? 0) + 1 }
+  }
+  scheduleLoad()
+}
+
 let channel: ReturnType<typeof supabase.channel> | null = null
+const { connecting, check: checkConnection } = useLiveConnection(() => channel, () => void load({ silent: true }))
 onMounted(() => {
   channel = supabase
     .channel('mobile-inbox-whatsapp-messages')
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'whatsapp_messages', filter: `account_id=eq.${props.accountId}` }, () => scheduleLoad())
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'whatsapp_messages', filter: `account_id=eq.${props.accountId}` }, (p) => onMessageArrived(p.new))
     .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'whatsapp_messages', filter: `account_id=eq.${props.accountId}` }, onMessageUpdate)
-    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'patient_app_messages', filter: `account_id=eq.${props.accountId}` }, () => scheduleLoad())
-    .subscribe()
+    .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'patient_app_messages', filter: `account_id=eq.${props.accountId}` }, (p) => onMessageArrived(p.new, true))
+    .subscribe(() => checkConnection())
 })
 onUnmounted(() => {
   if (channel) supabase.removeChannel(channel)
@@ -1970,10 +1968,17 @@ onUnmounted(() => {
 // Realtime fires once per change, and every WhatsApp delivered/read receipt
 // is a change: a busy hour reloaded the whole Inbox many times a minute.
 // Changes arriving together now cause one reload.
+// Waiting for a quiet moment is bounded: in a burst that never pauses, the
+// list is still read once a second.
 let reloadTimer: ReturnType<typeof setTimeout> | undefined
+let waitingSince = 0
 function scheduleLoad() {
   clearTimeout(reloadTimer)
-  reloadTimer = setTimeout(() => load({ silent: true }), 600)
+  waitingSince ||= Date.now()
+  reloadTimer = setTimeout(() => {
+    waitingSince = 0
+    void load({ silent: true })
+  }, Math.min(300, Math.max(0, waitingSince + 1000 - Date.now())))
 }
 // The poll is only a safety net for a dropped realtime connection, so it
 // rests while the app is in the background and catches up on return.
@@ -1997,7 +2002,6 @@ onUnmounted(() => {
   if (pollTimer) clearInterval(pollTimer)
 })
 
-const listEl = ref<HTMLElement | null>(null)
 // The Inbox page is kept alive between tabs, so an open chat is still open on
 // the way back. The poll rests meanwhile; coming back catches up, and a chat
 // that was left open is read again, so what arrived is marked read as seen.
@@ -2014,7 +2018,6 @@ const { active } = useKeptAlive({
 const { threadOpen } = useThreadFullScreen()
 watchEffect(() => (threadOpen.value = active.value && !!selectedKey.value))
 onBeforeUnmount(() => (threadOpen.value = false))
-const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouchMove, onTouchEnd } = usePullToRefresh(listEl, () => load({ silent: true }))
 </script>
 
 <template>
@@ -2022,75 +2025,19 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
     <!-- Conversation list: always mounted underneath the thread overlay. On a
          wide iPad (lg) it keeps a 340px column and the thread opens beside it. -->
     <div class="absolute inset-0 flex min-h-0 flex-col bg-surface lg:right-auto lg:w-[340px] lg:border-r lg:border-line">
-      <!-- The head (assets/css/main.css): the bar every tab
-           has; under it the Conversations | Team tabs (pages/inbox.vue fills
-           list-top) with the search and the «···» (select, filters); the
-           search field only while open; then the views as separate chips.
-           Above the list only, so an open conversation still covers the
-           whole screen on a phone. -->
-      <div v-if="!selectionMode" class="qf-plane qf-lip qf-lip-surface qf-fade shrink-0 px-4" data-cy="inbox-chips">
-        <StaffTopBar :title="t('Inbox', 'Bandeja')" class="-mx-4" />
-        <div class="-mr-2 flex items-center">
-          <div class="min-w-0 flex-1"><slot name="list-top" /></div>
-          <button
-            type="button"
-            class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
-            :class="searchShown ? 'bg-surface-subtle text-ink-900' : 'text-ink-700 active:bg-surface-subtle'"
-            :aria-pressed="searchShown"
-            :aria-label="t('Search', 'Buscar')"
-            data-cy="inbox-search-toggle"
-            @click="toggleSearch"
-          >
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
-          </button>
-          <InboxNewMessageButton @pick="(id) => { prepareDraftConversation(id); selectedKey = id }" />
-          <InboxMoreMenu :filters="activeFilterChips.length" @select="selectionMode = true" @filters="filtersOpen = true" />
-        </div>
-        <Transition name="qf-search">
-          <input
-            v-if="searchShown" ref="searchInput" v-model="search"
-            type="search"
-            autocomplete="off"
-            name="search"
-            data-1p-ignore
-            data-lpignore="true"
-            :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
-            class="mt-2 h-10 w-full rounded-[10px] border-0 bg-surface-subtle px-3 text-[16px] text-ink-900 placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand/30"
-            data-cy="inbox-search"
-          />
-        </Transition>
-        <div v-glide role="tablist" :aria-label="t('View', 'Vista')" class="mt-2 flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-          <button
-            v-for="s in ([['all', t('All', 'Todas'), 0], ['awaiting', t('Needs reply', 'Por responder'), awaitingCount], ['ai', t('AI', 'IA'), aiCount]] as const)"
-            :key="s[0]"
-            type="button"
-            role="tab"
-            :aria-selected="segment === s[0]"
-            class="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill px-3.5 text-[14px]"
-            :class="segment === s[0] ? 'bg-chip-bg font-medium text-ink-900' : 'font-normal text-ink-700'"
-            :data-cy="`inbox-view-${s[0]}`"
-            @click="setSegment(s[0])"
-          >
-            {{ s[1] }}
-            <span v-if="s[2]" class="text-[12.5px] font-semibold" :class="'text-ink-muted'">{{ s[2] }}</span>
-          </button>
-        </div>
-        <!-- Only what is narrowing the list, each with its own way out -->
-        <div v-if="activeFilterChips.length" class="mt-2 flex flex-wrap gap-1.5" data-cy="inbox-active-filters">
-          <button
-            v-for="c in activeFilterChips"
-            :key="c.key"
-            type="button"
-            class="flex h-8 items-center gap-1 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-2 text-[12.5px] font-normal text-brand-text"
-            :aria-label="t(`Remove the ${c.label} filter`, `Quitar el filtro ${c.label}`)"
-            @click="c.clear()"
-          >
-            {{ c.label }}
-            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
-          </button>
-        </div>
+      <!-- The bar every tab has stays; the rest of the head is the first thing
+           in the scroller and folds a block at a time (useFoldingHead). Its
+           title says so while the live connection is down: there is no pull
+           to refresh, new messages come in by themselves. -->
+      <div v-if="!selectionMode" class="qf-plane qf-fade shrink-0 border-b" :class="folded ? 'border-line-divider' : 'border-transparent'">
+        <StaffTopBar>
+          <h1 class="flex min-w-0 flex-1 items-center gap-2 text-[18px] font-semibold tracking-[-0.01em] text-ink-900" aria-live="polite" data-cy="inbox-title">
+            <span v-if="connecting" class="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-line-control border-t-ink-900 motion-reduce:animate-none" aria-hidden="true" />
+            <span class="truncate">{{ connecting ? t('Connecting…', 'Conectando…') : t('Inbox', 'Bandeja') }}</span>
+          </h1>
+        </StaffTopBar>
       </div>
-      <div v-else class="qf-plane qf-lip qf-lip-surface flex shrink-0 items-center justify-between gap-2 px-3 pt-2">
+      <div v-else class="qf-plane qf-lip qf-lip-surface flex min-h-[57px] shrink-0 items-center justify-between gap-2 px-3 pt-1 short:min-h-[49px]">
         <button type="button" class="shrink-0 px-1 text-[13px] text-ink-muted2" @click="exitSelectionMode">{{ t('Cancel', 'Cancelar') }}</button>
         <p class="truncate text-[13px] text-ink-700">{{ t(`${selectedKeys.size} selected`, `${selectedKeys.size} seleccionadas`) }}</p>
         <div class="flex shrink-0 items-center gap-3">
@@ -2115,22 +2062,70 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           />
         </div>
       </div>
-      <div
-        ref="listEl"
-        class="flex-1 overflow-y-auto"
-        @touchstart="onTouchStart"
-        @touchmove="onTouchMove"
-        @touchend="onTouchEnd"
-      >
-        <div
-          class="flex items-center justify-center overflow-hidden"
-          :class="pullDistance > 0 && !pullRefreshing ? '' : 'transition-[height] duration-300 ease-out'"
-          :style="{ height: pullRefreshing ? '56px' : `${pullDistance}px` }"
-          :aria-hidden="!pullRefreshing"
-        >
-          <!-- The iOS spinner, as under WhatsApp's list: its spokes appear as
-               it is pulled (64px is usePullToRefresh's threshold), then turn. -->
-          <IosActivityIndicator :progress="pullDistance / 64" :spinning="pullRefreshing" />
+      <div ref="listEl" class="flex-1 overflow-y-auto overflow-x-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-cy="inbox-list">
+        <div ref="headEl" class="sticky top-0 z-10 border-b border-line-row bg-surface-page" :class="selectionMode && '[&>*]:opacity-40'" :inert="selectionMode || undefined" data-cy="inbox-chips">
+          <div data-fold class="h-11">
+            <div class="flex items-center pl-4 pr-2">
+              <div class="min-w-0 flex-1"><slot name="list-top" /></div>
+              <InboxNewMessageButton @pick="(id) => { prepareDraftConversation(id); selectedKey = id }" />
+              <InboxMoreMenu :filters="activeFilterChips.length" @select="selectionMode = true" @filters="filtersOpen = true" />
+            </div>
+          </div>
+          <div data-fold="shrink" class="h-[50px] px-3 pt-2">
+            <label class="flex h-full items-center gap-2 overflow-hidden rounded-[10px] bg-surface-subtle px-3 text-ink-muted focus-within:ring-2 focus-within:ring-brand/30">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" class="shrink-0" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
+              <input
+                v-model="search"
+                type="search"
+                autocomplete="off"
+                name="search"
+                enterkeyhint="search"
+                data-1p-ignore
+                data-lpignore="true"
+                :aria-label="t('Search', 'Buscar')"
+                :placeholder="t('Search name, number, messages…', 'Nombre, nº o mensaje')"
+                class="h-full min-w-0 flex-1 appearance-none border-0 bg-transparent p-0 text-[16px] text-ink-900 placeholder:text-ink-muted focus:outline-none focus:ring-0 [&::-webkit-search-cancel-button]:hidden"
+                data-cy="inbox-search"
+              />
+              <button v-if="search" type="button" class="-mr-3 flex h-full w-10 shrink-0 items-center justify-center" :aria-label="t('Clear the search', 'Borrar la búsqueda')" data-cy="inbox-search-clear" @click="search = ''">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
+            </label>
+          </div>
+          <div data-fold class="h-[46px]">
+            <div v-glide role="tablist" :aria-label="t('View', 'Vista')" class="flex gap-1 overflow-x-auto px-3 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <button
+                v-for="s in ([['all', t('All', 'Todas'), 0], ['awaiting', t('Needs reply', 'Por responder'), awaitingCount], ['ai', t('AI', 'IA'), aiCount]] as const)"
+                :key="s[0]"
+                type="button"
+                role="tab"
+                :aria-selected="segment === s[0]"
+                class="relative flex h-[30px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-pill px-[11px] text-[13px] text-ink-900 after:absolute after:-inset-y-[7px] after:inset-x-0"
+                :class="segment === s[0] ? 'bg-chip-bg font-medium' : 'font-normal'"
+                :data-cy="`inbox-view-${s[0]}`"
+                @click="setSegment(s[0])"
+              >
+                {{ s[1] }}
+                <span v-if="s[2]" class="text-[12px] font-semibold tabular-nums text-ink-muted">{{ s[2] }}</span>
+              </button>
+            </div>
+          </div>
+          <!-- Only what is narrowing the list, each with its own way out -->
+          <div v-if="activeFilterChips.length" data-fold>
+            <div class="flex flex-wrap gap-1.5 px-3 pb-2" data-cy="inbox-active-filters">
+              <button
+                v-for="c in activeFilterChips"
+                :key="c.key"
+                type="button"
+                class="flex h-8 items-center gap-1 rounded-ctl border border-brand-tintBorder bg-brand-tint pl-3 pr-2 text-[12.5px] font-normal text-brand-text"
+                :aria-label="t(`Remove the ${c.label} filter`, `Quitar el filtro ${c.label}`)"
+                @click="c.clear()"
+              >
+                {{ c.label }}
+                <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" /></svg>
+              </button>
+            </div>
+          </div>
         </div>
         <!-- Only while there is nothing to show yet. The rows below render
              whatever `loading` says, so a skeleton drawn over a list that is
@@ -2147,91 +2142,31 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <template v-else-if="search.trim() || activeFilterChips.length || segment !== 'all'">{{ t('Nothing matches these filters.', 'Nada coincide con estos filtros.') }}</template>
           <template v-else>{{ t('No conversations yet.', 'Aún no hay conversaciones.') }}</template>
         </p>
-        <div v-for="c in filteredConversations" :key="c.key" class="relative overflow-hidden border-b border-line-row">
-          <!-- Only there while the row is swiped: left drawn underneath, a
-               sliver of it showed below every row as a coloured line. -->
-          <div class="absolute inset-y-0 right-0 flex" :class="swipedKey === c.key || draggingKey === c.key ? '' : 'invisible'">
-            <button type="button" class="flex w-[76px] items-center justify-center bg-brand text-[12px] font-normal text-brand-on" @click="toggleUnread(c)">
-              {{ c.unread ? t('Read', 'Leída') : t('Unread', 'No leída') }}
-            </button>
-            <button type="button" class="flex w-[76px] items-center justify-center bg-ink-muted text-[12px] font-normal text-surface" @click="toggleArchive(c)">
-              {{ archivedKeys.has(c.key) ? t('Unarchive', 'Desarchivar') : t('Archive', 'Archivar') }}
-            </button>
-          </div>
-          <button
-            type="button"
-            class="flex w-full items-start gap-3 bg-surface px-4 py-3 text-left active:bg-surface-subtle"
-            :style="{
-              transform: `translateX(${draggingKey === c.key ? rowDragX : swipedKey === c.key ? -ROW_ACTIONS_WIDTH : 0}px)`,
-              transition: draggingKey === c.key ? 'none' : 'transform 200ms ease-out',
-            }"
-            @touchstart="onRowTouchStart($event, c)"
-            @touchmove="onRowTouchMove($event, c)"
-            @touchend="onRowTouchEnd($event, c)"
-            @click="onRowClick(c)"
-          >
-          <span
-            v-if="selectionMode"
-            class="mt-1.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border"
-            :class="selectedKeys.has(c.key) ? 'border-brand bg-brand' : 'border-line-control bg-surface'"
-          >
-            <svg v-if="selectedKeys.has(c.key)" viewBox="0 0 16 16" class="h-3 w-3 text-brand-on" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 8l3.5 3.5L13 5" />
-            </svg>
-          </span>
-          <span class="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-surface-subtle text-[13px] font-medium text-ink-700">
-            <PatientsAvatar v-if="photoOf(c)" :photo-path="photoOf(c)" :initials="initialsOf(c.name)" :size="44" tone="muted" />
-            <template v-else-if="initialsOf(c.name)">{{ initialsOf(c.name) }}</template>
-            <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.5" /><path d="M5 20c0-3.6 3.1-5.5 7-5.5s7 1.9 7 5.5" /></svg>
-            <span v-if="c.channel === 'whatsapp'" class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-[#25D366]" title="WhatsApp">
-              <svg viewBox="0 0 24 24" class="h-[9px] w-[9px] fill-white"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.6 14.2c-.2.6-1.2 1.1-1.7 1.2-.4.1-1 .1-1.6-.1-.4-.1-.9-.3-1.5-.6-2.6-1.1-4.3-3.8-4.4-4-.1-.2-1-1.4-1-2.6 0-1.2.6-1.8.9-2.1.2-.2.5-.3.7-.3h.5c.2 0 .4 0 .5.4.2.5.7 1.7.7 1.8.1.1.1.3 0 .4-.1.2-.1.3-.3.4-.1.2-.3.4-.4.5-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.5 1.5.3.1.5.1.6-.1.2-.2.7-.8.9-1.1.2-.3.4-.2.6-.1.2.1 1.5.7 1.8.8.3.1.4.2.5.3.1.2.1.7-.1 1.3z" /></svg>
-            </span>
-            <span v-else class="absolute -bottom-0.5 -right-0.5 flex h-[15px] w-[15px] items-center justify-center rounded-full border border-surface bg-brand" :title="c.channel === 'in_app' ? t('In-app message', 'Mensaje en la app') : inboxChannelName(c.channel, t)">
-              <svg viewBox="0 0 24 24" class="h-[9px] w-[9px] fill-white"><path d="M4 4h16v12H7l-3 3z" /></svg>
-            </span>
-          </span>
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-2">
-              <p class="truncate text-[14px] font-normal" :class="c.unread ? 'text-ink-900' : 'text-ink-700'">
-                {{ c.name }}
-                <span v-if="c.leadId" class="font-normal text-ink-muted2">· {{ t('lead', 'lead') }}</span>
-                <span v-if="c.phoneNumber && c.patientId" class="font-normal text-ink-faint">{{ c.phoneNumber }}</span>
-              </p>
-              <span class="shrink-0 text-[12px] text-ink-faint">{{ listTime(c.lastMessage.created_at) }}</span>
-            </div>
-            <p class="truncate text-[13px]" :class="c.unread ? 'font-normal text-ink-800' : 'text-ink-muted2'">
-              {{ c.lastMessage.direction === 'outbound' ? t('You: ', 'Tú: ') : '' }}{{ previewText(c.lastMessage) }}
-            </p>
-            <!-- One status line, the label dots and who has it -->
-            <div v-if="rowStatus(c) || myLabelsByKey[c.key]?.length || assignments[c.key]" class="mt-1 flex items-center gap-2">
-              <span v-if="rowStatus(c)" class="flex min-w-0 items-center gap-1.5 text-[12.5px] font-normal" :class="STATUS_TONE[rowStatus(c)!.tone]" :data-cy="`inbox-row-${rowStatus(c)!.key}`">
-                <svg v-if="rowStatus(c)!.icon === 'ai'" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><path d="M8 1.5l1.6 4.2 4.4.3-3.4 2.8 1.1 4.3L8 10.8l-3.7 2.3 1.1-4.3L2 6l4.4-.3z" /></svg>
-                <svg v-else-if="rowStatus(c)!.icon === 'clock'" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" class="shrink-0" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 4.5V8l2.2 1.6" /></svg>
-                <span v-else class="h-[7px] w-[7px] shrink-0 rounded-full bg-current" aria-hidden="true" />
-                <span class="truncate">{{ rowStatus(c)!.text }}</span>
-                <span v-if="rowStatus(c)!.key !== 'window' && windowPill(c)" class="shrink-0" :class="windowPill(c)!.urgent ? 'text-danger-text' : 'text-warning-text'" data-cy="inbox-row-window">· {{ windowPill(c)!.left }}</span>
-              </span>
-              <span v-if="myLabelsByKey[c.key]?.length" class="flex shrink-0 items-center gap-1" :aria-label="myLabelsByKey[c.key]!.map((lid) => labels.find((l) => l.id === lid)?.name).filter(Boolean).join(', ')">
-                <span
-                  v-for="lid in myLabelsByKey[c.key]"
-                  :key="lid"
-                  class="h-2 w-2 rounded-full"
-                  :style="{ backgroundColor: labels.find((l) => l.id === lid)?.color }"
-                  :title="labels.find((l) => l.id === lid)?.name"
-                />
-              </span>
-              <!-- Who has it, as initials: the web list shows the same. -->
-              <span
-                v-if="assignments[c.key]"
-                class="ml-auto flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full border border-chip-border bg-chip-bg px-1 text-[9.5px] font-semibold text-ink-700"
-                :aria-label="t(`Assigned to ${assigneeName(c.key)}`, `Asignada a ${assigneeName(c.key)}`)"
-                data-cy="inbox-row-owner"
-              >{{ memberInitials(assignments[c.key]) }}</span>
-            </div>
-          </div>
-          <span v-if="c.unread" class="mt-2 h-[9px] w-[9px] shrink-0 rounded-full bg-brand" />
-          </button>
-        </div>
+        <InboxListRow
+          v-for="c in filteredConversations"
+          :key="c.key"
+          :row-key="c.key"
+          :name="c.name"
+          :photo-path="photoOf(c)"
+          :initials="initialsOf(c.name)"
+          :channel="c.channel"
+          :time="listTime(c.lastMessage.created_at)"
+          :preview="`${c.lastMessage.direction === 'outbound' ? t('You: ', 'Tú: ') : ''}${previewText(c.lastMessage)}`"
+          :unread="c.unread"
+          :count="unreadCounts[c.key] ?? 0"
+          :status="rowStatus(c)"
+          :window-left="windowPill(c)"
+          :labels="labelsOf(c.key)"
+          :owner="assigneeName(c.key)"
+          :archived="archivedKeys.has(c.key)"
+          :selecting="selectionMode"
+          :selected="selectedKeys.has(c.key)"
+          @open="onRowClick(c)"
+          @more="openRowMenu(c.key, false)"
+          @hold="openRowMenu(c.key, true)"
+          @unread="toggleUnread(c)"
+          @archive="flyAway(c.key)"
+        />
         <button
           v-if="!loading && hasMoreSummaries && !search.trim()"
           type="button"
@@ -2264,12 +2199,16 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       <!-- The bar and the strip under it spaced alike: 8px between the
            buttons and the strip's pills, and 8px under them. -->
       <div class="shrink-0 border-b border-line bg-surface">
-      <div class="flex h-[52px] items-center gap-2 px-3">
+      <div class="flex h-[60px] items-center gap-2 px-3">
         <button type="button" class="flex h-11 w-11 shrink-0 items-center justify-center text-brand-text lg:hidden" :aria-label="t('Back to conversations', 'Volver a las conversaciones')" @click="selectedKey = null">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7" /></svg>
         </button>
-        <PatientsAvatar v-if="photoOf(selected)" :photo-path="photoOf(selected)" :initials="initialsOf(selected.name)" :size="32" tone="muted" />
-        <p class="min-w-0 flex-1 truncate text-[15px] font-normal text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
+        <PatientsAvatar v-if="photoOf(selected)" :photo-path="photoOf(selected)" :initials="initialsOf(selected.name)" :size="36" tone="muted" />
+        <div class="min-w-0 flex-1">
+          <p class="truncate text-[16px] leading-[21px] text-ink-900" data-cy="thread-name">{{ selected.name }}</p>
+          <!-- Always here, with a visit booked or without one -->
+          <p v-if="selected.phoneNumber && selected.phoneNumber !== selected.name" class="truncate text-[13px] leading-[17px] text-ink-muted" data-cy="thread-phone">{{ selected.phoneNumber }}</p>
+        </div>
         <!-- Three things only (8 Dec 2026): book them, their record -- or,
              for someone who is not a patient yet, signing them up -- and ···
              for the rest: a note for the team, assigning, snoozing, linking
@@ -2333,7 +2272,6 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           <button v-if="nextVisit" type="button" class="shrink-0 font-normal text-brand-text" aria-haspopup="dialog" data-cy="thread-next-visit" @click="visitSheetOpen = true">{{ t('Visit', 'Cita') }}: {{ nextVisitWhen(nextVisit.starts_at) }}</button>
           <span v-else class="shrink-0 font-normal text-warning-text" data-cy="thread-next-visit">{{ t('Nothing booked', 'Sin cita') }}</span>
         </template>
-        <template v-else-if="selected.phoneNumber"><span aria-hidden="true">·</span><span class="shrink-0">{{ selected.phoneNumber }}</span></template>
         <span v-if="assigneeName(selected.key)" class="shrink-0" data-cy="inbox-assignee">· {{ assigneeName(selected.key) }}</span>
       </div>
       <!-- Who answers here, always said and changed from the same place. -->
@@ -2652,8 +2590,33 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
       </div>
     </div>
     </Teleport>
-    <div v-if="notice" class="pointer-events-none absolute inset-x-0 bottom-20 z-50 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
-      <p class="rounded-card bg-ink-900 px-4 py-2 text-[13px] font-normal text-surface shadow-popover">{{ notice }}</p>
+    <InboxRowMenu
+      v-if="rowMenu && menuRow"
+      :key="rowMenu.key"
+      :name="menuRow.name"
+      :full="rowMenu.full"
+      :unread="menuRow.unread"
+      :archived="archivedKeys.has(menuRow.key)"
+      :snoozed-until="menuRow.snoozedUntil ?? null"
+      :time-zone="staffContext?.timeZone"
+      :team="teamNames"
+      :me="teamMemberId"
+      :assigned-to="assignments[menuRow.key] ?? null"
+      :labels="labels"
+      :applied-labels="myLabelsByKey[menuRow.key] ?? []"
+      @close="rowMenu = null"
+      @unread="toggleUnread(menuRow!)"
+      @archive="fromRowMenu(flyAway)"
+      @snooze="(at: string | null) => fromRowMenu((key) => snoozeKey(key, at))"
+      @assign="(id: string | null) => fromRowMenu((key) => assign(key, id))"
+      @toggle-label="(id: string) => toggleLabelForKeys(id, [menuRow!.key])"
+      @create-label="(name: string, color: string) => createLabel(name, color, [menuRow!.key])"
+    />
+    <div v-if="notice" class="pointer-events-none absolute inset-x-0 bottom-4 z-50 flex justify-center px-4" role="status" data-cy="inbox-snooze-notice">
+      <p class="flex min-h-12 items-center rounded-card bg-ink-900 pl-4 text-[14px] font-normal text-surface shadow-popover" :class="notice.undo ? 'pointer-events-auto w-full max-w-[420px] pr-1.5' : 'pr-4'">
+        <span class="flex-1">{{ notice.text }}</span>
+        <button v-if="notice.undo" type="button" class="h-11 shrink-0 px-3 font-semibold" data-cy="inbox-undo" @click="notice.undo()">{{ t('Undo', 'Deshacer') }}</button>
+      </p>
     </div>
   </div>
 </template>

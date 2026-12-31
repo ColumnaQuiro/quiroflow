@@ -115,7 +115,7 @@ describe('Blocks at the other clinic, room blocks, and "Cambiar"', () => {
         cy.get('input[type="date"]').clear().type(dateInputValue(tomorrowAt(0)))
 
         // Room 1 is blocked 11:00-12:00; the practitioner is not.
-        cy.get('input[type="time"]').clear().type('11:00')
+        cy.get('input[data-time-field]').clear().type('11:00')
         cy.contains('label', 'Room').find('select').select('Room 1')
         cy.get('[data-cy=create-clash]').should('contain.text', 'Room 1').and('contain.text', 'a block at 11:00')
         cy.get('[data-cy=create-submit]').should('be.disabled')
@@ -125,12 +125,12 @@ describe('Blocks at the other clinic, room blocks, and "Cambiar"', () => {
         cy.get('[data-cy=create-free]').should('exist')
 
         // 15:00 is blocked for them at the other clinic.
-        cy.get('input[type="time"]').clear().type('15:00')
+        cy.get('input[data-time-field]').clear().type('15:00')
         cy.get('[data-cy=create-clash]').should('contain.text', 'a block at 15:00')
         cy.contains('[data-cy=create-practitioner]', 'Test Owner').should('contain.text', 'With a block')
 
         // The other clinic's own closure is not theirs.
-        cy.get('input[type="time"]').clear().type('17:00')
+        cy.get('input[data-time-field]').clear().type('17:00')
         cy.get('[data-cy=create-clash]').should('not.exist')
         cy.get('[data-cy=create-free]').should('exist')
       })
@@ -155,7 +155,7 @@ describe('Blocks at the other clinic, room blocks, and "Cambiar"', () => {
         cy.get('[data-cy=create-new-patient]').click()
         cy.get('input[placeholder="First name"]').type('Festiva')
         cy.get('input[type="date"]').clear().type(dateInputValue(tomorrowAt(0)))
-        cy.get('input[type="time"]').clear().type('11:00')
+        cy.get('input[data-time-field]').clear().type('11:00')
 
         cy.contains('[data-cy=create-practitioner]', 'Test Owner').should('contain.text', 'Clinic closed').and('not.be.disabled').click().should('have.attr', 'aria-checked', 'true')
         cy.get('[data-cy=create-closed]').should('contain.text', 'The clinic is closed then').and('contain.text', 'Festivo local')
@@ -185,7 +185,7 @@ describe('Blocks at the other clinic, room blocks, and "Cambiar"', () => {
         // A new start is.
         cy.get('[data-cy=appt-sheet]').within(() => {
           cy.get('[data-cy=appt-edit]').click()
-          cy.get('[data-cy=appt-edit-form] input[type=time]').clear().type('15:00')
+          cy.get('[data-cy=appt-edit-form] input[data-time-field]').clear().type('15:00')
           cy.get('[data-cy=appt-edit-save]').click()
         })
         cy.get('[data-cy=appt-sheet-when]').should('contain.text', '15:00–15:45')

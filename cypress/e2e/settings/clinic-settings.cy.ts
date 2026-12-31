@@ -59,25 +59,25 @@ describe('A clinic\'s settings page', () => {
         if ($t.attr('aria-checked') !== 'true') cy.wrap($t).click()
       })
       cy.get('[data-cy=hours-not-set]').should('not.exist')
-      day('mon').find('[data-cy=hours-range]').first().find('input[type=time]').eq(0).clear().type('09:00')
-      day('mon').find('[data-cy=hours-range]').first().find('input[type=time]').eq(1).clear().type('14:00')
+      day('mon').find('[data-cy=hours-range]').first().find('input[data-time-field]').eq(0).clear().type('09:00')
+      day('mon').find('[data-cy=hours-range]').first().find('input[data-time-field]').eq(1).clear().type('14:00')
       day('mon').find('[data-cy=hours-add-range]').click()
-      day('mon').find('[data-cy=hours-range]').eq(1).find('input[type=time]').eq(1).clear().type('20:00')
+      day('mon').find('[data-cy=hours-range]').eq(1).find('input[data-time-field]').eq(1).clear().type('20:00')
       // An afternoon whose opening time is, for a keystroke, earlier than the
       // morning's stays where it is: a time field passes through 01:00 on the
       // way to 15:00, and the range used to jump to the front under the cursor.
-      day('mon').find('[data-cy=hours-range]').eq(1).find('input[type=time]').eq(0).type('01:00')
-      day('mon').find('[data-cy=hours-range]').eq(1).find('input[type=time]').eq(0).should('have.value', '01:00')
-      day('mon').find('[data-cy=hours-range]').eq(0).find('input[type=time]').eq(0).should('have.value', '09:00')
-      day('mon').find('[data-cy=hours-range]').eq(1).find('input[type=time]').eq(0).type('14:00')
+      day('mon').find('[data-cy=hours-range]').eq(1).find('input[data-time-field]').eq(0).clear().type('01:00')
+      day('mon').find('[data-cy=hours-range]').eq(1).find('input[data-time-field]').eq(0).should('have.value', '01:00')
+      day('mon').find('[data-cy=hours-range]').eq(0).find('input[data-time-field]').eq(0).should('have.value', '09:00')
+      day('mon').find('[data-cy=hours-range]').eq(1).find('input[data-time-field]').eq(0).clear().type('14:00')
       day('sun').find('[data-cy=hours-day-toggle]').then(($t) => {
         if ($t.attr('aria-checked') === 'true') cy.wrap($t).click()
       })
       day('sat').find('[data-cy=hours-day-toggle]').then(($t) => {
         if ($t.attr('aria-checked') !== 'true') cy.wrap($t).click()
       })
-      day('sat').find('input[type=time]').eq(0).clear().type('13:00')
-      day('sat').find('input[type=time]').eq(1).clear().type('10:00')
+      day('sat').find('input[data-time-field]').eq(0).clear().type('13:00')
+      day('sat').find('input[data-time-field]').eq(1).clear().type('10:00')
       day('sat').find('[data-cy=hours-problem]').should('contain.text', 'A range ends before it starts.')
 
       // Nothing about the week saves while a day is wrong.
@@ -86,14 +86,14 @@ describe('A clinic\'s settings page', () => {
         expect(row.business_hours?.sat ?? []).to.deep.equal([])
       })
 
-      day('sat').find('input[type=time]').eq(0).clear().type('10:00')
-      day('sat').find('input[type=time]').eq(1).clear().type('13:00')
+      day('sat').find('input[data-time-field]').eq(0).clear().type('10:00')
+      day('sat').find('input[data-time-field]').eq(1).clear().type('13:00')
       day('sat').find('[data-cy=hours-problem]').should('not.exist')
 
       cy.get('[data-cy=tz-picker-button]').click()
       cy.get('[data-cy=tz-picker-search]').type('canar')
       cy.get('[data-cy=tz-option][data-zone="Atlantic/Canary"]').click()
-      cy.get('[data-cy=tz-picker-button]').should('contain.text', 'Canarias')
+      cy.get('[data-cy=tz-picker-button]').should('contain.text', 'Canary Islands')
       cy.get('[data-cy=clinic-slot][data-minutes="30"]').click()
       saved()
 

@@ -3,7 +3,6 @@ import type { BusinessHours } from '~/utils/businessHours'
 import { hoursKnownOn, practitionerWindowsOn, withinWindows } from '~/utils/businessHours'
 import { effectivePriceCents, effectiveDuration, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
 import { sanitizeSearchToken, searchNameFilter, distinctPreferredName } from '~/utils/searchText'
-import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { splitDialPrefix } from '~/utils/phone'
 import { formatTime } from '~/utils/billing'
 import { formatMoney } from '~/utils/money'
@@ -94,6 +93,7 @@ const { fire } = useAutomations()
 const { issueFactura } = useFacturas()
 const { phoneProblem } = usePhoneValidation()
 const t = useT()
+const { countries } = useCountries()
 const { formatShortDate, formatWeekdayDate } = useDates()
 
 const activeTab = ref<'create' | 'availability'>('create')
@@ -1097,7 +1097,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
             costs nothing. -->
             <div class="col-span-2 flex min-w-0 gap-2">
               <UiSelect v-model="newPatientPhoneCountry" class="w-[120px] shrink-0">
-                <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
+                <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
               </UiSelect>
               <UiInput v-model="newPatientPhone" type="tel" :placeholder="t('Phone', 'Teléfono')" class="min-w-0 flex-1" />
             </div>
@@ -1211,7 +1211,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
           <span class="mb-2 block text-[13px] font-normal text-ink-muted">{{ t(`Time · ${duration} min`, `Hora · ${duration} min`) }}</span>
           <div class="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">
             <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiInput v-model="date" type="date" required /></label>
-            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<UiInput v-model="time" type="time" required /></label>
+            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<UiTimeInput v-model="time" required /></label>
             <label class="col-span-2 flex flex-col gap-1 text-[12px] font-normal text-ink-600 min-[420px]:col-span-1">{{ t('Room', 'Sala') }}
               <UiSelect v-model="roomId">
                 <option value="">{{ t('No room', 'Sin sala') }}</option>

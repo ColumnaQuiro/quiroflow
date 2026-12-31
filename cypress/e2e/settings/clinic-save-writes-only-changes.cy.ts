@@ -81,8 +81,8 @@ describe('Settings > Clinics > clinic: saving writes only what changed', () => {
 
       // A real hours change is written whole, every day present.
       cy.get('[data-cy=hours-day][data-day="tue"]').find('[data-cy=hours-day-toggle]').click()
-      cy.get('[data-cy=hours-day][data-day="tue"]').find('[data-cy=hours-range]').first().find('input[type=time]').eq(0).clear().type('09:00')
-      cy.get('[data-cy=hours-day][data-day="tue"]').find('[data-cy=hours-range]').first().find('input[type=time]').eq(1).clear().type('14:00')
+      cy.get('[data-cy=hours-day][data-day="tue"]').find('[data-cy=hours-range]').first().find('input[data-time-field]').eq(0).clear().type('09:00')
+      cy.get('[data-cy=hours-day][data-day="tue"]').find('[data-cy=hours-range]').first().find('input[data-time-field]').eq(1).clear().type('14:00')
       cy.wait(1200)
       cy.get('[data-cy=settings-saved]').should('have.attr', 'data-state', 'saved')
       cy.task<any>('db:clinicRow', { clinicId: account.clinicId }).then((c) => {

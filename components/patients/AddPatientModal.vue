@@ -11,6 +11,7 @@ const createPatient = useCreatePatient()
 const { mayCreate } = usePatientDuplicates()
 const store = useAccountStore()
 const t = useT()
+const { countries } = useCountries()
 
 const formId = useId()
 const { phoneProblem } = usePhoneValidation()
@@ -268,7 +269,7 @@ async function onSubmit() {
               :aria-label="t('Country code', 'Prefijo del país')"
               class="w-[120px] shrink-0"
             >
-              <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
+              <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
             </UiSelect>
             <UiInput
               id="phone"

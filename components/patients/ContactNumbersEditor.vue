@@ -7,6 +7,7 @@ const props = withDefaults(defineProps<{ patientId: string; editable?: boolean }
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { countries } = useCountries()
 
 const numbers = ref<Tables<'patient_contact_numbers'>[]>([])
 const loading = ref(true)
@@ -107,7 +108,7 @@ async function updateNumber(n: Tables<'patient_contact_numbers'>, patch: Partial
             class="w-[132px] shrink-0"
             @update:model-value="updateNumber(n, { country_code: String($event) })"
           >
-            <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
+            <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
           </UiSelect>
           <UiInput
             :model-value="n.number"
@@ -141,7 +142,7 @@ async function updateNumber(n: Tables<'patient_contact_numbers'>, patch: Partial
     <div v-if="editable" class="mt-2 flex flex-wrap items-center gap-2">
       <!-- See NewAppointmentPanel for why the width is pinned. -->
       <UiSelect v-model="newCountry" class="w-[132px] shrink-0">
-        <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
+        <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
       </UiSelect>
       <UiInput
         v-model="newNumber"

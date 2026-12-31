@@ -230,6 +230,18 @@ Use <UiInput>, <UiSelect> or <UiTextarea> (size="sm", invalid), inside a <UiFiel
 when it has a label of its own. For a real exception, add
 \`ui-primitives-ok: <why>\` just above it.`)
 }
+// A time field is UiTimeInput: a browser draws type="time" in its own
+// language, not the app's (utils/timeField.ts).
+const nativeTimes = DIRS.flatMap((d) => walk(join(root, d))).flatMap((file) => {
+  const source = readFileSync(file, 'utf8')
+  return [...source.matchAll(/<\w+\b/g)]
+    .filter(({ index }) => index >= source.search(/^<template>/m) && /\stype="time"/.test(source.slice(index, tagEnd(source, index))))
+    .map(({ index }) => `${relative(root, file)}:${source.slice(0, index).split('\n').length}`)
+})
+if (nativeTimes.length) {
+  console.error(`check-ui-primitives: type="time" shows AM/PM in the browser's language, not the app's. Use <UiTimeInput>:`)
+  for (const where of nativeTimes) console.error(`  ${where}`)
+}
 const switches = []
 for (const file of [...DIRS, 'mobile/components', 'mobile/pages', 'mobile/layouts'].flatMap((d) => walk(join(root, d)))) {
   const rel = relative(root, file)
@@ -263,7 +275,7 @@ screen reader needs, the tooltip and the size under a thumb. An icon it does not
 know goes in its slot. For a real exception, add \`ui-primitives-ok: <why>\`
 just above it.`)
 }
-if (buttons.length || iconButtons.length || switches.length || fields.length) process.exit(1)
+if (buttons.length || iconButtons.length || switches.length || fields.length || nativeTimes.length) process.exit(1)
 
 if (offences.length > 0) {
   console.error(`check-ui-primitives: ${offences.length} hand-made overlay(s) where UiModal / UiSheet is the rule:`)

@@ -82,22 +82,20 @@ function problemText(p: HoursProblem) {
       />
       <div v-if="(modelValue[d.key] ?? []).length > 0" class="flex flex-1 flex-wrap items-center gap-x-4 gap-y-2">
         <span v-for="(r, j) in modelValue[d.key]" :key="j" class="group inline-flex items-center gap-1.5" data-cy="hours-range">
-          <UiInput
-            type="time"
+          <UiTimeInput
             :model-value="r[0]"
             :disabled="disabled"
             :aria-label="t(`${d.en} range ${j + 1} opens`, `${d.es}, tramo ${j + 1}, abre`)"
             class="w-[92px] tabular-nums !px-2"
-            @update:model-value="edit(d.key, j, 0, String($event))"
+            @update:model-value="edit(d.key, j, 0, $event ?? '')"
           />
           <span class="text-ink-500" aria-hidden="true">–</span>
-          <UiInput
-            type="time"
+          <UiTimeInput
             :model-value="r[1]"
             :disabled="disabled"
             :aria-label="t(`${d.en} range ${j + 1} closes`, `${d.es}, tramo ${j + 1}, cierra`)"
             class="w-[92px] tabular-nums !px-2"
-            @update:model-value="edit(d.key, j, 1, String($event))"
+            @update:model-value="edit(d.key, j, 1, $event ?? '')"
           />
           <UiIconBtn
             v-if="!disabled && (modelValue[d.key] ?? []).length > 1"

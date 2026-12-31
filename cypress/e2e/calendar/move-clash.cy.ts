@@ -150,7 +150,7 @@ describe('Moving a visit into blocked time', () => {
           block('Cambia Hora').click()
           cy.get('[data-cy=appt-sheet]').within(() => {
             cy.get('[data-cy=appt-edit]').click()
-            cy.get('[data-cy=appt-edit-form] input[type=time]').clear().type('14:00')
+            cy.get('[data-cy=appt-edit-form] input[data-time-field]').clear().type('14:00')
             cy.get('[data-cy=appt-edit-save]').click()
           })
           clash().should('be.visible').and('contain.text', 'Reunión')

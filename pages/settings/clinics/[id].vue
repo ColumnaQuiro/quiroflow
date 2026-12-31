@@ -2,7 +2,7 @@
 import type { TablesUpdate } from '~/types/database.types'
 import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
-import { COUNTRIES_BY_NAME, countryByCode } from '~/utils/countries'
+import { countryByCode } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 
 // One location, in «lujo y simplicidad» (canvas Ajustes 4, approved 11 Dec
@@ -25,6 +25,7 @@ const store = useAccountStore()
 const route = useRoute()
 const router = useRouter()
 const t = useT()
+const { countries } = useCountries()
 const { can } = usePermission()
 const { showToast } = useToast()
 const clinicId = route.params.id as string
@@ -419,7 +420,7 @@ const h2 = 'flex items-center gap-1 pb-3 text-[16px] font-medium text-ink-900'
                   <UiSelect :model-value="form.country" data-cy="clinic-country" class="w-full" @update:model-value="saveChoice('country', String($event))">
                     <!-- A stored code this list does not know still shows, rather than reading as blank. -->
                     <option v-if="!countryByCode(form.country).dial" :value="form.country">{{ form.country }}</option>
-                    <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.name }}</option>
+                    <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.name }}</option>
                   </UiSelect>
                 </label>
               </div>

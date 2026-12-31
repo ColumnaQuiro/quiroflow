@@ -54,7 +54,7 @@ describe('Calendar: all clinics in the day view', () => {
           cy.get(`[data-cal-col][data-clinic-id="${north.id}"]`).first().click('center', { scrollBehavior: 'center' })
           cy.get('[data-cy=create-when]').should('contain.text', 'Sala Norte')
           cy.get('[data-cy=create-sheet]').within(() => {
-            cy.get('input[type="time"]').clear().type('10:00')
+            cy.get('input[data-time-field]').clear().type('10:00')
             cy.get('[data-cy=create-patient-search]').type('Nortezuela')
             cy.contains('[data-cy=create-patient-result]', 'Ofelia Nortezuela').click()
             cy.get('[data-cy=create-submit]').should('not.be.disabled').click()

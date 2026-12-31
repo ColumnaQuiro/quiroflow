@@ -119,7 +119,7 @@ describe('Deleted visits are not bookings', () => {
       cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
       openNewAppointmentPanel()
       cy.get('[data-cy=create-sheet]').within(() => {
-        cy.get('input[type="time"]').clear().type('11:00')
+        cy.get('input[data-time-field]').clear().type('11:00')
         cy.get('input[type="date"]').clear().type(dateInputValue(later))
         cy.get('[data-cy=create-clash]').should('contain.text', 'a block at 11:00')
       })

@@ -40,7 +40,7 @@ describe("Booking a care plan's visits", () => {
         cy.get('[data-cy=create-sheet]').within(() => {
           cy.contains('[data-cy=create-type]', 'Ajuste').click()
           cy.get('input[type="date"]').clear().type(dateInputValue(first))
-          cy.get('input[type="time"]').clear().type('10:00')
+          cy.get('input[data-time-field]').clear().type('10:00')
           cy.get('[data-cy=create-more] summary').click()
           // Already following the plan.
           cy.contains('label', 'Repeat').find('select').should('have.value', 'care_plan')

@@ -86,7 +86,7 @@ async function send() {
         <option v-for="k in ['in', 'break_start', 'break_end', 'out']" :key="k" :value="`add:${k}`">{{ t('Add a missing', 'Añadir que falta:') }} {{ workEntryLabel(k, t).toLowerCase() }}</option>
       </UiSelect>
     </UiField>
-    <UiField :label="t('Real time', 'Hora real')"><UiInput v-model="time" type="time" data-cy="correction-time" /></UiField>
+    <UiField :label="t('Real time', 'Hora real')"><UiTimeInput v-model="time" data-cy="correction-time" /></UiField>
     <UiField :label="t('Reason', 'Motivo')"><UiInput v-model="reason" :placeholder="t('I forgot to clock out', 'Olvidé fichar la salida')" data-cy="correction-reason" /></UiField>
     <p v-if="propose" class="text-[12.5px] text-ink-muted">{{ t('They have to accept it. Until then their record stays as it is.', 'Tiene que aceptarla. Hasta entonces su registro no cambia.') }}</p>
     <p v-if="error" role="alert" class="text-[12.5px] text-danger-text" data-cy="correction-error">{{ error }}</p>

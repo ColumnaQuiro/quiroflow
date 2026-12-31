@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 import { emailLooksWrong } from '~/utils/emailAddress'
 import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
@@ -108,7 +107,7 @@ const supabase = useSupabaseClient()
 // Applied once the clinic's settings are known (applyBooking, onMounted).
 const queryLang = typeof route.query.lang === 'string' ? bookingLanguageOfTag(route.query.lang) : null
 const siteLang = typeof route.query.site_lang === 'string' ? bookingLanguageOfTag(route.query.site_lang) : null
-const { lang, locale, dateLocale, region: bookingRegion, say } = useBookingLang()
+const { lang, locale, dateLocale, countries, region: bookingRegion, say } = useBookingLang()
 if (import.meta.server) {
   lang.value = queryLang ?? bookingLanguageFromAcceptLanguage(useRequestHeader('accept-language'))
   useResponseHeader('Netlify-Vary').value = 'query,language=es|en|fr'
@@ -1023,7 +1022,7 @@ const dialCode = ref('ES')
 // native list still names every country, but "🇪🇸 +34 Spain" in the closed
 // field took the whole row on a phone and squeezed the number input to a
 // sliver nobody could type into.
-const selectedCountry = computed(() => COUNTRIES_BY_NAME.find((c) => c.code === dialCode.value))
+const selectedCountry = computed(() => countries.value.find((c) => c.code === dialCode.value))
 const phoneNumber = ref('')
 const note = ref('')
 // US clinics only: the patient's agreement to appointment texts, kept on
@@ -1779,7 +1778,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                   <label :class="LABEL_CLASS">{{ say(FIELD.phone) }} *
                     <span class="flex gap-2">
                       <select v-model="dialCode" :aria-label="say({ es: 'Prefijo del país', en: 'Country code', fr: 'Indicatif du pays' })" :class="FIELD_CLASS" class="!w-auto shrink-0 !px-2">
-                        <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }}</option>
+                        <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }}</option>
                       </select>
                       <input v-model="phoneNumber" type="tel" inputmode="tel" autocomplete="tel-national" :class="FIELD_CLASS" class="min-w-0 flex-1" data-cy="waitlist-phone" />
                     </span>
@@ -1911,7 +1910,7 @@ const LABEL_CLASS = 'block text-sm font-normal text-ink-700'
                       <span aria-hidden="true">{{ selectedCountry?.flag }} {{ selectedCountry?.dial }}</span>
                       <svg class="h-3 w-3 text-ink-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" /></svg>
                       <select v-model="dialCode" :aria-label="say({ es: 'Prefijo del país', en: 'Country code', fr: 'Indicatif du pays' })" class="absolute inset-0 h-full w-full cursor-pointer text-base opacity-0">
-                        <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
+                        <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
                       </select>
                     </div>
                     <input

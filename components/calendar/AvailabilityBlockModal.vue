@@ -446,10 +446,10 @@ const fieldId = useId()
 
       <div v-if="!wholeDay" class="flex gap-3">
         <UiField class="flex-1" :label="t('Start time', 'Inicio')">
-          <UiInput v-model="startTime" type="time" required />
+          <UiTimeInput v-model="startTime" required />
         </UiField>
         <UiField class="flex-1" :label="t('End time', 'Fin')">
-          <UiInput v-model="endTime" type="time" required />
+          <UiTimeInput v-model="endTime" required />
         </UiField>
       </div>
 

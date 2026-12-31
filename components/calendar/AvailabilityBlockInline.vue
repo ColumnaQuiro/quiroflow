@@ -100,11 +100,11 @@ const fieldId = useId()
     <div v-if="!wholeDay" class="flex gap-3">
       <div class="flex-1">
         <label :for="`${fieldId}-startTime`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Start time', 'Hora de inicio') }}</label>
-        <UiInput :id="`${fieldId}-startTime`" v-model="startTime" type="time" required class="mt-1 w-full" />
+        <UiTimeInput :id="`${fieldId}-startTime`" v-model="startTime" required class="mt-1 w-full" />
       </div>
       <div class="flex-1">
         <label :for="`${fieldId}-endTime`" class="block text-[12.5px] font-normal text-ink-600">{{ t('End time', 'Hora de fin') }}</label>
-        <UiInput :id="`${fieldId}-endTime`" v-model="endTime" type="time" required class="mt-1 w-full" />
+        <UiTimeInput :id="`${fieldId}-endTime`" v-model="endTime" required class="mt-1 w-full" />
       </div>
     </div>
     <div>

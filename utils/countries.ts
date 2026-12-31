@@ -76,6 +76,27 @@ export const COUNTRIES_BY_NAME: Country[] = [
   ...COUNTRIES.slice(1).sort((a, b) => a.name.localeCompare(b.name)),
 ]
 
+// `name` above is English, for code and for matching imported data. What
+// somebody reads is in the language of the screen: these two.
+const namesByLocale = new Map<string, Intl.DisplayNames>()
+
+/** A country's name in a language ("Alemania" for DE in es-ES); the code itself when it is not a country's. */
+export function countryNameIn(code: string, locale: string): string {
+  let names = namesByLocale.get(locale)
+  if (!names) namesByLocale.set(locale, (names = new Intl.DisplayNames([locale], { type: 'region' })))
+  try {
+    return names.of(code) ?? code
+  } catch {
+    return code // Intl throws on a malformed code.
+  }
+}
+
+/** COUNTRIES_BY_NAME with the names, and so the order, of a language. Spain stays first. */
+export function countriesIn(locale: string): Country[] {
+  const [first, ...rest] = COUNTRIES.map((c) => ({ ...c, name: countryNameIn(c.code, locale) }))
+  return [first!, ...rest.sort((a, b) => a.name.localeCompare(b.name, locale))]
+}
+
 // An unlisted code keeps its own identity instead of borrowing Spain's. The
 // empty dial is what tells formatPhoneDisplay() it has no prefix to add.
 export function countryByCode(code: string): Country {

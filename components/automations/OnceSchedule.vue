@@ -59,7 +59,7 @@ const id = (suffix: string) => `${props.testPrefix}-${suffix}`
       </label>
       <label :class="LABEL">
         {{ t('At', 'A las') }}
-        <UiInput type="time" step="300" class="w-full min-w-0" :model-value="scheduledTime" :data-test="id('time')" @change="setOnceAt(scheduledDate, ($event.target as HTMLInputElement).value)" />
+        <UiTimeInput step="300" class="w-full min-w-0" :model-value="scheduledTime" :data-test="id('time')" @update:model-value="setOnceAt(scheduledDate, $event ?? '')" />
       </label>
     </div>
     <p v-if="scheduledAt && scheduledPast" :class="HINT" class="!text-warning-text" :data-test="id('past')">{{ t('That time has passed: they would enter at the next check after it is switched on.', 'Esa hora ya ha pasado: entrarían en la siguiente revisión tras activarla.') }}</p>

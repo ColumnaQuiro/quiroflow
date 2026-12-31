@@ -61,7 +61,7 @@ async function send() {
 <template>
   <form class="flex flex-wrap items-center gap-2" data-cy="forgotten-out" :data-date="day.date" @submit.prevent="send">
     <label :for="id" class="text-[13px] text-ink-900">{{ question }}</label>
-    <UiInput :id="id" v-model="time" type="time" size="sm" class="!w-[110px]" data-cy="forgotten-out-time" />
+    <UiTimeInput :id="id" v-model="time" size="sm" class="!w-[110px]" data-cy="forgotten-out-time" />
     <UiBtn type="submit" size="sm" :disabled="busy || !time" data-cy="forgotten-out-send">{{ t('Send', 'Enviar') }}</UiBtn>
     <p v-if="error" role="alert" class="w-full text-[12.5px] text-danger-text">{{ error }}</p>
   </form>

@@ -80,20 +80,20 @@ function problemText(p: HoursProblem) {
         />
         <div v-if="(modelValue[d.key] ?? []).length > 0" class="flex flex-1 flex-wrap items-center gap-2">
           <span v-for="(r, j) in modelValue[d.key]" :key="j" class="inline-flex items-center gap-1 rounded-ctl border border-line-control bg-surface py-0.5 pl-1.5 pr-0.5" data-cy="hours-range">
-            <input
-              type="time"
-              :value="r[0]"
+            <UiTimeInput
+              bare
+              :model-value="r[0]"
               :aria-label="t(`${d.en} range ${j + 1} opens`, `${d.es}, tramo ${j + 1}, abre`)"
-              class="h-9 rounded-ctlSm bg-transparent px-1 tabular-nums text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
-              @input="edit(d.key, j, 0, ($event.target as HTMLInputElement).value)"
+              class="h-9 w-[72px] rounded-ctlSm bg-transparent px-1 text-center tabular-nums text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
+              @update:model-value="edit(d.key, j, 0, $event ?? '')"
             />
             <span class="text-ink-muted">–</span>
-            <input
-              type="time"
-              :value="r[1]"
+            <UiTimeInput
+              bare
+              :model-value="r[1]"
               :aria-label="t(`${d.en} range ${j + 1} closes`, `${d.es}, tramo ${j + 1}, cierra`)"
-              class="h-9 rounded-ctlSm bg-transparent px-1 tabular-nums text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
-              @input="edit(d.key, j, 1, ($event.target as HTMLInputElement).value)"
+              class="h-9 w-[72px] rounded-ctlSm bg-transparent px-1 text-center tabular-nums text-[13.5px] text-ink-900 focus:outline-none focus:ring-1 focus:ring-brand"
+              @update:model-value="edit(d.key, j, 1, $event ?? '')"
             />
             <UiIconBtn icon="close" size="md" :label="t(`Remove ${r[0]}–${r[1]}`, `Quitar ${r[0]}–${r[1]}`)" @click="removeRange(d.key, j)" />
           </span>

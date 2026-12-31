@@ -370,7 +370,6 @@ const recordActionsProps = computed(() => ({
   status: patient.value?.status ?? 'active',
   canMessage: canMessage.value,
   canContact: canContact.value,
-  hasPhone: !!primaryNumber.value,
   canEdit: can('patients_edit'),
   canManageRecord: can('patients_delete_merge'),
   canExport: store.isOwner,

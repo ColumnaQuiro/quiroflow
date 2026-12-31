@@ -39,7 +39,7 @@ const { tapped } = useTabToTop()
       :aria-current="isActive(item.to) ? 'page' : undefined"
       @click="tapped(item.to)"
     >
-      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(item.to) ? 1.6 : 1.3" stroke-linejoin="round" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
         <path :d="item.icon" />
       </svg>
       <span class="min-w-0 flex-1 truncate short:sr-only">{{ item.label }}</span>

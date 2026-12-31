@@ -11,7 +11,7 @@
 // imports this directory), so the list describes exactly what the grid shows.
 export type FlagIconKind = 'pending' | 'resched' | 'owes' | 'redFlag' | 'forms' | 'noNext' | 'birthday' | 'note'
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     kind: FlagIconKind
     /** Size in px. */
@@ -36,8 +36,6 @@ const PATH: Record<FlagIconKind, string> = {
   birthday: 'M4 21h16M5 21v-6.5A1.5 1.5 0 0 1 6.5 13h11a1.5 1.5 0 0 1 1.5 1.5V21M5 17c2.3 1.3 4.7 1.3 7 0s4.7-1.3 7 0M12 13V9.5M12 6.5c.8-.7.8-2 0-3c-.8 1-.8 2.3 0 3z',
 }
 
-// A touch heavier as it shrinks, so a 12px icon still has a shape.
-const stroke = computed(() => (props.size <= 12 ? 2.1 : props.size <= 15 ? 1.9 : 1.75))
 </script>
 
 <template>
@@ -49,7 +47,7 @@ const stroke = computed(() => (props.size <= 12 ? 2.1 : props.size <= 15 ? 1.9 :
     :aria-hidden="label ? undefined : 'true'"
     :data-flag="kind"
   >
-    <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="stroke" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="block shrink-0"><path :d="PATH[kind]" /></svg>
+    <svg :width="size" :height="size" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" class="block shrink-0"><path :d="PATH[kind]" /></svg>
     <span v-if="count" class="tabular-nums text-[11.5px]" aria-hidden="true">{{ count }}</span>
   </span>
 </template>

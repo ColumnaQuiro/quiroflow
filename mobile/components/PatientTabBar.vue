@@ -23,7 +23,7 @@ const tabs = computed(() => items.value.filter((x) => x.inTabBar !== false))
       :class="isActive(tab.to) ? 'font-medium text-brand-text' : 'font-normal text-ink-muted'"
       :aria-current="isActive(tab.to) ? 'page' : undefined"
     >
-      <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(tab.to) ? 1.6 : 1.3" stroke-linejoin="round" aria-hidden="true">
+      <svg width="22" height="22" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
         <path :d="tab.icon" />
       </svg>
       <span class="max-w-full truncate px-0.5">{{ tab.label }}</span>

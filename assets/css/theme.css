@@ -440,18 +440,19 @@ html[data-theme='light'] {
    (0,2,1 against 0,1,0), which is what lets the padding win over px-2.5.
    A select that draws its own chevron says so with appearance-none and is
    left alone. Two images, because a data URI cannot read a CSS variable:
-   ink-muted in each theme. */
+   ink-muted in each theme. Its 2.57 on the 24 grid is 1.5px at 14px, the
+   stroke of every other icon (--icon-stroke below), which cannot reach it. */
 select:not([multiple]):not([size]):not(.appearance-none) {
   -webkit-appearance: none;
   appearance: none;
   padding-right: 2rem;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7180' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b7180' stroke-width='2.57'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
   background-repeat: no-repeat;
   background-position: right 0.75rem center;
   background-size: 0.875rem 0.875rem;
 }
 [data-theme='dark'] select:not([multiple]):not([size]):not(.appearance-none) {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239498a6' stroke-width='2'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239498a6' stroke-width='2.57'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' d='M19.5 8.25l-7.5 7.5-7.5-7.5'/%3E%3C/svg%3E");
 }
 
 /* A select is as wide as its longest option, which on a phone can be wider
@@ -504,4 +505,41 @@ select:not([multiple]):not([size]):not(.appearance-none) {
    (DESIGN.md, Label), so a header takes the weight of its row. */
 th {
   font-weight: inherit;
+}
+
+/* Every line icon has the same stroke, in real pixels.
+
+   A stroke-width is in viewBox units, so it shrinks and grows with the icon:
+   "1.5" on a 24 grid is 1.1px at 18px and 2px on a 12 grid at 16px. With
+   ~600 icons drawn by hand on fifteen grids, two in the same bar came out at
+   1px and 2px. non-scaling-stroke measures it in CSS pixels instead, whatever
+   the grid and the size, and this wins over the attribute on the icon.
+
+   An icon is recognised by its small grid; charts, posture photos, flags and
+   illustrations use other viewBoxes and keep their own strokes. A new grid
+   goes in this list (tests/unit/iconStroke.test.ts says so). A drawing on one
+   of these grids that is not an icon opts out with data-own-stroke. */
+:root {
+  --icon-stroke: 1.5px;
+}
+svg:is(
+  [viewBox='0 0 24 24'],
+  [viewBox='0 0 16 16'],
+  [viewBox='0 0 20 20'],
+  [viewBox='0 0 12 12'],
+  [viewBox='0 0 10 10'],
+  [viewBox='0 0 14 14'],
+  [viewBox='0 0 18 18'],
+  [viewBox='0 0 8 8'],
+  [viewBox='0 0 26 26'],
+  [viewBox='0 0 11 7'],
+  [viewBox='0 0 7 11'],
+  [viewBox='0 0 8 13'],
+  [viewBox='0 0 20 12'],
+  [viewBox='0 0 24 18'],
+  [viewBox='0 0 16 12']
+):not([data-own-stroke])
+  :is(path, circle, rect, line, polyline, polygon, ellipse) {
+  vector-effect: non-scaling-stroke;
+  stroke-width: var(--icon-stroke);
 }

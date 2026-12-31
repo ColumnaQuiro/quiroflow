@@ -556,7 +556,7 @@ export function mindbodyImporter(ctx: MindbodyImportContext) {
       const twins = key ? bySlug.get(key) : undefined
       if (!haveBonos.has(b.ref) && twins?.length === 1) haveBonos.set(b.ref, twins.pop()!)
     }
-    const invoices = new Map((await readAll<{ id: string; external_reference: string }>('invoices', 'id, external_reference', 'MB-sale-')).map((i) => [i.external_reference, i.id]))
+    const invoices = new Set((await readAll<{ external_reference: string }>('invoices', 'external_reference', 'MB-sale-')).map((i) => i.external_reference))
     const bonos = holdings.bonos.filter((b) => patients.has(b.patientRef) && !haveBonos.has(b.ref))
     const bonoUsage = holdings.bonos.flatMap((b) => {
       const here = haveBonos.get(b.ref)
@@ -665,7 +665,7 @@ export function mindbodyImporter(ctx: MindbodyImportContext) {
           const { error } = await supabase.from('package_purchases').insert(chunk.map((b) => ({
             account_id: accountId, patient_id: patients.get(b.patientRef)!, package_id: b.templateRef ? packageId.get(b.templateRef) ?? null : null, package_name: b.name,
             price_cents: b.priceCents, sessions_total: b.sessionsTotal, sessions_used: b.sessionsUsed, purchased_at: b.purchasedAt, expires_at: b.expiresAt,
-            invoice_id: b.chargeRef ? invoices.get(b.chargeRef) ?? null : null,
+            // No invoice_id: a bono never points at one (package_purchases_no_sale_invoice).
             // Its sale was the charge: a session drawn from it here charges nothing more.
             charged_at_purchase: true, owed_cents: 0, is_closed: false, external_reference: b.ref,
           })))

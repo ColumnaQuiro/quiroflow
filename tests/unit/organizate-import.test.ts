@@ -3,7 +3,7 @@ import { OrganizateLimitError, organizateIsLimitPage } from '../../server/utils/
 import { memoryOrganizateStore, organizateReadInto, organizateRest, organizateSnapshotFrom } from '../../server/utils/organizateImportJob'
 import type { ImportJobProgress } from '../../utils/importJobReport'
 import { organizateImporter } from '../../utils/organizateImport'
-import { organizateBalanced, organizateHistoryForm, organizateListForm, parseOrganizateBonos, parseOrganizateDebts, parseOrganizateDocs, parseOrganizatePayments } from '../../utils/organizatePages'
+import { organizateBalanced, organizateHistoryForm, organizateListForm, parseOrganizateBonos, parseOrganizateDebts, parseOrganizateDocs, parseOrganizatePatient, parseOrganizatePayments } from '../../utils/organizatePages'
 import { organizateAppointmentRows, organizateBonoRows, organizateCents, organizateDate, organizateFileRows, organizateLedgerRows, organizatePatientFinder, type OrganizateSnapshot } from '../../utils/organizateRows'
 
 // Organízate pages as the site draws them, with invented people.
@@ -78,6 +78,14 @@ describe('tags Organízate leaves open', () => {
     const row = (who: string) => `<tr><td>${who}</td><td><a href="#"><i class="fa"></a></td><td>Cita</td><td>01/12/2026</td><td>50,00 €</td><td>20,00 €</td><td></td></tr>`
     const html = `<table><thead><tr>${['Paciente', '', 'Tipo', 'Fecha', 'Total', 'Restante', ''].map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${row('Marta Ejemplo Uno')}${row('Luis Muestra Dos')}</tbody></table>`
     expect(parseOrganizateDebts(html)).toEqual(['Marta Ejemplo Uno', 'Luis Muestra Dos'].map((paciente) => ({ paciente, tipo: 'Cita', fecha: '01/12/2026', total: '50,00 €', restante: '20,00 €' })))
+  })
+
+  it('reads a patient\'s details past a tab with one quote too many', () => {
+    const html = `<div><form><input type="hidden" name="id_pac" value="7"><div><input name="nombre" value="Marta"></div><div><input name="apellidos" value="Ejemplo Uno"></div>
+      <ul><li><a href="#a" role="tab"></a><a>Datos</a></li><li><a href="#b">Avisos<label class="badge" style="display:none"">0</label></a></li><li class="nav"><a href="#c">Tutores</a></li></ul>
+      <div><input name="email" value="marta@example.com"></div></form></div><div><form><input name="id_pac" value="7"></form></div>`
+    expect(parseOrganizatePatient(html, '7')).toMatchObject({ id: '7', nombre: 'Marta', apellidos: 'Ejemplo Uno', email: 'marta@example.com' })
+    expect(organizateBalanced('<p title=a"b>x</p><b x = \'>\' y="1"">y</b>')).toBe('<p title=a"b>x</p><b x = \'>\' y="1"">y</b>')
   })
 
   it('closes what is open, drops a stray closing tag, and leaves scripts and good pages alone', () => {

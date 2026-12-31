@@ -1,5 +1,5 @@
 import { VERIFACTU_QR_LABEL, VERIFACTU_QR_LEGEND } from '../../utils/verifactuQr'
-import { exemptionClause, facturaTaxFor } from '../../utils/facturaTax'
+import { exemptionClause, facturaTaxFor, taxLabel } from '../../utils/facturaTax'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { pdfFitOnPage, pdfRowHeight } from './pdfTable'
 import { invoiceDueCents } from '../../utils/settleInvoice'
@@ -74,7 +74,7 @@ export interface InvoiceDocumentData {
   // and cuota, or to cite the provision it is exempt under -- a line reading
   // only "Total" satisfies neither. The same figures are what a VERI*FACTU
   // registro de facturación carries.
-  tax?: { baseCents: number; rateBp: number; amountCents: number; exemptionClause: string | null } | null
+  tax?: { baseCents: number; rateBp: number; amountCents: number; exemptionClause: string | null; type?: string | null } | null
   // The VERI*FACTU QR, on facturas only (see utils/verifactuQr.ts). `png` is
   // the code itself, rendered at error-correction level M as the Orden
   // requires; `url` is what it encodes, kept for tests and for anyone
@@ -99,7 +99,7 @@ export interface InvoiceDocumentData {
     // The account's tax rule applied to the total, as the factura for this
     // money would state it. A receipt is not a fiscal document; this only
     // tells the patient what the price contains.
-    tax: { baseCents: number; rateBp: number; amountCents: number; exemptionClause: string | null }
+    tax: { baseCents: number; rateBp: number; amountCents: number; exemptionClause: string | null; type?: string | null }
   }
   // The receipt email's own subject and message, from Settings > Invoicing.
   // Null leaves the built-in wording.
@@ -130,7 +130,7 @@ export async function loadInvoiceDocumentData(
     .maybeSingle()
   if (!invoice) return null
 
-  const [{ data: lineItems }, { data: payments }, { data: nextAppointment }, { data: account }] = await Promise.all([
+  const [{ data: lineItems }, { data: payments }, { data: nextAppointment }, { data: account }, { data: taxType }] = await Promise.all([
     supabase.from('invoice_line_items').select('description, quantity, price_cents').eq('invoice_id', invoiceId),
     supabase.from('payments').select('amount_cents').eq('invoice_id', invoiceId),
     supabase
@@ -151,6 +151,7 @@ export async function loadInvoiceDocumentData(
       )
       .eq('id', invoice.account_id)
       .maybeSingle(),
+    supabase.rpc('factura_tax_type_of', { p_account_id: invoice.account_id }),
   ])
 
   const patient = invoice.patients as unknown as {
@@ -257,7 +258,7 @@ export async function loadInvoiceDocumentData(
     logoBuffer,
     nextAppointmentDate: nextAppointment?.starts_at ?? null,
     hideNextVisit: !!account?.hide_next_visit_on_invoices,
-    receipt: receiptOptions(account, invoice.total_cents, practitionerName, accountBalanceCents),
+    receipt: receiptOptions(account, invoice.total_cents, practitionerName, accountBalanceCents, taxType),
     email: { subject: account?.invoice_email_subject?.trim() || null, body: account?.invoice_email_body?.trim() || null },
   }
 }
@@ -277,7 +278,7 @@ type ReceiptAccount = {
 
 // The switches read as "show"; the columns are a mix of show_* and hide_*.
 // An account that could not be read prints what receipts always printed.
-export function receiptOptions(account: ReceiptAccount | null, totalCents: number, practitionerName: string | null, accountBalanceCents: number | null): NonNullable<InvoiceDocumentData['receipt']> {
+export function receiptOptions(account: ReceiptAccount | null, totalCents: number, practitionerName: string | null, accountBalanceCents: number | null, taxType?: string | null): NonNullable<InvoiceDocumentData['receipt']> {
   const tax = facturaTaxFor(totalCents, account)
   return {
     showDob: !!account?.show_dob_on_invoices,
@@ -290,9 +291,12 @@ export function receiptOptions(account: ReceiptAccount | null, totalCents: numbe
     showLogo: !account?.hide_logo_on_invoices,
     practitionerName,
     accountBalanceCents,
-    tax: { baseCents: tax.taxBaseCents, rateBp: tax.taxRateBp, amountCents: tax.taxAmountCents, exemptionClause: exemptionClause(tax.taxExemptionCode) },
+    tax: { baseCents: tax.taxBaseCents, rateBp: tax.taxRateBp, amountCents: tax.taxAmountCents, exemptionClause: exemptionClause(tax.taxExemptionCode, taxType), type: taxType },
   }
 }
+
+/** "21", and "9,5": the IGIC has a rate that is not a whole number. */
+const pdfRate = (bp: number) => (bp / 100).toLocaleString('es-ES')
 
 // The document is Spanish throughout, labels and amounts alike. There is no
 // clinic-wide language to follow: team_members.language_preference is one
@@ -452,8 +456,8 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
         doc.text(`Base imponible: ${money(data.tax.baseCents)}`, col.price, totalsY, { width: 145, align: 'right' })
         totalsY += 15
         const taxLine = data.tax.exemptionClause
-          ? 'IVA: exenta'
-          : `IVA (${(data.tax.rateBp / 100).toFixed(0)}%): ${money(data.tax.amountCents)}`
+          ? `${taxLabel(data.tax.type)}: exenta`
+          : `${taxLabel(data.tax.type)} (${pdfRate(data.tax.rateBp)}%): ${money(data.tax.amountCents)}`
         doc.text(taxLine, col.price, totalsY, { width: 145, align: 'right' })
         totalsY += 18
       }
@@ -477,7 +481,7 @@ export async function generateInvoicePdf(data: InvoiceDocumentData): Promise<Buf
         const tax = receipt.tax
         doc.text(`Base: ${money(tax.baseCents)}`, col.price, totalsY, { width: 145, align: 'right' })
         totalsY += 15
-        doc.text(tax.exemptionClause ? 'IVA: exenta' : `IVA (${(tax.rateBp / 100).toFixed(0)}%): ${money(tax.amountCents)}`, col.price, totalsY, { width: 145, align: 'right' })
+        doc.text(tax.exemptionClause ? `${taxLabel(tax.type)}: exenta` : `${taxLabel(tax.type)} (${pdfRate(tax.rateBp)}%): ${money(tax.amountCents)}`, col.price, totalsY, { width: 145, align: 'right' })
         totalsY += 15
       }
       doc.text(`Total: ${money(data.totalCents)}`, col.price, totalsY, { width: 145, align: 'right' })

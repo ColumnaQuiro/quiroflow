@@ -2036,6 +2036,7 @@ export type Database = {
           factura_prefix: string
           factura_tax_exemption_code: string | null
           factura_tax_rate_bp: number
+          factura_tax_type: string | null
           gocardless_connected_at: string | null
           gocardless_environment: string | null
           gocardless_organisation_id: string | null
@@ -2209,6 +2210,7 @@ export type Database = {
           factura_prefix?: string
           factura_tax_exemption_code?: string | null
           factura_tax_rate_bp?: number
+          factura_tax_type?: string | null
           gocardless_connected_at?: string | null
           gocardless_environment?: string | null
           gocardless_organisation_id?: string | null
@@ -2383,6 +2385,7 @@ export type Database = {
           factura_prefix?: string
           factura_tax_exemption_code?: string | null
           factura_tax_rate_bp?: number
+          factura_tax_type?: string | null
           gocardless_connected_at?: string | null
           gocardless_environment?: string | null
           gocardless_organisation_id?: string | null
@@ -5713,6 +5716,7 @@ export type Database = {
           tax_rate_bp: number
           tax_amount_cents: number
           tax_exemption_code: string | null
+          tax_type: string
           recipient_address: string | null
           recipient_name: string | null
           recipient_nif: string | null
@@ -5748,6 +5752,7 @@ export type Database = {
           tax_rate_bp?: number
           tax_amount_cents?: number
           tax_exemption_code?: string | null
+          tax_type?: string
           recipient_address?: string | null
           recipient_name?: string | null
           recipient_nif?: string | null
@@ -5783,6 +5788,7 @@ export type Database = {
           tax_rate_bp?: number
           tax_amount_cents?: number
           tax_exemption_code?: string | null
+          tax_type?: string
           recipient_address?: string | null
           recipient_name?: string | null
           recipient_nif?: string | null
@@ -14034,6 +14040,7 @@ export type Database = {
         Returns: { account_id: string; outstanding: number; parked: number; oldest_sequence: number }[]
       }
       factura_records_release_parked: { Args: { p_account_id: string }; Returns: number }
+      factura_tax_type_of: { Args: { p_account_id: string }; Returns: string }
       factura_in_force: { Args: { p_factura_id: string }; Returns: { id: string; number: string }[] }
       remove_payment_and_annul: { Args: { p_payment_id: string; p_reason?: string }; Returns: undefined }
       refund_bono_payment: { Args: { p_payment_id: string; p_method: string; p_reason?: string }; Returns: string | null }

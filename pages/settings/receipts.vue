@@ -138,6 +138,7 @@ interface ReceiptOption {
 // A US receipt prints neither a national ID nor IVA (server/utils/invoiceData.ts),
 // so it offers no switch for them.
 const us = computed(() => store.region === 'us')
+const { taxName } = useFacturaTaxType(() => store.accountId)
 const receiptGroups = computed<{ label: string; options: ReceiptOption[] }[]>(() => [
   {
     label: t('Patient', 'Paciente'),
@@ -149,7 +150,7 @@ const receiptGroups = computed<{ label: string; options: ReceiptOption[] }[]>(()
   {
     label: t('Amounts', 'Importes'),
     options: [
-      ...(us.value ? [] : [{ key: 'taxes', label: t('Taxes (IVA, or the exemption)', 'Impuestos (IVA, o la exención)'), on: showTaxes.value, column: 'show_taxes_on_invoices', inverted: false, local: showTaxes }]),
+      ...(us.value ? [] : [{ key: 'taxes', label: taxName.value === 'IVA' ? t('Taxes (IVA, or the exemption)', 'Impuestos (IVA, o la exención)') : t('Taxes (IGIC, or the exemption)', 'Impuestos (IGIC, o la exención)'), on: showTaxes.value, column: 'show_taxes_on_invoices', inverted: false, local: showTaxes }]),
       { key: 'payments', label: t('Payments made', 'Pagos realizados'), on: !hidePayments.value, column: 'hide_payments_on_invoices', inverted: true, local: hidePayments },
       { key: 'balance', label: t('Outstanding on this receipt', 'Pendiente de este recibo'), on: !hideInvoiceBalance.value, column: 'hide_invoice_balance', inverted: true, local: hideInvoiceBalance },
       { key: 'account', label: t('Account balance', 'Saldo de la cuenta'), on: !hideAccountBalance.value, column: 'hide_account_balance', inverted: true, local: hideAccountBalance },

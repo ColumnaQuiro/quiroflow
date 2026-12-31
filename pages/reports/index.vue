@@ -36,8 +36,8 @@ const allGroups = computed(() => [
       { to: '/reports/daily-transactions', label: t('Daily Transactions', 'Transacciones del día'), description: t('Every payment and refund on a given day, for end-of-day cash reconciliation.', 'Todos los pagos y reembolsos de un día, para el cuadre de caja.'), icon: ICONS.calendar },
       { to: '/reports/debtors', label: t('Debtors', 'Deudores'), description: t('Package/bono purchases with no paid receipt', 'Compras de bonos/paquetes sin recibo pagado'), icon: ICONS.exclamationTriangle },
       { to: '/billing/third-parties', label: t('Third parties owed', 'Pendiente de terceros'), description: t('What insurers, mutuas and companies owe, aged, and the payments received from them.', 'Lo que deben aseguradoras, mutuas y empresas, por antigüedad, y los cobros recibidos.'), icon: ICONS.billing },
-      { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: t('Every factura issued in the period, with its IVA', 'Todas las facturas emitidas en el periodo, con su IVA'), icon: ICONS.billing },
-      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga'), icon: ICONS.arrowDownTray },
+      { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: taxName.value === 'IVA' ? t('Every factura issued in the period, with its IVA', 'Todas las facturas emitidas en el periodo, con su IVA') : t('Every factura issued in the period, with its IGIC', 'Todas las facturas emitidas en el periodo, con su IGIC'), icon: ICONS.billing },
+      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: taxName.value === 'IVA' ? t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga') : t('Facturas, IGIC and visits for the quarter, in one download', 'Facturas, IGIC y visitas del trimestre, en una descarga'), icon: ICONS.arrowDownTray },
       { to: '/reports/my-month', label: t('My month', 'Mi mes'), description: t('What you did, what you collected and what you will be paid', 'Lo que has hecho, lo que has cobrado y lo que vas a cobrar'), icon: ICONS.billing },
       { to: '/reports/collections', label: t('Collections', 'Cobros'), description: t('Each payment, its commission, the clinic’s part and its receipt', 'Cada cobro, su comisión, la parte del centro y su justificante'), icon: ICONS.billing },
       { to: '/reports/accounts', label: t('Month accounts', 'Cuentas del mes'), description: t('What is left for the clinic and how much you can take out', 'Lo que queda para el centro y cuánto puedes retirar'), icon: ICONS.billing },
@@ -86,6 +86,7 @@ const allGroups = computed(() => [
 // clinic-wide ones are refused by the route guard (CLINIC_WIDE_REPORTS), so
 // offering them here would only lead to "you don't have access".
 const store = useAccountStore()
+const { taxName } = useFacturaTaxType(() => store.accountId)
 const { reportsPractitionerId } = useOwnScope()
 const groups = computed(() =>
   allGroups.value.map((g) => ({ ...g, items: g.items.filter((i) => isRouteAllowed(store, i.to)) })).filter((g) => g.items.length > 0),

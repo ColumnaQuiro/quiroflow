@@ -39,8 +39,10 @@ const periodTitle = computed(() => periodLabel.value.charAt(0).toUpperCase() + p
 
 // visits: what visitas.csv in the ZIP holds (utils/visitsExport). Optional:
 // a store build outlives server releases in both directions.
-interface Preview { count: number; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits?: { attended: number; unmarked: number; missingDniCount: number } }
+interface Preview { count: number; taxName?: string; iva: { lines: IvaLine[]; total: IvaLine }; byMethod: { method: string; count: number; cents: number }[]; pdfParts: number; visits?: { attended: number; unmarked: number; missingDniCount: number } }
 const preview = ref<Preview | null>(null)
+// IVA, or IGIC in the Canaries. Absent from a server older than this screen.
+const taxName = computed(() => preview.value?.taxName ?? 'IVA')
 const loading = ref(true)
 const error = ref('')
 let run = 0
@@ -114,7 +116,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
 </script>
 
 <template>
-  <ReportScreen :title="t('Accountant', 'Gestoría')" path="/reports/gestoria" :description="t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga')">
+  <ReportScreen :title="t('Accountant', 'Gestoría')" path="/reports/gestoria" :description="taxName === 'IVA' ? t('Facturas, IVA and visits for the quarter, in one download', 'Facturas, IVA y visitas del trimestre, en una descarga') : t('Facturas, IGIC and visits for the quarter, in one download', 'Facturas, IGIC y visitas del trimestre, en una descarga')">
     <template #filters>
       <ReportSelect v-model="yearModel" :options="yearOptions" :label="t('Year', 'Año')" data-cy="report-gestoria-year" />
       <button v-for="q in [1, 2, 3, 4]" :key="q" type="button" :class="chip(!month && quarter === q)" :aria-pressed="!month && quarter === q" :data-cy="`report-gestoria-q${q}`" @click="pickQuarter(q)">{{ t('Q', 'T') }}{{ q }}</button>
@@ -145,7 +147,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
           v-for="l in preview.iva.lines"
           :key="l.key"
           :title="l.label"
-          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base imponible')} ${formatMoney(l.baseCents)} · ${t('IVA', 'Cuota IVA')} ${formatMoney(l.cuotaCents)}`"
+          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base imponible')} ${formatMoney(l.baseCents)} · ${taxName === 'IVA' ? t('IVA', 'Cuota IVA') : t(taxName, `Cuota ${taxName}`)} ${formatMoney(l.cuotaCents)}`"
           :value="formatMoney(l.totalCents)"
           :data-key="l.key"
           data-cy="report-gestoria-iva-line"
@@ -154,7 +156,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
           :title="t('Total', 'Total')"
           :subtitle="`${preview.iva.total.count} factura(s) · ${t('Base', 'Base imponible')} ${formatMoney(preview.iva.total.baseCents)}`"
           :value="formatMoney(preview.iva.total.totalCents)"
-          :value-note="`${t('IVA', 'Cuota IVA')} ${formatMoney(preview.iva.total.cuotaCents)}`"
+          :value-note="`${taxName === 'IVA' ? t('IVA', 'Cuota IVA') : t(taxName, `Cuota ${taxName}`)} ${formatMoney(preview.iva.total.cuotaCents)}`"
           class="font-normal"
           data-cy="report-gestoria-iva-total"
         />
@@ -170,7 +172,7 @@ const chip = (on: boolean) => ['flex h-9 shrink-0 items-center rounded-ctl borde
 
     <section class="flex flex-col gap-2.5 rounded-card border border-line bg-surface px-4 py-3.5">
       <h2 class="text-[14.5px] font-semibold text-ink-900">{{ t('Download for the accountant', 'Descargar para la gestoría') }}</h2>
-      <p class="text-[13px] text-ink-muted">{{ t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') }}</p>
+      <p class="text-[13px] text-ink-muted">{{ taxName === 'IVA' ? t('A ZIP with the facturas book (libro registro de facturas expedidas), the IVA summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.', 'Un ZIP con el libro registro de facturas expedidas, el resumen de IVA, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.') : t(`A ZIP with the facturas book (libro registro de facturas expedidas), the ${taxName} summary, the payments and the visits, as CSV files that open in Excel; and, if they want them, the facturas themselves as PDF.`, `Un ZIP con el libro registro de facturas expedidas, el resumen de ${taxName}, los cobros y las visitas, en CSV que se abren en Excel; y, si las quieren, las facturas en PDF.`) }}</p>
       <AppButton variant="primary" :disabled="downloading !== null || (!preview?.count && !preview?.visits?.attended)" data-cy="report-gestoria-download" @click="download()">{{ downloading === 'book' ? t('Preparing…', 'Preparando…') : t('Download ZIP', 'Descargar ZIP') }}</AppButton>
       <div v-if="preview?.pdfParts" class="flex flex-col gap-2 border-t border-line-divider pt-2.5">
         <span class="text-[13px] text-ink-700">{{ t('The facturas as PDF', 'Las facturas en PDF') }}<template v-if="preview.pdfParts > 1"> · {{ t(`in ${preview.pdfParts} parts`, `en ${preview.pdfParts} partes`) }}</template></span>

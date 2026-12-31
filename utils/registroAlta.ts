@@ -17,6 +17,7 @@ import {
   SIF_VERSION,
   sifInstallationNumber,
 } from './sifIdentity'
+import { facturaTaxType } from './facturaTax'
 import { validSpanishTaxId } from './spanishTaxId'
 
 /** L15. The schema version, not ours. */
@@ -40,10 +41,21 @@ const TIPO_HUELLA_SHA256 = '01'
  *
  * General regime is right for the clinic even though its work is exempt:
  * the exemption is expressed by OperacionExenta, not by the regime. The two
- * describe different things, and a clinic in the Canaries under IGIC would
- * need a different value here.
+ * describe different things.
+ *
+ * 01 is also the general regime of the IGIC, whose list is L8B.
  */
 const CLAVE_REGIMEN_GENERAL = '01'
+
+/** L1. Impuesto 01, the IVA, is what leaving the field out means. */
+const IMPUESTO_IGIC = '03'
+
+/**
+ * L8B 18: "Régimen especial del pequeño empresario o profesional", the regime
+ * exemption E7 belongs to (art. 90 of the DLeg 1/2025). IGIC only: under IVA,
+ * 18 is the recargo de equivalencia.
+ */
+const CLAVE_REGIMEN_IGIC_PEQUENO_EMPRESARIO = '18'
 
 export interface RegistroAltaInput {
   /** The immutable record. Its huella is what the AEAT will check. */
@@ -72,6 +84,8 @@ export interface RegistroAltaInput {
     taxRateBp: number
     taxAmountCents: number
     taxExemptionCode: string | null
+    /** facturas.tax_type. Absent or 'iva' is IVA. */
+    taxType?: string | null
     recipientName: string | null
     recipientNif: string | null
     /**
@@ -219,9 +233,9 @@ export function aeatDate(iso: string): string {
  * against factura_huella_input()'s own output before the first submission.
  *
  * Europe/Madrid rather than the stored offset, because that is the zone the
- * database function pins itself to. Peninsular Spain is what the clinic is
- * in; a Canary clinic would hash under a different offset and this would have
- * to follow whatever the function does.
+ * database function pins itself to -- for a Canary clinic too. The field is
+ * the zone the SYSTEM uses when it makes the record (DsRegistroVeriFactu),
+ * not the clinic's, and it carries its offset, so the instant is the same.
  */
 export function aeatDateTime(iso: string): string {
   const d = new Date(iso)
@@ -365,16 +379,21 @@ export function buildRegistroAlta(input: RegistroAltaInput): string {
   // branch exists because the exemption is per-account configuration, not a
   // property of the software.
   const exempt = Boolean(factura.taxExemptionCode)
+  // Impuesto opens the line, before ClaveRegimen (DetalleType in the XSD), and
+  // only for IGIC: an IVA record goes out exactly as it always has.
+  const igic = facturaTaxType(factura.taxType) === 'igic'
+  const claveRegimen = igic && factura.taxExemptionCode === 'E7' ? CLAVE_REGIMEN_IGIC_PEQUENO_EMPRESARIO : CLAVE_REGIMEN_GENERAL
+  const impuesto = igic ? [L('Impuesto', IMPUESTO_IGIC)] : []
   const detalle = exempt
     ? [
         // Before the exemption: the record design orders ClaveRegimen ahead
         // of the calificación/exenta pair, and the AEAT validates the order.
-        L('ClaveRegimen', CLAVE_REGIMEN_GENERAL),
+        L('ClaveRegimen', claveRegimen),
         L('OperacionExenta', factura.taxExemptionCode as string),
         L('BaseImponibleOimporteNoSujeto', money(factura.taxBaseCents)),
       ]
     : [
-        L('ClaveRegimen', CLAVE_REGIMEN_GENERAL),
+        L('ClaveRegimen', claveRegimen),
         // S1: subject and not exempt, without reverse charge. The clinic sells
         // treatment to patients; nothing here is a reverse-charge operation.
         L('CalificacionOperacion', 'S1'),
@@ -559,6 +578,7 @@ export function buildRegistroAlta(input: RegistroAltaInput): string {
     ...destinatarios,
     '<sum1:Desglose>',
     '<sum1:DetalleDesglose>',
+    ...impuesto,
     ...detalle,
     '</sum1:DetalleDesglose>',
     '</sum1:Desglose>',

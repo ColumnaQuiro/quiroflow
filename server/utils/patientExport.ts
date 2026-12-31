@@ -42,7 +42,7 @@ export async function buildPatientExport(supabase: Db, patientId: string, meta: 
     rows(supabase.from('package_purchases').select('package_name, sessions_total, sessions_used, price_cents, purchased_at, is_closed').eq('patient_id', patientId)),
     rows(supabase.from('invoices').select('invoice_number, status, total_cents, is_refund, created_at').eq('patient_id', patientId)),
     rows(supabase.from('payments').select('paid_at, amount_cents, method, purpose, external_reference').eq('patient_id', patientId)),
-    rows(supabase.from('facturas').select('number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, recipient_nif').eq('patient_id', patientId)),
+    rows(supabase.from('facturas').select('number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_type, recipient_nif').eq('patient_id', patientId)),
     rows(supabase.from('account_credits').select('created_at, amount_cents, reason, method').eq('patient_id', patientId)),
     rows(supabase.from('patient_docs').select('title, fields, created_at, completed_at').eq('patient_id', patientId)),
     rows(supabase.from('patient_files').select('file_name, file_type, size_bytes, storage_path, created_at').eq('patient_id', patientId)),

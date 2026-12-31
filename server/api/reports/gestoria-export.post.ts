@@ -4,7 +4,7 @@ import { createZip, toCsv, type ZipEntry } from '~/server/utils/zipStore'
 import { loadFacturaDocumentData } from '~/server/utils/facturaData'
 import { generateInvoicePdf } from '~/server/utils/invoiceData'
 import { mapWithConcurrency } from '~/server/utils/concurrency'
-import { eurPlain, facturaBookRows, ivaSummary, ivaSummaryRows, paymentsByMethod, type GestoriaFactura, type GestoriaPayment } from '~/utils/gestoriaExport'
+import { eurPlain, facturaBookRows, ivaSummary, ivaSummaryRows, paymentsByMethod, taxNameOf, type GestoriaFactura, type GestoriaPayment } from '~/utils/gestoriaExport'
 import { isReceipt } from '~/utils/paymentReceipts'
 import { methodLabelEs, visitRows, visitsSummary } from '~/utils/visitsExport'
 import { loadPeriodVisits } from '~/server/utils/periodVisits'
@@ -84,12 +84,12 @@ export default defineEventHandler(async (event) => {
   }
 
   // Every factura of the period, a page at a time (PostgREST answers 1,000).
-  type Row = { id: string; number: string; kind: string; issued_at: string; description: string | null; amount_cents: number; tax_base_cents: number | null; tax_rate_bp: number | null; tax_amount_cents: number | null; tax_exemption_code: string | null; recipient_name: string | null; recipient_nif: string | null; rectifies_factura_id: string | null; rectification_type: string | null; rectified_base_cents: number | null; rectified_tax_cents: number | null; payment_id: string | null; annulled_at: string | null }
+  type Row = { id: string; number: string; kind: string; issued_at: string; description: string | null; amount_cents: number; tax_base_cents: number | null; tax_rate_bp: number | null; tax_amount_cents: number | null; tax_exemption_code: string | null; tax_type: string; recipient_name: string | null; recipient_nif: string | null; rectifies_factura_id: string | null; rectification_type: string | null; rectified_base_cents: number | null; rectified_tax_cents: number | null; payment_id: string | null; annulled_at: string | null }
   const rows: Row[] = []
   for (let from = 0; ; from += 1000) {
     const { data, error } = await supabase
       .from('facturas')
-      .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, payment_id, annulled_at')
+      .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, tax_type, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, payment_id, annulled_at')
       .eq('account_id', accountId)
       .gte('issued_at', start)
       .lt('issued_at', end)
@@ -137,8 +137,10 @@ export default defineEventHandler(async (event) => {
 
   if (body?.preview) {
     const v = visitsSummary(visits, Date.now())
+    const { data: clinicTax } = await supabase.rpc('factura_tax_type_of', { p_account_id: accountId })
     return {
       count: facturas.length,
+      taxName: taxNameOf(facturas, clinicTax),
       iva: ivaSummary(facturas),
       byMethod: paymentsByMethod(payments),
       pdfParts: Math.ceil(facturas.length / PDF_PART),
@@ -154,7 +156,7 @@ export default defineEventHandler(async (event) => {
 
   const entries: ZipEntry[] = part !== null ? [] : [
     { name: 'libro-facturas-expedidas.csv', data: toCsv(facturaBookRows(facturas, tz)) },
-    { name: 'resumen-iva.csv', data: toCsv(ivaSummaryRows(facturas)) },
+    { name: `resumen-${taxNameOf(facturas).toLowerCase().replace(' / ', '-')}.csv`, data: toCsv(ivaSummaryRows(facturas)) },
     {
       name: 'cobros.csv',
       data: toCsv(payments.filter((p) => isReceipt(p.method)).map((p) => ({

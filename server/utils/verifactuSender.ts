@@ -583,7 +583,7 @@ async function buildRecordsFor(
   const facturaIds = (records ?? []).map((r) => r.factura_id)
   const { data: facturas } = await supabase
     .from('facturas')
-    .select('id, patient_id, recipient_patient_id, description, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents')
+    .select('id, patient_id, recipient_patient_id, description, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, tax_type, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents')
     .in('id', facturaIds)
 
   // The factura each rectificativa corrects, identified by its own RECORD
@@ -670,6 +670,7 @@ async function buildRecordsFor(
           taxRateBp: f.tax_rate_bp ?? 0,
           taxAmountCents: f.tax_amount_cents ?? 0,
           taxExemptionCode: f.tax_exemption_code,
+          taxType: f.tax_type,
           recipientName: f.recipient_name,
           recipientNif: f.recipient_nif,
           patientName: (() => {

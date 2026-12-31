@@ -30,6 +30,7 @@ const { showToast } = useToast()
 const services = ref<ServiceRow[]>([])
 const uses = ref<Record<string, number>>({})
 const loading = ref(true)
+const { taxType, taxName } = useFacturaTaxType(() => store.accountId)
 const taxRule = ref<{ factura_tax_rate_bp: number; factura_tax_exemption_code: string | null } | null>(null)
 
 async function load() {
@@ -54,9 +55,12 @@ onMounted(load)
 const taxLine = computed(() => {
   const rule = taxRule.value
   if (!rule) return ''
-  const clause = exemptionClause(rule.factura_tax_exemption_code)
-  if (clause) return t(`No IVA: ${clause}. Changed in`, `Sin IVA: ${clause}. Se cambia en`)
+  const clause = exemptionClause(rule.factura_tax_exemption_code, taxType.value)
   const rate = (rule.factura_tax_rate_bp / 100).toLocaleString('es-ES')
+  if (taxName.value === 'IGIC') {
+    return clause ? t(`No IGIC: ${clause}. Changed in`, `Sin IGIC: ${clause}. Se cambia en`) : t(`IGIC at ${rate}% included in the price. Changed in`, `IGIC del ${rate} % incluido en el precio. Se cambia en`)
+  }
+  if (clause) return t(`No IVA: ${clause}. Changed in`, `Sin IVA: ${clause}. Se cambia en`)
   return t(`IVA at ${rate}% included in the price. Changed in`, `IVA del ${rate} % incluido en el precio. Se cambia en`)
 })
 

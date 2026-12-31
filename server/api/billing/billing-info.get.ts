@@ -3,6 +3,7 @@ import type { Database } from '~/types/database.types'
 import type Stripe from 'stripe'
 import { stripeForPlatformBilling } from '~/server/utils/platformBillingStripe'
 import { paysSubscriptionIva } from '~/server/utils/platformBillingTax'
+import { smsForBilling } from '~/server/utils/smsBillingInfo'
 import { resolveBillingPaymentMethod } from '~/server/utils/billingPaymentMethod'
 
 // Read-only view of the platform billing (QuiroFlow's own subscription of the
@@ -30,7 +31,7 @@ export default defineEventHandler(async (event) => {
     .eq('account_id', teamMember.account_id)
     .maybeSingle()
   if (!subscription?.stripe_customer_id) {
-    return { hasCustomer: false as const, paysIva: await paysSubscriptionIva(supabase, teamMember.account_id, null) }
+    return { hasCustomer: false as const, paysIva: await paysSubscriptionIva(supabase, teamMember.account_id, null), sms: await smsForBilling(supabase, teamMember.account_id, null, null, []) }
   }
 
   const stripe = await stripeForPlatformBilling()
@@ -38,7 +39,7 @@ export default defineEventHandler(async (event) => {
     expand: ['invoice_settings.default_payment_method'],
   })
   if (customer.deleted) {
-    return { hasCustomer: false as const, paysIva: await paysSubscriptionIva(supabase, teamMember.account_id, null) }
+    return { hasCustomer: false as const, paysIva: await paysSubscriptionIva(supabase, teamMember.account_id, null), sms: await smsForBilling(supabase, teamMember.account_id, null, null, []) }
   }
 
   // The NIF a Spanish clinic needs on its invoices. A customer can carry more
@@ -77,6 +78,7 @@ export default defineEventHandler(async (event) => {
   // because a subscription that is trialing with no card, or one Stripe
   // considers finished, has no upcoming invoice at all -- that is a normal
   // state, not an error, and the page renders the trial variant for it.
+  let upcomingItemIds: string[] = []
   let upcoming: { totalCents: number; subtotalCents: number; taxCents: number; currency: string } | null = null
   if (subscription.stripe_subscription_id) {
     try {
@@ -84,6 +86,7 @@ export default defineEventHandler(async (event) => {
         customer: subscription.stripe_customer_id,
         subscription: subscription.stripe_subscription_id,
       })
+      upcomingItemIds = preview.lines.data.flatMap((line) => line.parent?.invoice_item_details?.invoice_item ?? [])
       upcoming = {
         totalCents: preview.amount_due,
         subtotalCents: preview.subtotal,
@@ -171,5 +174,6 @@ export default defineEventHandler(async (event) => {
     nextPaymentDate,
     upcoming,
     pastDue,
+    sms: await smsForBilling(supabase, teamMember.account_id, stripeSubscription, nextPaymentDate, upcomingItemIds),
   }
 })

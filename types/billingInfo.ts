@@ -19,4 +19,22 @@ export interface BillingInfo {
     invoiceUrl: string | null
     cancelAt: string | null
   } | null
+  /** Null for a clinic without an SMS number: all of those in Europe. */
+  sms?: BillingInfoSms | null
+}
+
+/** What the clinic's SMS number adds to its bill (utils/smsBilling.ts). */
+export interface BillingInfoSms {
+  phoneNumber: string
+  /** Texts sent this calendar month, as the network counts them. */
+  sent: number
+  /** That month, as its first day. */
+  month: string
+  /** The day they are charged; null while nothing is being charged. */
+  billedOn: string | null
+  /**
+   * What the plan's next invoice carries for texts, or null when it carries
+   * none. `inStripe`: already on Stripe's own preview, so not to be added.
+   */
+  nextInvoice: { month: string; sent: number; sentCents: number; feeCents: number; inStripe: boolean } | null
 }

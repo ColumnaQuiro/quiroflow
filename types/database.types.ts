@@ -10617,6 +10617,53 @@ export type Database = {
           },
         ]
       }
+      sms_charges: {
+        Row: {
+          account_id: string
+          charged_at: string | null
+          created_at: string
+          fee_cents: number
+          month: string
+          sent: number
+          sent_cents: number
+          stripe_fee_item_id: string | null
+          stripe_invoice_id: string | null
+          stripe_sent_item_id: string | null
+        }
+        Insert: {
+          account_id: string
+          charged_at?: string | null
+          created_at?: string
+          fee_cents: number
+          month: string
+          sent: number
+          sent_cents: number
+          stripe_fee_item_id?: string | null
+          stripe_invoice_id?: string | null
+          stripe_sent_item_id?: string | null
+        }
+        Update: {
+          account_id?: string
+          charged_at?: string | null
+          created_at?: string
+          fee_cents?: number
+          month?: string
+          sent?: number
+          sent_cents?: number
+          stripe_fee_item_id?: string | null
+          stripe_invoice_id?: string | null
+          stripe_sent_item_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sms_charges_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sms_connections: {
         Row: {
           account_id: string

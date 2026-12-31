@@ -15,6 +15,23 @@ export interface PlatformPaymentRow {
   invoiceUrl: string | null
   /** The invoice PDF itself, for a one-click download. */
   pdfUrl: string | null
+  /** What the invoice was for, line by line. Only when it charges texts. */
+  lines?: PlatformPaymentLine[]
+}
+
+export interface PlatformPaymentLine {
+  kind: 'plan' | 'sms_fee' | 'sms_sent'
+  /** Stripe's own words, for a line of the plan. */
+  label: string
+  amountCents: number
+  /** 'sms_sent': how many texts, and the month they were sent in. */
+  sent?: number
+  month?: string
+}
+
+/** "1 × QuiroFlow Practice (at $106.00 / month)" as "QuiroFlow Practice": the amount is beside it. */
+function planLineLabel(description: string | null): string {
+  return (description ?? '').replace(/^1 × /, '').replace(/ \([^()]*\)$/, '')
 }
 
 // Read-only payment history for the in-app "Payments" tab, sourced live from
@@ -62,12 +79,31 @@ export default defineEventHandler(async (event) => {
   const isTrialPlaceholder = (invoice: (typeof invoices.data)[number]) =>
     invoice.total === 0 && (invoice.billing_reason === 'subscription_create' || invoice.billing_reason === 'subscription_update')
 
+  // Which invoice lines are the clinic's texts, by the ids kept when they were
+  // charged. Empty for every clinic without an SMS number.
+  const { data: smsCharges } = await supabase
+    .from('sms_charges')
+    .select('month, sent, stripe_fee_item_id, stripe_sent_item_id')
+    .eq('account_id', teamMember.account_id)
+
   const payments: PlatformPaymentRow[] = invoices.data.filter((invoice) => !isTrialPlaceholder(invoice)).map((invoice) => {
     let status: PlatformPaymentRow['status'] = 'pending'
     if (invoice.status === 'paid') status = 'success'
     else if (invoice.status === 'void' || invoice.status === 'uncollectible') status = 'failed'
 
     const taxCents = (invoice.total_taxes ?? []).reduce((sum, t) => sum + t.amount, 0)
+
+    const lines = invoice.lines.data.map((line): PlatformPaymentLine => {
+      const item = line.parent?.invoice_item_details?.invoice_item
+      const base = { label: planLineLabel(line.description), amountCents: line.amount }
+      if (item && smsCharges?.some((c) => c.stripe_fee_item_id === item)) return { ...base, kind: 'sms_fee' }
+      const texts = item ? smsCharges?.find((c) => c.stripe_sent_item_id === item) : undefined
+      return texts ? { ...base, kind: 'sms_sent', sent: texts.sent, month: texts.month } : { ...base, kind: 'plan' }
+    })
+    const hasSms = lines.some((line) => line.kind !== 'plan')
+    // The plan first, whatever order Stripe gives them in.
+    const order = ['plan', 'sms_fee', 'sms_sent']
+    if (hasSms) lines.sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind))
 
     return {
       saleId: invoice.number ?? invoice.id ?? '',
@@ -79,6 +115,7 @@ export default defineEventHandler(async (event) => {
       method,
       invoiceUrl: invoice.hosted_invoice_url ?? null,
       pdfUrl: invoice.invoice_pdf ?? null,
+      ...(hasSms ? { lines } : {}),
     }
   })
 

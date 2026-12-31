@@ -208,24 +208,7 @@ const upcomingMenuOpen = ref(false)
 const upcomingMenuRoot = ref<HTMLElement | null>(null)
 useDismissOnOutside(upcomingMenuRoot, upcomingMenuOpen)
 
-const sendMenuOpen = ref(false)
-const sendMenuRoot = ref<HTMLElement | null>(null)
-useDismissOnOutside(sendMenuRoot, sendMenuOpen)
-const sending = ref(false)
-const sendMessage = ref('')
-async function sendHistory(channel: 'email' | 'whatsapp') {
-  sendMenuOpen.value = false
-  sending.value = true
-  sendMessage.value = ''
-  try {
-    await useStaffFetch(`/api/patients/${props.patientId}/appointment-history/${channel === 'email' ? 'send' : 'send-whatsapp'}`, { method: 'POST' })
-    sendMessage.value = channel === 'email' ? t('Sent by email.', 'Enviado por correo.') : t('Sent by WhatsApp.', 'Enviado por WhatsApp.')
-  } catch (e: any) {
-    sendMessage.value = e?.data?.statusMessage ?? t('Failed to send.', 'No se pudo enviar.')
-  }
-  sending.value = false
-  setTimeout(() => (sendMessage.value = ''), 4000)
-}
+const historyOpen = ref(false)
 
 const notesAppointmentId = ref<string | null>(null)
 const confirmingAppointment = ref<AppointmentRow | null>(null)
@@ -308,27 +291,16 @@ const stats = computed(() => [
             </div>
           </div>
           <div v-else class="flex items-center gap-2">
-            <span v-if="sendMessage" class="text-[12px] text-ink-faint">{{ sendMessage }}</span>
-            <div ref="sendMenuRoot" class="relative">
-              <UiBtn
-                variant="secondary"
-                size="sm"
-                data-cy="send-history"
-                :disabled="sending || contactBlocked"
-                :title="contactBlocked ? t('Not sent to a patient who is under age or marked do not contact', 'No se envía a un paciente menor de edad o marcado como no contactar') : undefined"
-                @click="sendMenuOpen = !sendMenuOpen"
-              >
-                {{ sending ? t('Sending…', 'Enviando…') : t('Send history', 'Enviar historial') }}
-              </UiBtn>
-              <div v-if="sendMenuOpen" class="absolute right-0 z-10 mt-1 w-36 rounded-ctl border border-line bg-surface py-1 shadow-popover">
-                <button type="button" class="block w-full px-3 py-2 text-left text-[12.5px] text-ink-700 hover:bg-surface-subtle lg:py-1.5" @click="sendHistory('email')">
-                  {{ t('Email', 'Correo electrónico') }}
-                </button>
-                <button type="button" class="block w-full px-3 py-2 text-left text-[12.5px] text-ink-700 hover:bg-surface-subtle lg:py-1.5" @click="sendHistory('whatsapp')">
-                  WhatsApp
-                </button>
-              </div>
-            </div>
+            <UiBtn
+              variant="secondary"
+              size="sm"
+              data-cy="send-history"
+              :disabled="contactBlocked"
+              :title="contactBlocked ? t('Not sent to a patient who is under age or marked do not contact', 'No se envía a un paciente menor de edad o marcado como no contactar') : undefined"
+              @click="historyOpen = true"
+            >
+              {{ t('Send history', 'Enviar historial') }}
+            </UiBtn>
           </div>
         </div>
 
@@ -424,15 +396,15 @@ const stats = computed(() => [
 
     <PatientsNotesDialog v-if="notesAppointmentId" :appointment-id="notesAppointmentId" :patient-id="patientId" @close="notesAppointmentId = null" />
 
-    <SendWhatsAppModal
+    <SendDocument v-if="historyOpen" kind="history" :patient-id="patientId" :title="t('Send their visit history', 'Enviar su historial de citas')" @close="historyOpen = false" />
+    <SendConfirmation
       v-if="confirmingAppointment"
       :patient-id="patientId"
-      :patient-first-name="firstName ?? ''"
-      :patient-preferred-language="preferredLanguage"
+      :first-name="firstName"
+      :language="preferredLanguage"
       :appointment-id="confirmingAppointment.id"
-      :default-template-name="store.whatsappConfirmationTemplateName"
+      :template-name="store.whatsappConfirmationTemplateName"
       :autofill="confirmationAutofill"
-      :allow-template-override="false"
       @close="confirmingAppointment = null"
     />
   </div>

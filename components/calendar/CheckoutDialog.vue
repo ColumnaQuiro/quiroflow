@@ -335,9 +335,9 @@ function initialsOf(id: string) {
     .map((w) => w[0]!.toUpperCase())
     .join('')
 }
-// Confirmed to the patient, as a booking from the new-appointment panel is
-// (NewAppointmentPanel's "Send WhatsApp confirmation", on by default).
+// Confirmed to the patient, as NewAppointmentPanel does, on the channel picked beside it (null: the clinic's settings).
 const sendConfirmation = ref(true)
+const confirmBy = ref<import('../../utils/sendRoutes').SendChannel | null>(null)
 
 // The next visit's type, offered from the clinic's types (the panel's list,
 // archived ones out). Its length is that type's for this practitioner; the
@@ -1028,8 +1028,8 @@ async function bookPicked(): Promise<boolean> {
     booked.value = [...booked.value, start]
     picked.value = picked.value.filter((p) => p.getTime() !== start.getTime())
   }
-  if (sendConfirmation.value && ids.length === 1) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: ids[0] } }).catch(() => {})
-  if (sendConfirmation.value && ids.length > 1) useStaffFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: ids } }).catch(() => {})
+  if (sendConfirmation.value && ids.length === 1) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: ids[0], channel: confirmBy.value } }).catch(() => {})
+  if (sendConfirmation.value && ids.length > 1) useStaffFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: ids, channel: confirmBy.value } }).catch(() => {})
   return ok
 }
 
@@ -1765,10 +1765,10 @@ function startPayment() {
             {{ t('Pick on the calendar', 'Elegir en el calendario') }}
           </UiBtn>
           <div v-if="!readOnly && !booked.length" class="flex flex-col gap-1">
-            <label class="flex items-center gap-3 text-[12.5px] text-ink-muted">
-              <span class="flex-1">{{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}</span>
-              <UiSwitch v-model="sendConfirmation" :aria-label="t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp')" data-cy="checkout-send-confirmation" />
-            </label>
+            <div class="flex items-center gap-1 text-[12.5px] text-ink-muted">
+              {{ t('Send confirmation', 'Enviar confirmación') }} <SendChannelPicker v-model="confirmBy" :patient-id="a.patient_id" :disabled="!sendConfirmation" />
+              <UiSwitch v-model="sendConfirmation" class="ml-auto" :aria-label="t('Send confirmation', 'Enviar confirmación')" data-cy="checkout-send-confirmation" />
+            </div>
             <!-- The clinic's own "booked" automations go with the switch, on or off. -->
             <p v-if="bookedAutomationList" class="text-[12px] leading-snug text-ink-muted" data-cy="checkout-booked-automations">
               {{ sendConfirmation ? t(`Also sent: ${bookedAutomationList}`, `También se envía: ${bookedAutomationList}`) : t(`Not sent either: ${bookedAutomationList}`, `Tampoco se enviará: ${bookedAutomationList}`) }}

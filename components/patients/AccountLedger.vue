@@ -42,9 +42,6 @@ const props = defineProps<{
   /** Passed in rather than re-derived, so the footer and the Owed now card
    *  cannot drift apart about what the patient owes. */
   outstandingCents: number
-  sendingInvoiceId: string
-  sendResultInvoiceId: string
-  sendResultMessage: string
   canDeleteInvoices: boolean
   // Removing a payment writes to `payments`, whose RLS requires
   // payments_allocate -- gating this on the invoice permission alone would
@@ -73,7 +70,6 @@ const emit = defineEmits<{
   addCredit: []
   /** With a target, from a receipt's Collect: take payment on THAT receipt, for what is still open on it. */
   takePayment: [target?: { invoiceId: string; amountCents: number }]
-  sendInvoice: [invoiceId: string]
   deleteInvoice: [invoiceId: string]
   deletePayment: [payload: { paymentId: string; invoiceId: string | null; amountCents: number }]
   changePaymentMethod: [payload: { paymentId: string; method: string }]
@@ -97,6 +93,7 @@ useDismissOnOutside(menuRoot, menuOpen)
 
 const money = ledgerMoney
 
+const sendingReceipt = ref<string | null>(null)
 // The lines, their actions and the dialogs those open: shared with the app.
 const {
   rows,
@@ -118,7 +115,7 @@ const {
   sendStatement,
 } = useAccountLedger(props, {
   takePayment: (target) => emit('takePayment', target),
-  sendInvoice: (id) => emit('sendInvoice', id),
+  sendInvoice: (id) => (sendingReceipt.value = id),
   deleteInvoice: (id) => emit('deleteInvoice', id),
   deletePayment: (p) => emit('deletePayment', p),
   changePaymentMethod: (p) => emit('changePaymentMethod', p),
@@ -560,4 +557,5 @@ async function downloadStatement() {
     @save="saveRefund"
     @close="refundDialog = null"
   />
+  <SendDocument v-if="sendingReceipt" :id="sendingReceipt" kind="invoice" :patient-id="patientId" :title="t('Send receipt', 'Enviar recibo')" @close="sendingReceipt = null" />
 </template>

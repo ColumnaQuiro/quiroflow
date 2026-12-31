@@ -1369,8 +1369,11 @@ watch(thread, async (msgs) => {
 // A file just sent is drawn from the phone's own copy for as long as the thread is open.
 const mediaUrlOf = (m: Message & { renderKey?: string }) => (m.renderKey && mediaUrls.value[m.renderKey]) || (m.media_storage_path && mediaUrls.value[m.media_storage_path]) || null
 
-const { sendsSms } = useClinicSms(() => props.accountId)
-const replyChannel = computed(() => (thread.value.length === 0 ? (sendsSms.value ? 'sms' : 'whatsapp') : thread.value[thread.value.length - 1].channel))
+const { channel: replyChannel, options: channelOptions, blocked: channelBlocked, pick: pickChannel } = useInboxChannel({
+  accountId: () => props.accountId, conversation: () => selectedKey.value, patientId: () => selected.value?.patientId,
+  ready: () => threadReady.value,
+  lastChannel: () => thread.value.at(-1)?.channel,
+})
 const headerChannel = computed(() => (thread.value.length ? (selected.value?.channel ?? replyChannel.value) : replyChannel.value))
 const within24h = computed(() => {
   if (!inboxChannelHasWindow(replyChannel.value)) return true
@@ -1385,7 +1388,7 @@ const within24h = computed(() => {
 })
 
 // Whether a reply can be written here at all: the box is there.
-const canWrite = computed(() => threadReady.value && (thread.value.length > 0 || replyChannel.value === 'sms') && within24h.value && !(selected.value?.leadId && leadChannelBlocked.value))
+const canWrite = computed(() => threadReady.value && (thread.value.length > 0 || replyChannel.value === 'sms') && within24h.value && !channelBlocked.value && !(selected.value?.leadId && leadChannelBlocked.value))
 // A draft can be asked for when they wrote last and a free-form reply is
 // still allowed.
 const canDraftReply = computed(() => {
@@ -1428,7 +1431,7 @@ watch(
 // at all -- the app used to offer nothing there.
 const templateTarget = computed(() => {
   const c = selected.value
-  if (!c || replyChannel.value !== 'whatsapp') return false
+  if (!c || replyChannel.value !== 'whatsapp' || channelBlocked.value) return false
   return !!(c.patientId || c.leadId || c.phoneNumber)
 })
 const templateAllowed = computed(() => {
@@ -2040,6 +2043,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           >
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
           </button>
+          <InboxNewMessageButton @pick="(id) => { prepareDraftConversation(id); selectedKey = id }" />
           <InboxMoreMenu :filters="activeFilterChips.length" @select="selectionMode = true" @filters="filtersOpen = true" />
         </div>
         <Transition name="qf-search">
@@ -2416,6 +2420,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           :saving="noteSaving"
           :team="teamNames"
           :my-id="teamMemberId"
+          :channel="replyChannel"
+          :channels="channelOptions"
+          @channel="pickChannel"
           @send="sendText"
           @note="saveNote"
           @plus="togglePanel"
@@ -2428,7 +2435,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
           {{ t('Nothing can be sent until the number is reconnected.', 'No se puede enviar nada hasta reconectar el número.') }}
         </div>
         <div v-else class="px-2 py-1.5 text-[13.5px] leading-[19px] text-ink-500" data-cy="inbox-window-closed">
-          <p>
+          <InboxChannelSelect v-if="channelOptions.length" :channel="replyChannel" :channels="channelOptions" class="-ml-1.5" @pick="pickChannel" />
+          <p v-if="channelBlocked" data-cy="thread-blocked">{{ channelBlocked }}</p>
+          <p v-else>
             {{
               thread.length === 0
                 ? t(

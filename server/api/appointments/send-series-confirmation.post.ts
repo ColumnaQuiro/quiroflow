@@ -2,13 +2,14 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { sendSeriesConfirmation } from '~/server/utils/appointmentNotifications'
 import { sendInboxMessage } from '~/server/utils/inboxSend'
+import { readSendChannel } from '~/utils/sendRoutes'
 
 // After the booking panel books a series (Repetir, most often a care plan's
 // visits): one confirmation for the first visit and one list of every date,
 // instead of a confirmation per visit (sendSeriesConfirmation). Fire-and-
 // forget from the panel, like send-confirmation: the bookings are made.
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ appointmentIds?: string[] }>(event)
+  const body = await readBody<{ appointmentIds?: string[]; channel?: unknown }>(event)
   const ids = [...new Set(body?.appointmentIds ?? [])]
   if (!ids.length || ids.length > 60 || ids.some((id) => typeof id !== 'string')) throw createError({ statusCode: 400, statusMessage: 'appointmentIds is required' })
 
@@ -24,6 +25,6 @@ export default defineEventHandler(async (event) => {
     // The Inbox's own send: the 24h window, the number they last wrote from,
     // and the message row the Inbox and Communications read.
     await sendInboxMessage(event, access, { patientId, text, notification: true })
-  })
+  }, readSendChannel(body.channel))
   return { success: true, ...result }
 })

@@ -35,7 +35,6 @@ const { can } = usePermission()
 const { formatShortDate, formatShortDateYear } = useDates()
 const { ensureLoaded: ensurePaymentMethodsLoaded, labelFor: methodName } = usePaymentMethods()
 onMounted(ensurePaymentMethodsLoaded)
-const sendingFacturaId = ref('')
 
 // The table under Facturas: the ones left standing with their payment gone
 // first, because those need somebody, then the newest. What each one still
@@ -68,8 +67,7 @@ function facturaMenu(f: FacturaRow, pending: boolean): UiMenuItemDef[] {
   const inForce = canCorrectFacturas.value && facturaInForce(f, props.facturas)
   return [
     { label: t('Download PDF', 'Descargar PDF'), ...(props.openPdf ? { action: () => props.openPdf!(f) } : { href: `/api/facturas/${f.id}/pdf`, newTab: true }), cy: 'factura-pdf' },
-    { label: t('Send by email', 'Enviar por correo'), action: () => void sendFactura(f), disabled: sendingFacturaId.value === f.id, cy: 'factura-send' },
-    { label: t('Send by WhatsApp', 'Enviar por WhatsApp'), action: () => void whatsapp.send('factura', f.id), disabled: !whatsapp.canSend.value || whatsapp.sendingId.value === f.id, note: whatsapp.reason.value || undefined, cy: 'factura-send-whatsapp' },
+    { label: t('Send', 'Enviar'), action: () => (sendingFactura.value = f), cy: 'factura-send' },
     ...(inForce ? [{ label: t('Correct factura', 'Corregir factura'), action: () => openCorrectFactura(f), divider: true, cy: 'factura-correct' }] : []),
     ...(inForce && !pending && props.annulQuestion(f) ? [{ label: t('Annul factura', 'Anular factura'), action: () => openAnnul(f), cy: 'factura-annul' }] : []),
   ]
@@ -158,19 +156,8 @@ async function onAnnulConfirm(answer: { choice: PaymentOutcome; method: string |
   emit('changed')
 }
 
-// A factura by WhatsApp, beside the email: disabled, saying why, until the clinic has chosen its template and the patient has a number.
-const whatsapp = useInvoiceWhatsApp(() => props.patientId)
 
-async function sendFactura(f: FacturaRow) {
-  sendingFacturaId.value = f.id
-  try {
-    await useStaffFetch(`/api/facturas/${f.id}/send`, { method: 'POST' })
-    showToast(t(`${f.number} sent by email.`, `${f.number} enviada por correo.`))
-  } catch (e: any) {
-    showToast(e?.data?.statusMessage ?? t(`${f.number} could not be sent.`, `No se ha podido enviar la ${f.number}.`), 'error')
-  }
-  sendingFacturaId.value = ''
-}
+const sendingFactura = ref<FacturaRow | null>(null)
 
 // A full invoice needs a NIF. It is deliberately not collected at the counter
 // -- nothing should stop a payment being taken -- so this is where reception
@@ -217,7 +204,6 @@ const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 &&
           <p class="break-words text-[12.5px] leading-normal text-ink-muted">{{ f.description }}</p>
           <p class="text-[12.5px] leading-normal text-ink-muted" data-cy="factura-date">{{ facturaDateLine(f, replacedBy) }}</p>
           <p v-if="facturaNote(f, pending, replacedBy)" class="break-words text-[12.5px] leading-normal text-ink-muted" data-cy="factura-note">{{ facturaNote(f, pending, replacedBy) }}</p>
-          <p v-if="whatsapp.results.value[f.id]" class="text-[12.5px] leading-normal" :class="whatsapp.results.value[f.id]!.ok ? 'text-ink-muted' : 'text-danger-text'" data-cy="factura-whatsapp-result">{{ whatsapp.results.value[f.id]!.message }}</p>
         </div>
         <span class="shrink-0 text-[14px] leading-normal tabular-nums" :class="f.annulled_at || replacedBy ? 'text-ink-muted line-through' : 'text-ink-900'" data-cy="factura-amount">{{ formatMoney(f.amount_cents) }}</span>
         <UiBtn v-if="pending && canCorrectFacturas" size="sm" data-cy="factura-annul" @click="openAnnul(f)">{{ t('Annul', 'Anular') }}</UiBtn>
@@ -242,7 +228,6 @@ const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 &&
           <td class="border-b border-line-divider py-2.5 pr-2 align-top">
             <span class="block break-words">{{ f.description }}</span>
             <span v-if="facturaNote(f, pending, replacedBy)" class="block break-words text-[12.5px] text-ink-muted" data-cy="factura-note">{{ facturaNote(f, pending, replacedBy) }}</span>
-            <span v-if="whatsapp.results.value[f.id]" class="block text-[12.5px]" :class="whatsapp.results.value[f.id]!.ok ? 'text-ink-muted' : 'text-danger-text'" data-cy="factura-whatsapp-result">{{ whatsapp.results.value[f.id]!.message }}</span>
           </td>
           <td class="border-b border-line-divider py-2.5 pr-2 text-right align-top tabular-nums"><span :class="f.annulled_at || replacedBy ? 'text-ink-muted line-through' : ''" data-cy="factura-amount">{{ formatMoney(f.amount_cents) }}</span></td>
           <td class="border-b border-line-divider py-1.5 text-right align-top">
@@ -267,5 +252,6 @@ const missingNifIsTutors = computed(() => facturasMissingNif.value.length > 0 &&
       @close="annulling = null"
     />
     <PatientsCorrectFacturaDialog v-if="correctingFactura" :factura="correctingFactura.factura" :initial="correctingFactura.initial" @done="onFacturaCorrected" @close="correctingFactura = null" />
+    <SendDocument v-if="sendingFactura" :id="sendingFactura.id" kind="factura" :patient-id="sendingFactura.recipient_patient_id ?? patientId" :email-only="!!sendingFactura.recipient_patient_id" :title="t(`Send ${sendingFactura.number}`, `Enviar la ${sendingFactura.number}`)" @close="sendingFactura = null" />
   </div>
 </template>

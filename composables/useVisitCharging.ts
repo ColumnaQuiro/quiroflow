@@ -142,21 +142,6 @@ export function useVisitCharging(ctx: VisitChargingContext) {
   /** What the last payment left over, now the patient's credit (PatientsExcessCreditNotice). */
   const excessCents = ref(0)
 
-  const sendingInvoice = ref(false)
-  const sendResult = ref('')
-  async function sendInvoiceEmail() {
-    if (!invoice.value) return
-    sendingInvoice.value = true
-    sendResult.value = ''
-    try {
-      await useStaffFetch(`/api/invoices/${invoice.value.id}/send`, { method: 'POST' })
-      sendResult.value = t('Sent', 'Enviado')
-    } catch (e: any) {
-      sendResult.value = e?.data?.message ?? t('Failed to send', 'Error al enviar')
-    }
-    sendingInvoice.value = false
-  }
-
   const paidCents = computed(() => payments.value.reduce((sum, p) => sum + p.amount_cents, 0))
   /**
    * Nothing is due on an invoice already marked paid, even with no payment rows
@@ -1186,9 +1171,6 @@ export function useVisitCharging(ctx: VisitChargingContext) {
     addPaymentRow,
     removePaymentRow,
     paymentTotalCents,
-    sendingInvoice,
-    sendResult,
-    sendInvoiceEmail,
     init,
     loadAppointmentTiming,
     loadInvoice,

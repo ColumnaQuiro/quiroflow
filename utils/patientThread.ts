@@ -15,7 +15,7 @@ export interface PatientThreadMessage {
   body_preview: string | null
   created_at: string
   /** Which way the message went out. */
-  channel: 'whatsapp' | 'email'
+  channel: 'whatsapp' | 'sms' | 'email'
 }
 
 export interface ThreadEmailRow {
@@ -30,7 +30,7 @@ export interface ThreadEmailRow {
   dry_run: boolean | null
 }
 
-export function patientThread(whatsapp: Omit<PatientThreadMessage, 'channel'>[], emails: ThreadEmailRow[], t: T): PatientThreadMessage[] {
+export function patientThread(messages: (Omit<PatientThreadMessage, 'channel'> & { channel?: string | null })[], emails: ThreadEmailRow[], t: T): PatientThreadMessage[] {
   const emailRows: PatientThreadMessage[] = emails.map((e) => ({
     id: e.id,
     direction: 'outbound',
@@ -47,7 +47,7 @@ export function patientThread(whatsapp: Omit<PatientThreadMessage, 'channel'>[],
     created_at: e.sent_at ?? new Date().toISOString(),
     channel: 'email',
   }))
-  return [...whatsapp.map((m) => ({ ...m, channel: 'whatsapp' as const })), ...emailRows].sort((a, b) => a.created_at.localeCompare(b.created_at))
+  return [...messages.map((m) => ({ ...m, channel: m.channel === 'sms' ? ('sms' as const) : ('whatsapp' as const) })), ...emailRows].sort((a, b) => a.created_at.localeCompare(b.created_at))
 }
 
 export const isInboundMessage = (m: Pick<PatientThreadMessage, 'direction' | 'status'>) => m.direction === 'inbound' || m.status === 'received'

@@ -29,6 +29,7 @@ import type { ClashCandidateBlock } from '../../utils/moveClash'
 import { planVisitsToBook } from '../../utils/planRenewal'
 import type { RepeatRule } from '../../utils/repeatSeries'
 import type { RepeatChoice } from './BookVisitOptions.vue'
+import type { SendChannel } from '../../utils/sendRoutes'
 
 const props = defineProps<{
   patientId: string
@@ -140,6 +141,7 @@ function chooseRoom(id: string) {
 const shownRoomName = computed(() => (roomTouched.value ? (rooms.value.find((r) => r.id === room.value)?.name ?? null) : props.roomName))
 const repeat = ref<RepeatChoice>('none')
 const sendConfirmation = ref(true)
+const confirmBy = ref<SendChannel | null>(null)
 const askDeposit = ref(true)
 
 const typeId = ref('')
@@ -630,6 +632,7 @@ async function insert(list: Slot[]) {
       note: note.value.trim() || null,
       confirm: sendConfirmation.value,
       canMessage: canNotify.value,
+      confirmBy: confirmBy.value,
       askDeposit: !!deposit.value && askDeposit.value && list.length === 1,
     },
   )
@@ -898,14 +901,12 @@ function chooseSeveral() {
 
       <BookVisitOptions
         v-if="!moving"
-        v-model:note="note"
-        v-model:repeat="repeat"
+        v-model:note="note" v-model:repeat="repeat"
         v-model:confirm="sendConfirmation"
+        v-model:confirm-by="confirmBy" :patient-id="patientId"
         v-model:ask-deposit="askDeposit"
-        :room="room"
-        :rooms="rooms"
-        :can-repeat="!severalPicks"
-        :can-message="canNotify"
+        :room="room" :rooms="rooms"
+        :can-repeat="!severalPicks" :can-message="canNotify"
         :deposit="several ? null : deposit"
         @update:room="chooseRoom"
       />
@@ -916,8 +917,7 @@ function chooseSeveral() {
       <p v-if="bookError" class="text-[13px] text-danger-text" data-cy="book-visit-error">{{ bookError }}</p>
 
       <AppButton
-        v-if="!pending" variant="primary"
-        :disabled="!(several || selectedStart) || booking"
+        v-if="!pending" variant="primary" :disabled="!(several || selectedStart) || booking"
         data-cy="book-visit-confirm"
         @click="book"
       >

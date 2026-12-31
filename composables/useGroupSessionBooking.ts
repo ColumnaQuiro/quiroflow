@@ -1,3 +1,5 @@
+import type { SendChannel } from '../utils/sendRoutes'
+
 // The group-session half of "Nueva cita": what a booking means when the type
 // chosen is one with places (Settings › Appointment types › Group session).
 //
@@ -102,7 +104,7 @@ export function useGroupSessionBooking(opts: {
   }
 
   // Gives somebody a place in a session. The database refuses it when it is full.
-  async function addPlace(session: ExistingGroupSession, patientId: string, extra: { note: string | null; sendConfirmation: boolean }): Promise<string | null> {
+  async function addPlace(session: ExistingGroupSession, patientId: string, extra: { note: string | null; sendConfirmation: boolean; confirmBy?: SendChannel | null }): Promise<string | null> {
     const slot = opts.slot()
     if (!slot) return t('Choose the session, who runs it and when.', 'Elige la sesión, quién la da y cuándo.')
     const { data, error } = await supabase
@@ -125,7 +127,7 @@ export function useGroupSessionBooking(opts: {
       .single()
     if (error || !data) return error?.code === '23505' ? t('They already have a place in this session.', 'Ya tiene plaza en esta sesión.') : (error?.message ?? t('Could not create appointment.', 'No se ha podido crear la cita.'))
     fire('appointment.booked', { patientId, appointmentId: data.id, quiet: !extra.sendConfirmation })
-    if (extra.sendConfirmation) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: data.id } }).catch(() => {})
+    if (extra.sendConfirmation) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: data.id, channel: extra.confirmBy } }).catch(() => {})
     return null
   }
 
@@ -141,7 +143,7 @@ export function useGroupSessionBooking(opts: {
     starts: Date[],
     minutes: number,
     where: { clinicId: string; roomId: string | null },
-    patient: { id: () => Promise<string | null>; note: string | null; sendConfirmation: boolean } | null,
+    patient: { id: () => Promise<string | null>; note: string | null; sendConfirmation: boolean; confirmBy?: SendChannel | null } | null,
   ): Promise<string | null> {
     const slot = opts.slot()
     if (!slot || !starts[0]) return t('Choose the session, who runs it and when.', 'Elige la sesión, quién la da y cuándo.')

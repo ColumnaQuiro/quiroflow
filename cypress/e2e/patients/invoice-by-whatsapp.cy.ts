@@ -1,9 +1,9 @@
-// "Send by WhatsApp" beside "Send by email" on a receipt.
+// "Send" on a receipt, with WhatsApp ticked.
 //
 // WhatsApp only lets a business start a conversation with an approved
 // template, so the receipt goes as the document header of the one the clinic
-// chose for receipts in Settings > Messages. Until it has chosen one the button is there
-// but disabled, and says where to go.
+// chose for receipts in Settings > Messages. Without WhatsApp it is not offered; until
+// a template is chosen its row is there but disabled, and says where to go.
 //
 // Sends go to the local Graph stub (db:startMetaGraphStub): nothing here
 // reaches Meta or a real phone.
@@ -41,8 +41,9 @@ function receiptFor(account: Account, patient: { firstName: string; lastName: st
   )
 }
 
-const button = () => cy.get('[data-cy="invoice-send-whatsapp"]')
-const tooltip = () => cy.get('[data-cy="invoice-whatsapp-wrap"]')
+const openSend = () => cy.get('[data-cy="invoice-send"]').click()
+const row = () => cy.get('[data-cy="send-channel-whatsapp"]')
+const submit = () => cy.get('[data-cy="send-submit"]')
 
 describe('A receipt by WhatsApp', () => {
   let account: Account
@@ -61,19 +62,21 @@ describe('A receipt by WhatsApp', () => {
     receiptFor(account, { firstName: 'Marta', lastName: 'Prueba', phone: localNumber() }).then(({ patientId, invoiceId, number }) => {
       cy.login(account.email, account.password)
 
-      // Nothing connected: there, disabled, and it says so.
+      // Nothing connected: WhatsApp is not one of the ways.
       cy.visit(`/billing/${invoiceId}`)
-      button().should('be.disabled')
-      tooltip().should('have.attr', 'title').and('contain', 'WhatsApp is not connected')
+      openSend()
+      cy.get('[data-cy="send-channel-email"]').should('exist')
+      row().should('not.exist')
 
       // Connected, no template chosen for receipts: still disabled, and it
       // points at the setting.
       cy.task('db:startMetaGraphStub', { templates })
       connect(account)
       cy.reload()
-      tooltip().should('have.attr', 'title').and('contain', 'Choose the template for receipts and invoices')
-      button().should('be.disabled')
-      cy.get('[data-cy="invoice-whatsapp-reason"]').contains('a', 'Open WhatsApp settings').click()
+      openSend()
+      cy.get('[data-cy="send-dialog"]').should('contain', 'Choose the template for receipts and invoices')
+      submit().should('not.exist')
+      cy.get('[data-cy="send-whatsapp-setup"]').contains('a', 'Open WhatsApp settings').click()
 
       // Chosen where every other message's template is -- the receipt's own
       // panel opens -- and saved as it is picked.
@@ -87,12 +90,12 @@ describe('A receipt by WhatsApp', () => {
 
       // Now it can be pressed.
       cy.visit(`/billing/${invoiceId}`)
-      button().should('not.be.disabled')
-      tooltip().should('not.have.attr', 'title')
+      openSend()
+      submit().should('not.be.disabled')
       cy.intercept('POST', `/api/invoices/${invoiceId}/send-whatsapp`).as('send')
-      button().click()
+      submit().click()
       cy.wait('@send').its('response.statusCode').should('eq', 200)
-      cy.get('[data-cy="invoice-whatsapp-result"]').should('contain', 'Sent by WhatsApp')
+      cy.contains('Sent by WhatsApp').should('be.visible')
 
       // What Meta was asked to send: the template, with the PDF named by the
       // id its upload got and the body's four blanks filled.
@@ -141,10 +144,12 @@ describe('A receipt by WhatsApp', () => {
     receiptFor(account, { firstName: 'Lucas', lastName: 'Sinmovil' }).then(({ invoiceId }) => {
       cy.login(account.email, account.password)
       cy.visit(`/billing/${invoiceId}`)
-      tooltip().should('have.attr', 'title').and('contain', 'no phone number')
-      button().should('be.disabled')
+      openSend()
+      cy.get('[data-cy="send-dialog"]').should('contain', 'No phone number')
+      cy.get('[data-cy="send-nowhere"]').should('be.visible')
+      submit().should('not.exist')
       // Nothing to set up, so no link to the settings.
-      cy.get('[data-cy="invoice-whatsapp-reason"]').should('contain', 'no phone number').find('a').should('not.exist')
+      cy.get('[data-cy="send-whatsapp-setup"]').should('not.exist')
 
       // And the server says the same to a request made without the button.
       cy.request({ method: 'POST', url: `/api/invoices/${invoiceId}/send-whatsapp`, failOnStatusCode: false }).then((res) => {
@@ -162,8 +167,9 @@ describe('A receipt by WhatsApp', () => {
     receiptFor(account, { firstName: 'Irene', lastName: 'Prueba', phone: localNumber() }).then(({ patientId, invoiceId }) => {
       cy.login(account.email, account.password)
       cy.visit(`/billing/${invoiceId}`)
-      button().should('not.be.disabled').click()
-      cy.get('[data-cy="invoice-whatsapp-result"]').should('contain', 'Template is paused.')
+      openSend()
+      submit().should('not.be.disabled').click()
+      cy.get('[data-cy="send-error"]').should('contain', 'Template is paused.')
       cy.task<any[]>('db:selectRows', { table: 'whatsapp_messages', columns: 'id', match: { patient_id: patientId } }).should('have.length', 0)
     })
   })

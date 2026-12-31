@@ -1,4 +1,5 @@
 import { typeAsksForDeposit } from '../../utils/depositRelease'
+import type { SendChannel } from '../../utils/sendRoutes'
 
 // Writing visits from the app's booking sheet (BookVisitSheet): the web's
 // staff booking (NewAppointmentPanel) and its reschedule (pages/calendar.vue
@@ -22,11 +23,13 @@ export interface BookingOf {
   /** The types that can be booked: a care plan's own type for a date is used when it is one of them. */
   typeIds: string[]
   note: string | null
-  /** WhatsApp confirmation, and the clinic's own "booked" automations with it. */
+  /** The confirmation, and the clinic's own "booked" automations with it. */
   confirm: boolean
   /** Nothing messages a minor or a do-not-contact patient. */
   canMessage: boolean
   askDeposit: boolean
+  /** The channel picked for both; none leaves it to the patient's own. */
+  confirmBy?: SendChannel | null
 }
 
 export function useBookVisits() {
@@ -84,10 +87,10 @@ export function useBookVisits() {
       post('/api/automations/fire', { triggerEvent: 'appointment.booked', patientId: b.patientId, appointmentId: id, quiet: !b.confirm })
     }
     if (ids.length && b.confirm && b.canMessage) {
-      if (ids.length === 1) post('/api/appointments/send-confirmation', { appointmentId: ids[0] })
-      else post('/api/appointments/send-series-confirmation', { appointmentIds: ids })
+      if (ids.length === 1) post('/api/appointments/send-confirmation', { appointmentId: ids[0], channel: b.confirmBy ?? undefined })
+      else post('/api/appointments/send-series-confirmation', { appointmentIds: ids, channel: b.confirmBy ?? undefined })
     }
-    if (b.askDeposit && ids.length === 1) post('/api/appointments/request-deposit', { appointmentId: ids[0] })
+    if (b.askDeposit && ids.length === 1) post('/api/appointments/request-deposit', { appointmentId: ids[0], channel: b.confirmBy ?? undefined })
     return { ids, error, failed }
   }
 
@@ -142,7 +145,7 @@ export function useBookVisits() {
 
 /**
  * The deposit a type asks for on every booking (Settings › Appointment types ›
- * payment): the desk can send its link by WhatsApp with the booking. Null when
+ * payment): the desk can send its link with the booking. Null when
  * it asks for none.
  */
 export function useTypeDeposit(typeId: Ref<string>) {

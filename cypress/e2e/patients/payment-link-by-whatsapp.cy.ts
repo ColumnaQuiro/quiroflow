@@ -59,13 +59,13 @@ describe('A payment link by WhatsApp', () => {
       cy.reload()
       cy.get('[data-cy="payment-link-open"]').click()
       cy.get('[data-cy="payment-link-receipt"]').should('have.length', 2)
-      cy.get('[data-cy="payment-link-message"]').should('contain', 'pagar el recibo INV-2041, 45,00')
+      cy.get('[data-cy="send-message"]').should('contain', 'pagar el recibo INV-2041, 45,00')
       cy.contains('[data-cy="payment-link-dialog"] label', 'INV-2042').click()
-      cy.get('[data-cy="payment-link-message"]').should('contain', 'Hola Marta').and('contain', 'pagar el recibo INV-2042, 20,00').and('contain', '/api/pay/')
+      cy.get('[data-cy="send-message"]').should('contain', 'Hola Marta').and('contain', 'pagar el recibo INV-2042, 20,00').and('contain', '/api/pay/')
 
-      cy.get('[data-cy="payment-link-send"]').click()
+      cy.get('[data-cy="send-submit"]').click()
       cy.get('[data-cy="payment-link-dialog"]').should('not.exist')
-      cy.contains('Payment link sent by WhatsApp').should('be.visible')
+      cy.contains('Sent by WhatsApp').should('be.visible')
 
       tokenOf(second).then((token) => {
         cy.task<any[]>('db:metaGraphStubSends').then((sends) => {
@@ -98,10 +98,10 @@ describe('A payment link by WhatsApp', () => {
         },
       })
       cy.get('[data-cy="payment-link-open"]').click()
-      cy.get('[data-cy="payment-link-blocked"]').should('contain', 'has not approved')
-      cy.get('[data-cy="payment-link-send"]').should('not.exist')
-      cy.get('[data-cy="payment-link-copy"]').click()
-      cy.contains('Payment link copied').should('be.visible')
+      cy.get('[data-cy="payment-link-dialog"]').should('contain', 'has not approved')
+      cy.get('[data-cy="send-submit"]').should('not.exist')
+      cy.get('[data-cy="send-copy"]').click()
+      cy.contains('Link copied').should('be.visible')
       tokenOf(first).then((token) => {
         cy.get('@copied').its('firstCall.args.0').should('match', new RegExp(`/api/pay/${token}$`))
       })

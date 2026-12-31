@@ -13,11 +13,15 @@ export interface UnsubscribeLinks {
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /**
- * The footer under a marketing email. Spanish, like the emails themselves:
- * every clinic on QuiroFlow writes to its patients in Spanish today.
+ * The footer under a marketing email. Spanish, like the automations' own
+ * emails; English for a list a person writes to English-speaking patients.
  */
-export function unsubscribeFooterHtml(link: string, clinicName?: string | null): string {
-  const who = clinicName?.trim() ? escapeHtml(clinicName.trim()) : 'la clínica'
+export function unsubscribeFooterHtml(link: string, clinicName?: string | null, language?: string | null): string {
+  const english = (language ?? '').toLowerCase().startsWith('en')
+  const who = clinicName?.trim() ? escapeHtml(clinicName.trim()) : english ? 'the clinic' : 'la clínica'
+  if (english) {
+    return `<div style="max-width:560px;margin:16px auto 0;padding:0 8px;font-size:12px;line-height:1.5;color:#8A8A96;text-align:center;">You get this email because you agreed to hear from ${who}. <a href="${escapeHtml(link)}" style="color:#8A8A96;text-decoration:underline;">Unsubscribe</a></div>`
+  }
   return `<div style="max-width:560px;margin:16px auto 0;padding:0 8px;font-size:12px;line-height:1.5;color:#8A8A96;text-align:center;">Recibes este email porque aceptaste recibir comunicaciones de ${who}. <a href="${escapeHtml(link)}" style="color:#8A8A96;text-decoration:underline;">Darse de baja</a></div>`
 }
 

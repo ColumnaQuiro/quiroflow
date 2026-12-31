@@ -25,6 +25,8 @@ const props = withDefaults(
     media?: boolean
     /** The channel the reply goes out on; it decides how long a message may be. */
     channel?: string
+    /** The channels to choose between; none with only one. */
+    channels?: { value: string; label: string; disabled?: boolean }[]
     accountId: string
     patientId: string | null
     canPay: boolean
@@ -43,11 +45,12 @@ const props = withDefaults(
     noteSaving?: boolean
     noteError?: string
   }>(),
-  { disabled: false, canWrite: true, media: true, channel: 'whatsapp', canDraft: false, drafting: false, quote: null, draftState: null, draftText: null, handover: null, noteMode: false, noteSaving: false, noteError: '' },
+  { disabled: false, canWrite: true, media: true, channel: 'whatsapp', channels: () => [], canDraft: false, drafting: false, quote: null, draftState: null, draftText: null, handover: null, noteMode: false, noteSaving: false, noteError: '' },
 )
 const emit = defineEmits<{
   'update:modelValue': [text: string]
   send: []
+  channel: [channel: string]
   /** A file chosen from the + menu: seen before it goes (InboxFileStage). */
   file: [file: File]
   voice: [file: InboxOutgoingFile]
@@ -194,6 +197,7 @@ const swapOut = 'pointer-events-none scale-50 opacity-0'
 
 <template>
   <div v-if="!noteMode && !canWrite" class="flex flex-col gap-2.5">
+    <InboxChannelSelect v-if="channels.length" :channel="channel" :channels="channels" class="self-start" @pick="emit('channel', $event)" />
     <div v-if="strip" class="overflow-hidden rounded-[12px] border border-line-control [&>div]:border-b-0">
       <InboxComposerStrip v-bind="strip" />
     </div>
@@ -234,6 +238,7 @@ const swapOut = 'pointer-events-none scale-50 opacity-0'
           @saved="openSaved"
           @draft="emit('draft')"
         />
+        <InboxChannelSelect v-if="!noteMode && channels.length" :channel="channel" :channels="channels" @pick="emit('channel', $event)" />
         <input v-if="media" ref="fileInput" type="file" class="hidden" accept="image/*,video/*,audio/*,.pdf,.doc,.docx" data-cy="composer-file" @change="onFileChosen" />
         <!-- ui-primitives-ok: the box is the frame around it -->
         <textarea

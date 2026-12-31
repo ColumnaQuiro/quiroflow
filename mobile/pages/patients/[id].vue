@@ -302,7 +302,7 @@ const canBook = computed(() => {
 })
 // Not canContact: "do not contact" stops automatic messages and campaigns,
 // not a person opening their thread to write to them. A minor, still not.
-const canWhatsApp = computed(() => !!patient.value && !patient.value.is_minor && can('inbox_access') && !!whatsappNumber.value)
+const canWhatsApp = computed(() => !!patient.value && !patient.value.is_minor && can('inbox_access') && !!(whatsappNumber.value ?? primaryNumber.value))
 
 // The app's own Inbox thread with this patient, which sends through the same
 // route as the web Inbox and holds the same 24-hour rule.
@@ -593,7 +593,7 @@ onMounted(() => {
             </template>
           </section>
           <template v-if="patient && !contextLoading">
-            <StaffPatientMessages :patient-id="patientId" :first-name="patient.first_name" :email="patient.email" :is-minor="patient.is_minor" />
+            <StaffPatientMessages :patient-id="patientId" :first-name="patient.first_name" :language="patient.preferred_language" :email="patient.email" :is-minor="patient.is_minor" />
             <PatientsOwnPatientRow class="border-t border-line pt-3" :patient-id="patientId" :practitioner-id="patient.default_practitioner_id" :can-edit="can('patients_edit')" />
             <StaffPatientFamily :patient="patient" />
             <StaffPatientPregnancy :patient="patient" :today="clinicToday" @changed="loadPatient" />
@@ -706,7 +706,7 @@ onMounted(() => {
 
         <!-- ===== Archivos: forms, then files ===== -->
         <template v-else-if="tab === 'files'">
-          <StaffPatientForms :patient-id="patientId" :send-to="canContact ? (whatsappNumber ?? primaryNumber) : null" />
+          <StaffPatientForms :patient-id="patientId" :first-name="patient.first_name" :send-to="canContact ? (whatsappNumber ?? primaryNumber) : null" />
           <StaffPatientLetters v-if="context && patient" :patient-id="patientId" />
 
           <!-- Files, as RLS returns them for this role -->

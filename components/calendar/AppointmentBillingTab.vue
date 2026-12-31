@@ -13,8 +13,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{ completed: [] }>()
 
-// The receipt by WhatsApp, beside "Send receipt" (which emails it).
-const whatsapp = useInvoiceWhatsApp(() => props.patientId)
+// "Send receipt": by email or WhatsApp, whichever they have (send/Document.vue).
+const sendReceiptOpen = ref(false)
 
 const store = useAccountStore()
 const { can } = usePermission()
@@ -53,9 +53,6 @@ const {
   addPaymentRow,
   removePaymentRow,
   paymentTotalCents,
-  sendingInvoice,
-  sendResult,
-  sendInvoiceEmail,
   init,
   chargeVisit,
   receiptEditable,
@@ -339,30 +336,8 @@ async function saveUnbilledPrice(cents: number, reason: string | null) {
           <UiPill :tone="invoice.status === 'paid' ? 'success' : invoice.status === 'void' ? 'neutral' : 'danger'" data-cy="appt-receipt-status">
             {{ invoice.status === 'paid' ? t('Paid', 'Pagado') : invoice.status === 'void' ? t('Void', 'Anulado') : t('Unpaid', 'Sin pagar') }}
           </UiPill>
-          <span v-if="sendResult" class="text-[12px] text-ink-muted">{{ sendResult }}</span>
-          <UiBtn
-            v-else-if="can('billing_access')"
-            variant="ghost" tone="brand" size="sm"
-            class="-my-1"
-            :disabled="sendingInvoice"
-            @click="sendInvoiceEmail"
-          >
-            {{ sendingInvoice ? t('Sending…', 'Enviando…') : t('Send receipt', 'Enviar recibo') }}
-          </UiBtn>
-          <template v-if="can('billing_access')">
-            <span v-if="whatsapp.results.value[invoice.id]" class="max-w-[200px] text-[12px]" :class="whatsapp.results.value[invoice.id]!.ok ? 'text-ink-muted' : 'text-danger-text'" data-cy="appt-whatsapp-result">{{ whatsapp.results.value[invoice.id]!.message }}</span>
-            <span v-else :title="whatsapp.reason.value || undefined">
-              <UiBtn
-                variant="ghost" tone="brand" size="sm"
-                data-cy="appt-send-whatsapp"
-                class="-my-1"
-                :disabled="!whatsapp.canSend.value || whatsapp.sendingId.value === invoice.id"
-                @click="whatsapp.send('invoice', invoice.id)"
-              >
-                {{ whatsapp.sendingId.value === invoice.id ? t('Sending…', 'Enviando…') : t('WhatsApp', 'WhatsApp') }}
-              </UiBtn>
-            </span>
-          </template>
+          <UiBtn v-if="can('billing_access')" variant="ghost" tone="brand" size="sm" class="-my-1" data-cy="appt-send-receipt" @click="sendReceiptOpen = true">{{ t('Send receipt', 'Enviar recibo') }}</UiBtn>
+          <SendDocument v-if="sendReceiptOpen" kind="invoice" :id="invoice.id" :patient-id="patientId" :title="t(`Send receipt ${invoice.invoice_number}`, `Enviar el recibo ${invoice.invoice_number}`)" @close="sendReceiptOpen = false" />
         </div>
       </div>
       <ul class="mt-2 space-y-1">

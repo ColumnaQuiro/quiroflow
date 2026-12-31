@@ -1,3 +1,5 @@
+import { deskSms } from './smsText'
+
 // Where the QuiroFlow patient app lives in the two stores.
 //
 // One module, because the same two links now appear on the booking
@@ -58,3 +60,12 @@ export function appLinksText(): string {
  * that clinic's code. {{1}} is the patient's first name.
  */
 export const APP_DOWNLOAD_TEMPLATE = 'descarga_app'
+
+/** The same, by email and by text, for a clinic that sends those. */
+export function appInviteWords(clinicName: string, language: string | null | undefined): { subject: string; text: string; sms: string } {
+  const sms = deskSms(clinicName, `see and change your appointments in our app. ${appLinksText()}`)
+  if ((language ?? '').toLowerCase().startsWith('en')) {
+    return { subject: `The app of ${clinicName}`, text: `You can see your appointments, change them and message us from our app. Download it here:\n\n${appLinksText().replace(' · ', '\n')}`, sms }
+  }
+  return { subject: `La app de ${clinicName}`, text: `En nuestra app puedes ver tus citas, cambiarlas y escribirnos. Descárgala aquí:\n\n${appLinksText().replace(' · ', '\n')}`, sms }
+}

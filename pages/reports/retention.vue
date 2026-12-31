@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computePresetRange } from '~/composables/useDateRangePresets'
-import { fetchByIds } from '~/composables/useFetchAllRows'
 import { readReportRetentionRows, useReportRetention, type ReportRetentionPlan } from '~/composables/useReportRetention'
 import { retentionPct, type CareStopRow, type RetentionVisit, type WinBackContact } from '~/utils/retentionStats'
 
@@ -50,7 +49,6 @@ async function load() {
   plans.value = rows.plans
   contacts.value = rows.contacts
   seesContacts.value = rows.seesContacts
-  loadPhones()
   loading.value = false
 }
 onMounted(() => {
@@ -71,18 +69,9 @@ const { cohorts, rebooking, totals, visiblePlans, longGone, winBack, stopCounts 
 })
 const stopSummary = (rows: { reasonId: string | null; count: number }[]) => rows.map((r) => `${stopReasonName(r.reasonId)} ${r.count}`).join(' · ')
 
-// Picking unfinished plans to message. Nobody without a phone is sent a
-// WhatsApp; the bar says how many are skipped, as on Recalls.
+// Picking unfinished plans to message (send/Bulk.vue says who cannot be).
 const shownPlans = computed(() => visiblePlans.value.slice(0, 50))
 const picked = ref<Set<string>>(new Set())
-const phones = ref<Set<string>>(new Set())
-async function loadPhones() {
-  // In parts: every overdue plan's patient, which is too many ids for one URL.
-  const ids = plans.value.map((p) => p.patient_id)
-  if (!ids.length) return
-  const rows = await fetchByIds<{ patient_id: string }>(ids, (some) => supabase.from('patient_contact_numbers').select('patient_id').in('patient_id', some)).catch(() => [])
-  phones.value = new Set(rows.map((r) => r.patient_id))
-}
 const allPicked = computed(() => shownPlans.value.length > 0 && shownPlans.value.every((p) => picked.value.has(p.patient_id)))
 function togglePick(id: string) {
   const next = new Set(picked.value)
@@ -94,7 +83,6 @@ function toggleAll() {
   picked.value = allPicked.value ? new Set() : new Set(shownPlans.value.map((p) => p.patient_id))
 }
 const pickedPlans = computed(() => shownPlans.value.filter((p) => picked.value.has(p.patient_id)))
-const reachable = computed(() => pickedPlans.value.filter((p) => phones.value.has(p.patient_id)))
 const bulkOpen = ref(false)
 function onBulkClosed() {
   bulkOpen.value = false
@@ -156,7 +144,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
         v-if="seesContacts"
         class="mt-4"
         :title="t('Win-back', 'Recuperación')"
-        :description="t('Patients someone called or messaged in the period (Recalls, or the WhatsApp below), and how many booked within 30 days of it.', 'Pacientes a los que alguien llamó o escribió en el periodo (Recalls, o el WhatsApp de abajo), y cuántos reservaron en los 30 días siguientes.')"
+        :description="t('Patients someone called or messaged in the period (Recalls, or the button below), and how many booked within 30 days of it.', 'Pacientes a los que alguien llamó o escribió en el periodo (Recalls, o el botón de abajo), y cuántos reservaron en los 30 días siguientes.')"
         :loading="loading"
         skeleton="list"
         :rows="1"
@@ -232,10 +220,7 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
         <p v-else class="mt-2 text-[13px] text-ink-muted" data-cy="retention-plans-empty">{{ t('No plan is behind schedule.', 'Ningún plan va atrasado.') }}</p>
         <div v-if="picked.size > 0" class="mt-2 flex flex-wrap items-center gap-2 rounded-ctl border border-brand-tintBorder bg-brand-tint px-3 py-2" data-pdf-skip data-cy="retention-plans-bulk">
           <strong class="text-[13.5px] text-brand-text">{{ t(`${picked.size} selected`, `${picked.size} seleccionados`) }}</strong>
-          <UiBtn variant="primary" :disabled="reachable.length === 0" data-cy="retention-plans-whatsapp" @click="bulkOpen = true">
-            {{ t(`WhatsApp ${reachable.length}`, `WhatsApp a ${reachable.length}`) }}
-          </UiBtn>
-          <span v-if="pickedPlans.length > reachable.length" class="text-[12.5px] text-ink-500">{{ t(`${pickedPlans.length - reachable.length} without a phone, skipped`, `${pickedPlans.length - reachable.length} sin teléfono, se salta`) }}</span>
+          <UiBtn variant="primary" data-cy="retention-plans-send" @click="bulkOpen = true">{{ t(`Send to ${pickedPlans.length}`, `Enviar a ${pickedPlans.length}`) }}</UiBtn>
           <UiBtn variant="ghost" class="ml-auto" @click="picked = new Set()">{{ t('Clear', 'Quitar') }}</UiBtn>
         </div>
         <div v-if="visiblePlans.length" class="mt-2 overflow-x-auto">
@@ -318,10 +303,11 @@ const td = 'px-3 py-2 tabular-nums text-[13px] text-ink-800'
       </div>
     </div>
 
-    <BulkSendWhatsAppModal
+    <SendBulk
       v-if="bulkOpen"
-      :targets="reachable.map((p) => ({ patientId: p.patient_id, firstName: p.first_name ?? '' }))"
+      :targets="pickedPlans.map((p) => ({ patientId: p.patient_id, firstName: p.first_name ?? '' }))"
       :default-template-name="store.whatsappRecallTemplateName"
+      marketing
       @close="onBulkClosed"
     />
   </div>

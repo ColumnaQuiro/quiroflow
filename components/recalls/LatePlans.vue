@@ -131,11 +131,13 @@ function onSent() {
       </table>
     </div>
 
-    <SendWhatsAppModal
+    <SendMessage
       v-if="messagingRow"
       :patient-id="messagingRow.patient_id"
-      :patient-first-name="messagingRow.first_name"
-      :patient-preferred-language="messagingRow.preferred_language ?? undefined"
+      :title="t(`Send a message to ${messagingRow.first_name}`, `Enviar un mensaje a ${messagingRow.first_name}`)"
+      :first-name="messagingRow.first_name"
+      purpose="list"
+      :language="messagingRow.preferred_language"
       @close="messagingPatientId = null"
       @sent="onSent"
     />

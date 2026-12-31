@@ -86,6 +86,11 @@ export function appointmentSms(purpose: 'confirmation' | 'reminder', visit: Appo
   return versions.find((text) => smsSegments(text) === 1) ?? versions[1]!
 }
 
+/** A text the desk sends with its words already written (a form, a payment link): who it is from first, how to stop them last. */
+export function deskSms(clinicName: string, words: string): string {
+  return plainSmsText(`${clinicName.trim() || 'Your clinic'}: ${words} Reply STOP to opt out.`)
+}
+
 /** What HELP is answered with. */
 export function helpSms(clinic: { name: string; phone: string | null }): string {
   const reach = clinic.phone ? ` For help with your appointments call ${usPhoneDisplay(clinic.phone)}.` : ' For help with your appointments contact the clinic.'

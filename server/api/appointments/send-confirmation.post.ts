@@ -1,11 +1,12 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
+import { readSendChannel } from '~/utils/sendRoutes'
 // Fires right after a staff-created appointment (calendar's AppointmentModal /
 // NewAppointmentPanel), same fire-and-forget call style as
 // fire('appointment.booked', ...) next to it -- a failed confirmation send
 // should never undo or block the booking that already succeeded.
 export default defineEventHandler(async (event) => {
-  const body = await readBody<{ appointmentId: string }>(event)
+  const body = await readBody<{ appointmentId: string; channel?: unknown; again?: boolean }>(event)
   if (!body?.appointmentId) {
     throw createError({ statusCode: 400, statusMessage: 'appointmentId is required' })
   }
@@ -24,7 +25,9 @@ export default defineEventHandler(async (event) => {
   // path would have silently reached nobody. The cron and public-booking
   // paths already call it this way.
   const serviceSupabase = serverSupabaseServiceRole<Database>(event)
-  await sendAppointmentConfirmation(serviceSupabase, teamMember.account_id, body.appointmentId)
+  const sent = await sendAppointmentConfirmation(serviceSupabase, teamMember.account_id, body.appointmentId, readSendChannel(body.channel), body.again === true)
+  // Asked for by hand from the visit, so it is told when nothing went.
+  if (body.again === true && !sent) throw createError({ statusCode: 502, statusMessage: 'The confirmation could not be sent' })
 
   return { success: true }
 })

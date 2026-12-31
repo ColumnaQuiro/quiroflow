@@ -1,3 +1,5 @@
+import { connectWhatsapp } from '../../support/whatsapp'
+
 // The Retention report (/reports/retention): who came back, by the month of
 // their first visit; who left each practitioner with the next visit booked;
 // and care plans left unfinished. The arithmetic is unit-tested
@@ -50,6 +52,7 @@ describe('Retention report', () => {
   it('says how many contacted patients booked, and messages unfinished plans in bulk', () => {
     const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000)
     cy.seedStaffAccount().then((account) => {
+      connectWhatsapp(account.accountId)
       const patient = (first: string) => cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: first, lastName: 'Plan' })
       const behind = (id: string) => {
         cy.task('db:createCarePlan', { accountId: account.accountId, patientId: id, totalVisits: 10, startedAt: daysAgo(80).toISOString().slice(0, 10) })
@@ -73,10 +76,11 @@ describe('Retention report', () => {
 
           cy.get('[data-cy=retention-plan-row]').should('have.length', 2)
           cy.get('[data-cy=retention-plans-all]').check()
-          cy.get('[data-cy=retention-plans-bulk]').should('contain.text', '2 selected').and('contain.text', '1 without a phone, skipped')
-          cy.get('[data-cy=retention-plans-whatsapp]').should('contain.text', 'WhatsApp 1').click()
-          // The same bulk send as Recalls, for the one with a phone.
-          cy.contains('[role=dialog] h2', 'Send WhatsApp to').should('contain.text', '1 patient')
+          cy.get('[data-cy=retention-plans-bulk]').should('contain.text', '2 selected')
+          cy.get('[data-cy=retention-plans-send]').should('contain.text', 'Send to 2').click()
+          // The same bulk send as Recalls, which leaves out the one with no phone.
+          cy.get('[data-cy=bulk-left-out]').should('contain.text', 'No phone number 1')
+          cy.get('[data-cy=bulk-whatsapp]').contains('button', 'Send to 1').should('exist')
         })
       })
     })

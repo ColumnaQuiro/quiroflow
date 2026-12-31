@@ -4,12 +4,30 @@
 // (components/patients/DocsTab.vue patientMessage), for the one-screen
 // checkout's "Pendiente" (CheckoutPending.vue), which sends the same forms.
 
+import { deskSms } from './smsText'
+
 export interface FormToFillMessage {
   subject: string
   greeting: string
   body: string
   /** greeting + body, for WhatsApp, which has no subject. */
   text: string
+}
+
+/** The line above an email a person sends: "Hi Megan," in the message's own language. */
+export function emailGreeting(firstName: string | null | undefined, language: string | null | undefined): string {
+  const name = firstName?.trim() ?? ''
+  const hello = language?.startsWith('en') ? 'Hi' : language?.startsWith('fr') ? 'Bonjour' : 'Hola'
+  return name ? `${hello} ${name},` : `${hello},`
+}
+
+/**
+ * The same form as a text message. It sits on a locked screen for anybody to
+ * read, so it does not name the form, and like every text it says who it is
+ * from and how to stop them.
+ */
+export function formToFillSms(clinicName: string, link: string): string {
+  return deskSms(clinicName, `please fill in this form: ${link}`)
 }
 
 export function formToFillMessage(doc: { title: string; language: string | null }, firstName: string | null | undefined, link: string): FormToFillMessage {

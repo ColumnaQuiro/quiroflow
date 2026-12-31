@@ -10,7 +10,6 @@ const props = defineProps<{
   status: string
   canMessage: boolean
   canContact: boolean
-  hasPhone: boolean
   canEdit: boolean
   canManageRecord: boolean
   /** "Export their data (GDPR)": owners only, as the endpoint is. */
@@ -26,7 +25,6 @@ defineEmits<{ message: []; sendApp: []; book: []; charge: []; archive: []; merge
 const t = useT()
 const exportsBlocked = useExportsBlocked()
 const messageable = computed(() => props.canMessage)
-const phone = computed(() => props.hasPhone)
 
 const menuOpen = ref(false)
 const menuRoot = ref<HTMLElement | null>(null)
@@ -115,16 +113,16 @@ onBeforeUnmount(() => {
       >
         {{ t('Take payment', 'Cobrar') }}
       </button>
-      <!-- The app's store links and the clinic code, as the WhatsApp
-           template descarga_app (utils/appLinks.ts) in their language. -->
+      <!-- The app's store links, on whichever channel the clinic has
+           (utils/appLinks.ts), in their language. -->
       <button
-        v-if="canContact && phone"
+        v-if="canContact"
         type="button"
         class="block w-full px-3 py-3 text-left text-[13px] text-ink-700 outline-none hover:bg-surface-subtle focus-visible:bg-surface-subtle lg:py-2"
         data-cy="patient-send-app"
         @click="closeMenu(false); $emit('sendApp')"
       >
-        {{ t('Send the app on WhatsApp', 'Enviar la app por WhatsApp') }}
+        {{ t('Send the app', 'Enviar la app') }}
       </button>
       <!-- «Anular citas futuras» lived here until 14 Dec 2026; it is now
            «Cancelar todas» in the ⋯ of the Citas tab's Próximas, beside the

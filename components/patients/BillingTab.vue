@@ -59,10 +59,6 @@ const {
   mandateLabel,
   canSendDirectDebitLink,
   onLedgerCreditsChanged,
-  sendingInvoiceId,
-  sendResultInvoiceId,
-  sendResultMessage,
-  sendInvoiceEmail,
   deleteInvoice,
   changePaymentMethod,
   correctingAmount,
@@ -796,9 +792,6 @@ const OWED_SHOWN = 3
       :shared-bono-draws="ledgerSharedBonoDraws"
       :spendable-credit-cents="spendableCreditCents"
       :outstanding-cents="outstandingCents"
-      :sending-invoice-id="sendingInvoiceId"
-      :send-result-invoice-id="sendResultInvoiceId"
-      :send-result-message="sendResultMessage"
       :can-delete-invoices="can('financials_edit_all')"
       :can-delete-payments="can('financials_edit_all') && can('payments_allocate')"
       :can-change-payment-method="can('financials_edit_all') && can('payments_allocate')"
@@ -810,7 +803,6 @@ const OWED_SHOWN = 3
       :contact-blocked="props.contactBlocked ?? false"
       @add-credit="activePanel = 'credit'"
       @take-payment="(target?: { invoiceId: string; amountCents: number }) => (target ? openTakePayment(target) : activePanel === 'payment' ? (activePanel = null) : openTakePayment())"
-      @send-invoice="sendInvoiceEmail"
       @delete-invoice="(id: string) => { const inv = invoices.find((i) => i.id === id); if (inv) deleteInvoice(inv) }"
       @write-off-invoice="writeOffInvoice"
       @delete-payment="(p: { paymentId: string; invoiceId: string | null; amountCents: number }) => deletePayment(p.paymentId, p.invoiceId, p.amountCents)"

@@ -1,4 +1,5 @@
 import type { Ref } from 'vue'
+import { sendBlockerText, sendChannelName, type SendChannel } from '../utils/sendRoutes'
 import { patientFileObjectPaths } from '../utils/patientFileStorage'
 import { MIN_DOCUMENT_PASSWORD_LENGTH, captionRevealsPassword, defaultProtectedCaption, documentPassword, isSpanishId } from '../utils/protectedDocument'
 
@@ -41,7 +42,8 @@ export function isProtectableFile(file: StoredFile): boolean {
   return !!file.storage_path && (file.file_type === 'application/pdf' || /\.pdf$/i.test(file.file_name) || ['image/jpeg', 'image/png', 'image/webp'].includes(file.file_type ?? ''))
 }
 
-// Sends the file into the patient's WhatsApp chat as a PDF that opens only
+// Sends the file to the patient, into their WhatsApp chat or by email
+// (whichever they have), as a PDF that opens only
 // with their DNI/NIE -- or a password the clinic tells them when there is no
 // DNI on file (88 of 1,598 Columnaquiro patients had one on 3 Oct 2026).
 // utils/protectedDocument.ts and /api/patients/files/[id]/send-protected
@@ -59,12 +61,22 @@ export function useProtectedFileSend<F extends StoredFile>(patientId: () => stri
   const busy = ref(false)
   const error = ref('')
 
+  // Email or WhatsApp: a PDF is no text message. Read once the dialog opens.
+  const { can } = usePermission()
+  const { answer } = useSendRoutes(() => (file.value ? patientId() : null))
+  const sendable = computed(() => (answer.value ? sendableRoutes(answer.value, ['email', 'whatsapp'], () => can('inbox_access')) : null))
+  const channel = ref<SendChannel | null>(null)
+  watch(sendable, (s) => (channel.value = s?.preferred ?? null))
+  const channelOptions = computed(() =>
+    (sendable.value?.routes ?? []).map((r) => ({ value: r.channel, label: sendChannelName(r.channel, t), end: r.to ?? undefined, disabled: !!r.blocker, note: r.blocker ? sendBlockerText(r.blocker, t) : undefined, cy: `send-channel-${r.channel}` })),
+  )
+
   const normalised = computed(() => documentPassword(password.value))
   const storedNationalId = computed(() => (patient.value?.national_id ? documentPassword(patient.value.national_id) : null))
   const usesNationalId = computed(() => isSpanishId(normalised.value) && (normalised.value === storedNationalId.value || saveId.value))
   const canSaveId = computed(() => !patient.value?.national_id && isSpanishId(normalised.value))
   const leaksPassword = computed(() => captionRevealsPassword(caption.value, normalised.value))
-  const ready = computed(() => normalised.value.length >= MIN_DOCUMENT_PASSWORD_LENGTH && !!caption.value.trim() && !leaksPassword.value)
+  const ready = computed(() => !!channel.value && normalised.value.length >= MIN_DOCUMENT_PASSWORD_LENGTH && !!caption.value.trim() && !leaksPassword.value)
   /** Under the password: which one it is, or who has to tell the patient. */
   const passwordNote = computed(() =>
     storedNationalId.value && normalised.value === storedNationalId.value
@@ -101,12 +113,13 @@ export function useProtectedFileSend<F extends StoredFile>(patientId: () => stri
   /** True once it has gone; false with `error` saying why not. */
   async function send(): Promise<boolean> {
     if (!file.value || !ready.value || busy.value) return false
+    const sentBy = channel.value
     busy.value = true
     error.value = ''
     try {
       await useStaffFetch(`/api/patients/files/${file.value.id}/send-protected`, {
         method: 'POST',
-        body: { password: password.value, caption: caption.value, saveAsNationalId: canSaveId.value && saveId.value },
+        body: { password: password.value, caption: caption.value, channel: sentBy, saveAsNationalId: canSaveId.value && saveId.value },
       })
       file.value = null
       return true
@@ -118,5 +131,5 @@ export function useProtectedFileSend<F extends StoredFile>(patientId: () => stri
     }
   }
 
-  return { file, password, saveId, caption, captionEdited, busy, error, canSaveId, leaksPassword, ready, passwordNote, open, close, send }
+  return { file, channel, channelOptions, sendable, password, saveId, caption, captionEdited, busy, error, canSaveId, leaksPassword, ready, passwordNote, open, close, send }
 }

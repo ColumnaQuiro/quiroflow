@@ -7,7 +7,7 @@
 // rebooking is one row -- and the unfinished plans list the first 50 with
 // "Ver más" for the rest. Left out: the PDF button (no PDF on the app yet)
 // and the pick-and-WhatsApp bulk send on the unfinished plans, whose modal
-// (BulkSendWhatsAppModal) reads the web's account store; the app's own
+// (components/send/Bulk.vue) reads the web's account store; the app's own
 // Planes con retraso (/plan-alerts) sends to each of those patients, and is
 // linked from here for whoever may open it.
 import { computePresetRange } from '../../../composables/useDateRangePresets'

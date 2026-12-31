@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { SendChannel } from '~/utils/sendRoutes'
 import type { Tables } from '~/types/database.types'
 import { sanitizeStorageFilename } from '~/utils/storageFilename'
 import { editableFileName, renamedFileName } from '~/utils/renameFile'
@@ -227,11 +228,11 @@ function download(file: Tables<'patient_files'>) {
   })
 }
 
-// Sending one protected by WhatsApp (composables/usePatientFileActions.ts).
+// Sending one protected (composables/usePatientFileActions.ts).
 const canSendProtected = (file: PatientFile) => can('inbox_access') && isProtectableFile(file)
-const { file: protecting, password: protectPassword, saveId: protectSaveId, caption: protectCaption, captionEdited: protectCaptionEdited, busy: protectBusy, error: protectError, canSaveId: protectCanSaveId, leaksPassword: protectLeaksPassword, ready: protectReady, passwordNote: protectPasswordNote, open: openProtect, send } = useProtectedFileSend<PatientFile>(() => props.patientId)
+const { file: protecting, channel: protectChannel, channelOptions: protectChannels, sendable: protectSendable, password: protectPassword, saveId: protectSaveId, caption: protectCaption, captionEdited: protectCaptionEdited, busy: protectBusy, error: protectError, canSaveId: protectCanSaveId, leaksPassword: protectLeaksPassword, ready: protectReady, passwordNote: protectPasswordNote, open: openProtect, send } = useProtectedFileSend<PatientFile>(() => props.patientId)
 async function sendProtected() {
-  if (await send()) showToast(t('Sent to the patient on WhatsApp, password-protected.', 'Enviado al paciente por WhatsApp, protegido con contraseña.'))
+  if (await send()) showToast(t('Sent to the patient, password-protected.', 'Enviado al paciente, protegido con contraseña.'))
 }
 
 // Asked in an in-app dialog rather than confirm().
@@ -361,7 +362,7 @@ async function confirmRemove() {
               <UiBtn v-if="file.storage_path" variant="link" size="sm" class="touch:min-h-10 touch:px-1" @click="view(file)">{{ t('Preview', 'Vista previa') }}</UiBtn>
               <UiBtn v-if="file.storage_path" variant="link" size="sm" class="touch:min-h-10 touch:px-1" @click="download(file)">{{ t('Download', 'Descargar') }}</UiBtn>
               <UiIconBtn icon="pencil" data-cy="file-rename" :label="t('Rename', 'Renombrar')" @click="startRename(file)" />
-              <UiIconBtn v-if="canSendProtected(file)" icon="lock" data-cy="file-send-protected" :label="t('Send protected by WhatsApp', 'Enviar protegido por WhatsApp')" @click="openProtect(file)" />
+              <UiIconBtn v-if="canSendProtected(file)" icon="lock" data-cy="file-send-protected" :label="t('Send with a password', 'Enviar con contraseña')" @click="openProtect(file)" />
               <UiIconBtn v-if="can('patient_files_delete')" icon="trash" tone="danger" data-cy="file-delete" :label="t('Delete', 'Eliminar')" @click="deleting = file" />
             </div>
           </div>
@@ -386,7 +387,7 @@ async function confirmRemove() {
     </label>
     <UiConfirmDialog
       v-if="protecting"
-      :title="t('Send protected by WhatsApp', 'Enviar protegido por WhatsApp')"
+      :title="t('Send with a password', 'Enviar con contraseña')"
       :confirm-label="protectBusy ? t('Sending…', 'Enviando…') : t('Send', 'Enviar')"
       :cancel-label="t('Cancel', 'Cancelar')"
       :busy="protectBusy"
@@ -396,8 +397,10 @@ async function confirmRemove() {
     >
       <div class="space-y-3 text-[13.5px] text-ink-700" data-cy="send-protected-dialog">
         <p class="leading-snug">
-          {{ t(`${protecting.file_name} goes to the patient's WhatsApp as a PDF that only opens with this password.`, `${protecting.file_name} se envía al WhatsApp del paciente como un PDF que solo se abre con esta contraseña.`) }}
+          {{ t(`${protecting.file_name} goes to the patient as a PDF that only opens with this password.`, `${protecting.file_name} se envía al paciente como un PDF que solo se abre con esta contraseña.`) }}
         </p>
+        <UiSkeleton v-if="!protectSendable" class="h-[84px] w-full rounded-ctl" />
+        <UiRadioRows v-else :model-value="protectChannel ?? undefined" :options="protectChannels" :label="t('How to send it', 'Cómo enviarlo')" :disabled="protectBusy" @update:model-value="protectChannel = ($event as SendChannel) ?? null" />
         <label class="block">
           <span class="text-[12.5px] font-normal text-ink-700">{{ t('Password', 'Contraseña') }}</span>
           <UiInput
@@ -427,7 +430,7 @@ async function confirmRemove() {
           />
           <span v-if="protectLeaksPassword" class="mt-1 block text-[12px] text-danger-text">{{ t('The message must not contain the password.', 'El mensaje no puede incluir la contraseña.') }}</span>
         </label>
-        <p class="text-[12px] leading-snug text-ink-muted2">
+        <p v-if="protectChannel === 'whatsapp'" class="text-[12px] leading-snug text-ink-muted2">
           {{ t('WhatsApp only allows this within 24 hours of the patient\'s last message to you.', 'WhatsApp solo lo permite en las 24 horas siguientes al último mensaje del paciente.') }}
         </p>
         <p v-if="protectError" class="text-[12.5px] text-danger-text" data-cy="send-protected-error">{{ protectError }}</p>

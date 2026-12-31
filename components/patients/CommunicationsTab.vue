@@ -299,13 +299,13 @@ onMounted(loadTemplates)
       </section>
     </div>
 
-    <SendWhatsAppModal
+    <SendMessage
       v-if="newMessageOpen"
-      personal
       :patient-id="patientId"
-      :patient-first-name="firstName"
-      :patient-preferred-language="preferredLanguage"
-      :default-template-name="retryTemplate ?? undefined"
+      :title="firstName ? t(`Send a message to ${firstName}`, `Enviar un mensaje a ${firstName}`) : t('Send a message', 'Enviar un mensaje')"
+      :first-name="firstName"
+      :language="preferredLanguage"
+      :template-name="retryTemplate ?? undefined"
       @close="newMessageOpen = false"
       @sent="newMessageOpen = false; load()"
     />

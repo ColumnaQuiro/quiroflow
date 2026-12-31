@@ -395,7 +395,7 @@ async function confirmCancel() {
               <input v-model="offer" type="radio" name="slot" :value="true" :disabled="!deadline" class="mt-1 accent-brand" />
               <span class="flex flex-col gap-0.5">
                 <span v-if="toAll && offeredCount > 1" class="text-[14px] font-normal text-ink-900">{{ t(`Offer it to the ${offeredCount} people who fit`, `Ofrecérselo a las ${offeredCount} personas que encajan`) }}</span>
-                <span v-else class="text-[14px] font-normal text-ink-900">{{ t(`Offer it to ${waitingName(firstMatch.patients)} by WhatsApp`, `Ofrecérselo a ${waitingName(firstMatch.patients)} por WhatsApp`) }}</span>
+                <span v-else class="text-[14px] font-normal text-ink-900">{{ t(`Offer it to ${waitingName(firstMatch.patients)}`, `Ofrecérselo a ${waitingName(firstMatch.patients)}`) }}</span>
                 <span v-if="deadline" class="text-[12.5px] text-ink-muted" data-cy="cancel-offer-deadline">
                   {{ toAll && offeredCount > 1 ? t(`They have until ${formatTime(deadline)} to accept (20 min before the visit at the latest).`, `Tienen hasta las ${formatTime(deadline)} para aceptar (como tarde 20 min antes de la cita).`) : t(`They have until ${formatTime(deadline)} to accept (20 min before the visit at the latest).`, `Tiene hasta las ${formatTime(deadline)} para aceptar (como tarde 20 min antes de la cita).`) }}
                   <template v-if="toAll && offeredCount > 1">{{ t(' The first to accept gets it; the others stay on the waitlist.', ' El primero que acepte se lo queda; los demás siguen en la lista.') }}</template>

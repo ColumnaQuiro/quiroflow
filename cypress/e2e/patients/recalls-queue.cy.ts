@@ -1,4 +1,5 @@
 import type { StaffAccount } from '../../support/commands'
+import { connectWhatsapp } from '../../support/whatsapp'
 
 // Recordatorios (/recalls): the queue of lapsed patients, snoozing and
 // dismissing with a way back, and overdue counted from the last visit the
@@ -78,10 +79,9 @@ describe('Recalls', () => {
       row(ids.marc).should('contain.text', 'Marc Puig')
       cy.get(`[data-cy=recall-row][data-patient-id="${ids.oscar}"]`).should('not.exist')
 
-      // No phone: WhatsApp is off, and says why.
-      row(ids.pablo).find('[data-cy=recall-whatsapp]').should('be.disabled')
+      // No phone: the queue says so; the Send dialog says what can be done.
       row(ids.pablo).find('[data-cy=recall-last-contact]').should('contain.text', 'No phone or email')
-      row(ids.laura).find('[data-cy=recall-whatsapp]').should('not.be.disabled')
+      row(ids.laura).find('[data-cy=recall-send]').should('not.be.disabled')
     })
   })
 
@@ -160,8 +160,9 @@ describe('Recalls', () => {
     })
   })
 
-  it('marks priority, and sends WhatsApp in bulk only to those with a phone', () => {
+  it('marks priority, and sends in bulk only to those who can be reached', () => {
     seed().then(({ account, ids }) => {
+      connectWhatsapp(account.accountId)
       openRecalls(account)
       row(ids.elena).find('[data-cy=recall-more]').click()
       cy.get('[data-cy=recall-priority-toggle]').click()
@@ -172,9 +173,11 @@ describe('Recalls', () => {
       row(ids.pablo).find('input[type=checkbox]').check()
       cy.get('[data-cy=recalls-bulk]').within(() => {
         cy.contains('2 selected')
-        cy.get('[data-cy=recalls-bulk-whatsapp]').should('contain.text', 'WhatsApp to 1')
-        cy.get('[data-cy=recalls-bulk-skipped]').should('contain.text', '1 without a phone, skipped')
+        cy.get('[data-cy=recalls-bulk-send]').should('contain.text', 'Send to 2').click()
       })
+      cy.get('[data-cy=bulk-channel-whatsapp]').should('exist')
+      cy.get('[data-cy=bulk-left-out]').should('contain.text', 'No phone number 1')
+      cy.get('[data-cy=bulk-whatsapp]').contains('button', 'Send to 1').should('be.disabled')
     })
   })
 
@@ -183,6 +186,7 @@ describe('Recalls', () => {
   // "(#132000) Number of parameters does not match".
   it('sends a template without variables in bulk with no body parameters', () => {
     seed().then(({ account, ids }) => {
+      connectWhatsapp(account.accountId)
       cy.intercept('GET', '/api/whatsapp/templates*', {
         templates: [
           { name: 'aviso_festivo', language: 'es', category: 'MARKETING', status: 'APPROVED', bodyText: 'La clínica cierra el día 24.', headerText: null, variableCount: 0, urlButtonCount: 0, mediaHeaderFormat: null, buttons: [] },
@@ -191,7 +195,7 @@ describe('Recalls', () => {
       cy.intercept('POST', '/api/whatsapp/send', { ok: true }).as('send')
       openRecalls(account)
       row(ids.laura).find('input[type=checkbox]').check()
-      cy.get('[data-cy=recalls-bulk-whatsapp]').click()
+      cy.get('[data-cy=recalls-bulk-send]').click()
       cy.wait('@templates')
       cy.get('[data-cy=whatsapp-template-card]').contains('La clínica cierra el día 24.').click()
       cy.get('[role=dialog]').should('not.contain.text', "is filled with each patient's own first name")

@@ -35,7 +35,7 @@ export default defineEventHandler(async (event) => {
     /** A person writing to this one patient (their record, their Inbox
      *  thread), not a recall or a list: reaches "do not contact" too. */
     personal?: boolean
-    /** One of many from the bulk sender (BulkSendWhatsAppModal): a list, not a person speaking to them. */
+    /** One of many from the bulk sender (components/send/Bulk.vue): a list, not a person speaking to them. */
     bulk?: boolean
   }>(event)
 

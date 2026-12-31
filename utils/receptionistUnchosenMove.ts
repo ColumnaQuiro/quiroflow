@@ -43,6 +43,28 @@ export function asksToMoveVisit(text: string | null | undefined): boolean {
   return /\b(?:cambi(?:ar|arla|arlo|arme|ame|amela|amelo|o|en|ais)|mover(?:la|lo)?|muev(?:e|eme|ela)|anul(?:ar|arla|a|ala|ame|amela)|cancel(?:ar|arla|a|ala|ame|amela)|reprogram\w*|change|reschedule|move\s+(?:it|my))\b/.test(t)
 }
 
+/** Said of the visit they have: they are not coming to it. */
+const CANNOT_COME = /\b(?:no\s+(?:puedo|podre|podria|podemos|podremos|voy\s+a\s+poder|llego|llegare|me\s+(?:va|viene)\s+bien|ire|voy\s+a\s+ir)|imposible|anul\w*|cancel\w*|can(?:'|\u2019)?t|cannot|can\s+not|won(?:'|\u2019)?t)\b/
+/** Asked, not told: "podría ser?", "sería posible", "¿se puede...?". */
+const ASKED = /\?|\b(?:podria\s+ser|puede\s+ser|(?:seria|es|fuera|fuese)\s+posible|se\s+puede|se\s+podria|would\s+it\s+be\s+possible|is\s+it\s+possible|could\s+(?:i|we|you))\b/
+
+/**
+ * Whether what they wrote gives up the visit they have: "Cambiar cita",
+ * "necesito cambiar la cita del jueves", "el jueves no puedo", "anúlala".
+ *
+ * A question whether it could be another time does not. "Querría cambiar la
+ * hora a las 18h o antes, ¿podría ser?" was offered 18:00, went unanswered
+ * for 27 minutes, and the 19:00 she would have kept was cancelled; she came
+ * back to choose 18:00 that evening, and was lost as a patient (29 Dec 2026).
+ * Unanswered, such a visit stays booked and goes to a person the day before
+ * (receptionistPendingCancel.ts).
+ */
+export function givesUpTheVisit(text: string | null | undefined): boolean {
+  const t = foldText(text ?? '')
+  if (CANNOT_COME.test(t)) return true
+  return asksToMoveVisit(t) && !ASKED.test(t)
+}
+
 /**
  * Whether they said they are keeping the visit after all: "Lo dejamos como
  * está", "mantener", "mejor no cambio la hora", "volvemos a la cita de

@@ -16,6 +16,7 @@ import {
   UNCHOSEN_MOVE_REQUEST_WINDOW_HOURS,
   asksToMoveVisit,
   confirmsVisitStays,
+  givesUpTheVisit,
   keepsTheVisit,
   unchosenMoveCancelledText,
   unchosenMoveDue,
@@ -33,6 +34,8 @@ import {
 // - they asked to change it, in the two days before the offer, in words or
 //   with the reminder's button -- an offer the clinic made unasked (an
 //   earlier first visit) is left alone;
+// - what they wrote gives the visit up: a question whether it could be
+//   another time ("¿podría ser a las 18h?") does not (givesUpTheVisit);
 // - nothing since says they keep it, and no time of the offer was chosen
 //   (handOverAcceptedUnbooked looks after a choice the diary lacks);
 // - nobody from the clinic has written since, the conversation is not
@@ -133,6 +136,12 @@ async function checkOne(event: H3Event, supabase: any, row: OfferRow, now: Date)
   const sinceOffer = messages.filter((m) => m.at > row.created_at)
   if (matchAcceptedSlot(row.slots ?? [], sinceOffer.filter((m) => m.inbound).map((m) => m.text))) return null
   if (sinceOffer.some((m) => m.byPerson)) return null
+  // Only a question whether it could be another time: the visit is still
+  // theirs, and the offer stays open for them to choose from. What they wrote
+  // in the hour before the request counts too: "Mañana no puedo ir", then
+  // "¿me la podéis cambiar?".
+  const requestFrom = new Date(new Date(request.at).getTime() - 3600_000).toISOString()
+  if (!messages.some((m) => m.inbound && m.at >= requestFrom && givesUpTheVisit(m.text))) return null
 
   const [{ data: state }, paused, { data: patient }, { data: clinics }] = await Promise.all([
     supabase.from('inbox_reply_drafts').select('handed_over_at').eq('account_id', row.account_id).eq('conversation_key', patientId).maybeSingle(),

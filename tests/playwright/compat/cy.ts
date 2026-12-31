@@ -15,7 +15,7 @@
 // - A callback that reads the page (`$el[0].getBoundingClientRect()`) does so
 //   through remote.ts.
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join, resolve } from 'node:path'
 import { createServerClient } from '@supabase/ssr'
@@ -1206,6 +1206,11 @@ const commands: Record<string, Callback> = {
   spy: (target?: any, method?: string) => stub(target, method, true),
   clock: (now: number) => start(async () => { await run().page.clock.setFixedTime(now); return value(null) }),
   fixture: (name: string) => start(async () => value(fixture(name))),
+  writeFile: (file: string, contents: unknown) =>
+    start(async () => {
+      writeFileSync(resolve(file), typeof contents === 'string' ? contents : JSON.stringify(contents, null, 2))
+      return value(contents)
+    }),
   readFile: (file: string, ...rest: any[]) => {
     const [[encoding], options] = splitOptions(rest)
     return from(() => {

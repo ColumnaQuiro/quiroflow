@@ -71,6 +71,9 @@ export default defineEventHandler(async (event) => {
       .from('patients')
       .select('id, account_id, clinic_id, first_name, last_name, email, is_minor, do_not_contact, marketing_channels, date_of_birth, address, city, postal_code, country, national_id, occupation, gender, emergency_contact, preferred_language')
       .not('date_of_birth', 'is', null)
+      // Not someone marked inactive -- they left, or they died -- as every
+      // automation aimed at a group leaves them out.
+      .neq('status', 'inactive')
       .in('account_id', [...new Set(rules.map((r) => r.account_id))])
       .order('id')
       .range(from, from + PAGE - 1)

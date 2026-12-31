@@ -150,7 +150,7 @@ describe('Care plan re-exam visits', () => {
           const first = nextWeekday(1, 10)
           cy.get('[data-cy=create-sheet]').within(() => {
             cy.contains('[data-cy=create-type]', 'Ajuste').click()
-            cy.get('input[type="date"]').clear().type(dateInputValue(first))
+            cy.get('input[data-date-field]').clear().type(dateInputValue(first))
             cy.get('input[data-time-field]').clear().type('10:00')
             cy.get('[data-cy=create-more] summary').click()
             // Following the plan once it has loaded -- choosing before then is

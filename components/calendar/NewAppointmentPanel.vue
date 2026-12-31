@@ -1210,7 +1210,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <section>
           <span class="mb-2 block text-[13px] font-normal text-ink-muted">{{ t(`Time · ${duration} min`, `Hora · ${duration} min`) }}</span>
           <div class="grid grid-cols-2 gap-2 min-[420px]:grid-cols-3">
-            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiInput v-model="date" type="date" required /></label>
+            <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiDateInput v-model="date" required /></label>
             <label class="flex flex-col gap-1 text-[12px] font-normal text-ink-600">{{ t('Time', 'Hora') }}<UiTimeInput v-model="time" required /></label>
             <label class="col-span-2 flex flex-col gap-1 text-[12px] font-normal text-ink-600 min-[420px]:col-span-1">{{ t('Room', 'Sala') }}
               <UiSelect v-model="roomId">

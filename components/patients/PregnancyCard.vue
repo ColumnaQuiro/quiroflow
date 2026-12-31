@@ -102,7 +102,7 @@ const multiplesLabel = (n: number) => (n === 2 ? t('Twins', 'Gemelos') : n === 3
     <form v-else class="mt-3 flex flex-col gap-2.5" @submit.prevent="save">
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Due date', 'Fecha prevista de parto') }}
-        <UiInput v-model="dueDate" type="date" data-cy="pregnancy-due-input" />
+        <UiDateInput v-model="dueDate" data-cy="pregnancy-due-input" />
       </label>
       <label class="flex flex-col gap-1 text-[12.5px] font-normal text-ink-600">
         {{ t('Babies', 'Bebés') }}

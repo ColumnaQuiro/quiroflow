@@ -55,7 +55,7 @@ const id = (suffix: string) => `${props.testPrefix}-${suffix}`
     <div v-if="scheduledAt" class="grid grid-cols-2 gap-2.5">
       <label :class="LABEL">
         {{ t('Day', 'Día') }}
-        <UiInput type="date" class="w-full min-w-0" :model-value="scheduledDate" :data-test="id('date')" @change="setOnceAt(($event.target as HTMLInputElement).value, scheduledTime)" />
+        <UiDateInput class="w-full min-w-0" :model-value="scheduledDate" :data-test="id('date')" @update:model-value="setOnceAt($event ?? '', scheduledTime)" />
       </label>
       <label :class="LABEL">
         {{ t('At', 'A las') }}

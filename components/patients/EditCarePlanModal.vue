@@ -272,7 +272,7 @@ const fieldId = useId()
       </div>
       <div v-if="!asTemplate">
         <label :for="`${fieldId}-startedAt`" class="block text-sm font-normal text-ink-700">{{ t('Start date', 'Fecha de inicio') }}</label>
-        <UiInput :id="`${fieldId}-startedAt`" v-model="startedAt" type="date" class="mt-1 w-full" />
+        <UiDateInput :id="`${fieldId}-startedAt`" v-model="startedAt" class="mt-1 w-full" />
       </div>
 
       <fieldset v-if="!noEnd" data-cy="plan-next-phases">

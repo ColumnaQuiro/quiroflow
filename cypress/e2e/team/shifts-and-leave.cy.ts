@@ -59,7 +59,7 @@ describe('Shifts and leave', () => {
       cy.get('[data-cy=my-leave-left]').should('contain', '22')
       cy.clickUntil('[data-cy=my-leave-ask]', '[data-cy=my-leave-form]')
       cy.get('[data-cy=my-leave-kind-vacation]').click()
-      cy.get('[data-cy=my-leave-from]').type(mon)
+      cy.get('[data-cy=my-leave-from]').type(`{selectall}${mon}`)
       cy.get('[data-cy=my-leave-to]').clear().type(fri)
       cy.get('[data-cy=my-leave-count]').should('contain', '5').and('contain', '17')
       cy.get('[data-cy=my-leave-note]').type('Viaje')

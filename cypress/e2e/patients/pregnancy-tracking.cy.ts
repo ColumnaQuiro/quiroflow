@@ -16,7 +16,7 @@ describe('Pregnancy tracking', () => {
         cy.visit(`/patients/${patient.id}`)
         cy.get('[data-cy=pregnancy-record]', { timeout: 15000 }).click()
         // 109 days to go: 280 - 109 = 171 days = 24 weeks + 3 days.
-        cy.get('[data-cy=pregnancy-due-input]').type(isoDaysFromToday(109))
+        cy.get('[data-cy=pregnancy-due-input]').type(`{selectall}${isoDaysFromToday(109)}`)
         cy.get('[data-cy=pregnancy-multiples]').select('Twins')
         cy.get('[data-cy=pregnancy-save]').click()
 

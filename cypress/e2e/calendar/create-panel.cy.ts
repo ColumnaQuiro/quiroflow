@@ -92,7 +92,7 @@ describe('Booking from the create panel', () => {
 
         // 11:00 tomorrow is Clara's. Another patient at the same time is not
         // in the way: most clinics see several an hour.
-        cy.get('input[type="date"]').clear().type(dateInputValue(tomorrow()))
+        cy.get('input[data-date-field]').clear().type(dateInputValue(tomorrow()))
         cy.get('input[data-time-field]').clear().type('11:00')
         cy.get('[data-cy=create-free]').should('contain.text', 'is free')
         cy.get('[data-cy=create-clash]').should('not.exist')

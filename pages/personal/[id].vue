@@ -154,7 +154,7 @@ const dd = 'text-[14px] text-ink-900'
 
         <template v-else-if="tab === 'time'">
           <div class="flex flex-wrap items-center gap-3">
-            <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="staff-file-month" />
+            <UiDateInput v-model="month" month :aria-label="t('Month', 'Mes')" data-cy="staff-file-month" />
             <NuxtLink to="/jornada" class="text-[12.5px] font-normal text-brand-text hover:underline">{{ t('The whole team’s month, and the export to sign →', 'El mes de todo el equipo, y el informe para firmar →') }}</NuxtLink>
           </div>
           <TimeclockTeamMonth :account-id="store.accountId" :time-zone="timeZone" :month="month" :member-id="person.id" />

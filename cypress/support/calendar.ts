@@ -19,7 +19,7 @@ function pad(n: number) {
 }
 
 /**
- * `d` as an <input type="date"> value, in the browser's OWN timezone.
+ * `d` as a date field's value (UiDateInput takes it typed this way too), in the browser's OWN timezone.
  *
  * Deliberately not `toISOString().slice(0, 10)`, which is the UTC date:
  * NewAppointmentPanel parses this field as local time

@@ -467,9 +467,9 @@ const fieldId = useId()
               <div class="mt-1 border-t border-line-divider pt-2">
                 <p class="px-2 text-[13px] font-normal text-ink-muted">{{ t('Custom range', 'Periodo personalizado') }}</p>
                 <div class="mt-1 flex items-center gap-1.5 px-2">
-                  <UiInput v-model="customFrom" type="date" :max="customTo || undefined" size="sm" class="min-w-0 flex-1 !px-1.5 tabular-nums" />
+                  <UiDateInput v-model="customFrom" :max="customTo || undefined" size="sm" class="min-w-0 flex-1 !px-1.5 tabular-nums" />
                   <span class="shrink-0 text-ink-faint2">–</span>
-                  <UiInput v-model="customTo" type="date" :min="customFrom || undefined" size="sm" class="min-w-0 flex-1 !px-1.5 tabular-nums" />
+                  <UiDateInput v-model="customTo" :min="customFrom || undefined" size="sm" class="min-w-0 flex-1 !px-1.5 tabular-nums" />
                 </div>
                 <UiBtn variant="primary" size="sm" class="mt-2 w-full" :disabled="!customFrom || !customTo" data-cy="data-export-range-apply" @click="applyCustomRange">
                   {{ t('Apply', 'Aplicar') }}

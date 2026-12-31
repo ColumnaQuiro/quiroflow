@@ -24,7 +24,7 @@ describe('A payment taken on an earlier day', () => {
         // before the panel opens, or it opens with nothing selected.
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.get('[data-cy=take-payment-date]').should('have.value', localDate(0))
+        cy.get('[data-cy=take-payment-date]').should('have.attr', 'data-value', localDate(0))
 
         // Money cannot have come in tomorrow.
         cy.get('[data-cy=take-payment-date]').clear().type(localDate(1))
@@ -58,7 +58,7 @@ describe('A payment taken on an earlier day', () => {
         cy.get('[data-cy=sell-bono-open]', { timeout: 20000 }).click()
         cy.focused().should('have.attr', 'data-cy', 'sell-package-search')
         cy.focused().type('12{enter}')
-        cy.get('[data-cy=sell-package-date]').should('have.value', localDate(0))
+        cy.get('[data-cy=sell-package-date]').should('have.attr', 'data-value', localDate(0))
 
         // Refused before anything is written: no bono, no payment.
         cy.get('[data-cy=sell-package-date]').clear().type(localDate(1))

@@ -863,7 +863,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
           </label>
           <label class="flex flex-col gap-1 text-[12px] text-ink-muted">
             {{ t('Last visit since (instead of weeks)', 'Última visita desde (en vez de semanas)') }}
-            <UiInput v-model="dateFrom" type="date" />
+            <UiDateInput v-model="dateFrom" />
           </label>
           <button
             type="button"
@@ -1119,7 +1119,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
       </div>
       <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
         {{ t('Or a date', 'O una fecha') }}
-        <UiInput v-model="snoozeUntil" type="date" data-cy="snooze-date" :min="isoDateIn(1)" />
+        <UiDateInput v-model="snoozeUntil" data-cy="snooze-date" :min="isoDateIn(1)" />
       </label>
     </UiConfirmDialog>
 

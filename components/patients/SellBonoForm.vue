@@ -200,7 +200,7 @@ const fieldId = useId()
       </div>
       <div v-if="packageId && Number(amountPaid) > 0">
         <label :for="`${fieldId}-sellDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <UiInput :id="`${fieldId}-sellDate`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="sell-package-date" size="sm" class="mt-0.5" />
+        <UiDateInput :id="`${fieldId}-sellDate`" v-model="date" :max="todayPaymentDate()" data-cy="sell-package-date" size="sm" class="mt-0.5" />
       </div>
       <UiBtn size="sm" variant="secondary" :disabled="!packageId || selling || specialPriceInvalid" @click="sell">{{ selling ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
     </form>

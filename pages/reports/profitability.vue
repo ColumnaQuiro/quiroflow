@@ -102,7 +102,7 @@ const td = 'whitespace-nowrap px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="profitability" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-3">
-        <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="profitability-month" />
+        <UiDateInput v-model="month" month :aria-label="t('Month', 'Mes')" data-cy="profitability-month" />
         <span v-if="totals" class="ml-auto text-[13px] text-ink-700">{{ t('Margin', 'Margen') }}: <strong class="tabular-nums text-[15px]" :class="totals.margin < 0 ? 'text-danger-text' : 'text-ink-900'" data-cy="profitability-total-margin">{{ formatMoney(totals.margin) }}</strong></span>
       </div>
       <p v-if="error" role="alert" class="mt-3 text-[13px] text-danger-text">{{ error }}</p>

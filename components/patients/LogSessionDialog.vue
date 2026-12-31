@@ -185,11 +185,10 @@ function confirm() {
                 )
               }}
             </span>
-            <UiInput
+            <UiDateInput
               v-if="selected === NEW"
               v-model="newDate"
               data-cy="log-session-date"
-              type="date"
               :max="today"
               size="sm" class="mt-2"
             />

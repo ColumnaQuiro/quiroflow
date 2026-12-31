@@ -227,8 +227,8 @@ async function apply() {
             <option v-for="p in practitioners" :key="p.id" :value="p.id">{{ p.full_name }}</option>
           </UiSelect>
         </UiField>
-        <UiField :label="t('From', 'Desde')"><UiInput v-model="from" type="date" :disabled="busy" data-cy="absence-from" /></UiField>
-        <UiField :label="t('To', 'Hasta')"><UiInput v-model="to" type="date" :min="from" :disabled="busy" data-cy="absence-to" /></UiField>
+        <UiField :label="t('From', 'Desde')"><UiDateInput v-model="from" :disabled="busy" data-cy="absence-from" /></UiField>
+        <UiField :label="t('To', 'Hasta')"><UiDateInput v-model="to" :min="from" :disabled="busy" data-cy="absence-to" /></UiField>
       </div>
 
       <UiSkeleton v-if="loadingVisits" class="mt-4 h-24 rounded-ctl" />

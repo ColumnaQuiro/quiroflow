@@ -15,7 +15,7 @@ function bookAndOpen(patientName: string, typeName: string) {
     cy.contains('[data-cy=create-patient-result]', patientName).click()
     cy.contains('[data-cy=create-type]', typeName).click()
     cy.contains('[data-cy=create-practitioner]', SEEDED_PRACTITIONER).click()
-    cy.get('input[type="date"]').clear().type(dateInputValue(bookedDay))
+    cy.get('input[data-date-field]').clear().type(dateInputValue(bookedDay))
     cy.get('[data-cy=create-submit]').click()
   })
   cy.get('[data-cy=create-sheet]').should('not.exist')

@@ -110,7 +110,7 @@ const td = 'px-3 py-2.5 tabular-nums text-[13px] text-ink-800'
 
     <div data-figures-region class="flex-1 overflow-y-auto bg-surface px-4 pb-10 pt-[18px] sm:px-8" data-cy="commissions" :data-ready="loading ? undefined : 'true'">
       <div class="flex flex-wrap items-center gap-3">
-        <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="commissions-month" />
+        <UiDateInput v-model="month" month :aria-label="t('Month', 'Mes')" data-cy="commissions-month" />
         <span class="text-[13px] text-ink-muted">{{ monthLabel }}</span>
         <span class="ml-auto text-[13px] text-ink-700">{{ t('Total', 'Total') }}: <strong class="tabular-nums text-[15px] text-ink-900" data-cy="commissions-total">{{ formatMoney(totalCents) }}</strong></span>
       </div>

@@ -190,18 +190,18 @@ const labelClass = 'pt-1.5 text-[13px] text-ink-muted'
         <div :class="rowClass">
           <span :class="labelClass">{{ t('Last visit', 'Última visita') }}</span>
           <div class="flex flex-wrap items-center gap-1.5">
-            <UiInput v-model="form.lastVisitFrom" type="date" data-cy="last-visit-from" :aria-label="t('Last visit from', 'Última visita desde')" size="sm" class="w-[136px]" />
+            <UiDateInput v-model="form.lastVisitFrom" data-cy="last-visit-from" :aria-label="t('Last visit from', 'Última visita desde')" size="sm" class="w-[136px]" />
             <span class="text-[12px] text-ink-faint">–</span>
-            <UiInput v-model="form.lastVisitTo" type="date" data-cy="last-visit-to" :aria-label="t('Last visit to', 'Última visita hasta')" size="sm" class="w-[136px]" />
+            <UiDateInput v-model="form.lastVisitTo" data-cy="last-visit-to" :aria-label="t('Last visit to', 'Última visita hasta')" size="sm" class="w-[136px]" />
           </div>
         </div>
 
         <div :class="rowClass">
           <span :class="labelClass">{{ t('Patient since', 'Paciente desde') }}</span>
           <div class="flex flex-wrap items-center gap-1.5">
-            <UiInput v-model="form.createdFrom" type="date" data-cy="created-from" :aria-label="t('Created from', 'Alta desde')" size="sm" class="w-[136px]" />
+            <UiDateInput v-model="form.createdFrom" data-cy="created-from" :aria-label="t('Created from', 'Alta desde')" size="sm" class="w-[136px]" />
             <span class="text-[12px] text-ink-faint">–</span>
-            <UiInput v-model="form.createdTo" type="date" data-cy="created-to" :aria-label="t('Created to', 'Alta hasta')" size="sm" class="w-[136px]" />
+            <UiDateInput v-model="form.createdTo" data-cy="created-to" :aria-label="t('Created to', 'Alta hasta')" size="sm" class="w-[136px]" />
           </div>
         </div>
 

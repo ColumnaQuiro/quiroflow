@@ -132,7 +132,7 @@ async function renew(withBono: boolean) {
 
         <div v-if="kind === 'continue'" class="mt-3 flex flex-wrap items-end gap-3">
           <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Plan name', 'Nombre del plan') }}<UiInput v-model="name" class="w-52" data-cy="plan-renewal-name" /></label>
-          <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Starts', 'Empieza') }}<UiInput v-model="startOn" type="date" data-cy="plan-renewal-start" /></label>
+          <label class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Starts', 'Empieza') }}<UiDateInput v-model="startOn" data-cy="plan-renewal-start" /></label>
           <label v-if="canSellBono && packages.length && !membershipChosen" class="flex flex-col gap-1 text-[12px] text-ink-muted">{{ t('Bono', 'Bono') }}
             <UiSelect v-model="packageId" class="w-56" data-cy="plan-renewal-bono">
               <option value="">{{ t('None', 'Ninguno') }}</option>

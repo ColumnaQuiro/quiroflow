@@ -120,7 +120,7 @@ describe('Deleted visits are not bookings', () => {
       openNewAppointmentPanel()
       cy.get('[data-cy=create-sheet]').within(() => {
         cy.get('input[data-time-field]').clear().type('11:00')
-        cy.get('input[type="date"]').clear().type(dateInputValue(later))
+        cy.get('input[data-date-field]').clear().type(dateInputValue(later))
         cy.get('[data-cy=create-clash]').should('contain.text', 'a block at 11:00')
       })
       // The held-back answer for the first date lands now; it must not wipe

@@ -183,11 +183,11 @@ function openReturn(a: Absence) {
         <div class="flex flex-wrap gap-3">
           <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
             {{ t('From', 'Desde') }}
-            <UiInput v-model="form.from" type="date" data-cy="member-absence-from" />
+            <UiDateInput v-model="form.from" data-cy="member-absence-from" />
           </label>
           <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
             {{ t('Back on (optional)', 'Vuelve el (opcional)') }}
-            <UiInput v-model="form.returns" type="date" :min="form.from || undefined" data-cy="member-absence-returns" />
+            <UiDateInput v-model="form.returns" :min="form.from || undefined" data-cy="member-absence-returns" />
           </label>
         </div>
         <span class="text-[12.5px] text-ink-muted">{{ form.returns ? t('The pause ends by itself that morning.', 'La ausencia termina sola esa mañana.') : t('Without a date it lasts until you mark them back.', 'Sin fecha dura hasta que marques que ha vuelto.') }}</span>
@@ -215,7 +215,7 @@ function openReturn(a: Absence) {
     >
       <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Back on', 'Vuelve el') }}
-        <UiInput v-model="newReturn" type="date" data-cy="member-absence-new-return" />
+        <UiDateInput v-model="newReturn" data-cy="member-absence-new-return" />
       </label>
     </UiConfirmDialog>
 

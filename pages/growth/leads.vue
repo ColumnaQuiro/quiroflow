@@ -275,9 +275,9 @@ async function onMovePicked(key: string) {
           <UiPlainSelect v-if="CHANNELS.length > 2 || channel" v-model="channel" :label="t('Channel', 'Canal')" :options="CHANNELS" data-test="leads-channel" />
         </div>
         <div v-if="period === 'custom'" class="flex items-center gap-2 px-4 pt-2 text-[13px] text-ink-muted">
-          <UiInput v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" />
+          <UiDateInput v-model="customFrom" :aria-label="t('From', 'Desde')" />
           <span aria-hidden="true">–</span>
-          <UiInput v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" />
+          <UiDateInput v-model="customTo" :aria-label="t('To', 'Hasta')" />
         </div>
         <div ref="chipStrip" v-glide role="tablist" :aria-label="t('Stages', 'Etapas')" class="flex gap-1.5 overflow-x-auto px-4 pb-2.5 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" data-test="leads-stage-strip">
           <button
@@ -420,9 +420,9 @@ async function onMovePicked(key: string) {
 
         <div class="ml-auto flex flex-wrap items-center gap-0.5">
           <template v-if="period === 'custom'">
-            <UiInput v-model="customFrom" type="date" :aria-label="t('From', 'Desde')" data-test="leads-from" size="sm" />
+            <UiDateInput v-model="customFrom" :aria-label="t('From', 'Desde')" data-test="leads-from" size="sm" />
             <span class="px-1 text-ink-muted" aria-hidden="true">–</span>
-            <UiInput v-model="customTo" type="date" :aria-label="t('To', 'Hasta')" data-test="leads-to" size="sm" class="mr-1" />
+            <UiDateInput v-model="customTo" :aria-label="t('To', 'Hasta')" data-test="leads-to" size="sm" class="mr-1" />
           </template>
           <UiPlainSelect v-model="periodModel" :label="t('Period', 'Periodo')" default-value="30" :options="PERIODS" data-test="leads-period" />
           <UiPlainSelect v-if="CHANNELS.length > 2 || channel" v-model="channel" :label="t('Channel', 'Canal')" :options="CHANNELS" data-test="leads-channel" />

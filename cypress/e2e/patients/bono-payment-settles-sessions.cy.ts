@@ -40,7 +40,7 @@ describe('Paying a bono after sessions were drawn on credit', () => {
           const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
           cy.openLogSession()
           cy.get('[data-cy="log-session-new"]').click()
-          cy.get('[data-cy="log-session-date"]').type(yesterdayStr)
+          cy.get('[data-cy="log-session-date"]').type(`{selectall}${yesterdayStr}`)
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
           cy.contains('1 of 3 sessions left', { timeout: 15000 }).should('be.visible')
 
@@ -116,7 +116,7 @@ describe('Paying a bono after sessions were drawn on credit', () => {
           const yesterdayStr = `${yesterday.getFullYear()}-${String(yesterday.getMonth() + 1).padStart(2, '0')}-${String(yesterday.getDate()).padStart(2, '0')}`
           cy.openLogSession()
           cy.get('[data-cy="log-session-new"]').click()
-          cy.get('[data-cy="log-session-date"]').type(yesterdayStr)
+          cy.get('[data-cy="log-session-date"]').type(`{selectall}${yesterdayStr}`)
           cy.get('[data-cy="confirm-dialog-confirm"]').should('not.be.disabled').click()
           cy.contains('1 of 3 sessions left', { timeout: 15000 }).should('be.visible')
           cy.task('db:invoicesFor', { patientId: patient.id }).then((invoices: any) => {

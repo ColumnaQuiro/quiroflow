@@ -953,7 +953,7 @@ defineExpose({
         <UiBtn v-if="canAct" variant="ghost" tone="brand" data-cy="appt-edit" class="shrink-0" @click="startEdit">{{ t('Change', 'Cambiar') }}</UiBtn>
       </div>
       <form v-else class="mt-3 grid grid-cols-2 gap-2.5 rounded-ctl border border-line bg-surface-subtle p-3 text-[12.5px]" data-cy="appt-edit-form" @submit.prevent="saveEdit">
-        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiInput v-model="form.date" type="date" required /></label>
+        <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Date', 'Fecha') }}<UiDateInput v-model="form.date" required /></label>
         <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Time', 'Hora') }}<UiTimeInput v-model="form.time" required /></label>
         <label class="flex flex-col gap-1 font-normal text-ink-600">{{ t('Type', 'Tipo') }}
           <UiSelect v-model="form.typeId">

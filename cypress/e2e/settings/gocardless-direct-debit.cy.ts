@@ -175,7 +175,7 @@ describe('GoCardless direct debit', () => {
 
       // Its subscription cancelled -- the subscription, not the mandate.
       cy.task('gc:update', { subscriptions: practiceHubHoldings(s, { practiceHubStillCollecting: false }).subscriptions })
-      cy.get('[data-cy=membership-autopay-start]').type('2026-12-02')
+      cy.get('[data-cy=membership-autopay-start]').type('{selectall}2026-12-02')
       cy.get('[data-cy=membership-autopay-form]').submit()
       cy.get('[data-cy=membership-autopay-form]', SLOW).should('not.exist')
       // When GoCardless will next collect it, read from the subscription.

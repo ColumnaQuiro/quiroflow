@@ -40,7 +40,7 @@ const item = computed(() => ['flex w-full items-center justify-between gap-4 rou
     </button>
     <button v-if="!picking" type="button" role="menuitem" :class="item" data-cy="bell-snooze-pick" @click="picking = true">{{ t('Pick a day…', 'Elegir día…') }}</button>
     <form v-else class="flex items-center gap-2 px-3 py-1.5" @submit.prevent="putOffTo">
-      <UiInput v-model="day" type="date" size="sm" :min="minDay" required :aria-label="t('Day', 'Día')" class="min-w-0 flex-1" data-cy="bell-snooze-day" />
+      <UiDateInput v-model="day" size="sm" :min="minDay" required :aria-label="t('Day', 'Día')" class="min-w-0 flex-1" data-cy="bell-snooze-day" />
       <UiBtn type="submit" size="sm" :disabled="!day">{{ t('OK', 'Vale') }}</UiBtn>
     </form>
     <div class="m-1 h-px bg-line-divider" role="separator" />

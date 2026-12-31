@@ -505,10 +505,9 @@ const status = computed<{ tone: 'warning' | 'neutral' | 'brand' | 'success'; tit
                     <span class="text-[14.5px] text-ink-900">{{ opt.title }}</span>
                   </span>
                   <span class="pl-6 text-[13px] leading-snug text-ink-500">{{ opt.text }}</span>
-                  <UiInput
+                  <UiDateInput
                     v-if="opt.value === 'live' && mode === 'live'"
                     v-model="liveDay"
-                    type="date"
                     data-cy="verifactu-live-date"
                     :aria-label="t('Live from', 'En producción desde')"
                     :min="settings.locked ? undefined : todayDay"

@@ -50,7 +50,7 @@ const labelClass = 'flex min-w-0 flex-col gap-1.5 text-[12.5px] text-ink-muted'
     </div>
     <label :class="labelClass">
       {{ t('Date paid', 'Fecha del pago') }}
-      <UiInput v-model="date" type="date" :max="todayPaymentDate()" :disabled="saving" :class="fieldClass" data-cy="add-payment-date" />
+      <UiDateInput v-model="date" :max="todayPaymentDate()" :disabled="saving" :class="fieldClass" data-cy="add-payment-date" />
     </label>
     <p v-if="outcome" class="text-[12.5px] leading-normal text-ink-muted" aria-live="polite" data-cy="add-payment-outcome">{{ outcome }}</p>
     <p v-if="closedCash" class="text-[12.5px] leading-normal text-ink-900" data-cy="add-payment-closed-cash">{{ closedCash }}</p>

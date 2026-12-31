@@ -218,7 +218,7 @@ const stmtTo = ref(lastMonth.to)
             <UiInput v-model="payAmount" data-cy="tp-payment-amount" type="text" inputmode="decimal" class="mt-1 block w-28" />
           </label>
           <label class="text-[12px] font-normal text-ink-700">{{ t('Received on', 'Fecha') }}
-            <UiInput v-model="payDate" type="date" class="mt-1 block" />
+            <UiDateInput v-model="payDate" class="mt-1 !flex" />
           </label>
           <label class="text-[12px] font-normal text-ink-700">{{ t('Method', 'Método') }}
             <UiSelect v-model="payMethod" class="mt-1 block">
@@ -316,8 +316,8 @@ const stmtTo = ref(lastMonth.to)
           <h2 class="text-[14.5px] font-semibold tracking-tightTitle text-ink-900">{{ t('Statement', 'Liquidación') }}</h2>
           <p class="text-[12.5px] text-ink-muted2">{{ t('Every visit charged in a period, to send to the third party.', 'Todas las visitas facturadas en un periodo, para enviar al tercero.') }}</p>
         </div>
-        <label class="text-[12px] font-normal text-ink-700">{{ t('From', 'Desde') }}<UiInput v-model="stmtFrom" type="date" class="mt-1 block" /></label>
-        <label class="text-[12px] font-normal text-ink-700">{{ t('To', 'Hasta') }}<UiInput v-model="stmtTo" type="date" class="mt-1 block" /></label>
+        <label class="text-[12px] font-normal text-ink-700">{{ t('From', 'Desde') }}<UiDateInput v-model="stmtFrom" class="mt-1 !flex" /></label>
+        <label class="text-[12px] font-normal text-ink-700">{{ t('To', 'Hasta') }}<UiDateInput v-model="stmtTo" class="mt-1 !flex" /></label>
         <UiBtn
           :to="`/billing/third-parties/${id}/statement?from=${stmtFrom}&to=${stmtTo}`"
           target="_blank"

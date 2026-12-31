@@ -185,7 +185,7 @@ const fieldId = useId()
         </label>
         <label :for="`${fieldId}-from`" class="block text-[12.5px] font-normal text-ink-700">
           {{ t('Count visits from', 'Contar visitas desde') }}
-          <UiInput :id="`${fieldId}-from`" v-model="editing.countsFrom" type="date" class="w-full mt-1" data-cy="patient-schedule-from" />
+          <UiDateInput :id="`${fieldId}-from`" v-model="editing.countsFrom" class="w-full mt-1" data-cy="patient-schedule-from" />
         </label>
       </div>
       <p class="text-[12px] text-ink-muted">{{ t('Visits they attend (completed or checked in) from that day count. A step reaches them once they attend its visit; one already reached is given when you save.', 'Cuentan las visitas a las que acude (completadas o con llegada registrada) desde ese día. Cada paso le llega cuando acude a su visita; si ya la ha pasado, se asigna al guardar.') }}</p>

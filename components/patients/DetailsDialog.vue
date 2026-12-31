@@ -597,7 +597,7 @@ const formId = useId()
           </div>
           <div>
             <label :for="`${fieldId}-dateOfBirth`" :class="labelClass">{{ t('Date of birth', 'Fecha de nacimiento') }}</label>
-            <UiInput :id="`${fieldId}-dateOfBirth`" v-model="dateOfBirth" type="date" class="mt-1 w-full" />
+            <UiDateInput :id="`${fieldId}-dateOfBirth`" v-model="dateOfBirth" birth class="mt-1 w-full" />
             <p v-if="birthDateCheck" class="mt-1 text-[12px] text-warning-text" data-cy="patient-birth-date-check">{{ birthDateCheck === 'future' ? t('This date is after today. Is the year right?', 'Esta fecha es posterior a hoy. ¿Es correcto el año?') : t('Less than a year old. Is the year right?', 'Tiene menos de un año. ¿Es correcto el año?') }}</p>
             <p v-else-if="typedAge !== null" class="mt-1 text-[12px] text-ink-muted2" data-cy="patient-age">{{ ageText(typedAge) }}</p>
           </div>

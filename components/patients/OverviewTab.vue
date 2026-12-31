@@ -232,7 +232,7 @@ defineExpose({ reload: () => { timeline.value?.reload({ silent: true }); loadTas
         </label>
         <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted2">
           {{ t('Due', 'Fecha') }}
-          <UiInput v-model="newDue" type="date" data-cy="task-due" />
+          <UiDateInput v-model="newDue" data-cy="task-due" />
         </label>
         <div class="flex gap-2">
           <UiBtn type="button" @click="adding = false">{{ t('Cancel', 'Cancelar') }}</UiBtn>

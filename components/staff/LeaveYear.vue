@@ -302,11 +302,11 @@ const td = 'border-t border-line-row px-2.5 py-2 text-[13px] text-ink-900'
       <div class="flex flex-wrap gap-3">
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('First day', 'Primer día') }}
-          <UiInput v-model="form.from" type="date" data-cy="leave-add-from" />
+          <UiDateInput v-model="form.from" data-cy="leave-add-from" />
         </label>
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Last day', 'Último día') }}
-          <UiInput v-model="form.to" type="date" :min="form.from || undefined" data-cy="leave-add-to" />
+          <UiDateInput v-model="form.to" :min="form.from || undefined" data-cy="leave-add-to" />
         </label>
       </div>
       <span v-if="formDays" class="text-[12.5px] text-ink-muted" data-cy="leave-add-days">{{ t(`${fmtDays(formDays)} working days`, `${fmtDays(formDays)} días laborables`) }}</span>

@@ -79,7 +79,7 @@ async function send() {
 
 <template>
   <form class="flex flex-col gap-3" data-cy="correction-form" @submit.prevent="send">
-    <UiField v-if="!date" :label="t('Day', 'Día')"><UiInput v-model="day" type="date" :max="today" data-cy="correction-day" /></UiField>
+    <UiField v-if="!date" :label="t('Day', 'Día')"><UiDateInput v-model="day" :max="today" data-cy="correction-day" /></UiField>
     <UiField :label="t('What to fix', 'Qué corregir')">
       <UiSelect v-model="target" data-cy="correction-target">
         <option v-for="e in entries" :key="e.id" :value="`fix:${e.id}`">{{ workEntryLabel(e.kind, t) }} {{ clock(e.at) }}</option>

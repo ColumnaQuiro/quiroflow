@@ -140,11 +140,11 @@ async function confirmRemove() {
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('From', 'Desde') }}
-          <UiInput v-model="from" type="date" data-cy="closure-from" />
+          <UiDateInput v-model="from" data-cy="closure-from" />
         </label>
         <label class="flex flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('To (included)', 'Hasta (incluido)') }}
-          <UiInput v-model="to" type="date" data-cy="closure-to" :min="from || undefined" />
+          <UiDateInput v-model="to" data-cy="closure-to" :min="from || undefined" />
         </label>
         <label class="flex min-w-[200px] flex-1 flex-col gap-1.5 text-[13.5px] text-ink-700">
           {{ t('Reason (optional)', 'Motivo (opcional)') }}

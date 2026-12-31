@@ -212,7 +212,7 @@ const label = 'block text-[12px] font-normal text-ink-700'
         </div>
         <div>
           <label :class="label" for="ptp-until">{{ t('Valid until', 'Válida hasta') }}</label>
-          <UiInput id="ptp-until" v-model="draft.valid_until" class="w-full" type="date" />
+          <UiDateInput id="ptp-until" v-model="draft.valid_until" class="w-full" />
         </div>
         <div>
           <label :class="label" for="ptp-notes">{{ t('Notes', 'Notas') }}</label>

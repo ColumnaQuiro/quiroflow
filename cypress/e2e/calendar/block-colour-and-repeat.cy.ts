@@ -63,7 +63,7 @@ describe('Block colour and repeat rules', () => {
         cy.get('[data-cy=block-repeat-no-end-label]').should('have.text', 'no end date')
         cy.get('[data-cy=block-repeat-summary]').should('contain', '27 blocks')
         cy.get('[data-cy=block-repeat-no-end]').click()
-        cy.get('[data-cy=block-repeat-until]').should('have.value', dateInputValue(twoWeeksOn))
+        cy.get('[data-cy=block-repeat-until]').should('have.attr', 'data-value', dateInputValue(twoWeeksOn))
 
         // Custom starts from what was chosen (every 2 weeks, on Monday): make
         // it every week, and add Wednesday.

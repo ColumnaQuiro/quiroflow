@@ -167,8 +167,8 @@ async function ask() {
       <div class="grid grid-cols-2 gap-1.5">
         <button v-for="k in ABSENCE_KINDS" :key="k" type="button" class="h-10 rounded-ctl border text-[13.5px] font-normal" :class="form.kind === k ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-500'" :aria-pressed="form.kind === k" :data-cy="`my-leave-kind-${k}`" @click="form.kind = k">{{ absenceKindLabel(k, t) }}</button>
       </div>
-      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('From', 'Desde') }}<UiInput v-model="form.from" type="date" class="w-full" data-cy="my-leave-from" /></label>
-      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('To', 'Hasta') }}<UiInput v-model="form.to" type="date" :min="form.from" class="w-full" data-cy="my-leave-to" /></label>
+      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('From', 'Desde') }}<UiDateInput v-model="form.from" class="w-full" data-cy="my-leave-from" /></label>
+      <label class="flex flex-col gap-1 text-[12.5px] text-ink-muted">{{ t('To', 'Hasta') }}<UiDateInput v-model="form.to" :min="form.from" class="w-full" data-cy="my-leave-to" /></label>
       <label v-if="form.from && form.from === form.to" class="flex items-center gap-2 text-[13px] text-ink-700"><input v-model="form.halfDay" type="checkbox" data-cy="my-leave-half" />{{ t('Half a day only', 'Solo medio día') }}</label>
       <p v-if="askDays" class="text-[12.5px] text-ink-muted" data-cy="my-leave-count">
         {{ askDays }} {{ t('working days', 'días laborables') }}<template v-if="form.kind === 'vacation'"> · {{ t(`you would have ${left - askDays} left`, `te quedarían ${left - askDays}`) }}</template>

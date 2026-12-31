@@ -144,7 +144,7 @@ describe('Logging a bono session', () => {
           // Nothing on the calendar, so "not on the calendar" is the only
           // choice and is already picked. No .clear() first: typing
           // YYYY-MM-DD into a native date input replaces the value outright.
-          cy.get('[data-cy="log-session-date"]').type(chosenStr)
+          cy.get('[data-cy="log-session-date"]').type(`{selectall}${chosenStr}`)
           cy.get('[data-cy="log-session-summary"]').should('contain.text', '11 of 12 left')
           cy.get('[data-cy="confirm-dialog-confirm"]').click()
 

@@ -378,7 +378,7 @@ const row = 'flex flex-col gap-2 border-t border-line-row pt-4'
       <span v-if="channels.includes('sms')" :class="hint" data-cy="sms-channel-note">
         {{
           sms?.status === 'active'
-            ? t('Text messages only go to patients who agreed to them and have not replied STOP. Everyone else gets another of the ticked ones.', 'Los SMS solo se envían a quien los ha aceptado y no ha respondido STOP. A los demás les llega por otra de las vías marcadas.')
+            ? t('Text messages go to every patient with a US mobile number, except those who replied STOP or have them unticked on their record. Those get another of the ticked ones.', 'Los SMS llegan a todos los pacientes con móvil de EE. UU., salvo a quien respondió STOP o los tiene desmarcados en su ficha. A esos les llega por otra de las vías marcadas.')
             : t('Text messages start once the clinic’s number is switched on.', 'Los SMS empezarán a salir cuando se active el número de la clínica.')
         }}
       </span>

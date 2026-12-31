@@ -38,6 +38,8 @@ export function usePatientSms(patientId: () => string, enabled: () => boolean) {
   function consentLabel(p: Pick<Tables<'patients'>, 'sms_consent_at' | 'sms_consent_source'>): string {
     if (stoppedAt.value) return t(`Replied STOP on ${day(stoppedAt.value)}`, `Respondió STOP el ${day(stoppedAt.value)}`)
     if (!p.sms_consent_at) return t('Not agreed', 'No aceptado')
+    // Nobody asked them, so it does not say they agreed (patients_sms_default).
+    if (p.sms_consent_source === 'import' || p.sms_consent_source === 'default') return t('Yes, by default', 'Sí, por defecto')
     const source = CONSENT_SOURCES[p.sms_consent_source ?? '']
     return [t('Agreed', 'Aceptado'), day(p.sms_consent_at), source ? `· ${t(source[0], source[1])}` : ''].filter(Boolean).join(' ')
   }

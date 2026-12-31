@@ -46,7 +46,7 @@ useHead({ title: () => `${isTerms.value ? 'Text message terms' : 'Privacy policy
         </div>
         <div>
           <h2 class="text-[15px] font-semibold text-ink-900">How you join</h2>
-          <p class="mt-2">You receive texts only if you agree to them: by ticking the box when you book online, by ticking it on a patient form, or by telling the front desk. Agreeing is optional and is not a condition of booking or of care.</p>
+          <p class="mt-2">You receive texts about your appointments when you give us your mobile number as a patient of the practice, or when you tick the box as you book online or on a patient form. Receiving them is optional and is not a condition of booking or of care: tell the front desk, or reply STOP, and we will not text you.</p>
         </div>
         <div>
           <h2 class="text-[15px] font-semibold text-ink-900">How often</h2>
@@ -76,11 +76,11 @@ useHead({ title: () => `${isTerms.value ? 'Text message terms' : 'Privacy policy
         </div>
         <div>
           <h2 class="text-[15px] font-semibold text-ink-900">What we collect</h2>
-          <p class="mt-2">Your name, mobile number, email address, the appointments you book with us, and whether you have agreed to receive text messages, with when and how you agreed.</p>
+          <p class="mt-2">Your name, mobile number, email address, the appointments you book with us, and whether we may send you text messages, with since when and how that was set.</p>
         </div>
         <div>
           <h2 class="text-[15px] font-semibold text-ink-900">How we use it</h2>
-          <p class="mt-2">To book and manage your appointments and to send you confirmations, reminders and notices about them. We send texts only if you have agreed to them, and you can stop them at any time by replying STOP.</p>
+          <p class="mt-2">To book and manage your appointments and to send you confirmations, reminders and notices about them. We text the mobile number you gave us, only about your appointments, and you can stop it at any time by replying STOP.</p>
         </div>
         <div>
           <h2 class="text-[15px] font-semibold text-ink-900">Who we share it with</h2>

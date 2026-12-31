@@ -14,10 +14,10 @@ import type { Tables } from '~/types/database.types'
 //
 // It replaces the banner across the top and the Overview's side column, which
 // between them held the same facts in two shapes and only on some tabs. Now
-// the order is fixed and the same everywhere: who, what they owe, what to
-// watch for (first, because a missed red flag is the costly mistake), how the
-// clinic groups them, the note pinned to them, their plan, how to reach them,
-// their family. No cards: a heading, the facts, a hairline.
+// the order is fixed and the same everywhere: who and how to reach them, what
+// they owe, what to
+// watch for (first, because a missed red flag is the costly mistake), the data
+// the clinic keeps on them, the note pinned to them, their plan, their family. No cards: a heading, the facts, a hairline.
 //
 // The record's one summary request (patient_overview) is made here, because
 // this is what is on screen on every tab; the Resumen tab no longer asks.
@@ -268,6 +268,9 @@ const showClinic = computed(() => store.clinics.length > 1 && !!props.clinicName
 
 const familyPreload = computed(() => (overview.value ? { links: overview.value.family_links ?? [], managers: overview.value.family_managers ?? [] } : overviewFailed.value ? undefined : null))
 
+// Out of the way until the row is pointed at or tabbed to; always there on a
+// touch screen, which has no hover.
+const COPY = '-my-1.5 shrink-0 opacity-0 transition-opacity focus-visible:opacity-100 group-hover/contact:opacity-100 touch:opacity-100'
 const H3 = 'text-[14px] font-medium text-ink-900'
 </script>
 
@@ -284,7 +287,10 @@ const H3 = 'text-[14px] font-medium text-ink-900'
       />
       <PatientsPhotoUpload class="shrink-0" :patient-id="patient.id" :photo-storage-path="patient.photo_storage_path" :initials="initials" @uploaded="emit('photoUpdated')" />
       <div class="min-w-0 flex-1">
-        <h1 class="text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]"><span class="pii">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</span> <PatientsSampleMark :patient-id="patient.id" class="relative -top-px ml-1 align-middle" /></h1>
+        <div class="flex items-start gap-1">
+          <h1 class="min-w-0 text-[18px] font-semibold leading-tight tracking-tightTitle text-ink-900 [overflow-wrap:anywhere]"><span class="pii">{{ fullName || t('Unnamed patient', 'Paciente sin nombre') }}</span> <PatientsSampleMark :patient-id="patient.id" class="relative -top-px ml-1 align-middle" /></h1>
+          <UiIconBtn :icon="canEdit ? 'pencil' : 'eye'" class="-my-[3px] shrink-0" :label="canEdit ? t('Edit all details', 'Editar todos los datos') : t('View all details', 'Ver todos los datos')" data-cy="record-details" @click="detailsOpen = true" />
+        </div>
         <p v-if="preferredName" class="text-[13px] text-ink-muted" data-cy="banner-preferred-name">“<span class="pii">{{ preferredName }}</span>”</p>
         <p v-if="metaLine || patient.status !== 'active' || patient.is_minor" class="mt-0.5 text-[12.5px] text-ink-muted2">
           {{ metaLine }}<template v-if="patient.is_minor">{{ metaLine ? ' · ' : '' }}{{ t('Minor', 'Menor') }}</template><template v-if="patient.status !== 'active'">{{ metaLine || patient.is_minor ? ' · ' : '' }}<span data-cy="record-inactive">{{ patientStatusLabel(patient.status, patient.gender, t) }}</span></template>
@@ -295,6 +301,26 @@ const H3 = 'text-[14px] font-medium text-ink-900'
       <!-- A phone's actions: the page passes them here only when narrow. -->
       <div v-if="$slots.actions" class="-mr-2 shrink-0"><slot name="actions" /></div>
     </div>
+    <!-- How to reach them, beside who they are: no heading, the icons say it. -->
+    <ul class="flex flex-col gap-1.5 pb-3 text-[13.5px]" data-cy="record-contact" :aria-label="t('Contact', 'Contacto')">
+      <li v-if="phone" class="group/contact flex min-h-[20px] items-center gap-2.5">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><path d="M5.2 2.8 6.6 5.4 5.3 6.7a7.6 7.6 0 0 0 4 4l1.3-1.3 2.6 1.4-.5 2.2c-4.6.6-8.9-3.7-8.3-8.3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
+        <!-- The flag reads before the dial code in a clinic with patients from several countries. -->
+        <span v-if="primaryNumber" aria-hidden="true">{{ countryByCode(primaryNumber.country_code).flag }}</span>
+        <a v-if="telHref && canMessage" :href="telHref" class="tabular-nums text-ink-900 outline-none hover:underline focus-visible:shadow-focus"><span class="pii">{{ phone }}</span></a>
+        <span v-else class="tabular-nums text-ink-900 pii">{{ phone }}</span>
+        <span v-if="primaryNumber?.is_whatsapp" class="-ml-1 text-ink-muted2">· WhatsApp</span>
+        <span v-if="copied === 'phone'" class="text-[12px] text-ink-muted2">{{ t('Copied', 'Copiado') }}</span>
+        <UiIconBtn v-else icon="copy" :class="COPY" :label="t('Copy phone number', 'Copiar teléfono')" @click="copy(phone, 'phone')" />
+      </li>
+      <li v-if="patient.email" class="group/contact flex min-h-[20px] min-w-0 items-center gap-2.5">
+        <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><rect x="2" y="3.8" width="12" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="m2.4 4.6 5.6 3.8 5.6-3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+        <span class="truncate text-ink-900 pii" :title="patient.email">{{ patient.email }}</span>
+        <span v-if="copied === 'email'" class="shrink-0 text-[12px] text-ink-muted2">{{ t('Copied', 'Copiado') }}</span>
+        <UiIconBtn v-else icon="copy" :class="COPY" :label="t('Copy email address', 'Copiar correo')" @click="copy(patient.email!, 'email')" />
+      </li>
+      <li v-if="!phone && !patient.email" class="text-ink-muted2">{{ t('No phone or email.', 'Sin teléfono ni correo.') }}</li>
+    </ul>
     <p class="pb-[18px] text-[13.5px]" data-cy="record-balance">
       <UiBalancePill v-if="!balanceSettled" plain :available-cents="availableCents" :outstanding-cents="outstandingCents" :shared-bonos="sharedBonos" :patient-id="patient.id" />
       <template v-else>
@@ -341,17 +367,31 @@ const H3 = 'text-[14px] font-medium text-ink-900'
       </ul>
     </section>
 
-    <!-- Tipo y etiquetas -->
+    <!-- Datos -->
     <section class="border-t border-line-divider py-[18px]" data-cy="record-types-tags" aria-labelledby="rc-types">
       <div class="flex items-center">
-        <h2 id="rc-types" :class="H3" class="flex-1">{{ t('Type and tags', 'Tipo y etiquetas') }}</h2>
+        <h2 id="rc-types" :class="H3" class="flex-1">{{ t('Data', 'Datos') }}</h2>
         <UiIconBtn v-if="canEdit" icon="plus" class="-my-1" :label="t('Add a tag', 'Añadir etiqueta')" data-cy="record-tag-add" @click="flagsOpen = true" />
       </div>
-      <dl class="mt-3 grid grid-cols-[74px_1fr] gap-x-3 gap-y-2 text-[13.5px]">
+      <dl class="mt-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-[13.5px]">
+        <template v-if="practitionerName">
+          <dt class="text-ink-muted2">{{ t('Practitioner', 'Profesional') }}</dt>
+          <dd class="min-w-0 text-ink-900">{{ practitionerName }}</dd>
+        </template>
         <dt class="text-ink-muted2">{{ t('Type', 'Tipo') }}</dt>
         <dd class="min-w-0"><PatientsTypesInline :patient-id="patient.id" :can-edit="canEdit" /></dd>
         <dt class="text-ink-muted2">{{ t('Tags', 'Etiquetas') }}</dt>
         <dd class="min-w-0 break-words" :class="patient.tags.length ? 'text-ink-900' : 'text-ink-muted2'" data-cy="record-tags">{{ patient.tags.length ? patient.tags.join(' · ') : t('None', 'Ninguna') }}</dd>
+        <template v-if="showClinic">
+          <dt class="text-ink-muted2">{{ t('Clinic', 'Clínica') }}</dt>
+          <dd class="min-w-0 text-ink-900">{{ clinicName }}</dd>
+        </template>
+        <dd v-if="store.collaborators.enabled" class="col-span-2 min-w-0"><PatientsOwnPatientRow :patient-id="patient.id" :practitioner-id="patient.default_practitioner_id" :can-edit="canEdit" /></dd>
+        <!-- A minor's messages go to their tutor, so the tutor is who gets the app. -->
+        <template v-if="!patient.is_minor">
+          <dt class="text-ink-muted2">{{ t('App', 'App') }}</dt>
+          <dd class="min-w-0"><PatientsAppStatus plain :patient-id="patient.id" :user-id="patient.user_id" :first-name="patient.first_name" :preferred-language="patient.preferred_language" :can-contact="canContact && !patient.do_not_contact" /></dd>
+        </template>
       </dl>
     </section>
 
@@ -388,46 +428,6 @@ const H3 = 'text-[14px] font-medium text-ink-900'
          out when there is nothing to show, and the hairline with it. -->
     <div class="border-t border-line-divider py-[18px] empty:hidden"><PatientsBonosCard :patient-id="patient.id" :preloaded="bonosPreload" /></div>
     <div class="border-t border-line-divider py-[18px] empty:hidden"><PatientsPregnancyCard :patient="patient" @updated="emit('updated')" /></div>
-
-    <!-- Contacto -->
-    <section class="border-t border-line-divider py-[18px]" data-cy="record-contact" aria-labelledby="rc-contact">
-      <div class="flex items-center">
-        <h2 id="rc-contact" :class="H3" class="flex-1">{{ t('Contact', 'Contacto') }}</h2>
-        <UiIconBtn icon="pencil" class="-my-1" :label="canEdit ? t('Edit all details', 'Editar todos los datos') : t('View all details', 'Ver todos los datos')" data-cy="record-details" @click="detailsOpen = true" />
-      </div>
-      <ul class="mt-3 flex flex-col gap-2 text-[13.5px]">
-        <li v-if="phone" class="flex items-center gap-2.5">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><path d="M5.2 2.8 6.6 5.4 5.3 6.7a7.6 7.6 0 0 0 4 4l1.3-1.3 2.6 1.4-.5 2.2c-4.6.6-8.9-3.7-8.3-8.3z" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" /></svg>
-          <!-- The flag reads before the dial code in a clinic with patients from several countries. -->
-          <span v-if="primaryNumber" aria-hidden="true">{{ countryByCode(primaryNumber.country_code).flag }}</span>
-          <a v-if="telHref && canMessage" :href="telHref" class="tabular-nums text-ink-900 hover:underline"><span class="pii">{{ phone }}</span></a>
-          <span v-else class="tabular-nums text-ink-900 pii">{{ phone }}</span>
-          <UiIconBtn icon="copy" :label="t('Copy phone number', 'Copiar teléfono')" @click="copy(phone, 'phone')" />
-          <span v-if="copied === 'phone'" class="text-[12px] text-ink-muted2">{{ t('Copied', 'Copiado') }}</span>
-        </li>
-        <li v-if="patient.email" class="flex min-w-0 items-center gap-2.5">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><rect x="2" y="3.8" width="12" height="8.4" rx="1.6" stroke="currentColor" stroke-width="1.3" /><path d="m2.4 4.6 5.6 3.8 5.6-3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-          <span class="truncate text-ink-900 pii" :title="patient.email">{{ patient.email }}</span>
-          <UiIconBtn icon="copy" :label="t('Copy email address', 'Copiar correo')" @click="copy(patient.email!, 'email')" />
-          <span v-if="copied === 'email'" class="shrink-0 text-[12px] text-ink-muted2">{{ t('Copied', 'Copiado') }}</span>
-        </li>
-        <li v-if="practitionerName" class="flex items-center gap-2.5">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><circle cx="8" cy="5.5" r="2.5" stroke="currentColor" stroke-width="1.3" /><path d="M3 13.5c.6-2.4 2.6-3.8 5-3.8s4.4 1.4 5 3.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-          <span class="text-ink-900"><span class="sr-only">{{ t('Practitioner', 'Profesional') }}: </span>{{ practitionerName }}</span>
-        </li>
-        <li v-if="store.collaborators.enabled"><PatientsOwnPatientRow :patient-id="patient.id" :practitioner-id="patient.default_practitioner_id" :can-edit="canEdit" /></li>
-        <li v-if="showClinic" class="flex items-center gap-2.5">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><path d="M2.5 13.5h11M3.5 13.5V4.2l4.5-1.7 4.5 1.7v9.3M6.5 13.5v-3h3v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" /></svg>
-          <span class="text-ink-900"><span class="sr-only">{{ t('Clinic', 'Clínica') }}: </span>{{ clinicName }}</span>
-        </li>
-        <!-- A minor's messages go to their tutor, so the tutor is who gets the app. -->
-        <li v-if="!patient.is_minor" class="flex items-center gap-2.5 text-[13px]">
-          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted2"><rect x="4.5" y="1.75" width="7" height="12.5" rx="1.5" stroke="currentColor" stroke-width="1.3" /><path d="M7.25 12h1.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
-          <PatientsAppStatus :patient-id="patient.id" :user-id="patient.user_id" :first-name="patient.first_name" :preferred-language="patient.preferred_language" :can-contact="canContact && !patient.do_not_contact" />
-        </li>
-        <li v-if="!phone && !patient.email" class="text-ink-muted2">{{ t('No phone or email.', 'Sin teléfono ni correo.') }}</li>
-      </ul>
-    </section>
 
     <!-- Familia -->
     <div class="border-t border-line-divider py-[18px]">

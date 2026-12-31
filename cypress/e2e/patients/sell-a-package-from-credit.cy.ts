@@ -70,9 +70,9 @@ describe('Selling a package from account credit', () => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=billing`)
 
-        // The tab says they have EUR 528 available -- which is true, and is
+        // The record says they have EUR 528 available -- which is true, and is
         // exactly why the dropdown has to disagree.
-        cy.contains('Available').parent().should('contain.text', '528,00 €')
+        cy.contains('528,00 € available').should('be.visible')
 
         cy.pickBonoToSell('Bono 12')
         cy.contains('label', 'Method').parent().find('select').as('method')

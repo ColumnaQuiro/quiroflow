@@ -133,6 +133,7 @@ describe('Payment reminders', () => {
       cron().its('body.invoiceReminders').should('eq', 1)
       cy.login(account.email, account.password)
       cy.visit(`/patients/${p.id}?tab=billing`)
+      cy.openHowTheyPay()
       cy.get('[data-cy=invoice-reminders]').should('be.visible')
       cy.get('[data-cy=invoice-reminders-last]').should('contain.text', 'Last sent')
       cy.get('[data-cy=invoice-reminders-switch]').should('have.attr', 'aria-checked', 'true').click()

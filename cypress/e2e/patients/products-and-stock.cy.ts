@@ -91,8 +91,8 @@ describe('Products and stock', () => {
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', lastName: 'Compra' }).then((patient) => {
         cy.login(account.email, account.password)
         cy.visit(`/patients/${patient.id}?tab=money`)
-        cy.get('[data-cy=sell-product-open]', { timeout: 20000 })
-        cy.clickUntil('[data-cy=sell-product-open]', '[data-cy=sell-product]')
+        cy.get('[data-cy=charge-open]', { timeout: 20000 }).click()
+        cy.get('[data-cy=charge-product]').click()
         cy.get('[data-cy=sell-product-row][data-name="Banda elástica"]').find('[data-cy=sell-product-add]').should('be.disabled')
         cy.get('[data-cy=sell-product-row][data-name="Almohada cervical"]').find('[data-cy=sell-product-add]').click()
         cy.get('[data-cy=sell-product-row][data-name="Almohada cervical"]').find('[data-cy=sell-product-more]').click()
@@ -154,11 +154,11 @@ describe('Products and stock', () => {
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', lastName: 'Devuelve' }).then((patient) => {
           cy.login(account.email, account.password)
           cy.visit(`/patients/${patient.id}?tab=money`)
-          cy.get('[data-cy=sell-product-open]', { timeout: 20000 })
+          cy.get('[data-cy=charge-open]', { timeout: 20000 }).should('be.visible')
           cy.request({ method: 'POST', url: '/api/products/sell', body: { patientId: patient.id, method: 'card', items: [{ productId: product!.id, quantity: 1 }] } }).its('body.sales.0.factura').should('match', /^F-/)
           cy.reload()
           cy.contains('tr', 'Receipt', { timeout: 20000 }).click()
-          cy.contains('button', 'Refund…').click()
+          cy.ledgerRowAction('Refund…')
           // Back on the shelf with the refund, all of it by default.
           cy.get('[data-cy=refund-restock]').should('contain', 'Almohada cervical')
           cy.get('[data-cy="refund-restock-Almohada cervical"]').should('have.value', '1')

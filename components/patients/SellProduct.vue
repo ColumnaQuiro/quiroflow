@@ -82,20 +82,16 @@ async function sell() {
 </script>
 
 <template>
-  <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]" data-cy="sell-product">
-    <section class="flex flex-col gap-2.5">
-      <div class="flex flex-wrap items-center gap-2">
-        <h3 class="flex-1 text-[14.5px] font-semibold text-ink-900">{{ t('Sell a product', 'Vender producto') }}</h3>
-        <UiInput v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search product', 'Buscar producto')" :aria-label="t('Search product', 'Buscar producto')" class="w-56" />
-      </div>
+  <div class="flex flex-col gap-6" data-cy="sell-product">
+    <section class="flex flex-col">
+      <UiInput v-model="query" type="search" autocomplete="off" name="search" data-1p-ignore data-lpignore="true" :placeholder="t('Search product', 'Buscar producto')" :aria-label="t('Search product', 'Buscar producto')" class="mb-3 w-full" />
       <p v-if="!products.length" class="text-[13px] text-ink-muted">
         {{ t('No products yet: add them in Settings › Products & stock.', 'Todavía no hay productos: añádelos en Ajustes › Productos y stock.') }}
       </p>
       <div
         v-for="p in shown"
         :key="p.id"
-        class="flex items-center gap-3 rounded-ctl border px-3 py-2.5"
-        :class="[basket.has(p.id) ? 'border-brand ring-2 ring-brand/20' : 'border-line-control', stockStatus(p.stock_units, p.min_stock) === 'out' ? 'bg-surface-subtle' : 'bg-surface']"
+        class="flex items-center gap-3 border-t border-line-divider py-2.5"
         data-cy="sell-product-row"
         :data-name="p.name"
       >
@@ -119,8 +115,7 @@ async function sell() {
       </div>
     </section>
 
-    <aside class="flex flex-col gap-2.5 self-start rounded-card border border-line bg-surface p-4">
-      <h3 class="text-[14.5px] font-semibold text-ink-900">{{ t('Take payment', 'Cobrar') }}</h3>
+    <section class="flex flex-col gap-2.5">
       <p v-if="!lines.length" class="text-[12.5px] text-ink-muted">{{ t('Add a product.', 'Añade un producto.') }}</p>
       <div v-for="l in lines" :key="l.product.id" class="flex justify-between text-[13.5px] text-ink-900">
         <span>{{ l.product.name }} × {{ l.qty }}</span><span class="tabular-nums">{{ formatMoney(l.product.price_cents * l.qty) }}</span>
@@ -137,6 +132,6 @@ async function sell() {
       <p v-if="done" role="status" class="text-[12.5px] font-normal text-success-text" data-cy="sell-product-done">{{ done }}</p>
       <UiBtn variant="primary" size="lg" :disabled="busy || !lines.length" data-cy="sell-product-submit" @click="sell">{{ t('Take payment and hand over', 'Cobrar y entregar') }}</UiBtn>
       <p class="text-[12px] text-ink-muted">{{ taxName === 'IVA' ? t('Takes it from stock, records the payment and issues its factura at the product\'s IVA.', 'Baja el stock, registra el pago y emite su factura con el IVA del producto.') : t('Takes it from stock, records the payment and issues its factura at the product\'s IGIC.', 'Baja el stock, registra el pago y emite su factura con el IGIC del producto.') }}</p>
-    </aside>
+    </section>
   </div>
 </template>

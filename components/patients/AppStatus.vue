@@ -19,6 +19,8 @@ const props = defineProps<{
   firstName: string | null
   preferredLanguage: string | null
   canContact: boolean
+  /** Beside a heading that already says «App»: no icon, and the text of the rows around it. */
+  plain?: boolean
 }>()
 
 const supabase = useSupabaseClient()
@@ -63,6 +65,7 @@ const label = computed(() => {
   if (state.value === 'app' && device.value) {
     const when = formatRelativeDays(device.value.last_seen_at, preference.value)
     const platform = PLATFORM[device.value.platform] ?? device.value.platform
+    if (props.plain) return t(`${platform} · opened ${when}`, `${platform} · abierta ${when}`)
     return t(`App · ${platform} · opened ${when}`, `App · ${platform} · abierta ${when}`)
   }
   if (state.value === 'account') return t('Has an app account', 'Tiene cuenta en la app')
@@ -89,13 +92,13 @@ async function copyInvite() {
 </script>
 
 <template>
-  <span v-if="loaded" class="inline-flex items-center gap-1.5" data-cy="patient-app-status" :data-state="state">
-    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0" :class="state === 'none' ? 'text-ink-faint' : 'text-brand-text'">
+  <span v-if="loaded" class="items-center gap-x-1.5" :class="plain ? 'flex flex-wrap' : 'inline-flex'" data-cy="patient-app-status" :data-state="state">
+    <svg v-if="!plain" viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0" :class="state === 'none' ? 'text-ink-faint' : 'text-brand-text'">
       <rect x="4.2" y="1.8" width="7.6" height="12.4" rx="1.6" stroke="currentColor" stroke-width="1.3" />
       <path d="M7 12h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" />
     </svg>
-    <span class="text-[12.5px]" :class="state === 'none' ? 'text-ink-muted' : 'text-ink-500'">{{ label }}</span>
-    <UiBtn v-if="state === 'none' && canContact && store.accountSlug" variant="link" size="sm" data-cy="patient-app-invite" @click="copyInvite">
+    <span :class="plain ? (state === 'none' ? 'text-ink-muted2' : 'text-ink-900') : ['text-[12.5px]', state === 'none' ? 'text-ink-muted' : 'text-ink-500']">{{ label }}</span>
+    <UiBtn v-if="state === 'none' && canContact && store.accountSlug" variant="link" :size="plain ? undefined : 'sm'" :tone="plain ? 'ink' : undefined" data-cy="patient-app-invite" @click="copyInvite">
       {{ t('Copy invite', 'Copiar invitación') }}
     </UiBtn>
     <span v-if="copied" class="text-[11.5px] text-success-text">{{ t('Copied, paste it in a chat', 'Copiada, pégala en un chat') }}</span>

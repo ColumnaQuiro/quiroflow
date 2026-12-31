@@ -212,6 +212,25 @@ Cypress.Commands.add('pickBonoToSell', (name: string, options: Partial<Cypress.T
   cy.get('[data-cy="sell-package-chosen"]').should('contain', name)
 })
 
+// Cobrar (Dinero), open: another amount than what the receipt owes.
+Cypress.Commands.add('chargeAmount', (amount: string) => {
+  cy.get('[data-cy="charge-amount-open"]').click()
+  cy.get('[data-cy="charge-amount"]').clear().type(amount)
+})
+// The saved card, the direct debit and the payment reminders (Dinero ›
+// Cobrar › the last line of «Something else»).
+Cypress.Commands.add('openHowTheyPay', () => {
+  cy.get('[data-cy="charge-open"]', { timeout: 20000 }).click()
+  // With nothing owed it is already there, and the click lands on a sentence.
+  cy.get('[data-cy="charge-other"], [data-cy="charge-nothing-owed"]').first().click()
+  cy.get('[data-cy="charge-card"]').click()
+})
+// What a line of the ledger can undo sits in the ⋯ of its open detail.
+Cypress.Commands.add('ledgerRowAction', (label: string | RegExp) => {
+  cy.get('[data-cy="ledger-row-detail"] [data-cy="ledger-row-actions"]').click()
+  cy.contains('[role=menuitem]', label).click()
+})
+
 // A bono's actions sit behind its ⋯ (Dinero › Bonos). `name` picks the card
 // when the patient has more than one.
 Cypress.Commands.add('openBonoMenu', (name?: string) => {
@@ -308,6 +327,9 @@ declare global {
       setComped(accountId: string, comped: boolean): Chainable<void>
       setExtraProfessionals(accountId: string, extraProfessionals: number): Chainable<void>
       useTouchScreen(enabled?: boolean): Chainable<void>
+      chargeAmount(amount: string): Chainable<void>
+      openHowTheyPay(): Chainable<void>
+      ledgerRowAction(label: string | RegExp): Chainable<void>
       pickBonoToSell(name: string, options?: Partial<Cypress.Timeoutable>): Chainable<void>
       openBonoMenu(name?: string): Chainable<void>
       openLogSession(name?: string): Chainable<void>

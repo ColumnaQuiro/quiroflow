@@ -4,12 +4,15 @@ import { bonoPaidLine } from '~/utils/moneyCorrections'
 import { bonoUsable } from '~/utils/bonoExpiry'
 import { SCHEDULE_TONE, scheduleIntervalLabel, scheduleStatusLabel } from '~/utils/paymentSchedules'
 import { bonoVisitChargeCents } from '~/utils/visitCharging'
+import type { SendChannel } from '~/utils/sendRoutes'
+import type { ChargeView } from '~/types/chargeSheet'
 
 const props = defineProps<{ patientId: string; openPaymentTrigger?: boolean; refundInvoiceId?: string | null; contactBlocked?: boolean }>()
 const emit = defineEmits<{ paymentTriggerConsumed: [] }>()
 
 const t = useT()
 const store = useAccountStore()
+const supabase = useSupabaseClient()
 const { preference: lang } = useLang()
 // The data, the rules and the writes: shared with the app's Pagos tab.
 const {
@@ -128,7 +131,6 @@ const {
   cardLabel,
   cardExpiry,
   creditAppliedNote,
-  activePurchases,
   can,
   formatShortDate,
   formatShortDateYear,
@@ -141,53 +143,90 @@ const {
   showToast,
 } = usePatientBilling(props)
 
-// Which quick-action panel (if any) is expanded below the summary strip.
-const activePanel = ref<'credit' | 'payment' | 'gift' | 'product' | null>(null)
-
-// "Sell bono" beside Cobrar: the sale form is the first thing in the Bonos
-// card below, so this takes the eye there and opens the choice, with the
-// cursor in its search.
-const sellForm = ref<{ open: () => void } | null>(null)
-function openSellBono() {
-  activePanel.value = null
-  sellOpen.value = true
-  nextTick(() => sellForm.value?.open())
+// Cobrar (PatientsChargeSheet): the one way in for money. It opens on what is
+// owed -- `target` is a ledger row's Collect, that receipt and what is still
+// open on it -- or straight on one of its other forms («Sell bono» in the
+// Bonos section, «How they pay» from the saved card). The key remounts it, so
+// opening it again starts over.
+const chargeOpen = ref(false)
+const chargeView = ref<ChargeView>('start')
+const chargeTarget = ref<{ invoiceId: string; amountCents: number } | null>(null)
+const chargeKey = ref(0)
+function openCharge(view: ChargeView = 'start', target?: { invoiceId: string; amountCents: number }) {
+  chargeTarget.value = target ?? null
+  chargeView.value = view
+  chargeKey.value++
+  chargeOpen.value = true
 }
-// The sale form opens from «Vender bono», in the Bonos card's header or
-// beside Cobrar, and goes once the bono is sold.
-const sellOpen = ref(false)
-async function onBonoSold() {
-  sellOpen.value = false
-  await onMoneyAdded()
-}
-// The credit panel (PatientsCreditPanel) took money on account or put credit
-// towards a receipt. A credit row that failed keeps the panel open with its
-// message; the money did arrive, so its factura is issued either way.
-async function onCreditAdded(keepOpen: boolean) {
-  if (!keepOpen) activePanel.value = null
-  await Promise.all([loadAll(), loadFacturas()])
-}
-
-// -- Take a payment against an unpaid receipt (PatientsTakePaymentPanel) ----
-// It opens on `paymentTarget` -- from a ledger row's Collect button, that
-// receipt and what is still open on it -- or on the first unpaid receipt. The
-// key remounts it, so Collect on another row while it is open starts over on
-// that row.
-const paymentTarget = ref<{ invoiceId: string; amountCents: number } | null>(null)
-const paymentPanelKey = ref(0)
-function openTakePayment(target?: { invoiceId: string; amountCents: number }) {
-  paymentTarget.value = target ?? null
-  paymentPanelKey.value++
-  activePanel.value = 'payment'
-  // The panel opens above the ledger, so a click far down the list would
-  // otherwise appear to do nothing.
-  if (target) nextTick(() => actionPanel.value?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }))
-}
-const actionPanel = ref<HTMLElement | null>(null)
 async function onPaymentTaken(keepOpen: boolean) {
-  if (!keepOpen) activePanel.value = null
+  if (!keepOpen) {
+    chargeOpen.value = false
+    showToast(t('Payment recorded', 'Pago registrado'))
+  }
   await Promise.all([loadAll(), loadFacturas()]) // its factura too, for «Corregir importe»
 }
+function onLinkSent(channel: SendChannel) {
+  chargeOpen.value = false
+  showToast(sentByChannel(channel, t))
+}
+// The credit panel (PatientsCreditPanel) took money on account or put credit
+// towards a receipt. A credit row that failed keeps it open with its message;
+// the money did arrive, so its factura is issued either way.
+async function onCreditAdded(keepOpen: boolean) {
+  if (!keepOpen) chargeOpen.value = false
+  await Promise.all([loadAll(), loadFacturas()])
+}
+async function onBonoSold() {
+  chargeOpen.value = false
+  await onMoneyAdded()
+}
+const receiptDates = computed(() => Object.fromEntries(owedReceipts.value.map((r) => [r.id, r.at])))
+// Only a clinic that takes cards online can be paid through a link.
+const takesCards = ref(false)
+async function loadTakesCards() {
+  const { data } = await supabase.from('accounts').select('stripe_publishable_key').eq('id', store.accountId!).maybeSingle()
+  takesCards.value = !!data?.stripe_publishable_key
+}
+
+const canCharge = computed(() => canTakePayments.value || canManagePackages.value || (takesCards.value && owedReceipts.value.some((r) => r.leftCents >= 50)))
+// It says what it does for whoever may only do one part of it.
+const chargeLabel = computed(() => (canTakePayments.value ? t('Take payment', 'Cobrar') : canManagePackages.value ? t('Sell bono', 'Vender bono') : t('Send payment link', 'Enviar enlace de pago')))
+
+// -- The band: what they owe, what they have with us, their card ------------
+const owedLine = computed(() => {
+  if (outstandingCents.value <= 0) return t('Nothing outstanding.', 'Nada pendiente.')
+  const [first, ...rest] = owedReceipts.value
+  if (!first) return ''
+  const more = rest.length ? ` ${t(`and ${rest.length} more`, `y ${rest.length} más`)}` : ''
+  return `${first.number} · ${formatShortDate(first.at)}${more}`
+})
+// Sessions first, because that is what the desk is asked; money when there
+// are none. The other figures wait in the (i): they are asked once a month.
+const usableBonos = computed(() => purchases.value.filter((p) => bonoUsable(p, bonoToday) && p.sessions_total > p.sessions_used))
+const sessionsLeft = computed(() => usableBonos.value.reduce((sum, p) => sum + p.sessions_total - p.sessions_used, 0))
+const accountFigure = computed(() => (sessionsLeft.value ? (sessionsLeft.value === 1 ? t('1 session', '1 sesión') : t(`${sessionsLeft.value} sessions`, `${sessionsLeft.value} sesiones`)) : formatMoney(availableCents.value)))
+const accountLine = computed(() => {
+  const parts: string[] = []
+  if (sessionsLeft.value) parts.push(usableBonos.value.length === 1 ? usableBonos.value[0].package_name : t(`${usableBonos.value.length} bonos`, `${usableBonos.value.length} bonos`))
+  if (creditLedgerCents.value > 0) parts.push(t(`${formatMoney(creditLedgerCents.value)} credit`, `${formatMoney(creditLedgerCents.value)} de crédito`))
+  if (!parts.length && paidAheadCents.value <= 0) parts.push(availableCents.value > 0 ? t('Available', 'Disponible') : t('Nothing on account.', 'Nada en cuenta.'))
+  return parts.join(' · ')
+})
+const accountNote = computed(() =>
+  [
+    `${t('Available', 'Disponible')}: ${formatMoney(availableCents.value)}`,
+    `${t('In bonos', 'En bonos')}: ${formatMoney(committedBonoCents.value)}`,
+    `${t('Credit', 'Crédito')}: ${formatMoney(creditLedgerCents.value)}`,
+    creditAppliedNote.value,
+  ].filter(Boolean).join(' · '),
+)
+const cardLine = computed(() =>
+  hasCard.value || mandates.value.length
+    ? t('Card and direct debit', 'Tarjeta y domiciliación')
+    : canSendDirectDebitLink.value
+      ? t('Ask them to save a card or set up a direct debit', 'Pedirle que guarde una tarjeta o domicilie el pago')
+      : t('Ask them to save a card', 'Pedirle que guarde una tarjeta'),
+)
 
 const showCardModal = ref(false)
 const copyingCardLink = ref(false)
@@ -206,21 +245,17 @@ onMounted(async () => {
   loadAll()
   loadFacturas()
   loadHasProducts()
+  loadTakesCards()
   maybeOpenPaymentFromTrigger()
   // The clinic's own payment methods, which the bono panels list.
   await ensurePaymentMethodsLoaded()
 })
-// The sidebar's "Charge" button sets this to jump straight to the "Take
-// payment" panel -- both when it just switched the parent onto this tab
+// The sidebar's "Charge" button sets this to open Cobrar straight away -- both when it just switched the parent onto this tab
 // (this component mounts fresh, handled above) and when this tab was
 // already active (no remount, so the prop's own change is what fires this).
 function maybeOpenPaymentFromTrigger() {
   if (!props.openPaymentTrigger) return
-  if (!canTakePayments.value) {
-    emit('paymentTriggerConsumed')
-    return
-  }
-  openTakePayment()
+  if (canTakePayments.value) openCharge()
   emit('paymentTriggerConsumed')
 }
 watch(() => props.openPaymentTrigger, maybeOpenPaymentFromTrigger)
@@ -236,214 +271,40 @@ const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> =
   cancelled: 'neutral',
 }
 
-// -- Money asks three questions, so the tab answers them in three places ---
-// "What do they owe right now", "what have they already got with us", and
-// "how do they pay". Those were one flat strip of figures, which meant
-// reading all of it to answer any of it.
-// Only the ledger and the documents swap; bonos and memberships stay
-// below both. The sub-nav exists to give the ledger the full width, and it
-// can do that without demoting the actions staff take every day.
+// Only the ledger and the documents swap; bonos and memberships stay above
+// both, so the ledger has the full width without demoting what staff use daily.
 const subTab = ref<'ledger' | 'documents'>('ledger')
+const movementTools = ref<HTMLElement | null>(null)
 
-const OWED_SHOWN = 3
+const H3 = 'text-[15px] font-medium text-ink-900'
 </script>
 
 <template>
-  <div class="space-y-4">
-    <!-- Three questions, three places. Owed now is a danger surface because
-    it is the only one of the three that is a problem. -->
-    <div class="grid gap-4 lg:grid-cols-3">
-      <!-- 1. What do they owe right now -->
-      <section
-        aria-labelledby="money-owed"
-        class="rounded-card border p-4"
-        :class="outstandingCents > 0 ? 'border-danger-border bg-danger-bg' : 'border-line bg-surface'"
-      >
-        <h3 id="money-owed" class="text-[13px] font-normal" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-muted'">
-          {{ t('Owed now', 'Debe ahora') }}
-        </h3>
-        <p class="mt-1 tabular-nums text-[24px] font-semibold" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-700'">
-          {{ formatMoney(outstandingCents) }}
-        </p>
-        <ul v-if="outstandingCents > 0 && owedReceipts.length" class="mt-2 space-y-1 text-[12.5px] text-danger-text" data-cy="owed-breakdown">
-          <li v-for="r in owedReceipts.slice(0, OWED_SHOWN)" :key="r.id" class="flex items-baseline justify-between gap-3" data-cy="owed-receipt">
-            <span class="min-w-0 truncate"><span class="tabular-nums">{{ r.number }}</span> · {{ formatShortDate(r.at) }}</span>
-            <span class="shrink-0 tabular-nums">{{ formatMoney(r.leftCents) }}</span>
-          </li>
-          <li v-if="owedReceipts.length > OWED_SHOWN" class="text-danger-text/80">
-            {{ t(`and ${owedReceipts.length - OWED_SHOWN} more`, `y ${owedReceipts.length - OWED_SHOWN} más`) }}
-          </li>
-          <li v-if="unallocatedCents > 0" class="flex items-baseline justify-between gap-3 border-t border-danger-border pt-1" data-cy="owed-unallocated">
-            <span class="min-w-0">{{ t('Paid without a receipt to settle', 'Pagado sin recibo asignado') }}</span>
-            <span class="shrink-0 tabular-nums">−{{ formatMoney(unallocatedCents) }}</span>
-          </li>
-        </ul>
-        <p v-else-if="outstandingCents <= 0" class="mt-0.5 text-[12px] text-ink-muted2">{{ t('Nothing outstanding.', 'Nada pendiente.') }}</p>
-        <div v-if="canTakePayments || canManagePackages || owedReceipts.length" class="mt-3 flex flex-wrap gap-2">
-          <UiBtn v-if="canTakePayments" variant="primary" size="sm" @click="activePanel === 'payment' ? (activePanel = null) : openTakePayment()">
-            {{ t('Take payment', 'Cobrar') }}
-          </UiBtn>
-          <PatientsPaymentLinkButton v-if="owedReceipts.length" :receipts="owedReceipts" :format-date="formatShortDate" @done="showToast" />
-          <UiBtn v-if="canManagePackages" variant="secondary" size="sm" data-cy="sell-bono-open" @click="openSellBono">{{ t('Sell bono', 'Vender bono') }}</UiBtn>
-          <UiBtn v-if="canTakePayments && hasProducts" variant="secondary" size="sm" data-cy="sell-product-open" @click="activePanel = activePanel === 'product' ? null : 'product'">
-            {{ t('Sell product', 'Vender producto') }}
-          </UiBtn>
-        </div>
+  <div class="space-y-8">
+    <!-- What they owe, what they have with us, and the card when there is one:
+    one line, and one button that does everything that brings money in. -->
+    <div class="flex flex-wrap items-center gap-x-8 gap-y-4 border-y border-line-divider py-4" data-cy="money-band">
+      <section aria-labelledby="money-owed" class="min-w-0">
+        <h3 id="money-owed" class="text-[13px] font-normal text-ink-muted2">{{ t('Owed now', 'Debe ahora') }}</h3>
+        <p class="mt-0.5 text-[24px] font-semibold leading-tight tabular-nums" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-900'">{{ formatMoney(outstandingCents) }}</p>
+        <p class="mt-1 text-[13px] text-ink-muted2" :data-cy="outstandingCents > 0 ? 'owed-receipt' : undefined">{{ owedLine }}</p>
+        <p v-if="outstandingCents > 0 && unallocatedCents > 0" class="text-[13px] text-ink-muted2" data-cy="owed-unallocated">{{ t('Paid without a receipt to settle', 'Pagado sin recibo asignado') }}: <span class="tabular-nums">−{{ formatMoney(unallocatedCents) }}</span></p>
       </section>
-
-      <!-- 2. What have they already got with us -->
-      <section aria-labelledby="money-account" class="rounded-card border border-line bg-surface p-4">
-        <h3 id="money-account" class="text-[13px] font-normal text-ink-muted">
-          {{ t('On account', 'En cuenta') }}
-        </h3>
-        <!-- Named, not just shown. "Available" is what this figure is called
-             everywhere else in the app, and an unlabelled number invites the
-             reader to guess which of the account's several totals it is. -->
-        <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ formatMoney(availableCents) }}</p>
-        <p class="text-[11px] text-ink-muted2">{{ t('Available', 'Disponible') }}</p>
-        <!-- A real definition list, not prose. These four are the figures
-             other screens and specs address by name, and a sentence that
-             merely contains the words is not the same contract. -->
-        <dl class="mt-1.5 flex flex-wrap gap-x-5 gap-y-1">
-          <div class="flex items-baseline gap-1.5">
-            <dt class="text-[11px] text-ink-muted2">{{ t('Credit', 'Crédito') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(creditLedgerCents) }}</dd>
-          </div>
-          <div class="flex items-baseline gap-1.5">
-            <dt class="text-[11px] text-ink-muted2">{{ t('In bonos', 'En bonos') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(committedBonoCents) }}</dd>
-          </div>
-        </dl>
-
-        <!-- The bonos themselves are NOT listed here. This card used to
-             repeat each one -- name, sessions left, progress bar, purchase
-             date -- which was reasonable while the full Packages / bonos card
-             sat below the whole account ledger. Now that the bonos card is
-             directly underneath, the same bono appeared twice within a few
-             hundred pixels, with two progress bars, and read as a bug.
-             "In bonos" above is the part that belongs to a money summary;
-             how many sessions are left is the card below's job. -->
-        <!-- Not while money is paid ahead: "Nothing on account" above
-             "Paid ahead 50,00 €" contradicted itself. -->
-        <p v-if="activePurchases.length === 0 && creditLedgerCents === 0 && paidAheadCents === 0" class="mt-3 text-[12px] text-ink-faint">
-          {{ t('Nothing on account.', 'Nada en cuenta.') }}
+      <section aria-labelledby="money-account" class="min-w-0 border-line-divider sm:border-l sm:pl-8">
+        <h3 id="money-account" class="flex items-center gap-0.5 text-[13px] font-normal text-ink-muted2">{{ t('On account', 'En cuenta') }}<UiInfoTip class="-my-1" :text="accountNote" data-cy="money-account-figures" /></h3>
+        <p class="mt-0.5 text-[24px] font-semibold leading-tight tabular-nums text-ink-900">{{ accountFigure }}</p>
+        <p class="mt-1 truncate text-[13px] text-ink-muted2">
+          {{ accountLine }}<span v-if="paidAheadCents > 0" data-cy="money-paid-ahead">{{ accountLine ? ' · ' : '' }}{{ t('Paid ahead', 'Pagado por adelantado') }} <span class="tabular-nums">{{ formatMoney(paidAheadCents) }}</span></span>
         </p>
-
-        <!-- Credit that has already been spent says where it went, because
-             "the credit is gone" and "the credit paid for something" look
-             identical in a balance. -->
-        <p v-if="creditAppliedNote" class="mt-2.5 border-t border-line-divider pt-2.5 text-[11.5px] text-ink-muted2">
-          {{ creditAppliedNote }}
-        </p>
-        <!-- "Balance" sat here, and it was Owed now again with a minus sign --
-             or, with credit beside a debt, a third figure agreeing with
-             neither. What it alone carried was money paid ahead of any charge,
-             so that stays, by name, when there is some. Lifetime is history. -->
-        <dl class="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 border-t border-line-divider pt-2.5">
-          <div v-if="paidAheadCents > 0" class="flex items-baseline gap-1.5" data-cy="money-paid-ahead">
-            <dt class="text-[11px] text-ink-muted2">{{ t('Paid ahead', 'Pagado por adelantado') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(paidAheadCents) }}</dd>
-          </div>
-          <div class="flex items-baseline gap-1.5">
-            <dt class="text-[11px] text-ink-muted2">{{ t('Lifetime', 'Total histórico') }}</dt>
-            <dd class="tabular-nums text-[12px] text-ink-700">{{ formatMoney(lifetimeCents) }}</dd>
-          </div>
-        </dl>
-
-        <div v-if="canTakePayments" class="mt-3 flex flex-wrap gap-2">
-          <UiBtn variant="secondary" size="sm" @click="activePanel = activePanel === 'credit' ? null : 'credit'">
-            {{ t('Add credit', 'Añadir crédito') }}
-          </UiBtn>
-          <UiBtn variant="secondary" size="sm" data-cy="redeem-gift-open" @click="activePanel = activePanel === 'gift' ? null : 'gift'">
-            {{ t('Redeem gift voucher', 'Canjear bono regalo') }}
-          </UiBtn>
-        </div>
       </section>
-
-      <!-- 3. How do they pay -->
-      <section aria-labelledby="money-how" class="rounded-card border border-line bg-surface p-4">
-        <h3 id="money-how" class="text-[13px] font-normal text-ink-muted">
-          {{ t('How they pay', 'Cómo paga') }}
-        </h3>
-        <!-- Mono for the card's digits only: "No card on file" is prose. -->
-        <p class="mt-1 text-[15px] font-normal text-ink-900" :class="cardLabel ? 'tabular-nums' : 'font-semibold'">
-          {{ cardLabel ?? (hasCard ? t('Card on file', 'Tarjeta registrada') : t('No card on file', 'Sin tarjeta')) }}
-        </p>
-        <p class="mt-0.5 text-[12px] text-ink-muted2">
-          <template v-if="cardExpiry">{{ t('Expires', 'Caduca') }} <span class="tabular-nums">{{ cardExpiry }}</span> · </template>
-          {{ hasCard
-            ? t('Charges and autopay can run against it.', 'Los cobros y el pago automático pueden usarla.')
-            : t('Send the patient a link to add one.', 'Envía al paciente un enlace para añadirla.') }}
-        </p>
-        <div class="mt-3 flex flex-wrap gap-2">
-          <UiBtn variant="secondary" size="sm" @click="showCardModal = true">
-            {{ hasCard ? t('Replace card', 'Sustituir tarjeta') : t('Add card', 'Añadir tarjeta') }}
-          </UiBtn>
-          <UiBtn variant="secondary" size="sm" :disabled="copyingCardLink" @click="copyCardLink">
-            {{ copyingCardLink ? t('Copying…', 'Copiando…') : t('Copy card link', 'Copiar enlace de tarjeta') }}
-          </UiBtn>
-          <UiBtn v-if="hasCard" variant="secondary" size="sm" :disabled="removingCard" @click="removeCard">
-            {{ removingCard ? t('Removing…', 'Eliminando…') : t('Remove card', 'Eliminar tarjeta') }}
-          </UiBtn>
-        </div>
-        <div v-if="mandates.length" class="mt-3 border-t border-line-divider pt-3" data-cy="patient-direct-debit">
-          <p class="text-[14px] font-normal text-ink-900">
-            {{ t('Direct debit', 'Domiciliación') }}: <span class="tabular-nums">{{ mandateLabel }}</span>
-          </p>
-          <p v-if="(usableMandate ?? mandates[0])?.reference" class="mt-0.5 text-[12px] text-ink-muted2" data-cy="patient-direct-debit-reference">
-            {{ t('Mandate reference', 'Referencia de la orden') }}: <span class="tabular-nums">{{ (usableMandate ?? mandates[0])!.reference }}</span>
-          </p>
-          <p class="mt-0.5 text-[12px] text-ink-muted2">
-            {{ usableMandate
-              ? t('Memberships can be collected from it.', 'Se pueden cobrar membresías con ella.')
-              : t('No longer active: the patient would have to sign a new one.', 'Ya no está activa: el paciente tendría que firmar una nueva.') }}
-          </p>
-        </div>
-        <PatientsDirectDebitLink
-          v-if="canSendDirectDebitLink"
-          :patient-id="patientId"
-          :has-mandates="mandates.length > 0"
-          :pending-since="pendingDdLink?.created_at ?? null"
-          :contact-blocked="contactBlocked"
-          @created="loadDirectDebit(true)"
-        />
-        <PatientsInvoiceReminders :patient-id="patientId" :can-edit="can('patients_edit')" />
+      <section v-if="hasCard || usableMandate || !canCharge" aria-labelledby="money-how" class="min-w-0 border-line-divider sm:border-l sm:pl-8">
+        <h3 id="money-how" class="text-[13px] font-normal text-ink-muted2">{{ hasCard || !usableMandate ? t('Card', 'Tarjeta') : t('Direct debit', 'Domiciliación') }}</h3>
+        <button type="button" class="mt-1 block max-w-full text-left outline-none focus-visible:shadow-focus" data-cy="money-how-open" @click="openCharge('card')">
+          <span class="block truncate text-[15px] leading-tight tabular-nums text-ink-900 underline decoration-line-control underline-offset-[3px] hover:decoration-ink-700">{{ hasCard ? cardLabel ?? t('Card on file', 'Tarjeta registrada') : usableMandate ? mandateLabel : t('No card on file', 'Sin tarjeta') }}</span>
+          <span v-if="hasCard && cardExpiry" class="mt-1 block text-[13px] text-ink-muted2">{{ t('Expires', 'Caduca') }} <span class="tabular-nums">{{ cardExpiry }}</span></span>
+        </button>
       </section>
-    </div>
-
-    <!-- The panels the cards above open. -->
-    <div v-if="activePanel && canTakePayments" ref="actionPanel" class="scroll-mt-4 rounded-card border border-line bg-surface p-4">
-      <div v-if="activePanel === 'product'" class="mt-4 border-t border-line-divider pt-4">
-        <PatientsSellProduct :patient-id="patientId" @sold="onMoneyAdded" />
-      </div>
-      <div v-if="activePanel === 'gift'" class="mt-4 border-t border-line-divider pt-4">
-        <PatientsRedeemGiftVoucher :patient-id="patientId" @redeemed="onMoneyAdded" />
-      </div>
-      <div v-if="activePanel === 'credit'" class="mt-4 border-t border-line-divider pt-4">
-        <PatientsCreditPanel
-          :patient-id="patientId"
-          :unpaid-invoices="unpaidInvoices"
-          :spendable-credit-cents="spendableCreditCents"
-          :credit-ledger-cents="creditLedgerCents"
-          @added="onCreditAdded"
-          @applied="loadAll"
-        />
-      </div>
-
-      <div v-if="activePanel === 'payment'" class="mt-4 border-t border-line-divider pt-4">
-        <PatientsTakePaymentPanel
-          :key="paymentPanelKey"
-          :patient-id="patientId"
-          :invoices="invoices"
-          :unpaid-invoices="unpaidInvoices"
-          :payments="ledgerPayments"
-          :owed-on-receipt="owedOnReceipt"
-          :spendable-credit-cents="spendableCreditCents"
-          :credit-ledger-cents="creditLedgerCents"
-          :target="paymentTarget"
-          @taken="onPaymentTaken"
-        />
-      </div>
+      <UiBtn v-if="canCharge" variant="primary" size="lg" class="w-full sm:ml-auto sm:w-auto" data-cy="charge-open" @click="openCharge()">{{ chargeLabel }}</UiBtn>
     </div>
 
     <!-- Insurers, mutuas and companies this patient is covered by, and what
@@ -461,12 +322,12 @@ const OWED_SHOWN = 3
     They stay outside the sub-nav below because they belong to both halves of
     it: a bono is as relevant next to the receipts as it is next to the
     ledger. -->
-    <div class="space-y-4">
-      <!-- Packages / bonos -- always on screen, above the sub-nav. -->
-      <div class="rounded-card border border-line bg-surface p-4">
+    <div class="space-y-8">
+      <!-- Packages / bonos -- always on screen, above the ledger. -->
+      <section aria-labelledby="money-bonos">
         <div class="flex items-center justify-between gap-3">
-          <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Bonos', 'Bonos') }}</p>
-          <UiBtn v-if="canManagePackages && !packagesLoading" size="sm" data-cy="bonos-sell" @click="openSellBono">{{ t('Sell bono', 'Vender bono') }}</UiBtn>
+          <h3 id="money-bonos" :class="H3">{{ t('Bonos', 'Bonos') }}</h3>
+          <UiBtn v-if="canManagePackages && !packagesLoading" variant="link" tone="ink" class="underline decoration-line-control underline-offset-[3px]" data-cy="bonos-sell" @click="openCharge('bono')">{{ t('Sell bono', 'Vender bono') }}</UiBtn>
         </div>
         <div v-if="packagesLoading" class="mt-3 space-y-3">
           <div v-for="i in 2" :key="i" class="rounded-ctl border border-line-divider p-3.5">
@@ -483,13 +344,10 @@ const OWED_SHOWN = 3
           </div>
         </div>
         <template v-else>
-        <!-- The sale first, then what they already have: under the list, a
-        patient with a few bonos behind them pushed it off the screen. -->
-        <PatientsSellBonoForm v-if="canManagePackages && sellOpen" ref="sellForm" :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" :credit-ledger-cents="creditLedgerCents" @sold="onBonoSold" />
         <div class="mt-3">
           <!-- data-cy so the specs can scope to one bono's card by name;
                everything in here is styling classes otherwise. -->
-          <div v-for="p in purchases" :key="p.id" data-cy="bono-card" class="border-t border-line-divider py-3.5 first:border-t-0 first:pt-1 last:pb-0">
+          <div v-for="p in purchases" :key="p.id" data-cy="bono-card" class="border-t border-line-divider py-3.5 last:pb-0">
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
                 <p class="text-[14px] leading-normal text-ink-900">{{ p.package_name }}</p>
@@ -596,16 +454,16 @@ const OWED_SHOWN = 3
           <!-- Without either permission the database returns no bonos at all,
           so "none purchased" would be a claim about the patient that is
           really a fact about the role. -->
-          <p v-if="purchases.length === 0" class="rounded-ctl border border-dashed border-line-control p-4 text-center text-[12.5px] text-ink-faint" data-cy="packages-empty">
+          <p v-if="purchases.length === 0" class="border-t border-line-divider pt-3 text-[13px] text-ink-muted2" data-cy="packages-empty">
             {{ canManagePackages ? t('No bonos bought yet.', 'Aún no ha comprado ningún bono.') : t('Your role does not include selling or editing bonos.', 'Tu rol no incluye vender ni editar bonos.') }}
           </p>
         </div>
         </template>
-      </div>
+      </section>
 
       <!-- Memberships -->
-      <div class="rounded-card border border-line bg-surface p-4">
-        <p class="text-[13.5px] font-semibold text-ink-700">{{ t('Memberships', 'Membresías') }}</p>
+      <section aria-labelledby="money-memberships">
+        <h3 id="money-memberships" :class="H3">{{ t('Memberships', 'Membresías') }}</h3>
         <div v-if="membershipsLoading" class="mt-3 space-y-3">
           <div v-for="i in 2" :key="i" class="rounded-ctl border border-line-divider p-3">
             <div class="flex items-center justify-between gap-2">
@@ -616,11 +474,11 @@ const OWED_SHOWN = 3
           </div>
         </div>
         <template v-else>
-        <div v-if="patientMemberships.length === 0" class="mt-3 rounded-ctl border border-dashed border-line-control p-4 text-center text-[12.5px] text-ink-faint">
+        <div v-if="patientMemberships.length === 0" class="mt-3 border-t border-line-divider pt-3 text-[13px] text-ink-muted2">
           {{ t('No active memberships for this patient.', 'Este paciente no tiene membresías activas.') }}
         </div>
-        <div v-else class="mt-3 space-y-3">
-          <div v-for="m in patientMemberships" :key="m.id" class="rounded-ctl border border-line-divider p-3.5">
+        <div v-else class="mt-3">
+          <div v-for="m in patientMemberships" :key="m.id" class="border-t border-line-divider py-3.5">
             <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
               <div class="flex min-w-0 items-center gap-2">
                 <p class="truncate text-[13.5px] font-normal text-ink-800">{{ m.membership_name }}</p>
@@ -701,62 +559,16 @@ const OWED_SHOWN = 3
           @activated="onMembershipActivated"
         />
         </template>
-      </div>
+      </section>
     </div>
 
-    <!-- One sub-nav, so the ledger gets the full width instead of sharing
-    it with two cards nobody was reading at the same time. -->
-    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-chip-border">
-      <nav class="flex gap-1 overflow-x-auto" :aria-label="t('Money sections', 'Secciones de dinero')">
-        <button
-          v-for="tab in [
-            { key: 'ledger', label: t('Account ledger', 'Libro de cuenta') },
-            { key: 'documents', label: t('Facturas & receipts', 'Facturas y recibos') },
-          ]"
-          :key="tab.key"
-          type="button"
-          class="h-9 shrink-0 px-3 text-[13px] outline-none focus-visible:shadow-focus"
-          :class="
-            subTab === tab.key
-              ? 'font-semibold text-ink-700 shadow-[inset_0_-2px_0_rgb(var(--color-brand))]'
-              : 'text-ink-muted hover:text-ink-600'
-          "
-          :aria-current="subTab === tab.key ? 'true' : undefined"
-          @click="subTab = tab.key as typeof subTab"
-        >
-          {{ tab.label }}
-        </button>
-      </nav>
-      <NuxtLink
-        :to="`/billing?patient=${patientId}`"
-        class="inline-flex shrink-0 items-center gap-0.5 pb-1 text-[12.5px] font-normal text-brand-text outline-none hover:underline focus-visible:shadow-focus"
-      >
-        {{ t('All paperwork in Billing', 'Toda la documentación en Facturación') }}
-        <UiChevron dir="right" class="!h-3 !w-3" />
-      </NuxtLink>
-    </div>
-
-    <!-- The rule behind a missing button. A factura carries no delete and no
-    edit anywhere in this app, and an absence explains nothing on its own --
-    so it is said once, next to the documents it governs. Enforced in the
-    database too; this line is the explanation, not the guarantee. -->
-    <p v-show="subTab === 'documents'" class="text-[11.5px] leading-[1.6] text-ink-faint">
-      {{
-        t(
-          'Facturas are chain-signed fiscal records under VeriFactu and can never be edited or deleted — a mistake is corrected by issuing a factura rectificativa. Receipts are not fiscal documents and can still be removed.',
-          'Las facturas son registros fiscales firmados en cadena conforme a VeriFactu y no se pueden editar ni eliminar: un error se corrige emitiendo una factura rectificativa. Los recibos no son documentos fiscales y sí se pueden eliminar.',
-        )
-      }}
-    </p>
-
+    <section aria-labelledby="money-movements">
+    <!-- One header for every state of the section: drawn again when the ledger
+         finishes loading, it lost a click made on a tab at that moment. -->
+    <PatientsMovementsHeader v-model="subTab"><div ref="movementTools" class="flex items-center gap-1" /></PatientsMovementsHeader>
     <template v-if="subTab === 'ledger'">
-    <!-- Account Ledger -->
-    <div v-if="ledgerLoading" class="rounded-card border border-line bg-surface">
-      <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
-        <UiSkeleton class="h-4 w-32 rounded" />
-        <UiSkeleton class="h-4 w-4 rounded" />
-      </div>
-      <div class="space-y-3 p-4">
+    <div v-if="ledgerLoading">
+      <div class="space-y-3 border-t border-line-divider pt-4">
         <div v-for="i in 4" :key="i" class="flex items-center justify-between gap-4">
           <UiSkeleton class="h-3.5 w-16 rounded" />
           <UiSkeleton class="h-3.5 flex-1 rounded" />
@@ -767,18 +579,17 @@ const OWED_SHOWN = 3
     <!-- A failed load is shown as a failure, never as an empty ledger: see
          fetchLedger(). Retry rather than a reload, because the rest of the tab
          is fine and loadAll() is what has to run again. -->
-    <div v-else-if="ledgerError" class="rounded-card border border-line bg-surface">
-      <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
-        <h3 class="text-[13px] font-semibold text-ink-700">{{ t('Account ledger', 'Libro de cuenta') }}</h3>
-      </div>
-      <div class="p-8 text-center">
+    <div v-else-if="ledgerError">
+      <div class="border-t border-line-divider pt-4">
         <p class="text-[13px] text-danger-text">{{ t("This patient's account didn't load. Nothing has been lost.", 'La cuenta de este paciente no se ha cargado. No se ha perdido nada.') }}</p>
-        <p class="mt-1 tabular-nums text-[11.5px] text-ink-faint">{{ ledgerError }}</p>
+        <p class="mt-1 tabular-nums text-[12px] text-ink-muted2">{{ ledgerError }}</p>
         <UiBtn variant="secondary" size="sm" class="mt-3" @click="loadAll({ silent: false })">{{ t('Try again', 'Reintentar') }}</UiBtn>
       </div>
     </div>
     <PatientsAccountLedger
       v-else
+      :tools-to="movementTools"
+      :lifetime-cents="lifetimeCents"
       :patient-id="patientId"
       :invoices="invoices"
       :line-item-descriptions="lineItemDescriptions"
@@ -801,8 +612,8 @@ const OWED_SHOWN = 3
       :can-take-payments="canTakePayments"
       :open-refund-for-invoice-id="props.refundInvoiceId ?? null"
       :contact-blocked="props.contactBlocked ?? false"
-      @add-credit="activePanel = 'credit'"
-      @take-payment="(target?: { invoiceId: string; amountCents: number }) => (target ? openTakePayment(target) : activePanel === 'payment' ? (activePanel = null) : openTakePayment())"
+      @add-credit="openCharge('credit')"
+      @take-payment="(target?: { invoiceId: string; amountCents: number }) => openCharge('start', target)"
       @delete-invoice="(id: string) => { const inv = invoices.find((i) => i.id === id); if (inv) deleteInvoice(inv) }"
       @write-off-invoice="writeOffInvoice"
       @delete-payment="(p: { paymentId: string; invoiceId: string | null; amountCents: number }) => deletePayment(p.paymentId, p.invoiceId, p.amountCents)"
@@ -815,17 +626,99 @@ const OWED_SHOWN = 3
     />
     </template>
 
-    <!-- Stacked rather than side by side: each card carries a progress bar, a
-    money breakdown and a row of actions, none of which fit legibly in half
-    the width (and the old grid-cols-2 had no mobile fallback either). -->
-    <div class="space-y-4">
-      <!-- Facturas: what the patient has been given, as opposed to what they
-      have been charged. Behind the sub-nav with the ledger, because both are
-      history you go looking for rather than something you glance at. -->
-      <div v-show="subTab === 'documents'" class="rounded-card border border-line bg-surface p-4">
-        <PatientsFacturasPanel :patient-id="patientId" :facturas="facturas" :patient="facturaPatient" :addressees="addresseeById" :annul-question="facturaAnnulQuestion" :refund="refundFactura" @changed="onFacturasChanged" />
-      </div>
+    <!-- Facturas: what the patient has been given, as opposed to what they
+    have been charged. -->
+    <div v-show="subTab === 'documents'">
+      <!-- The rule behind a missing button. A factura carries no delete and no
+      edit anywhere in this app, and an absence explains nothing on its own --
+      so it is said once, next to the documents it governs. Enforced in the
+      database too; this line is the explanation, not the guarantee. -->
+      <p class="border-t border-line-divider py-3 text-[13px] leading-relaxed text-ink-muted2">
+        {{
+          t(
+            'Facturas are chain-signed fiscal records under VeriFactu and can never be edited or deleted — a mistake is corrected by issuing a factura rectificativa. Receipts are not fiscal documents and can still be removed.',
+            'Las facturas son registros fiscales firmados en cadena conforme a VeriFactu y no se pueden editar ni eliminar: un error se corrige emitiendo una factura rectificativa. Los recibos no son documentos fiscales y sí se pueden eliminar.',
+          )
+        }}
+      </p>
+      <PatientsFacturasPanel :patient-id="patientId" :facturas="facturas" :patient="facturaPatient" :addressees="addresseeById" :annul-question="facturaAnnulQuestion" :refund="refundFactura" @changed="onFacturasChanged" />
     </div>
+    </section>
+
+    <PatientsChargeSheet
+      v-if="chargeOpen"
+      :key="chargeKey"
+      v-model:view="chargeView"
+      :patient-id="patientId"
+      :invoices="invoices"
+      :unpaid-invoices="unpaidInvoices"
+      :payments="ledgerPayments"
+      :owed-on-receipt="owedOnReceipt"
+      :spendable-credit-cents="spendableCreditCents"
+      :credit-ledger-cents="creditLedgerCents"
+      :target="chargeTarget"
+      :descriptions="lineItemDescriptions"
+      :made-at="receiptDates"
+      :loading="ledgerLoading"
+      :can-take-payments="canTakePayments"
+      :can-sell-bonos="canManagePackages"
+      :can-sell-products="hasProducts"
+      :takes-cards="takesCards"
+      :card-line="cardLine"
+      @close="chargeOpen = false"
+      @taken="onPaymentTaken"
+      @link-sent="onLinkSent"
+    >
+      <template #bono>
+        <PatientsSellBonoForm :patient-id="patientId" :spendable-credit-cents="spendableCreditCents" :credit-ledger-cents="creditLedgerCents" @sold="onBonoSold" />
+      </template>
+      <template #product><PatientsSellProduct :patient-id="patientId" @sold="onMoneyAdded" /></template>
+      <template #credit>
+        <PatientsCreditPanel
+          :patient-id="patientId"
+          :unpaid-invoices="unpaidInvoices"
+          :spendable-credit-cents="spendableCreditCents"
+          :credit-ledger-cents="creditLedgerCents"
+          @added="onCreditAdded"
+          @applied="loadAll"
+        />
+      </template>
+      <template #gift><PatientsRedeemGiftVoucher :patient-id="patientId" @redeemed="onMoneyAdded" /></template>
+      <template #card>
+        <div data-cy="money-how">
+          <p class="text-[14px] text-ink-900" :class="cardLabel ? 'tabular-nums' : ''">{{ cardLabel ?? (hasCard ? t('Card on file', 'Tarjeta registrada') : t('No card on file', 'Sin tarjeta')) }}</p>
+          <p class="mt-0.5 text-[13px] text-ink-muted2">
+            <template v-if="cardExpiry">{{ t('Expires', 'Caduca') }} <span class="tabular-nums">{{ cardExpiry }}</span> · </template>
+            {{ hasCard
+              ? t('Charges and autopay can run against it.', 'Los cobros y el pago automático pueden usarla.')
+              : t('Send the patient a link to add one.', 'Envía al paciente un enlace para añadirla.') }}
+          </p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <UiBtn size="sm" @click="showCardModal = true">{{ hasCard ? t('Replace card', 'Sustituir tarjeta') : t('Add card', 'Añadir tarjeta') }}</UiBtn>
+            <UiBtn size="sm" :disabled="copyingCardLink" @click="copyCardLink">{{ copyingCardLink ? t('Copying…', 'Copiando…') : t('Copy card link', 'Copiar enlace de tarjeta') }}</UiBtn>
+            <UiBtn v-if="hasCard" size="sm" :disabled="removingCard" @click="removeCard">{{ removingCard ? t('Removing…', 'Eliminando…') : t('Remove card', 'Eliminar tarjeta') }}</UiBtn>
+          </div>
+          <div v-if="mandates.length" class="mt-4 border-t border-line-divider pt-4" data-cy="patient-direct-debit">
+            <p class="text-[14px] text-ink-900">{{ t('Direct debit', 'Domiciliación') }}: <span class="tabular-nums">{{ mandateLabel }}</span></p>
+            <p v-if="(usableMandate ?? mandates[0])?.reference" class="mt-0.5 text-[13px] text-ink-muted2" data-cy="patient-direct-debit-reference">{{ t('Mandate reference', 'Referencia de la orden') }}: <span class="tabular-nums">{{ (usableMandate ?? mandates[0])!.reference }}</span></p>
+            <p class="mt-0.5 text-[13px] text-ink-muted2">
+              {{ usableMandate
+                ? t('Memberships can be collected from it.', 'Se pueden cobrar membresías con ella.')
+                : t('No longer active: the patient would have to sign a new one.', 'Ya no está activa: el paciente tendría que firmar una nueva.') }}
+            </p>
+          </div>
+          <PatientsDirectDebitLink
+            v-if="canSendDirectDebitLink"
+            :patient-id="patientId"
+            :has-mandates="mandates.length > 0"
+            :pending-since="pendingDdLink?.created_at ?? null"
+            :contact-blocked="contactBlocked"
+            @created="loadDirectDebit(true)"
+          />
+          <PatientsInvoiceReminders :patient-id="patientId" :can-edit="can('patients_edit')" />
+        </div>
+      </template>
+    </PatientsChargeSheet>
 
     <PatientsPaymentAmountDialog
       v-if="correctingAmount"

@@ -117,7 +117,7 @@ export function useAccountLedger(props: AccountLedgerSource, act: AccountLedgerA
         key: 'correct',
         actions: [
           ...(props.canChangePaymentMethod && row.paymentMethodChangeable
-            ? [{ key: 'method', label: t('Change method…', 'Cambiar método…'), icon: 'swap' as const, dataCy: 'payment-change-method', run: () => openMethodModal(paymentId, row.paymentMethod ?? '') }]
+            ? [{ key: 'method', label: t('Change method…', 'Cambiar la forma de pago…'), icon: 'swap' as const, dataCy: 'payment-change-method', run: () => openMethodModal(paymentId, row.paymentMethod ?? '') }]
             : []),
           ...(props.canChangePaymentMethod && row.paymentAmountCorrectable
             ? [{ key: 'amount', label: t('Correct amount…', 'Corregir importe…'), icon: 'pencil' as const, dataCy: 'payment-correct-amount', run: () => { act.closeMenu?.(); act.correctPaymentAmount(paymentId) } }]
@@ -125,7 +125,7 @@ export function useAccountLedger(props: AccountLedgerSource, act: AccountLedgerA
           // Same gate as changing the method: both correct a payment already
           // received, and change_payment_date() checks the same two permissions.
           ...(props.canChangePaymentMethod && row.paymentDateChangeable
-            ? [{ key: 'date', label: t('Change date…', 'Cambiar fecha…'), icon: 'calendar' as const, dataCy: 'payment-change-date', run: () => openDateModal(paymentId, row.date, row.paymentMethod ?? '', row.paymentAmountCents ?? 0) }]
+            ? [{ key: 'date', label: t('Change date…', 'Cambiar la fecha…'), icon: 'calendar' as const, dataCy: 'payment-change-date', run: () => openDateModal(paymentId, row.date, row.paymentMethod ?? '', row.paymentAmountCents ?? 0) }]
             : []),
         ],
       })
@@ -149,7 +149,7 @@ export function useAccountLedger(props: AccountLedgerSource, act: AccountLedgerA
         danger: true,
         hint: t('Refunds nothing. The receipt reopens if it is no longer fully paid.', 'No reembolsa nada. El recibo se reabre si deja de estar pagado.'),
         actions: props.canDeletePayments && row.paymentDeletable
-          ? [{ key: 'remove', label: t('Remove payment', 'Eliminar pago'), icon: 'trash', tone: 'danger', run: () => act.deletePayment({ paymentId, invoiceId: row.paymentInvoiceId ?? null, amountCents: row.paymentAmountCents ?? 0 }) }]
+          ? [{ key: 'remove', label: t('Remove payment', 'Borrar el pago'), icon: 'trash', tone: 'danger', run: () => act.deletePayment({ paymentId, invoiceId: row.paymentInvoiceId ?? null, amountCents: row.paymentAmountCents ?? 0 }) }]
           : [],
       })
     }

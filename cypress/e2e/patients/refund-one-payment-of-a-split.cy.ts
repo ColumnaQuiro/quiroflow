@@ -29,14 +29,13 @@ describe('Refunding one payment of a split', () => {
         // drawn from the financial summary and gets there first.
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').as('form')
-        cy.get('@form').find('input[type="number"]').first().clear().type('30')
-        cy.get('@form').find('select').eq(1).select('Cash')
-        cy.get('@form').contains('button', 'Split into another method').click()
-        cy.get('@form').find('input[type="number"]').eq(1).clear().type('20')
-        cy.get('@form').find('select').eq(2).select('Card')
-        cy.get('@form').contains('button', 'Record payment').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('[data-cy=charge-split]').click()
+        cy.get('[data-cy=charge-amount]').eq(0).clear().type('30')
+        cy.get('[data-cy=charge-method]').eq(0).select('Cash')
+        cy.get('[data-cy=charge-amount]').eq(1).clear().type('20')
+        cy.get('[data-cy=charge-method]').eq(1).select('Card')
+        cy.get('[data-cy=charge-submit]').click()
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'one document per payment').to.have.length(2)
@@ -135,7 +134,7 @@ describe('Refunding one payment of a split', () => {
           cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
           cy.get('[role=menu]').should('exist').and('not.contain.text', 'Refund…')
           cy.contains('[data-cy=ledger-payment]', 'Card').find('[data-cy=ledger-payment-actions]').click()
-          cy.get('[data-cy=ledger-row-detail]').contains('button', /^Refund…$/).click()
+          cy.ledgerRowAction(/^Refund…$/)
           // Only the cash half remains.
           cy.contains('up to 30,00 €').should('exist')
         })

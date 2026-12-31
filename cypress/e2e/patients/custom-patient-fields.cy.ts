@@ -70,6 +70,7 @@ describe('Custom patient fields', () => {
         // And the admin one in Patient details.
         cy.visit(`/patients/${patient.id}`)
         cy.get('button[aria-label="Edit all details"]', { timeout: 15000 }).click()
+        cy.get('[data-cy=patient-details-more]').click()
         cy.get('[data-cy=custom-fields-admin][data-ready=true] [data-cy=custom-fields-edit]', { timeout: 15000 }).click()
         cy.get('[data-cy=custom-field-input][data-key=mutua]').select('Sanitas')
         cy.get('[data-cy=custom-fields-save]').click()
@@ -101,6 +102,7 @@ describe('Custom patient fields', () => {
           cy.contains('Pádel').should('not.exist')
           cy.visit(`/patients/${patient.id}`)
           cy.get('button[aria-label="Edit all details"]', { timeout: 15000 }).click()
+          cy.get('[data-cy=patient-details-more]').click()
           cy.get('[data-cy=custom-fields-admin] [data-cy=custom-field][data-key=mutua]', { timeout: 15000 }).should('contain', 'Sanitas')
         })
       })

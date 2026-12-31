@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { PostureView, ViewMetrics } from '../../utils/posture'
-import { COMPARE_GROUPS, COMPARE_METRICS, compareBar, compareHighlights, comparePosture, uncomparedPlanes, type CompareAudience, type CompareGroup, type CompareRow, type UncomparedPlane } from '../../utils/postureCompare'
+import { COMPARE_METRICS, compareBar, compareHighlights, comparePosture, uncomparedPlanes, type CompareAudience, type CompareRow, type UncomparedPlane } from '../../utils/postureCompare'
 
 // Two posture assessments, measure by measure: what each number was, what it
-// is now, where both sit against aligned, and whether that is better -- said
-// in words as well as in colour. The record shows every measure, grouped
-// (components/posture/Section.vue); the patient sees the four their chart
-// explains, in their own words (components/patient/PostureProgress.vue). The
+// is now, and whether that is better -- said in words as well as in colour.
+// The record reads as a sentence and a table of what changed, the rest behind
+// "See all" (components/posture/Section.vue); the patient sees the four their
+// chart explains, in their own words, each with where it sits against aligned
+// (components/patient/PostureProgress.vue). The
 // arithmetic is utils/postureCompare.ts, which the comparison PDF reads too;
 // the words are said here through t(), so they follow the interface language
 // (the PDF's follow the patient's).
@@ -31,11 +32,13 @@ const label = (r: CompareRow) => {
   const pair = props.audience === 'patient' ? m.plain : m.label
   return t(pair.en, pair.es)
 }
-const groups = computed(() => {
-  const order: CompareGroup[] = ['head', 'side', 'front']
-  // The patient's four need no headings.
-  if (props.audience === 'patient') return [{ key: 'all', title: '', rows: comparison.value.rows }]
-  return order.map((g) => ({ key: g, title: t(COMPARE_GROUPS[g].en, COMPARE_GROUPS[g].es), rows: comparison.value.rows.filter((r) => r.group === g) })).filter((g) => g.rows.length)
+// The record's table opens on what changed, topped up to five when little did.
+const showAll = ref(false)
+const shortKeys = computed(() => {
+  const rows = comparison.value.rows
+  const changed = rows.filter((r) => r.verdict !== 'same')
+  const fill = rows.filter((r) => r.verdict === 'same').slice(0, Math.max(0, 5 - changed.length))
+  return new Set([...changed, ...fill].map((r) => r.key))
 })
 const tone = computed(() => (comparison.value.better ? 'better' : comparison.value.worse ? 'worse' : 'same'))
 
@@ -72,6 +75,7 @@ const sentence = computed(() => {
   else if (h.same) out.push(h.same === 1 ? t('The other measurement is much the same.', 'La otra medida se mantiene parecida.') : t('The rest is much the same.', 'El resto se mantiene parecido.'))
   return out.join(' ')
 })
+const verdictWord = (r: CompareRow) => (r.verdict === 'better' ? `${t('Better', 'Mejora')} ${value(Math.abs(r.delta), r.unit)}` : r.verdict === 'worse' ? `${t('Worse', 'Empeora')} ${value(Math.abs(r.delta), r.unit)}` : t('Same', 'Igual'))
 // A plane the two share no view of (one from the front, the other from the
 // back, say): said in a line, so a frontal row is not just missing.
 const uncompared = computed(() => uncomparedPlanes(props.before, props.after))
@@ -94,6 +98,34 @@ function bar(r: CompareRow) {
 
 <template>
   <div class="flex flex-col gap-3" data-cy="posture-comparison" :data-better="comparison.better" :data-worse="comparison.worse" :data-same="comparison.same">
+    <template v-if="audience === 'staff'">
+      <p v-if="comparison.rows.length" class="text-[14px] leading-relaxed text-ink-700"><span class="font-medium text-ink-900" data-cy="posture-comparison-headline">{{ headline }}</span>. <span data-cy="posture-comparison-sentence">{{ sentence }}</span></p>
+      <p v-else class="text-[14px] text-ink-700" data-cy="posture-comparison-headline">{{ headline }}</p>
+      <table v-if="comparison.rows.length" class="w-full border-collapse text-[13.5px]">
+        <thead>
+          <tr class="border-b border-line-divider text-[12.5px] text-ink-muted">
+            <th scope="col" class="py-2 pr-2 text-left font-normal">{{ t('Measure', 'Medida') }}</th>
+            <th scope="col" class="whitespace-nowrap px-1.5 py-2 text-right font-normal sm:px-3">{{ shortDay(beforeAt) }}</th>
+            <th scope="col" class="whitespace-nowrap px-1.5 py-2 text-right font-normal sm:px-3">{{ shortDay(afterAt) }}</th>
+            <th scope="col" class="py-2 pl-1.5 text-right font-normal sm:w-[130px]">{{ t('Change', 'Cambio') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="r in comparison.rows" v-show="showAll || shortKeys.has(r.key)" :key="r.key" class="border-b border-line-divider" :data-cy="`posture-comparison-row-${r.key}`" :data-verdict="r.verdict">
+            <td class="py-2.5 pr-2 text-ink-900">{{ label(r) }}</td>
+            <td class="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums text-ink-muted sm:px-3">{{ value(r.before, r.unit) }}</td>
+            <td class="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums text-ink-900 sm:px-3">{{ value(r.after, r.unit) }}</td>
+            <td class="py-2.5 pl-1.5 text-right tabular-nums" :class="r.verdict === 'better' ? 'text-success-text' : r.verdict === 'worse' ? 'text-danger-text' : 'text-ink-muted'">{{ verdictWord(r) }}</td>
+          </tr>
+        </tbody>
+      </table>
+      <UiBtn v-if="shortKeys.size < comparison.rows.length" variant="link" tone="muted" class="self-start underline decoration-line-control underline-offset-[3px]" :aria-expanded="showAll" data-cy="posture-comparison-all" @click="showAll = !showAll">
+        {{ showAll ? t('See fewer', 'Ver menos') : t(`See all ${comparison.rows.length} measurements`, `Ver las ${comparison.rows.length} medidas`) }}
+      </UiBtn>
+      <p v-for="u in uncompared" :key="u.plane" class="text-[12.5px] text-ink-muted" :data-cy="`posture-comparison-uncompared-${u.plane}`">{{ uncomparedLine(u) }}</p>
+    </template>
+
+    <template v-else>
     <div
       class="rounded-ctl border p-3.5"
       :class="tone === 'better' ? 'border-success-border bg-success-bg' : tone === 'worse' ? 'border-warning-border bg-warning-bg' : 'border-line bg-surface-subtle'"
@@ -103,10 +135,9 @@ function bar(r: CompareRow) {
       <p v-if="sentence" class="mt-1 text-[13px] leading-relaxed text-ink-700" data-cy="posture-comparison-sentence">{{ sentence }}</p>
     </div>
 
-    <div v-for="g in groups" :key="g.key" class="flex flex-col">
-      <p v-if="g.title" class="pb-1 text-[13px] font-normal text-ink-muted first-letter:uppercase">{{ g.title }}</p>
+    <div class="flex flex-col">
       <ul class="flex flex-col divide-y divide-line-divider">
-        <li v-for="r in g.rows" :key="r.key" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5" :data-cy="`posture-comparison-row-${r.key}`" :data-verdict="r.verdict">
+        <li v-for="r in comparison.rows" :key="r.key" class="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5" :data-cy="`posture-comparison-row-${r.key}`" :data-verdict="r.verdict">
           <p class="w-full min-w-0 text-[13.5px] font-normal text-ink-900 sm:w-auto sm:flex-1">{{ label(r) }}</p>
           <span
             class="shrink-0 rounded-pill px-2.5 py-0.5 text-[12.5px] font-normal"
@@ -133,5 +164,6 @@ function bar(r: CompareRow) {
     <p v-if="comparison.rows.length" class="text-[12px] text-ink-muted">
       {{ t(`On each bar: hollow dot, ${shortDay(beforeAt)}; full dot, ${shortDay(afterAt)}; green mark, aligned. The closer to the mark, the better.`, `En cada barra: punto hueco, ${shortDay(beforeAt)}; punto lleno, ${shortDay(afterAt)}; marca verde, lo alineado. Cuanto más cerca de la marca, mejor.`) }}
     </p>
+    </template>
   </div>
 </template>

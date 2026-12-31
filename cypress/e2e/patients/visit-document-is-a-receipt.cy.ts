@@ -24,7 +24,7 @@ describe('The document for a visit', () => {
           cy.contains('Receipt').scrollIntoView().should('be.visible')
           cy.contains('Facturas').should('be.visible')
           cy.contains('button', 'Take payment').click()
-          cy.contains('label', 'Receipt').should('be.visible')
+          cy.get('[data-cy=charge-sheet]').should('contain', '44,00 €').and('not.contain', 'Invoice')
 
           // The document's own page.
           cy.visit(`/billing/${inv.id}`)

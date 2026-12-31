@@ -60,7 +60,7 @@ function seedMoneyPatient(account: any) {
 }
 
 describe('The Money tab', () => {
-  it('answers owed / on account / how they pay in three cards', () => {
+  it('answers owed / on account / how they pay in one band', () => {
     cy.seedStaffAccount().then((account) => {
       seedMoneyPatient(account).then((patient: any) => {
         cy.login(account.email, account.password)
@@ -71,7 +71,6 @@ describe('The Money tab', () => {
         // And what it is made of: the unpaid receipt, its date and what is
         // left on it. Nothing came in unallocated, so no line for that.
         cy.get('[data-cy=owed-receipt]').should('have.length', 1).and('contain', 'INV-M-OWED')
-        cy.contains('[data-cy=owed-receipt]', '88,00').should('be.visible')
         cy.get('[data-cy=owed-unallocated]').should('not.exist')
 
         // Owing and holding bono value at once: the pill by the name shows
@@ -80,21 +79,18 @@ describe('The Money tab', () => {
         cy.contains('[data-cy=balance-pill]', '360,00 € available').should('be.visible')
 
         cy.contains('On account').should('be.visible')
-        // "In bonos" and its amount, not a session count. The card used to
-        // list each bono -- name, sessions left, progress bar -- and that
-        // duplicated the Bonos card now sitting directly below it.
-        // What belongs in a money summary is the money; "9 of 10" is the
-        // other card's answer and is asserted there.
-        cy.contains('In bonos').should('be.visible')
-        cy.contains('dd', '360,00').should('be.visible')
+        // What the desk is asked: how many are left. The money behind it
+        // waits in the (i).
+        cy.get('section[aria-labelledby=money-account]').should('contain', '9 sessions').and('contain', 'Bono 10')
+        cy.get('[data-cy=money-account-figures]').should('have.attr', 'aria-label').and('contain', 'In bonos: 360,00')
 
-        cy.contains('How they pay').should('be.visible')
-        cy.contains('No card on file').should('be.visible')
+        // Almost nobody has a card on file, so it takes no room until there is one.
+        cy.get('section[aria-labelledby=money-how]').should('not.exist')
 
         // History, not state. "Balance" is gone from here: it was Owed now
         // again with a minus sign.
         cy.contains('dt', 'Balance').should('not.exist')
-        cy.contains('Lifetime').should('be.visible')
+        cy.contains('Lifetime').scrollIntoView().should('be.visible')
       })
     })
   })
@@ -146,12 +142,12 @@ describe('The Money tab', () => {
 
         // Bonos are reachable without touching the sub-nav at all, on
         // either of its two tabs.
-        cy.contains('p', /^Bonos$/).scrollIntoView().should('be.visible')
+        cy.contains('h3', /^Bonos$/).scrollIntoView().should('be.visible')
         cy.contains('Memberships').scrollIntoView().should('be.visible')
 
         cy.contains('button', 'Account ledger').click()
         cy.contains('Visit from Bono 10').should('be.visible')
-        cy.contains('p', /^Bonos$/).scrollIntoView().should('be.visible')
+        cy.contains('h3', /^Bonos$/).scrollIntoView().should('be.visible')
       })
     })
   })
@@ -171,7 +167,8 @@ describe('The Money tab', () => {
         cy.visit(`/patients/${patient.id}?tab=money`)
 
         // No card on this patient, so the endpoint is never called and the
-        // card says so plainly rather than inventing digits.
+        // sheet says so plainly rather than inventing digits.
+        cy.openHowTheyPay()
         cy.contains('No card on file').should('be.visible')
         cy.contains('4242').should('not.exist')
       })

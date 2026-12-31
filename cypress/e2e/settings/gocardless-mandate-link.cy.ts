@@ -79,6 +79,7 @@ describe('GoCardless: new mandates, refunds and retries', () => {
       cy.login(s.account.email, s.account.password)
       cy.visit(`/patients/${s.patientId}?tab=money`)
 
+      cy.openHowTheyPay()
       cy.get('[data-cy=direct-debit-link]', SLOW).should('contain.text', 'No direct debit')
       cy.get('[data-cy=direct-debit-link-open]').click()
       cy.get('[data-cy=direct-debit-link-url]', SLOW).invoke('val').should('match', /\/flow\/BRF-/)
@@ -105,6 +106,7 @@ describe('GoCardless: new mandates, refunds and retries', () => {
 
       // Asking again hands back the same open link, not a second mandate.
       cy.visit(`/patients/${s.patientId}?tab=money`)
+      cy.openHowTheyPay()
       cy.get('[data-cy=direct-debit-link-open]', SLOW).should('contain.text', 'Show sign-up link').click()
       cy.get('[data-cy=direct-debit-link-url]', SLOW).invoke('val').should('match', /\/flow\/BRF-/)
       cy.task<StubState>('gc:state').its('billingRequestBodies').should('have.length', 1)
@@ -125,8 +127,10 @@ describe('GoCardless: new mandates, refunds and retries', () => {
         .should('eq', 'fulfilled')
 
       cy.visit(`/patients/${s.patientId}?tab=money`)
+      cy.openHowTheyPay()
       cy.get('[data-cy=patient-direct-debit]', SLOW).should('contain.text', '••78')
       cy.get('[data-cy=direct-debit-link]').should('not.exist')
+      cy.get('[data-cy=charge-close]').click()
 
       // And the membership collects on it, with Success+ retries asked for.
       cy.get('[data-cy=membership-autopay-open]', SLOW).click()
@@ -147,11 +151,13 @@ describe('GoCardless: new mandates, refunds and retries', () => {
       cy.task('gc:start', signedHoldings(s))
       cy.login(s.account.email, s.account.password)
       cy.visit(`/patients/${s.patientId}?tab=money`)
+      cy.openHowTheyPay()
       cy.get('[data-cy=direct-debit-link-open]', SLOW).click()
       cy.get('[data-cy=direct-debit-link-url]', SLOW).should('exist')
       cy.task('gc:fulfil', { mandateId: 'MD-NEW', customerId: 'CU-NEW' })
 
       cy.visit(`/patients/${s.patientId}?tab=money`)
+      cy.openHowTheyPay()
       cy.get('[data-cy=patient-direct-debit]', SLOW).should('contain.text', '••78')
       cy.get('[data-cy=direct-debit-link]').should('not.exist')
     })
@@ -189,7 +195,7 @@ describe('GoCardless: new mandates, refunds and retries', () => {
           // The receipt's own Refund: GoCardless collected all of it, so this
           // is that payment's refund too. It used to only record the refund.
           cy.contains('tr', 'Receipt', SLOW).click()
-          cy.get('[data-cy=ledger-row-detail]').contains('button', /^Refund…$/).click()
+          cy.ledgerRowAction(/^Refund…$/)
         }
         cy.get('[data-cy=refund-through-gocardless]').should('be.visible')
         cy.get('[role=dialog] input[type=number]').clear().type(euros)

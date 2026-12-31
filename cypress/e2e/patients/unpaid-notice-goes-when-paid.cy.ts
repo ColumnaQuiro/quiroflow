@@ -22,7 +22,7 @@ describe('The unpaid notice', () => {
   it('goes when the receipt is paid, without reading the summary again', () => {
     openMoney('Paga', () => {
       cy.contains('button', 'Take payment').click()
-      cy.contains('button', 'Record payment').click()
+      cy.get('[data-cy=charge-submit]').click()
 
       cy.get('[data-cy=record-unpaid]').should('not.exist')
       cy.get('[data-cy=record-balance]').should('contain', 'settled')
@@ -33,9 +33,8 @@ describe('The unpaid notice', () => {
   it('says what is left when only part of it is paid', () => {
     openMoney('Parte', () => {
       cy.contains('button', 'Take payment').click()
-      cy.contains('button', 'Record payment').parents('form').as('form')
-      cy.get('@form').find('input[type="number"]').eq(0).clear().type('45')
-      cy.get('@form').contains('button', 'Record payment').click()
+      cy.chargeAmount('45')
+      cy.get('[data-cy=charge-submit]').click()
 
       cy.get('[data-cy=record-unpaid]').should('contain', '15,00').and('not.contain', '60,00')
     })

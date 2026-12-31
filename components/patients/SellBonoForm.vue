@@ -144,17 +144,9 @@ async function sell() {
   emit('sold')
 }
 
-// "Vender bono" beside Cobrar: the form is the first thing in the Bonos card,
-// so this takes the eye there and opens the choice, with the cursor in its
-// search.
-const picker = ref<{ openPicker: () => Promise<void>; el: HTMLElement | null } | null>(null)
-function open() {
-  const p = picker.value
-  if (!p) return
-  p.el?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  void p.openPicker()
-}
-defineExpose({ open })
+// It opens on the choice, with the cursor in its search: that is what it is for.
+const picker = ref<{ openPicker: () => Promise<void> } | null>(null)
+onMounted(() => nextTick(() => nextTick(() => picker.value?.openPicker())))
 
 // Ties each visible <label> to the field under it (for/id).
 const fieldId = useId()
@@ -202,7 +194,7 @@ const fieldId = useId()
         <label :for="`${fieldId}-sellDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
         <UiDateInput :id="`${fieldId}-sellDate`" v-model="date" :max="todayPaymentDate()" data-cy="sell-package-date" size="sm" class="mt-0.5" />
       </div>
-      <UiBtn size="sm" variant="secondary" :disabled="!packageId || selling || specialPriceInvalid" @click="sell">{{ selling ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
+      <UiBtn size="sm" variant="primary" :disabled="!packageId || selling || specialPriceInvalid" @click="sell">{{ selling ? t('Selling…', 'Vendiendo…') : t('Sell', 'Vender') }}</UiBtn>
     </form>
     <p v-if="error" class="mt-1.5 text-[12px] text-danger-text" data-cy="sell-package-error">{{ error }}</p>
     <UiBtn v-if="template && installments === 1" variant="link" size="sm" class="mt-1.5" data-cy="sell-package-discount-toggle" @click="toggleDiscount">

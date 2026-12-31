@@ -23,6 +23,15 @@ describe('Progress tracking', () => {
         // The first only scored by the patient; the second by both, where the practitioner's counts.
         past(14, { patient_score: 7 })
         past(7, { patient_score: 6, practitioner_score: 5 })
+        // Two posture assessments: behind their own tab, but part of the report.
+        const side = (earX: number) => ({ photo: 'none/right.jpg', width: 1000, height: 1800, facing: 'right', points: { ear: [earX, 100], shoulder: [500, 300], hip: [500, 900], knee: [500, 1300], ankle: [500, 1691] } })
+        cy.task('db:insertRows', {
+          table: 'posture_assessments',
+          rows: [
+            { account_id: account.accountId, patient_id: patient.id, taken_at: '2026-06-02T09:00:00Z', height_cm: 170, views: { right: side(560) }, metrics: { right: { earForward: 6, shoulderForward: 0 } } },
+            { account_id: account.accountId, patient_id: patient.id, taken_at: '2026-09-08T09:00:00Z', height_cm: 170, views: { right: side(520) }, metrics: { right: { earForward: 2, shoulderForward: 0 } } },
+          ],
+        })
         cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, startsAt: todayAt(10, 0) }).then((today) => {
           cy.task('db:insertRows', { table: 'visit_pain_scores', rows: [{ account_id: account.accountId, appointment_id: today.id, patient_score: 4, practitioner_score: 3 }] })
 
@@ -30,7 +39,7 @@ describe('Progress tracking', () => {
           cy.visit(`/patients/${patient.id}?tab=progress`)
           cy.get('[data-cy=progress-tab][data-ready=true]', { timeout: 20000 })
           cy.get('[data-cy=progress-latest]').should('contain', '3')
-          cy.get('[data-cy=progress-change]').should('contain', '-4')
+          cy.get('[data-cy=progress-change]').should('contain', '−4')
           cy.get('[data-cy=progress-row]').should('have.length', 3)
           cy.get('[data-cy=progress-row]').eq(1).should('contain', '5')
           cy.get('[data-cy=progress-row]').eq(2).should('contain', 'Patient, on arrival')
@@ -40,8 +49,10 @@ describe('Progress tracking', () => {
             .invoke('attr', 'data-pdf-result')
             .then((raw) => {
               const result = JSON.parse(raw!)
-              expect(result.blocks.map((b: { kind: string }) => b.kind)).to.deep.eq(['kpis', 'image', 'table'])
+              expect(result.blocks.map((b: { kind: string }) => b.kind)).to.deep.eq(['kpis', 'image', 'table', 'kpis', 'image'])
             })
+          // Hidden again once the file is made.
+          cy.get('[data-cy=posture-section]').should('not.be.visible')
         })
       })
     })

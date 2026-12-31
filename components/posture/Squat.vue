@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { trendLayout, trendSummary } from '../../utils/postureTrend'
+import { trendSummary } from '../../utils/postureTrend'
 import { squatSuggestions } from '../../utils/postureSuggestions'
 import { straighten } from '../../utils/posture'
 import {
   measureSquat,
   SQUAT_TREND_METRICS,
-  SQUAT_VIEW_LABELS,
   squatCallouts,
   squatHeadline,
   squatPlane,
@@ -18,26 +17,31 @@ import {
   type SquatView,
   type SquatViews,
 } from '../../utils/squat'
+import type { UiMenuItemDef } from '../ui/Menu.vue'
+import type { Figure } from './Figures.vue'
 
-// "Sentadilla" on the record's Progreso tab (the second half of Postura's
-// switch, components/posture/Section.vue): the patient's squat assessments
-// (posture_assessments of kind 'squat', utils/squat.ts). One picked: its
-// standing and bottom photos side by side, from the front or the side, and
-// every measurement of both. Two picked: the same photo of each, and every
-// measurement then and now. The headline numbers, how they have moved over
-// every squat, where the weight falls at the bottom, and exercises the
-// measurements suggest. A new one is taken on /patients/posture/<id>?kind=squat.
+// "Sentadilla" of the record's Valoraciones tab (components/posture/Section.vue):
+// the patient's squat assessments (posture_assessments of kind 'squat',
+// utils/squat.ts). Two chosen by date: the bottom photo of each, from the
+// front or the side, and every measurement then and now. One alone ("no
+// comparison"): its standing and bottom photos and both columns. The headline
+// numbers, how they have moved over every squat, where the weight falls at the
+// bottom, and exercises the measurements suggest. A new one is taken on
+// /patients/posture/<id>?kind=squat; that button and "···" are drawn on the
+// line of the tabs, `actionsTo`.
 //
 // Measured again from the points every time it is shown, like posture, so a
 // formula refined later reaches the older ones too. Shared with the staff app.
-const props = defineProps<{ patientId: string; can: (permission: string) => boolean }>()
+const props = defineProps<{ patientId: string; can: (permission: string) => boolean; actionsTo?: HTMLElement | null }>()
 
 const t = useT()
 const supabase = useSupabaseClient()
 const { showToast } = useToast()
+const lastTab = useState<{ patientId: string; tab: string } | null>('progress-last-tab', () => null)
 
 interface Assessment { id: string; taken_at: string; height_cm: number; views: SquatViews; notes: string | null; team_members: { full_name: string } | null }
 const list = ref<Assessment[]>([])
+const { day, shortDay, num, takenOn } = useAssessmentWording(list)
 const urls = ref<Record<string, string>>({})
 const loading = ref(true)
 
@@ -55,7 +59,8 @@ async function load() {
     const { data: signed } = await supabase.storage.from('patient-files').createSignedUrls(paths, 3600)
     urls.value = Object.fromEntries((signed ?? []).flatMap((s) => (s.signedUrl && s.path ? [[s.path, s.signedUrl] as const] : [])))
   }
-  picked.value = list.value.length ? [list.value[list.value.length - 1]!.id] : []
+  toId.value = list.value[list.value.length - 1]?.id ?? ''
+  fromId.value = list.value.length > 1 ? list.value[0]!.id : ''
   loading.value = false
 }
 watch(() => props.patientId, load, { immediate: true })
@@ -63,11 +68,9 @@ watch(() => props.patientId, load, { immediate: true })
 const measured = computed(() => new Map(list.value.map((a) => [a.id, measureSquat(a.views, Number(a.height_cm))])))
 const metricsOf = (a: Assessment): SquatMetrics => measured.value.get(a.id) ?? {}
 
-const picked = ref<string[]>([])
-function toggle(id: string) {
-  picked.value = picked.value.includes(id) ? picked.value.filter((x) => x !== id) : [...picked.value.slice(-1), id]
-}
-const pair = computed(() => list.value.filter((a) => picked.value.includes(a.id)))
+const fromId = ref('')
+const toId = ref('')
+const pair = computed(() => list.value.filter((a) => a.id === fromId.value || a.id === toId.value))
 const latest = computed(() => pair.value[pair.value.length - 1] ?? null)
 const earlier = computed(() => (pair.value.length === 2 ? pair.value[0]! : null))
 
@@ -103,25 +106,37 @@ const photos = computed(() => {
 })
 
 const head = computed(() => (latest.value ? squatHeadline(metricsOf(latest.value)) : null))
-const headBefore = computed(() => (earlier.value ? squatHeadline(metricsOf(earlier.value)) : list.value.length > 1 && latest.value && list.value[0]!.id !== latest.value.id ? squatHeadline(metricsOf(list.value[0]!)) : null))
-const beforeAt = computed(() => (earlier.value ?? (list.value.length > 1 ? list.value[0]! : null))?.taken_at ?? null)
-const kpis = computed(() => {
+const headBefore = computed(() => (earlier.value ? squatHeadline(metricsOf(earlier.value)) : null))
+const kpis = computed<Figure[]>(() => {
   const h = head.value
   if (!h) return []
   const b = headBefore.value
-  return [
+  const all = [
     { key: 'kneeIn', label: t('Knee caving in (more)', 'Rodilla hacia dentro (la que más)'), unit: '°', now: h.kneeIn, then: b?.kneeIn ?? null, note: h.kneeInR !== null ? t(`R ${num(h.kneeInR)}° · L ${num(h.kneeInL)}°`, `D ${num(h.kneeInR)}° · I ${num(h.kneeInL)}°`) : '' },
     { key: 'depth', label: t('Knee angle at the bottom', 'Ángulo de rodilla abajo'), unit: '°', now: h.depth, then: b?.depth ?? null, note: h.hipBelowKnee === null ? '' : h.hipBelowKnee ? t('hip below the knee', 'cadera por debajo de la rodilla') : t('hip above the knee', 'cadera por encima de la rodilla') },
     { key: 'trunk', label: t('Trunk lean', 'Inclinación del tronco'), unit: '°', now: h.trunkLean, then: b?.trunkLean ?? null, note: h.trunkVsTibia !== null ? t(`${num(h.trunkVsTibia)}° more than the shin`, `${num(h.trunkVsTibia)}° más que la tibia`) : '' },
     { key: 'shift', label: t('Pelvis off centre', 'Desplazamiento lateral'), unit: 'cm', now: h.shift === null ? null : Math.abs(h.shift), then: b?.shift === null || b?.shift === undefined ? null : Math.abs(b.shift), note: h.shift === null || Math.abs(h.shift) < 0.5 ? '' : h.shift > 0 ? t('to the right', 'hacia la derecha') : t('to the left', 'hacia la izquierda') },
-  ].filter((k) => k.now !== null)
+  ]
+  return all.flatMap((k): Figure[] => {
+    if (k.now === null) return []
+    const base = { key: k.key, cy: `squat-kpi-${k.key}`, label: k.label, value: num(k.now), unit: k.unit === 'cm' ? ' cm' : k.unit }
+    if (k.then === null || !earlier.value) return [{ ...base, note: k.note }]
+    const d = Math.round((k.now - k.then) * 10) / 10
+    const signed = `${d > 0 ? '+' : d < 0 ? '−' : ''}${num(Math.abs(d))}${unitOf(k.unit)}`
+    // Lower is the direction a squat improves in, for all four.
+    const tone = Math.abs(d) < 0.5 ? null : Math.abs(k.now) < Math.abs(k.then) ? 'better' : 'worse'
+    const since = t(`${signed} since ${shortDay(earlier.value.taken_at)}`, `${signed} desde el ${shortDay(earlier.value.taken_at)}`)
+    return [{ ...base, tone, note: k.key === 'depth' && tone === 'better' ? `${since} · ${t('goes lower', 'baja más')}` : since }]
+  })
 })
-// Lower is the direction a squat improves in, for all four.
-const deltaClass = (now: number, then: number) => (Math.abs(now - then) < 0.5 ? 'text-ink-muted' : Math.abs(now) < Math.abs(then) ? 'text-success-text' : 'text-warning-text')
 
-// Every measurement of the photos shown, as a table.
-interface Row { label: string; unit: string; values: (number | boolean | null)[] }
-const tableCols = computed(() => (earlier.value ? [day(earlier.value.taken_at), day(latest.value!.taken_at)] : [t('Standing', 'Arriba'), t('Bottom', 'Abajo')]))
+// Every measurement of the photos shown, as a table: standing and bottom of
+// one, or the bottom of two and how each changed. `aim` is where the number is
+// going when the squat improves: towards 0, up, down to true, towards an even
+// 50; null for the ones that are neither good nor bad on their own. `more`
+// ones wait behind "See all".
+interface Row { label: string; unit: string; values: (number | boolean | null)[]; aim: 'zero' | 'up' | 'yes' | 'even' | null; more?: boolean }
+const tableCols = computed(() => (earlier.value ? [shortDay(earlier.value.taken_at), shortDay(latest.value!.taken_at)] : [t('Standing', 'Arriba'), t('Bottom', 'Abajo')]))
 const frontRows = computed<Row[]>(() => {
   const a = latest.value
   if (!a) return []
@@ -129,13 +144,13 @@ const frontRows = computed<Row[]>(() => {
   if (!cols.some(Boolean)) return []
   const v = (f: (m: SquatFrontMetrics) => number | null) => cols.map((m) => (m ? f(m) : null))
   return [
-    { label: t('Right knee inward', 'Rodilla derecha hacia dentro'), unit: '°', values: v((m) => m.kneeInR) },
-    { label: t('Left knee inward', 'Rodilla izquierda hacia dentro'), unit: '°', values: v((m) => m.kneeInL) },
-    { label: t('Pelvis tilted', 'Pelvis inclinada'), unit: '°', values: v((m) => m.pelvisTilt) },
-    { label: t('Pelvis off centre', 'Desplazamiento lateral'), unit: 'cm', values: v((m) => m.shiftCm) },
-    { label: t('Shoulders', 'Hombros'), unit: '°', values: v((m) => m.shoulderTilt) },
-    { label: t('Knees ÷ ankles width', 'Rodillas ÷ tobillos'), unit: '', values: v((m) => m.kneeWidth) },
-    { label: t('Weight over the right foot', 'Peso sobre el pie derecho'), unit: '%', values: v((m) => m.rightShare) },
+    { label: t('Right knee inward', 'Rodilla derecha hacia dentro'), unit: '°', values: v((m) => m.kneeInR), aim: 'zero' },
+    { label: t('Left knee inward', 'Rodilla izquierda hacia dentro'), unit: '°', values: v((m) => m.kneeInL), aim: 'zero' },
+    { label: t('Pelvis tilted', 'Pelvis inclinada'), unit: '°', values: v((m) => m.pelvisTilt), aim: 'zero' },
+    { label: t('Pelvis off centre', 'Desplazamiento lateral'), unit: 'cm', values: v((m) => m.shiftCm), aim: 'zero' },
+    { label: t('Shoulders', 'Hombros'), unit: '°', values: v((m) => m.shoulderTilt), aim: 'zero' },
+    { label: t('Knees ÷ ankles width', 'Rodillas ÷ tobillos'), unit: '', values: v((m) => m.kneeWidth), aim: null, more: true },
+    { label: t('Weight over the right foot', 'Peso sobre el pie derecho'), unit: '%', values: v((m) => m.rightShare), aim: 'even', more: true },
   ]
 })
 const sideRows = computed<Row[]>(() => {
@@ -145,17 +160,31 @@ const sideRows = computed<Row[]>(() => {
   if (!cols.some(Boolean)) return []
   const v = (f: (m: SquatSideMetrics) => number | boolean | null) => cols.map((m) => (m ? f(m) : null))
   return [
-    { label: t('Knee angle', 'Ángulo de rodilla'), unit: '°', values: v((m) => m.kneeAngle) },
-    { label: t('Hip angle', 'Ángulo de cadera'), unit: '°', values: v((m) => m.hipAngle) },
-    { label: t('Hip below the knee', 'Cadera bajo la rodilla'), unit: '', values: v((m) => m.hipBelowKnee) },
-    { label: t('Trunk lean', 'Tronco desde la vertical'), unit: '°', values: v((m) => m.trunkLean) },
-    { label: t('Shin lean', 'Tibia desde la vertical'), unit: '°', values: v((m) => m.tibiaLean) },
-    { label: t('Trunk against shin', 'Tronco frente a tibia'), unit: '°', values: v((m) => m.trunkVsTibia) },
-    { label: t('Heel lift', 'Talón levantado'), unit: 'cm', values: v((m) => m.heelLift) },
-    { label: t('Knee ahead of the toes', 'Rodilla por delante del pie'), unit: 'cm', values: v((m) => m.kneePastToe) },
+    { label: t('Knee angle', 'Ángulo de rodilla'), unit: '°', values: v((m) => m.kneeAngle), aim: 'zero' },
+    { label: t('Hip below the knee', 'Cadera bajo la rodilla'), unit: '', values: v((m) => m.hipBelowKnee), aim: 'yes' },
+    { label: t('Trunk lean', 'Tronco desde la vertical'), unit: '°', values: v((m) => m.trunkLean), aim: 'zero' },
+    { label: t('Shin lean', 'Tibia desde la vertical'), unit: '°', values: v((m) => m.tibiaLean), aim: 'up' },
+    { label: t('Heel lift', 'Talón levantado'), unit: 'cm', values: v((m) => m.heelLift), aim: 'zero' },
+    { label: t('Hip angle', 'Ángulo de cadera'), unit: '°', values: v((m) => m.hipAngle), aim: null, more: true },
+    { label: t('Trunk against shin', 'Tronco frente a tibia'), unit: '°', values: v((m) => m.trunkVsTibia), aim: 'zero', more: true },
+    { label: t('Knee ahead of the toes', 'Rodilla por delante del pie'), unit: 'cm', values: v((m) => m.kneePastToe), aim: null, more: true },
   ]
 })
-const cell = (x: number | boolean | null, unit: string) => (x === null ? '—' : typeof x === 'boolean' ? (x ? t('yes', 'sí') : t('no', 'no')) : `${num(x)}${unit === '°' || unit === '%' || unit === '' ? (unit === '%' ? ' %' : unit) : ` ${unit}`}`)
+const showAll = ref(false)
+const table = computed(() => (plane.value === 'front' ? frontRows.value : sideRows.value))
+const cell = (x: number | boolean | null | undefined, unit: string) => (x === null || x === undefined ? '—' : typeof x === 'boolean' ? (x ? t('yes', 'sí') : t('no', 'no')) : `${num(x)}${unit === '' ? '' : unit === '°' ? '°' : ` ${unit}`}`)
+function change(r: Row): { text: string; verdict: 'better' | 'worse' | 'same' | null } {
+  const [b, a] = r.values
+  if (b === null || a === null || b === undefined || a === undefined) return { text: '—', verdict: null }
+  if (typeof b === 'boolean' || typeof a === 'boolean') return a === b ? { text: t('Same', 'Igual'), verdict: 'same' } : a ? { text: t('Better', 'Mejora'), verdict: 'better' } : { text: t('Worse', 'Empeora'), verdict: 'worse' }
+  // How far each is from where it should be; the change is said in the same terms.
+  const off = (n: number) => (r.aim === 'up' ? -n : r.aim === 'even' ? Math.abs(n - 50) : r.aim === null ? n : Math.abs(n))
+  const d = Math.round((off(a) - off(b)) * 10) / 10
+  if (r.aim === null) return { text: d === 0 ? t('Same', 'Igual') : `${d > 0 ? '+' : '−'}${cell(Math.abs(d), r.unit)}`, verdict: null }
+  if (Math.abs(d) < 0.5) return { text: t('Same', 'Igual'), verdict: 'same' }
+  const by = cell(Math.abs(d), r.unit)
+  return d < 0 ? { text: `${t('Better', 'Mejora')} ${by}`, verdict: 'better' } : { text: `${t('Worse', 'Empeora')} ${by}`, verdict: 'worse' }
+}
 
 // Evolución, as on posture: one number across every squat.
 const series = (key: SquatTrendKey) => list.value.flatMap((a) => {
@@ -169,15 +198,19 @@ watch(trendMetrics, (ms) => {
 }, { immediate: true })
 const trendMetric = computed(() => trendMetrics.value.find((m) => m.key === trendKey.value) ?? null)
 const trendLabel = computed(() => (trendMetric.value ? t(trendMetric.value.label.en, trendMetric.value.label.es) : ''))
-const W = 760
-const TH = 240
 const chart = computed(() => {
   const m = trendMetric.value
   if (!m) return null
   const s = series(m.key)
-  const layout = trendLayout(s, 0, { width: W, height: TH, left: 44, right: 24, top: 30, bottom: 40 })
-  return { ...layout, line: layout.points.map((p) => `${p.x},${p.y}`).join(' '), summary: trendSummary(s, 0), first: s[0]!, last: s[s.length - 1]! }
+  return { points: s.map((p) => ({ key: p.takenAt, value: p.value, text: `${num(p.value)}${unitOf(m.unit)}`, date: shortDay(p.takenAt) })), summary: trendSummary(s, 0), first: s[0]!, last: s[s.length - 1]! }
 })
+const sinceFirst = computed(() => {
+  const c = chart.value
+  if (!c?.summary) return ''
+  const signed = `${c.summary.delta > 0 ? '+' : c.summary.delta < 0 ? '−' : ''}${num(Math.abs(c.summary.delta))}${unitOf(trendMetric.value!.unit)}`
+  return t(`${signed} since ${shortDay(c.first.takenAt)}`, `${signed} desde el ${shortDay(c.first.takenAt)}`)
+})
+const trendShort = (key: SquatTrendKey) => ({ kneeIn: t('Knee', 'Rodilla'), depth: t('Depth', 'Profundidad'), trunkVsTibia: t('Trunk', 'Tronco'), shift: t('Pelvis', 'Pelvis'), heelLift: t('Heel', 'Talón') })[key]
 
 const balance = computed(() => {
   const m = latest.value ? metricsOf(latest.value) : null
@@ -196,122 +229,116 @@ async function remove() {
   await load()
 }
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
-const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 2 }))
+const redating = ref<Assessment | null>(null)
+const menu = computed<UiMenuItemDef[]>(() => {
+  const a = latest.value
+  if (!a) return []
+  const items: UiMenuItemDef[] = []
+  if (props.can('visit_notes_edit')) items.push({ label: t('Change the date', 'Cambiar la fecha'), note: takenOn(a), action: () => (redating.value = a), cy: 'squat-change-date' })
+  if (props.can('visit_notes_delete')) {
+    const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete ${takenOn(x)}`, `Borrar la del ${takenOn(x)}`), action: () => (removing.value = x), danger: true, cy })
+    items.push(erase(a, 'squat-delete'))
+    if (earlier.value) items.push(erase(earlier.value, 'squat-delete-earlier'))
+  }
+  return items
+})
+
 const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
 </script>
 
 <template>
-  <section class="flex flex-col gap-3" data-cy="squat-section" :data-ready="loading ? undefined : 'true'">
-    <p v-if="!loading && !list.length" class="rounded-card border border-dashed border-line-control p-6 text-center text-[13.5px] text-ink-muted" data-cy="squat-empty">
+  <section class="flex flex-col gap-8" data-cy="squat-section" :data-ready="loading ? undefined : 'true'">
+    <Teleport v-if="actionsTo" :to="actionsTo">
+      <UiMenu v-if="menu.length" :label="t('More actions of the assessment', 'Más acciones de la valoración')" :items="menu" cy="squat-menu" />
+      <UiBtn v-if="can('visit_notes_access')" variant="primary" :to="`/patients/posture/${patientId}?kind=squat`" data-cy="squat-new" @click="lastTab = { patientId, tab: 'squat' }">{{ t('New assessment', 'Nueva valoración') }}</UiBtn>
+    </Teleport>
+
+    <div v-if="loading" class="h-40 w-full animate-pulse rounded-card bg-surface-subtle" />
+    <p v-else-if="!list.length" class="py-6 text-[13.5px] text-ink-muted" data-cy="squat-empty">
       {{ t('No squat assessments yet: a photo standing and one at the bottom, from the front, the side or both.', 'Aún no hay valoraciones de sentadilla: una foto de pie y otra abajo, de frente, de lado o las dos.') }}
     </p>
 
-    <template v-else-if="list.length">
-      <div class="grid grid-cols-2 gap-3 md:grid-cols-4" data-pdf-block="kpis">
-        <div v-for="k in kpis" :key="k.key" class="rounded-card border border-line bg-surface p-3.5" data-pdf-kpi :data-cy="`squat-kpi-${k.key}`">
-          <p class="text-[13px] font-normal text-ink-muted" data-pdf-label>{{ k.label }}</p>
-          <p class="mt-1 tabular-nums text-[22px] font-semibold text-ink-900" data-pdf-value>{{ num(k.now) }}<span class="ml-1 text-[12.5px] font-normal text-ink-muted">{{ k.unit }}</span></p>
-          <p class="text-[12px] text-ink-muted" data-pdf-note>
-            <template v-if="k.then !== null && beforeAt">{{ shortDay(beforeAt) }}: {{ num(k.then) }}{{ unitOf(k.unit) }} · <span :class="deltaClass(k.now!, k.then)">{{ k.now! - k.then > 0 ? '+' : '' }}{{ num(Math.round((k.now! - k.then) * 10) / 10) }}</span></template>
-            <template v-else>{{ k.note }}</template>
-          </p>
+    <template v-else>
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h3 class="flex items-center text-[15px] font-medium text-ink-900">
+            {{ pair.length === 2 ? pair.map((a) => shortDay(a.taken_at)).join(t(' vs ', ' frente a ')) : day(latest!.taken_at) }}
+            <UiInfoTip :text="t('Estimates from photos, to document and explain — not a diagnosis.', 'Estimaciones a partir de fotos, para documentar y explicar — no para diagnosticar.')" />
+          </h3>
+          <PostureDatePair v-if="list.length > 1" v-model:from="fromId" v-model:to="toId" optional class="w-full sm:w-auto" :items="list.map((a) => ({ id: a.id, at: a.taken_at }))" cy="squat" />
         </div>
+        <PostureFigures v-if="kpis.length" :items="kpis" />
       </div>
 
-      <div class="grid grid-cols-1 gap-3 lg:grid-cols-[260px_minmax(0,1fr)]" data-pdf-skip>
-        <ul class="flex flex-col divide-y divide-line-row self-start overflow-hidden rounded-card border border-line bg-surface">
-          <li v-for="a in [...list].reverse()" :key="a.id" class="flex items-start gap-2.5 px-3 py-2.5" data-cy="squat-row">
-            <input type="checkbox" class="mt-1" :checked="picked.includes(a.id)" :aria-label="t(`Show ${day(a.taken_at)}`, `Ver ${day(a.taken_at)}`)" @change="toggle(a.id)" />
-            <div class="min-w-0 flex-1">
-              <p class="text-[13.5px] font-normal text-ink-900">{{ day(a.taken_at) }}</p>
-              <p class="text-[12px] text-ink-muted">{{ [a.team_members?.full_name, t(`${Object.keys(a.views).length} photos`, `${Object.keys(a.views).length} fotos`)].filter(Boolean).join(' · ') }}</p>
-              <p v-if="a.notes" class="mt-0.5 text-[12px] text-ink-700">{{ a.notes }}</p>
-            </div>
-            <UiIconBtn v-if="can('visit_notes_delete')" icon="trash" tone="danger" :label="t('Delete', 'Eliminar')" data-cy="squat-delete" @click="removing = a" />
+      <div class="flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-1">
+          <div class="flex items-center gap-4">
+            <PostureTextTabs v-model="plane" :label="t('Angle', 'Ángulo')" :options="planes.map((p) => ({ value: p, label: p === 'front' ? t('From the front', 'De frente') : t('From the side', 'De lado'), cy: `squat-plane-${p}` }))" />
+            <span class="text-[12.5px] text-ink-muted">{{ earlier ? t('Bottom', 'Abajo') : t('Standing and bottom', 'Arriba y abajo') }}</span>
+          </div>
+          <label class="flex items-center gap-1.5 text-[13px] text-ink-700 touch:min-h-11"><input v-model="showValues" type="checkbox" class="accent-ink-900" data-cy="squat-values" />{{ t('Values on the photo', 'Valores en la foto') }}</label>
+        </div>
+        <div class="grid gap-3" :class="photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-[360px]'">
+          <figure v-for="p in photos" :key="p.key" class="m-0 flex min-w-0 flex-col gap-1.5" data-cy="squat-photo">
+            <PostureOverlay :src="p.src" :width="p.sv.width" :height="p.sv.height" :view="p.v" :points="p.sv.points" :tilt="p.sv.tilt ?? null" :labels="false" :callouts="p.callouts" />
+            <figcaption class="text-[12.5px] text-ink-muted">{{ p.caption }}</figcaption>
+          </figure>
+        </div>
+        <ul class="flex flex-col gap-1 text-[12.5px] text-ink-muted">
+          <li v-for="a in pair" :key="a.id" data-cy="squat-row">
+            <span class="text-ink-900">{{ day(a.taken_at) }}</span> · {{ [a.team_members?.full_name, t(`${Object.keys(a.views).length} photos`, `${Object.keys(a.views).length} fotos`)].filter(Boolean).join(' · ') }}<span v-if="a.notes" class="block whitespace-pre-line text-ink-700">{{ a.notes }}</span>
           </li>
         </ul>
-
-        <div class="flex flex-col gap-3 rounded-card border border-line bg-surface p-3.5">
-          <div class="flex flex-wrap items-center gap-2">
-            <p class="text-[13.5px] font-normal text-ink-900">{{ earlier ? t(`${day(earlier.taken_at)} vs ${day(latest!.taken_at)} · bottom`, `${day(earlier.taken_at)} frente a ${day(latest!.taken_at)} · abajo`) : latest ? t(`${day(latest.taken_at)} · standing and bottom`, `${day(latest.taken_at)} · arriba y abajo`) : '' }}</p>
-            <span class="flex-1" />
-            <label class="flex items-center gap-1.5 text-[12.5px] text-ink-700"><input v-model="showValues" type="checkbox" data-cy="squat-values" />{{ t('Values on the photo', 'Valores en la foto') }}</label>
-            <div v-if="planes.length > 1" class="inline-flex overflow-hidden rounded-ctl border border-line-control" role="group" :aria-label="t('Angle', 'Ángulo')">
-              <button v-for="p in planes" :key="p" type="button" class="h-8 px-3 text-[12.5px] font-normal touch:h-11" :class="plane === p ? 'bg-brand-tint text-brand-text' : 'bg-surface text-ink-700'" :aria-pressed="plane === p" :data-cy="`squat-plane-${p}`" @click="plane = p">{{ p === 'front' ? t('Front', 'Frente') : t('Side', 'Lado') }}</button>
-            </div>
-          </div>
-          <div class="grid gap-3" :class="photos.length > 1 ? 'grid-cols-2' : 'grid-cols-1 max-w-[360px]'">
-            <figure v-for="p in photos" :key="p.key" class="m-0 flex flex-col gap-1" data-cy="squat-photo">
-              <PostureOverlay :src="p.src" :width="p.sv.width" :height="p.sv.height" :view="p.v" :points="p.sv.points" :tilt="p.sv.tilt ?? null" :labels="false" :callouts="p.callouts" />
-              <figcaption class="text-center text-[12px] text-ink-muted">{{ p.caption }} · {{ t(SQUAT_VIEW_LABELS[p.v].en, SQUAT_VIEW_LABELS[p.v].es) }}</figcaption>
-            </figure>
-          </div>
-          <p v-if="!earlier && list.length > 1" class="text-[12.5px] text-ink-muted">{{ t('Tick a second squat in the list to compare its bottom photo and every number with this one.', 'Marca una segunda sentadilla en la lista para comparar su foto de abajo y cada número con esta.') }}</p>
-
-          <div class="grid grid-cols-1 gap-x-6 gap-y-3 border-t border-line-divider pt-3 md:grid-cols-2">
-            <table v-for="(rows, i) in [frontRows, sideRows].filter((r) => r.length)" :key="i" class="w-full border-collapse text-[13px]" :data-cy="i === 0 && frontRows.length ? 'squat-table-front' : 'squat-table-side'">
-              <caption class="mb-1 text-left text-[13.5px] font-normal text-ink-900">{{ rows === frontRows ? (earlier ? t('From the front · bottom', 'De frente · abajo') : t('From the front', 'De frente')) : earlier ? t('From the side · bottom', 'De lado · abajo') : t('From the side', 'De lado') }}</caption>
-              <thead>
-                <tr class="border-b border-line text-[12.5px] text-ink-muted">
-                  <th scope="col" class="py-1.5 text-left font-normal">{{ t('Measure', 'Medida') }}</th>
-                  <th v-for="c in tableCols" :key="c" scope="col" class="py-1.5 text-right font-normal">{{ c }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="r in rows" :key="r.label" class="border-b border-line-row">
-                  <td class="py-1.5 text-ink-700">{{ r.label }}</td>
-                  <td v-for="(x, j) in r.values" :key="j" class="py-1.5 text-right tabular-nums text-[12.5px] text-ink-900">{{ cell(x, r.unit) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p class="text-[12px] text-ink-muted">{{ t('Estimates from photos, to document and explain — not a diagnosis.', 'Estimaciones a partir de fotos, para documentar y explicar — no para diagnosticar.') }}</p>
-        </div>
       </div>
 
-      <section v-if="balance.right !== null || balance.forward !== null" class="rounded-card border border-line bg-surface p-3.5" data-pdf-skip>
-        <h4 class="mb-2 text-[14px] font-semibold text-ink-900">{{ t('Where the weight falls at the bottom', 'Dónde cae el peso abajo') }}</h4>
+      <div v-if="table.length" class="flex flex-col gap-2">
+        <table class="w-full border-collapse text-[13.5px]" :data-cy="`squat-table-${plane}`">
+          <thead>
+            <tr class="border-b border-line-divider text-[12.5px] text-ink-muted">
+              <th scope="col" class="py-2 pr-2 text-left font-normal">{{ plane === 'front' ? t('From the front', 'De frente') : t('From the side', 'De lado') }}</th>
+              <th v-for="(c, i) in tableCols" :key="i" scope="col" class="whitespace-nowrap px-1.5 py-2 text-right font-normal sm:px-3">{{ c }}</th>
+              <th v-if="earlier" scope="col" class="py-2 pl-1.5 text-right font-normal sm:w-[130px]">{{ t('Change', 'Cambio') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="r in table" v-show="showAll || !r.more" :key="r.label" class="border-b border-line-divider">
+              <td class="py-2.5 pr-2 text-ink-900">{{ r.label }}</td>
+              <td v-for="(x, j) in r.values" :key="j" class="whitespace-nowrap px-1.5 py-2.5 text-right tabular-nums sm:px-3" :class="j === 0 && r.values.length > 1 ? 'text-ink-muted' : 'text-ink-900'">{{ cell(x, r.unit) }}</td>
+              <td v-if="earlier" class="py-2.5 pl-1.5 text-right tabular-nums" :class="change(r).verdict === 'better' ? 'text-success-text' : change(r).verdict === 'worse' ? 'text-danger-text' : 'text-ink-muted'">{{ change(r).text }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <UiBtn variant="link" tone="muted" class="self-start underline decoration-line-control underline-offset-[3px]" :aria-expanded="showAll" data-cy="squat-table-all" @click="showAll = !showAll">
+          {{ showAll ? t('See fewer', 'Ver menos') : t(`See all ${table.length} measurements`, `Ver las ${table.length} medidas`) }}
+        </UiBtn>
+      </div>
+
+      <section v-if="balance.right !== null || balance.forward !== null" class="flex flex-col gap-3">
+        <h4 class="border-b border-line-divider pb-3 text-[15px] font-medium text-ink-900">{{ t('Where the weight falls at the bottom', 'Dónde cae el peso abajo') }}</h4>
         <PostureBalance :right-share="balance.right" :forward-cm="balance.forward" from="midfoot" />
       </section>
 
       <PostureSuggestions :patient-id="patientId" :suggestions="suggestions" />
 
-      <section v-if="chart && trendMetric" class="flex flex-col gap-3 rounded-card border border-line bg-surface p-3.5" data-pdf-skip data-cy="squat-evolution">
-        <div class="flex flex-wrap items-center gap-2.5">
-          <h4 class="flex-1 text-[14px] font-semibold text-ink-900">{{ t('Progress', 'Evolución') }}</h4>
-          <div class="flex flex-wrap gap-1.5" role="group" :aria-label="t('Measurement', 'Medida')">
-            <button v-for="m in trendMetrics" :key="m.key" type="button" class="h-9 rounded-ctl border px-3 text-[13px] font-normal touch:h-11" :class="trendKey === m.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control bg-surface text-ink-700'" :aria-pressed="trendKey === m.key" :data-cy="`squat-trend-${m.key}`" @click="trendKey = m.key">{{ t(m.label.en, m.label.es) }}</button>
-          </div>
+      <section v-if="chart && trendMetric" class="flex flex-col gap-3" data-cy="squat-evolution">
+        <div class="flex flex-wrap items-center justify-between gap-x-5 gap-y-1 border-b border-line-divider pb-3">
+          <h4 class="text-[15px] font-medium text-ink-900">{{ t('Progress', 'Evolución') }}</h4>
+          <PostureTextTabs v-model="trendKey" :label="t('Measurement', 'Medida')" :options="trendMetrics.map((m) => ({ value: m.key, label: trendShort(m.key), cy: `squat-trend-${m.key}` }))" />
         </div>
-        <div class="flex flex-wrap items-stretch gap-4">
-          <svg :viewBox="`0 0 ${W} ${TH}`" class="block h-auto min-w-0 flex-[999_1_520px]" role="img" :aria-label="t(`${trendLabel}: from ${num(chart.first.value)} to ${num(chart.last.value)}${unitOf(trendMetric.unit)}`, `${trendLabel}: de ${num(chart.first.value)} a ${num(chart.last.value)}${unitOf(trendMetric.unit)}`)" data-cy="squat-trend">
-            <g v-for="g in chart.ticks" :key="g.value">
-              <line x1="44" :x2="W - 24" :y1="g.y" :y2="g.y" class="stroke-line" stroke-width="1" />
-              <text x="36" :y="g.y + 4" text-anchor="end" class="fill-ink-faint tabular-nums" font-size="11">{{ num(g.value) }}</text>
-            </g>
-            <template v-if="trendMetric.idealLabel">
-              <line x1="44" :x2="W - 24" :y1="chart.idealY" :y2="chart.idealY" class="stroke-success-text" stroke-width="1.5" stroke-dasharray="6 5" />
-              <text :x="W - 24" :y="chart.idealY - 7" text-anchor="end" class="fill-success-text" font-size="11.5" font-weight="600">{{ t(trendMetric.idealLabel.en, trendMetric.idealLabel.es) }}</text>
-            </template>
-            <polyline :points="chart.line" fill="none" class="stroke-brand" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" />
-            <g v-for="(p, i) in chart.points" :key="p.takenAt">
-              <circle :cx="p.x" :cy="p.y" r="5.5" class="fill-surface stroke-brand" stroke-width="2.5" />
-              <text :x="p.x" :y="p.y - 12" text-anchor="middle" class="tabular-nums" :class="i === chart.points.length - 1 ? 'fill-ink-900' : 'fill-ink-700'" font-size="12" font-weight="600">{{ num(p.value) }}</text>
-              <text :x="p.x" :y="TH - 10" text-anchor="middle" class="fill-ink-muted" font-size="11.5">{{ shortDay(p.takenAt) }}</text>
-            </g>
-          </svg>
-          <aside class="flex flex-[1_1_220px] flex-col gap-2.5">
-            <div v-if="chart.summary" class="rounded-ctl border p-3.5" :class="chart.summary.better === true ? 'border-success-border bg-success-bg' : chart.summary.better === false ? 'border-warning-border bg-warning-bg' : 'border-line bg-surface-subtle'" data-cy="squat-trend-summary">
-              <p class="text-[13px] font-normal text-ink-700">{{ t(`Since ${shortDay(chart.first.takenAt)}`, `Desde el ${shortDay(chart.first.takenAt)}`) }}</p>
-              <p class="mt-1 tabular-nums text-[24px] font-semibold text-ink-900">{{ chart.summary.delta > 0 ? '+' : chart.summary.delta < 0 ? '−' : '' }}{{ num(Math.abs(chart.summary.delta)) }}{{ unitOf(trendMetric.unit) }}</p>
-            </div>
-            <p class="rounded-ctl border border-line p-3 text-[12.5px] leading-relaxed text-ink-700">{{ t(trendMetric.help.en, trendMetric.help.es) }}</p>
-          </aside>
-        </div>
+        <p class="text-[12.5px] text-ink-muted">{{ trendLabel }}</p>
+        <PostureLineTrend
+          :points="chart.points"
+          :ideal="trendMetric.idealLabel ? 0 : null"
+          :ideal-label="trendMetric.idealLabel ? t(trendMetric.idealLabel.en, trendMetric.idealLabel.es) : undefined"
+          :aria-label="t(`${trendLabel}: from ${num(chart.first.value)} to ${num(chart.last.value)}${unitOf(trendMetric.unit)}`, `${trendLabel}: de ${num(chart.first.value)} a ${num(chart.last.value)}${unitOf(trendMetric.unit)}`)"
+          data-cy="squat-trend"
+        />
+        <p v-if="chart.summary" class="text-[13.5px] tabular-nums" :class="chart.summary.better === true ? 'text-success-text' : chart.summary.better === false ? 'text-danger-text' : 'text-ink-900'" data-cy="squat-trend-summary">{{ sinceFirst }}</p>
+        <p class="text-[12.5px] leading-relaxed text-ink-muted">{{ t(trendMetric.help.en, trendMetric.help.es) }}</p>
       </section>
     </template>
+
+    <PostureChangeDate v-if="redating" :assessment="redating" @done="redating = null; load()" @cancel="redating = null" />
 
     <UiConfirmDialog
       v-if="removing"

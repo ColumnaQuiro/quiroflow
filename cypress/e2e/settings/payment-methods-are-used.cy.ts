@@ -34,17 +34,13 @@ describe('Payment methods', () => {
 
         cy.contains('INV-').should('exist')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').as('form')
+        cy.get('[data-cy=charge-sheet]').as('form')
 
-        // By its label, not by index: the first select in this form is the
-        // invoice picker, which is what made the first version of this test
-        // look like the dropdown was empty.
-        cy.get('@form').contains('label', 'Method').parent().find('select').as('method')
         // Both the seeded method and the one just added are selectable.
-        cy.get('@method').select('Cheque regalo')
-        cy.get('@method').select('Bank transfer')
-        cy.get('@form').contains('button', 'Record payment').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('@form').contains('label', 'Cheque regalo').click()
+        cy.get('@form').contains('label', 'Bank transfer').click()
+        cy.get('[data-cy=charge-submit]').click()
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
 
         // And it is what got stored -- the key, not the label, so renaming the
         // method later does not orphan the payment.

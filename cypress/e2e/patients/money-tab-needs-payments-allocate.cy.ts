@@ -58,9 +58,10 @@ describe('Taking money on the Money tab', () => {
         cy.contains('Owed now').should('be.visible')
 
         cy.intercept('POST', '**/rest/v1/payments*', refused).as('payment')
-        cy.contains('button', 'Add credit').click()
-        cy.get('input[type="number"]').first().clear().type('150')
-        cy.get('button:contains("Add credit")').last().click()
+        cy.get('[data-cy=charge-open]').click()
+        cy.get('[data-cy=charge-credit]').click()
+        cy.get('[data-cy=charge-sheet] input[type="number"]').first().clear().type('150')
+        cy.get('[data-cy=charge-sheet]').contains('button', 'Add credit').click()
         cy.wait('@payment')
 
         cy.contains('could not be recorded').should('be.visible')
@@ -81,11 +82,11 @@ describe('Taking money on the Money tab', () => {
 
         cy.intercept('POST', '**/rest/v1/payments*', refused).as('payment')
         cy.contains('button', 'Take payment').click()
-        cy.contains('button', 'Record payment').parents('form').contains('button', 'Record payment').click()
+        cy.get('[data-cy=charge-submit]').click()
         cy.wait('@payment')
 
         cy.contains('could not be recorded').should('be.visible')
-        cy.contains('button', 'Record payment').should('be.visible')
+        cy.get('[data-cy=charge-submit]').should('be.visible')
         cy.task('db:facturasFor', { patientId: patient.id }).should('deep.eq', [])
       })
     })

@@ -16,9 +16,9 @@ describe('Correcting a payment amount', () => {
           // Taken as cash, which issues a factura for it.
           cy.contains('INV-').should('exist')
           cy.contains('button', 'Take payment').click()
-          cy.contains('button', 'Record payment').parents('form').as('form')
-          cy.get('@form').contains('button', 'Record payment').click()
-          cy.contains('button', 'Recording…').should('not.exist')
+          cy.get('[data-cy=charge-sheet]').as('form')
+          cy.get('[data-cy=charge-submit]').click()
+          cy.get('[data-cy=charge-sheet]').should('not.exist')
 
           cy.contains('tr', 'Receipt').click()
           cy.contains('[data-cy=ledger-payment]', 'Cash').find('[data-cy=ledger-payment-actions]').click()

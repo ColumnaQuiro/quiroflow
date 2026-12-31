@@ -167,7 +167,7 @@ const painClass = (on: boolean) =>
           >{{ s === 1 ? t('Normal', 'Normal') : fractionText(s, t) }}</button>
         </div>
         <button type="button" :class="painClass(current.painful.includes(m))" :aria-pressed="current.painful.includes(m)" :disabled="!editable" :data-cy="`rom-pain-${m}`" @click="togglePain(m)">
-          <span class="h-2.5 w-2.5 rounded-full border-2 border-brand" aria-hidden="true" />{{ t('Pain', 'Dolor') }}
+          <span class="h-2.5 w-2.5 rounded-full border-2 border-danger-text" aria-hidden="true" />{{ t('Pain', 'Dolor') }}
         </button>
       </div>
     </div>

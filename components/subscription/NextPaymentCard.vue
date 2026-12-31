@@ -26,11 +26,13 @@ const props = withDefaults(
     trialEndedOn?: string | null
     /** The figure is our own arithmetic because Stripe could not be read. */
     estimated?: boolean
+    /** A grey line under the amount: what it counts so far. */
+    note?: string | null
     busy?: boolean
     /** On Payments and invoices, where "View payments" would point at itself. */
     compact?: boolean
   }>(),
-  { cardOnFile: false, holder: null, trialEndedOn: null, estimated: false, busy: false, compact: false },
+  { cardOnFile: false, holder: null, trialEndedOn: null, estimated: false, note: null, busy: false, compact: false },
 )
 const emit = defineEmits<{ addCard: []; portal: []; payments: [] }>()
 
@@ -65,6 +67,7 @@ const needsCard = computed(() => !(props.card || props.cardOnFile) || props.vari
       <p v-if="estimated && (variant === 'active' || variant === 'past_due')" class="mt-1 text-[13px] text-ink-muted">
         {{ t('Estimated — Stripe confirms the exact figure on the invoice.', 'Estimado: Stripe confirma la cifra exacta en la factura.') }}
       </p>
+      <p v-else-if="note" class="mt-1 text-[13px] text-ink-muted" data-cy="subscription-next-payment-note">{{ note }}</p>
     </div>
 
     <SubscriptionCardArt v-if="card && !needsCard" :card="card" :holder="holder" />

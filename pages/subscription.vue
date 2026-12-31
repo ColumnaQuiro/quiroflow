@@ -2,6 +2,7 @@
 import { planIncludesGrowth } from '~/utils/growthPlans'
 import { BLIND_SPOT_PLAN_ID } from '~/utils/blindSpotPlan'
 import { receptionistOnTrialAllowance } from '~/utils/receptionistAllowance'
+import { SMS_MONTHLY_FEE_CENTS, SMS_PRICE_CENTS, smsSentCents } from '~/utils/smsBilling'
 import type { BillingInfo } from '~/types/billingInfo'
 import { annualSavingPercent, clinicAllowance, limitsGrandfathered, meterPercent, planLimitsWaived, checkoutTrialEnd, formatBilling, nextChargeTotal, pricePerMonth, seatAllowance, subscriptionState, trialGraceEndsAt, withIva, billingPrices } from '~/utils/billing'
 import type { PaymentEntry } from '~/components/subscription/PaymentsTable.vue'
@@ -82,6 +83,7 @@ const store = useAccountStore()
 const supabase = useSupabaseClient()
 const t = useT()
 const { formatLongDate } = useDates()
+const { preference: lang } = useLang()
 const { showToast } = useToast()
 const { openPortal } = useBillingPortal()
 
@@ -282,6 +284,17 @@ const addonPricing = computed(() =>
     : null,
 )
 
+/** The clinic's texts (US only); a complimentary account pays for none. */
+const sms = computed(() => (comped.value ? null : (billingInfo.value?.sms ?? null)))
+/** The texts the bill below counts: the next invoice's, or this month's. */
+const smsLines = computed(() => {
+  if (!sms.value) return null
+  return sms.value.nextInvoice ?? { month: sms.value.month, sent: sms.value.sent, sentCents: smsSentCents(sms.value.sent), feeCents: SMS_MONTHLY_FEE_CENTS, inStripe: false }
+})
+const smsLinesCents = computed(() => (smsLines.value ? smsLines.value.feeCents + smsLines.value.sentCents : 0))
+/** Texts the next invoice will carry that Stripe has not been told of yet: it is told on the 1st. */
+const smsNotInStripeCents = computed(() => (sms.value?.nextInvoice && !sms.value.nextInvoice.inStripe ? smsLinesCents.value : 0))
+
 const perMonthCents = computed(() =>
   planPricing.value ? pricePerMonth(planPricing.value, shape.value, addonPricing.value, verifactuFeePricing.value, receptionistPricing.value, brandingPricing.value, blindSpotPricing.value) : 0,
 )
@@ -292,8 +305,8 @@ const perMonthCents = computed(() =>
 // invoice.
 const usingStripeAmount = computed(() => !!billingInfo.value?.upcoming)
 const nextChargeCents = computed(() => {
-  if (billingInfo.value?.upcoming) return billingInfo.value.upcoming.totalCents
-  return planPricing.value ? withIva(nextChargeTotal(planPricing.value, shape.value, addonPricing.value, verifactuFeePricing.value, receptionistPricing.value, brandingPricing.value, blindSpotPricing.value)) : null
+  if (billingInfo.value?.upcoming) return billingInfo.value.upcoming.totalCents + smsNotInStripeCents.value
+  return planPricing.value ? withIva(nextChargeTotal(planPricing.value, shape.value, addonPricing.value, verifactuFeePricing.value, receptionistPricing.value, brandingPricing.value, blindSpotPricing.value)) + smsNotInStripeCents.value : null
 })
 
 const planLineItems = computed<PriceRow[]>(() => {
@@ -366,6 +379,20 @@ const planLineItems = computed<PriceRow[]>(() => {
       amountCents: locations * (annual ? verifactuFee.value.annual_price_cents : verifactuFee.value.monthly_price_cents),
     })
   }
+  if (smsLines.value) {
+    const { month, sent, sentCents, feeCents } = smsLines.value
+    const monthName = new Date(`${month}T12:00:00Z`).toLocaleDateString(uiLocaleTag(lang.value), { month: 'long', timeZone: 'UTC' })
+    const price = formatBilling(SMS_PRICE_CENTS)
+    items.push(
+      { key: 'sms-fee', label: t('Text messages, monthly fee', 'SMS, fijo mensual'), detail: t('Your number and its verification', 'Tu número y su verificación'), amountCents: feeCents },
+      {
+        key: 'sms-sent',
+        label: t('Texts sent', 'SMS enviados'),
+        detail: month === sms.value?.month ? t(`${sent} in ${monthName} so far × ${price}`, `${sent} en ${monthName}, hasta hoy × ${price}`) : t(`${sent} in ${monthName} × ${price}`, `${sent} en ${monthName} × ${price}`),
+        amountCents: sentCents,
+      },
+    )
+  }
   return items
 })
 
@@ -419,6 +446,7 @@ const planSubtitle = computed(() => {
 const planAmountNote = computed(() => {
   if (phase.value === 'comped') return t('it does not expire and there is no card on file', 'no caduca y no hay tarjeta guardada')
   if (phase.value === 'trial' && subscription.value?.trial_ends_at) return withoutIva(t(`+ IVA from ${formatLongDate(subscription.value.trial_ends_at)}`, `+ IVA desde el ${formatLongDate(subscription.value.trial_ends_at)}`))
+  if (sms.value && (phase.value === 'active' || phase.value === 'past_due')) return t('plus the texts you send', 'más los SMS que envíes')
   if (phase.value === 'read_only') return withoutIva(t('+ IVA once reactivated', '+ IVA al reactivarla'))
   return withoutIva(t(`+ IVA · ${formatBilling(withIva(perMonthCents.value))} incl. IVA`, `+ IVA · ${formatBilling(withIva(perMonthCents.value))} con IVA`))
 })
@@ -472,6 +500,9 @@ const paymentVariant = computed<'active' | 'trial' | 'grace' | 'read_only' | 'pa
   phase.value === 'comped' ? 'active' : phase.value,
 )
 const paymentDate = computed(() => billingInfo.value?.nextPaymentDate ?? (phase.value === 'trial' ? subscription.value?.trial_ends_at ?? null : null))
+
+const smsNextInvoice = computed(() => (phase.value === 'active' ? (sms.value?.nextInvoice ?? null) : null))
+const nextPaymentNote = computed(() => (smsNextInvoice.value && !smsNextInvoice.value.inStripe ? t('With the texts sent so far', 'Con los SMS enviados hasta hoy') : null))
 
 /** When the account went read-only: the end of the grace week after the trial. */
 const readOnlySince = computed(() => {
@@ -836,10 +867,11 @@ async function addPaymentMethod() {
                   :subtitle="planSubtitle"
                   :follows-team="phase === 'trial' && planFollowsTeam"
                   :amount-label="comped ? t('Your fee', 'Tu cuota') : t('Per month', 'Al mes')"
-                  :amount="comped ? t('No charge', 'Sin cargo') : formatBilling(perMonthCents)"
+                  :amount="comped ? t('No charge', 'Sin cargo') : formatBilling(perMonthCents + (sms && phase !== 'read_only' ? SMS_MONTHLY_FEE_CENTS : 0))"
                   :amount-note="planAmountNote"
                   :meters="planMeters"
                 />
+                <SubscriptionSmsCard v-if="sms" :sms="sms" />
                 <SubscriptionReceptionistCard
                   v-if="receptionistIncludedBy && !store.isBlindSpotOnly"
                   :included-by="receptionistIncludedBy"
@@ -857,6 +889,7 @@ async function addPaymentMethod() {
                 :holder="billingInfo?.name ?? store.accountName"
                 :trial-ended-on="subscription.trial_ends_at"
                 :estimated="!usingStripeAmount && !!subscription.stripe_subscription_id"
+                :note="nextPaymentNote"
                 :busy="addingCard"
                 @add-card="addPaymentMethod"
                 @portal="openStripePortal"
@@ -866,7 +899,7 @@ async function addPaymentMethod() {
 
             <SubscriptionPriceRows
               v-if="!comped && phase !== 'read_only' && planLineItems.length"
-              :title="phase === 'trial' || phase === 'grace' ? t('What you will pay', 'Lo que pagarás') : t('What you pay', 'Lo que pagas')"
+              :title="smsNextInvoice ? t('Your next invoice', 'Tu próxima factura') : phase === 'trial' || phase === 'grace' ? t('What you will pay', 'Lo que pagarás') : t('What you pay', 'Lo que pagas')"
               :help="phase === 'trial' && planFollowsTeam
                 ? t('During the trial the plan follows your team: Practice from two practitioners, invites included. Choose one yourself and it stays.', 'Durante la prueba el plan sigue a tu equipo: Practice a partir de dos profesionales, contando las invitaciones. Si eliges uno tú, se mantiene.')
                 : null"
@@ -874,9 +907,9 @@ async function addPaymentMethod() {
               :annual-label="annualLabel"
               :can-change="store.isOwner"
               :rows="planLineItems"
-              :total-label="t('Total per month', 'Total al mes')"
-              :total-cents="perMonthCents"
-              :total-note="withoutIva(t(`+ IVA · ${formatBilling(withIva(perMonthCents))} incl. IVA`, `+ IVA · ${formatBilling(withIva(perMonthCents))} con IVA`))"
+              :total-label="smsNextInvoice && !smsNextInvoice.inStripe ? t('Total so far', 'Total hasta hoy') : smsNextInvoice ? t('Total', 'Total') : t('Total per month', 'Total al mes')"
+              :total-cents="perMonthCents + smsLinesCents"
+              :total-note="smsNextInvoice && paymentDate ? t(`Charged on ${formatLongDate(paymentDate)}`, `Se cobra el ${formatLongDate(paymentDate)}`) : withoutIva(t(`+ IVA · ${formatBilling(withIva(perMonthCents))} incl. IVA`, `+ IVA · ${formatBilling(withIva(perMonthCents))} con IVA`))"
               @interval="(value) => openChangePlan(value)"
               @edit="openChangePlan()"
             />
@@ -927,6 +960,7 @@ async function addPaymentMethod() {
                 :holder="billingInfo?.name ?? store.accountName"
                 :trial-ended-on="subscription.trial_ends_at"
                 :estimated="!usingStripeAmount && !!subscription.stripe_subscription_id"
+                :note="nextPaymentNote"
                 :busy="addingCard"
                 compact
                 @add-card="addPaymentMethod"

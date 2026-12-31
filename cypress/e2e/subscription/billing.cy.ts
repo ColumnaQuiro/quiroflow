@@ -119,4 +119,32 @@ describe('Platform billing: trial banner, subscription page, and read-only', () 
       cy.contains('Solo').should('be.visible')
     })
   })
+
+  it('shows a clinic with an SMS number its texts, their cost and the monthly fee', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.setSubscriptionStatus(account.accountId, 'active')
+      const number = `+1888555${String(Math.floor(Math.random() * 10000)).padStart(4, '0')}`
+      cy.task('db:setSmsClinic', { accountId: account.accountId, phoneNumber: number })
+      // Three sent, one of them long enough to count as two; one received.
+      const text = (over: Record<string, unknown>) => ({ account_id: account.accountId, phone_number: '18175550100', direction: 'outbound', channel: 'sms', status: 'delivered', body_preview: 'Test', sms_segments: 1, ...over })
+      cy.task('db:insertRows', { table: 'whatsapp_messages', rows: [text({}), text({}), text({ sms_segments: 2 }), text({ direction: 'inbound', status: 'received' })] })
+      cy.login(account.email, account.password)
+      cy.visit('/subscription')
+      cy.get('[data-cy=subscription-sms-sent]').should('have.text', '4')
+      cy.get('[data-cy=subscription-sms-cost]').should('contain', '0.12')
+      cy.contains('Text messages, monthly fee').should('be.visible')
+      cy.contains(/4 in \w+ so far × /).should('be.visible')
+    })
+  })
+
+  it('says nothing about texts to a clinic without a number', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.setSubscriptionStatus(account.accountId, 'active')
+      cy.login(account.email, account.password)
+      cy.visit('/subscription')
+      cy.contains('Total per month').should('be.visible')
+      cy.get('[data-cy=subscription-sms]').should('not.exist')
+      cy.contains('Text messages').should('not.exist')
+    })
+  })
 })

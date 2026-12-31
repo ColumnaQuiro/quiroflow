@@ -2,6 +2,7 @@ import { serverSupabaseServiceRole } from '#supabase/server'
 import type { Database } from '~/types/database.types'
 import { clinicDateOf, DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { stripeForPlatformBilling } from '~/server/utils/platformBillingStripe'
+import { chargeSmsMonth } from '~/server/utils/smsCharges'
 import {
   RECEPTIONIST_BLOCK_PRICE_CENTS,
   RECEPTIONIST_BLOCK_REPLIES,
@@ -39,6 +40,10 @@ import { currencyForRegion, stripeCurrency } from '~/utils/money'
 // everything), and one with no Stripe customer to charge. Their replies are
 // counted all the same.
 //
+// Text messages are charged by the same job (chargeSmsMonth): the same day, the
+// same month and the same two kinds of invoice, so they need no schedule of
+// their own.
+//
 // The body may name a month ({ month: 'YYYY-MM' }) to re-run one, behind the
 // same cron secret. A month already charged is skipped whatever the body says.
 export default defineEventHandler(async (event) => {
@@ -55,11 +60,17 @@ export default defineEventHandler(async (event) => {
 
   const supabase = serverSupabaseServiceRole<Database>(event)
 
+  // On its own feet: neither charge may stop the other.
+  const sms = await chargeSmsMonth(supabase, month).catch((err) => {
+    console.error('[sms-charges]', (err as Error)?.message ?? err)
+    return { charged: [] as string[], skipped: [] as string[] }
+  })
+
   const { data: counts, error: countError } = await supabase.rpc('receptionist_replies_in_month', { p_month: month })
   if (countError) throw createError({ statusCode: 500, statusMessage: countError.message })
 
   const over = (counts ?? []).filter((c) => c.replies > RECEPTIONIST_INCLUDED_REPLIES)
-  if (over.length === 0) return { month, charged: [] as string[], skipped: [] as string[] }
+  if (over.length === 0) return { month, charged: [] as string[], skipped: [] as string[], sms }
 
   const { data: subscriptions, error: subError } = await supabase
     .from('subscriptions')
@@ -195,5 +206,5 @@ export default defineEventHandler(async (event) => {
     }
   }
 
-  return { month, charged, skipped }
+  return { month, charged, skipped, sms }
 })

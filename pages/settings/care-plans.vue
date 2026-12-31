@@ -52,7 +52,7 @@ async function loadTemplates() {
 onMounted(async () => {
   const [{ data: account }, { data: mems }] = await Promise.all([
     supabase.from('accounts').select(MAINTENANCE_COLUMNS).eq('id', store.accountId!).single(),
-    supabase.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').order('name'),
+    supabase.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').order('sort_order').order('name'),
   ])
   memberships.value = mems ?? []
   await loadTemplates()

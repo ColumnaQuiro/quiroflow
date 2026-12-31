@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { formatMoney } from '~/utils/money'
-import { parseEurosToCents } from '~/utils/appointmentTypes'
+import { moveItem, parseEurosToCents } from '~/utils/appointmentTypes'
 import { PERIOD_OPTIONS, periodLabel } from '~/utils/membershipPeriod'
 
 // Membership plan templates. Starting a patient on a plan copies its name and
@@ -31,11 +31,41 @@ const loading = ref(true)
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
 async function load() {
-  const { data } = await supabase.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').order('name')
+  const { data } = await supabase.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').order('sort_order').order('name')
   plans.value = data ?? []
   loading.value = false
 }
 onMounted(load)
+
+// --- Order --------------------------------------------------------------------
+// Dragged by the handle, or ↑/↓ on it. Saved at once, as one statement, and put
+// back if the database refuses it.
+const reordering = ref(false)
+async function applyOrder(next: PlanRow[]) {
+  const before = plans.value
+  plans.value = next
+  reordering.value = true
+  const { error } = await supabase.rpc('reorder_memberships', { p_ids: next.map((p) => p.id) })
+  reordering.value = false
+  if (error) {
+    plans.value = before
+    showToast(t(`The new order was not saved: ${error.message}`, `No se ha guardado el nuevo orden: ${error.message}`), 'error', 8000)
+    return
+  }
+  useBillingTemplates().invalidate()
+}
+const canReorder = computed(() => plans.value.length > 1)
+const drag = useDragReorder({
+  onMove: (from, to) => {
+    const id = plans.value[from]?.id
+    // Moved with ↑ / ↓: the row is re-inserted where it now goes, which takes
+    // the focus off its handle, so the next arrow would do nothing.
+    const byKeyboard = !!id && (document.activeElement as HTMLElement | null)?.dataset.handleId === id
+    void applyOrder(moveItem(plans.value, from, to))
+    if (byKeyboard) nextTick(() => document.querySelector<HTMLElement>(`[data-handle-id="${id}"]`)?.focus())
+  },
+  canMove: () => !reordering.value,
+})
 
 const centsText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',')
 function periodKey(p: { billing_interval: string; billing_interval_count: number }) {
@@ -148,7 +178,7 @@ async function remove() {
 
 const fieldRow = 'flex min-h-[52px] flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line-row py-2 text-[14px]'
 const fieldLabel = 'flex w-[150px] shrink-0 items-center gap-1 text-ink-500'
-const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:grid-cols-[minmax(0,1fr)_220px_28px]'
+const grid = 'grid grid-cols-[28px_minmax(0,1fr)_auto_28px] items-center gap-x-3 sm:grid-cols-[28px_minmax(0,1fr)_220px_28px]'
 </script>
 
 <template>
@@ -173,6 +203,7 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
 
           <section :aria-label="t('Plans', 'Planes')" class="mt-6">
             <div :class="grid" class="pb-2.5 text-[13px] text-ink-500">
+              <span />
               <span>{{ t('Plan', 'Plan') }}</span>
               <span>{{ t('Price', 'Precio') }}</span>
               <span />
@@ -181,21 +212,41 @@ const grid = 'grid grid-cols-[minmax(0,1fr)_auto_28px] items-center gap-x-4 sm:g
               <div v-for="i in 3" :key="i" class="flex min-h-[56px] items-center border-t border-line-row" aria-hidden="true"><UiSkeleton class="h-4 w-full max-w-[360px] rounded-ctlSm" /></div>
             </template>
             <p v-else-if="!plans.length" class="border-t border-line-row py-4 text-[13.5px] text-ink-muted" data-cy="memberships-empty">{{ t('No membership plans yet.', 'Todavía no hay planes de membresía.') }}</p>
-            <div
-              v-for="p in loading ? [] : plans"
-              :key="p.id"
-              role="button"
-              tabindex="0"
-              :class="[grid, draft?.id === p.id ? 'bg-surface-subtle' : '']"
-              class="min-h-[56px] cursor-pointer border-t border-line-row py-1.5 text-[14.5px] hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none"
-              data-cy="membership-row"
-              :aria-label="t(`Open ${p.name}`, `Abrir ${p.name}`)"
-              @click="open(p)"
-              @keydown.enter="open(p)"
-            >
-              <span class="truncate text-ink-900" data-cy="membership-name">{{ p.name }}</span>
-              <span class="tabular-nums text-ink-900" data-cy="membership-price">{{ formatMoney(p.price_cents) }} / {{ periodLabel(p, t) }}</span>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="justify-self-end text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+            <!-- In a box of their own: the drag reads the rows' siblings. -->
+            <div v-else>
+              <div
+                v-for="(p, i) in plans"
+                :key="p.id"
+                v-bind="drag.rowBindings(i)"
+                role="button"
+                tabindex="0"
+                :class="[grid, draft?.id === p.id ? 'bg-surface-subtle' : '']"
+                class="min-h-[56px] cursor-pointer border-t border-line-row py-1.5 text-[14.5px] hover:bg-surface-subtle focus-visible:bg-surface-subtle focus-visible:outline-none"
+                data-cy="membership-row"
+                :aria-label="t(`Open ${p.name}`, `Abrir ${p.name}`)"
+                @click="open(p)"
+                @keydown.enter="open(p)"
+              >
+                <!-- ui-primitives-ok: a drag handle, not an action -->
+                <button
+                  v-if="canReorder"
+                  type="button"
+                  class="flex h-9 w-7 cursor-grab items-center justify-center rounded-ctlSm text-ink-faint hover:text-ink-600 active:cursor-grabbing touch:h-11"
+                  data-cy="membership-drag-handle"
+                  :data-handle-id="p.id"
+                  :aria-label="t(`Move ${p.name}: drag, or use the up and down arrow keys`, `Mover ${p.name}: arrastra, o usa las flechas arriba y abajo`)"
+                  :title="t('Drag to reorder', 'Arrastra para cambiar el orden')"
+                  v-bind="drag.handleBindings(i, plans.length)"
+                  @click.stop
+                  @keydown.enter.stop
+                >
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+                </button>
+                <span v-else />
+                <span class="truncate text-ink-900" data-cy="membership-name">{{ p.name }}</span>
+                <span class="tabular-nums text-ink-900" data-cy="membership-price">{{ formatMoney(p.price_cents) }} / {{ periodLabel(p, t) }}</span>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="justify-self-end text-ink-faint3" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+              </div>
             </div>
             <div class="border-t border-line-row" />
           </section>

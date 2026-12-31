@@ -50,7 +50,7 @@ export default defineEventHandler(async (event) => {
   const [{ data: schedules }, { data: maps }, { data: plans }, { data: customers }, patients] = await Promise.all([
     admin.from('payment_schedules').select('stripe_subscription_id, stripe_subscription_schedule_id, origin, patient_id').eq('account_id', accountId).eq('provider', 'stripe'),
     admin.from('stripe_membership_prices').select('stripe_price_id, membership_id').eq('account_id', accountId),
-    admin.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').eq('account_id', accountId).order('name'),
+    admin.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').eq('account_id', accountId).order('sort_order').order('name'),
     admin.from('patient_stripe_customers').select('stripe_customer_id, patient_id').eq('account_id', accountId),
     matchablePatients(admin, accountId),
   ])

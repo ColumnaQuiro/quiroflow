@@ -280,7 +280,7 @@ export function useAutomationBuilder() {
       typeDir.read(),
       teamDir.read('active'),
       supabase.from('account_roles').select('id, name').order('name'),
-      supabase.from('memberships').select('id, name').order('name'),
+      supabase.from('memberships').select('id, name').order('sort_order').order('name'),
       // Originals only: an automation names the form, and each patient is
       // sent the version in their language (docTemplateForLanguage).
       supabase.from('doc_templates').select('id, title, fields').is('translation_of', null).order('title'),

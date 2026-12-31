@@ -32,7 +32,7 @@ async function ensureLoaded() {
     const supabase = useSupabaseClient()
     pending = Promise.all([
       supabase.from('packages').select('id, name, session_count, price_cents, position, installment_options').order('name'),
-      supabase.from('memberships').select('id, name, price_cents').order('name'),
+      supabase.from('memberships').select('id, name, price_cents').order('sort_order').order('name'),
       // The order the clinic sells its bonos in (Ajustes › Bonos › Orden).
       loadBonoTemplateOrder(supabase, accountId),
     ])

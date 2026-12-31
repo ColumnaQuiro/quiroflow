@@ -679,7 +679,7 @@ const h2 = 'pb-1.5 text-[17px] font-medium tracking-tightTitle text-ink-900'
                     <label class="col-span-2 flex flex-col gap-1.5 text-[12.5px] text-ink-500 sm:col-span-1">{{ t('Code', 'Código') }}<UiInput v-model="newCode" type="text" required placeholder="BIENVENIDA" class="uppercase" /></label>
                     <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('% off', '% dto.') }}<UiInput v-model="newPercentOff" type="number" min="1" max="100" /></label>
                     <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ withCurrencySymbol(t('€ off', '€ dto.')) }}<UiInput v-model="newAmountOff" type="number" min="0" step="0.01" /></label>
-                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Expires', 'Caduca') }}<UiInput v-model="newExpiresAt" type="date" /></label>
+                    <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Expires', 'Caduca') }}<UiDateInput v-model="newExpiresAt" /></label>
                     <label class="flex flex-col gap-1.5 text-[12.5px] text-ink-500">{{ t('Max uses', 'Usos máx.') }}<UiInput v-model="newMaxUses" type="number" min="1" placeholder="∞" /></label>
                     <UiBtn type="submit" :disabled="addingCode">{{ addingCode ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
                     <p v-if="codeError" class="col-span-full text-[12.5px] text-danger-text">{{ codeError }}</p>

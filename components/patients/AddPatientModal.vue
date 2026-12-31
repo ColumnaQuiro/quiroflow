@@ -235,10 +235,10 @@ async function onSubmit() {
 
       <div v-if="isVisible('date_of_birth')">
         <label class="block text-sm font-normal text-ink-700" for="dob">{{ t('Date of birth', 'Fecha de nacimiento') }}</label>
-        <UiInput
+        <UiDateInput
           id="dob"
           v-model="dateOfBirth"
-          type="date"
+          birth
           :required="isRequired('date_of_birth')"
           class="mt-1 w-full"
         />

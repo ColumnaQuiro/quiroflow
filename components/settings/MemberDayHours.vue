@@ -144,7 +144,7 @@ async function remove(day: string) {
       <div class="flex flex-wrap items-end gap-3">
         <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
           {{ t('Day', 'Día') }}
-          <UiInput v-model="form.day" type="date" :min="today" data-cy="member-day-hours-day" />
+          <UiDateInput v-model="form.day" :min="today" data-cy="member-day-hours-day" />
         </label>
         <div class="flex gap-1.5" role="group" :aria-label="t('That day', 'Ese día')">
           <button

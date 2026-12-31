@@ -35,7 +35,7 @@ describe('Personal: documents, the gestoría pack and profitability', () => {
       cy.visit('/personal')
       cy.get('[data-cy=staff-people][data-ready=true]', { timeout: 20000 })
       cy.get('[data-cy=staff-bulk-payslips]').click()
-      cy.get('[data-cy=bulk-payslips-month]').should('have.value', lastMonth())
+      cy.get('[data-cy=bulk-payslips-month]').should('have.attr', 'data-value', lastMonth())
       cy.get('[data-cy=bulk-payslips-files]').selectFile([pdf('nomina_lucia_fisio.pdf'), pdf('scan_0001.pdf')])
       cy.get('[data-cy=bulk-payslips-row]').should('have.length', 2)
       cy.get('[data-cy=bulk-payslips-member]').eq(0).should('have.value', lucia.id)

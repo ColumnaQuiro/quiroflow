@@ -41,11 +41,10 @@ const text = computed({
     data-cy="custom-field-input"
     :data-key="attribute.key"
   />
-  <UiInput
+  <UiDateInput
     v-else-if="attribute.kind === 'date'"
     :id="inputId"
     v-model="text"
-    type="date"
     :required="required"
     class="mt-1 w-full"
     data-cy="custom-field-input"

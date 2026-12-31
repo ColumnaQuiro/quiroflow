@@ -24,7 +24,7 @@ describe('VeriFactu settings', () => {
       // No .clear(): typing YYYY-MM-DD into a native date input replaces the
       // value, and clearing one behaves differently across browsers.
       cy.get('[data-cy="verifactu-mode-live"]').check()
-      cy.get('[data-cy="verifactu-live-date"]').type('2027-01-01')
+      cy.get('[data-cy="verifactu-live-date"]').type('{selectall}2027-01-01')
       cy.get('[data-cy="verifactu-save"]').click()
       cy.get('[data-cy="verifactu-go-live-dialog"]').should('contain.text', 'cannot be switched off')
       cy.get('[data-cy="confirm-dialog-confirm"]').click()

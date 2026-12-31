@@ -167,7 +167,7 @@ const fieldId = useId()
       </div>
       <div>
         <label :for="`${fieldId}-addCreditDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <UiInput :id="`${fieldId}-addCreditDate`" v-model="addDate" type="date" :max="todayPaymentDate()" data-cy="add-credit-date" size="sm" class="mt-0.5" />
+        <UiDateInput :id="`${fieldId}-addCreditDate`" v-model="addDate" :max="todayPaymentDate()" data-cy="add-credit-date" size="sm" class="mt-0.5" />
       </div>
       <div class="flex-1">
         <label :for="`${fieldId}-addCreditReason`" class="block text-[11px] text-ink-muted">{{ t('Reason', 'Motivo') }}</label>

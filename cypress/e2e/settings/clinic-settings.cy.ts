@@ -257,8 +257,8 @@ describe('A clinic\'s settings page', () => {
       openClinic(account.clinicId, '#cierres')
       cy.get('[data-cy=clinic-closures]').should('contain.text', 'No closures coming up.')
       cy.get('[data-cy=closure-add]').click()
-      cy.get('[data-cy=closure-from]').type('2027-12-24')
-      cy.get('[data-cy=closure-to]').type('2027-12-26')
+      cy.get('[data-cy=closure-from]').type('{selectall}2027-12-24')
+      cy.get('[data-cy=closure-to]').type('{selectall}2027-12-26')
       cy.get('[data-cy=closure-note]').type('Navidad')
       // Something is already booked in those days: said before saving.
       cy.get('[data-cy=closure-booked]').should('contain.text', '1 appointments are already booked')

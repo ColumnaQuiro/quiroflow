@@ -205,7 +205,7 @@ const fieldId = useId()
       </div>
       <div>
         <label :for="`${fieldId}-paymentDate`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <UiInput :id="`${fieldId}-paymentDate`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="take-payment-date" size="sm" class="mt-0.5" />
+        <UiDateInput :id="`${fieldId}-paymentDate`" v-model="date" :max="todayPaymentDate()" data-cy="take-payment-date" size="sm" class="mt-0.5" />
       </div>
 
       <!-- One row per payment method -- usually just one, but "+ split

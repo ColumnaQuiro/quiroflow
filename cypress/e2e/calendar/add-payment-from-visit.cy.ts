@@ -55,7 +55,7 @@ describe('Adding a payment from a visit already done', () => {
         cy.contains('[data-cy=add-payment-target]', 'Plan 24', { timeout: 15000 }).should('have.attr', 'aria-checked', 'true')
         cy.get('[data-cy=add-payment-amount]').should('have.value', '480,00')
         cy.get('[data-cy=add-payment-date]').then(($date) => {
-          expect(localDay(`${$date.val()}T12:00:00`)).to.equal(localDay(visitDay))
+          expect(localDay(`${$date.attr('data-value')}T12:00:00`)).to.equal(localDay(visitDay))
         })
         cy.get('[data-cy=add-payment-outcome]').should('contain', 'It is paid off.')
         cy.get('[data-cy=add-payment-method]').select('cash')

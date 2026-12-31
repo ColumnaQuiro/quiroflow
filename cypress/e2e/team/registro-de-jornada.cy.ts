@@ -85,7 +85,7 @@ describe('Registro de jornada', () => {
         expect(rows[0]!.decided_by).to.eq(account.teamMemberId)
       })
 
-      if (lastMonth) cy.get('[data-cy=jornada-month]').type(yesterday.slice(0, 7))
+      if (lastMonth) cy.get('[data-cy=jornada-month]').type(`{selectall}${yesterday.slice(0, 7)}`)
       cy.get('[data-cy=team-month-row][data-member="Lucía Fisio"]').click()
       cy.get(`[data-cy=team-month-day][data-date=${yesterday}]`).should('contain', '17:05')
       cy.get('[data-cy=team-month-note]').should('contain', 'Corrected').and('contain', 'Olvidé fichar la salida')
@@ -157,7 +157,7 @@ describe('Registro de jornada', () => {
         cy.visit('/jornada')
         cy.get('[data-cy=team-month-row][data-member="Lucía Fisio"]', { timeout: 20000 }).click()
         cy.get('[data-cy=team-month-correct-any]').click()
-        cy.get('[data-cy=correction-day]').type(yesterday)
+        cy.get('[data-cy=correction-day]').type(`{selectall}${yesterday}`)
         cy.get('[data-cy=correction-target]').should('have.value', 'add:out')
         cy.get('[data-cy=correction-time]').type('18:10')
         cy.get('[data-cy=correction-reason]').type('Left at ten past six')

@@ -246,7 +246,7 @@ const field = 'h-11 w-full rounded-ctl border border-line-control bg-surface px-
             </fieldset>
             <template v-if="deliverTo === 'recipient'">
               <div><label for="remail" class="text-[12.5px] font-normal text-ink-700">Su correo</label><input id="remail" v-model="recipientEmail" type="email" :class="[field, 'mt-1']" data-cy="gift-recipient-email" /></div>
-              <div><label for="when" class="text-[12.5px] font-normal text-ink-700">Fecha de envío (opcional)</label><input id="when" v-model="sendOn" type="date" :min="today" :class="[field, 'mt-1']" data-cy="gift-send-on" /></div>
+              <div><label for="when" class="text-[12.5px] font-normal text-ink-700">Fecha de envío (opcional)</label><UiDateInput id="when" v-model="sendOn" :min="today" bare :class="[field, 'mt-1 !pr-0 focus-within:border-brand']" data-cy="gift-send-on" /></div>
             </template>
           </section>
         </div>

@@ -13,7 +13,7 @@ describe('Settings QA: page fixes', () => {
       // 31 January next year: always ahead, and in winter time (CET, +01:00)
       // like the 31 October this was found on, which itself passed on 1 Nov 2026.
       const year = new Date().getFullYear() + 1
-      cy.get('input[type="date"]').type(`${year}-01-31`)
+      cy.get('input[data-date-field]').type(`{selectall}${year}-01-31`)
       cy.contains('button', /^(Add|Añadir)/).click()
       // Stored as the start of 1 February in Madrid, not UTC midnight on the
       // 31st, which stopped it at 01:00 that morning.

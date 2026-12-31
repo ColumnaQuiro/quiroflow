@@ -230,16 +230,16 @@ Use <UiInput>, <UiSelect> or <UiTextarea> (size="sm", invalid), inside a <UiFiel
 when it has a label of its own. For a real exception, add
 \`ui-primitives-ok: <why>\` just above it.`)
 }
-// A time field is UiTimeInput: a browser draws type="time" in its own
-// language, not the app's (utils/timeField.ts).
+// A time field is UiTimeInput and a date or month one UiDateInput: a browser
+// draws the native ones in its own language, not the app's (utils/timeField.ts).
 const nativeTimes = DIRS.flatMap((d) => walk(join(root, d))).flatMap((file) => {
   const source = readFileSync(file, 'utf8')
   return [...source.matchAll(/<\w+\b/g)]
-    .filter(({ index }) => index >= source.search(/^<template>/m) && /\stype="time"/.test(source.slice(index, tagEnd(source, index))))
+    .filter(({ index }) => index >= source.search(/^<template>/m) && /\stype="(time|date|month)"/.test(source.slice(index, tagEnd(source, index))))
     .map(({ index }) => `${relative(root, file)}:${source.slice(0, index).split('\n').length}`)
 })
 if (nativeTimes.length) {
-  console.error(`check-ui-primitives: type="time" shows AM/PM in the browser's language, not the app's. Use <UiTimeInput>:`)
+  console.error(`check-ui-primitives: type="time", "date" and "month" are drawn in the browser's language, not the app's. Use <UiTimeInput> or <UiDateInput> (month):`)
   for (const where of nativeTimes) console.error(`  ${where}`)
 }
 const switches = []

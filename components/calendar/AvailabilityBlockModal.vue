@@ -407,10 +407,10 @@ const fieldId = useId()
       <div v-if="showContextFields" class="space-y-3 rounded-ctl border border-line bg-surface-subtle p-3" data-cy="block-context-fields">
         <div class="flex gap-3">
           <UiField class="flex-1" :label="t('Start date', 'Fecha de inicio')">
-            <UiInput v-model="startDate" type="date" required />
+            <UiDateInput v-model="startDate" required />
           </UiField>
           <UiField class="flex-1" :label="t('End date', 'Fecha de fin')">
-            <UiInput v-model="endDate" type="date" required :min="startDate" />
+            <UiDateInput v-model="endDate" required :min="startDate" />
           </UiField>
         </div>
         <label class="flex items-center gap-2 text-[13px] text-ink-600">
@@ -544,7 +544,7 @@ const fieldId = useId()
           </div>
           <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-ink-600">
             <label :for="`${fieldId}-until`">{{ t('Until', 'Hasta') }}:</label>
-            <UiInput v-if="!repeatNoEnd" :id="`${fieldId}-until`" v-model="repeatUntil" type="date" required :min="startDate" data-cy="block-repeat-until" />
+            <UiDateInput v-if="!repeatNoEnd" :id="`${fieldId}-until`" v-model="repeatUntil" required :min="startDate" data-cy="block-repeat-until" />
             <span v-else :id="`${fieldId}-until`" class="text-ink-700" data-cy="block-repeat-no-end-label">{{ t('no end date', 'sin fecha de fin') }}</span>
             <UiBtn variant="link" data-cy="block-repeat-no-end" @click="repeatNoEnd = !repeatNoEnd">
               {{ repeatNoEnd ? t('Set an end date', 'Poner fecha de fin') : t('No end date', 'Sin fecha de fin') }}

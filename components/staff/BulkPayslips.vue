@@ -60,7 +60,7 @@ async function save() {
     <div class="flex flex-wrap items-end gap-3">
       <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Month', 'Mes') }}
-        <UiInput v-model="month" type="month" data-cy="bulk-payslips-month" />
+        <UiDateInput v-model="month" month data-cy="bulk-payslips-month" />
       </label>
       <label class="flex flex-col gap-1 text-[13px] font-normal text-ink-700">
         {{ t('Payslips (PDF)', 'Nóminas (PDF)') }}

@@ -270,7 +270,7 @@ const pdfRoot = ref<HTMLElement | null>(null)
       <div class="flex flex-wrap items-center gap-2">
         <div class="flex items-center gap-1 rounded-ctl border border-line-control bg-surface">
           <UiIconBtn icon="chevron-left" size="md" :label="t('Previous day', 'Día anterior')" @click="shiftDay(-1)" />
-          <input v-model="dateStr" type="date" :aria-label="t('Day', 'Día')" class="h-8 border-0 bg-transparent px-1 tabular-nums text-[12.5px] text-ink-700 focus:outline-none touch:h-11" />
+          <UiDateInput v-model="dateStr" :aria-label="t('Day', 'Día')" bare class="h-8 pl-1 text-[12.5px] text-ink-700 touch:h-11" />
           <UiIconBtn icon="chevron-right" size="md" :label="t('Next day', 'Día siguiente')" @click="shiftDay(1)" />
         </div>
         <UiBtn size="sm" class="touch:h-11" @click="dateStr = todayISO()">{{ t('Today', 'Hoy') }}</UiBtn>

@@ -112,7 +112,7 @@ describe('Blocks at the other clinic, room blocks, and "Cambiar"', () => {
       openNewAppointmentPanel()
 
       cy.get('[data-cy=create-sheet]').within(() => {
-        cy.get('input[type="date"]').clear().type(dateInputValue(tomorrowAt(0)))
+        cy.get('input[data-date-field]').clear().type(dateInputValue(tomorrowAt(0)))
 
         // Room 1 is blocked 11:00-12:00; the practitioner is not.
         cy.get('input[data-time-field]').clear().type('11:00')
@@ -154,7 +154,7 @@ describe('Blocks at the other clinic, room blocks, and "Cambiar"', () => {
       cy.get('[data-cy=create-sheet]').within(() => {
         cy.get('[data-cy=create-new-patient]').click()
         cy.get('input[placeholder="First name"]').type('Festiva')
-        cy.get('input[type="date"]').clear().type(dateInputValue(tomorrowAt(0)))
+        cy.get('input[data-date-field]').clear().type(dateInputValue(tomorrowAt(0)))
         cy.get('input[data-time-field]').clear().type('11:00')
 
         cy.contains('[data-cy=create-practitioner]', 'Test Owner').should('contain.text', 'Clinic closed').and('not.be.disabled').click().should('have.attr', 'aria-checked', 'true')

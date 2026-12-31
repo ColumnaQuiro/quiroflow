@@ -125,7 +125,7 @@ const td = 'border-t border-line-row px-3 py-2.5 text-[13.5px] text-ink-900'
           </UiSelect>
           <UiBtn v-for="q in [1, 2, 3, 4]" :key="q" size="sm" :variant="!pickedMonth && quarter === q ? 'primary' : 'secondary'" :data-cy="`gestoria-q${q}`" @click="pickQuarter(q)">{{ t('Q', 'T') }}{{ q }}</UiBtn>
           <span class="text-[13px] text-ink-muted">{{ t('or a month', 'o un mes') }}</span>
-          <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="gestoria-month" />
+          <UiDateInput v-model="month" month :aria-label="t('Month', 'Mes')" data-cy="gestoria-month" />
         </div>
 
         <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>

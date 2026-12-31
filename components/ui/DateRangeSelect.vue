@@ -85,9 +85,9 @@ onUnmounted(() => document.removeEventListener('click', onClickOutside))
       <div class="mt-1 border-t border-line-divider pt-2">
         <p class="px-2 text-[13px] font-normal text-ink-muted">{{ t('Custom range', 'Rango personalizado') }}</p>
         <div class="mt-1 flex items-center gap-1.5 px-2">
-          <input v-model="customFrom" type="date" :max="customTo" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
+          <UiDateInput v-model="customFrom" :max="customTo" size="sm" class="min-w-0 flex-1 !pl-2 !text-[12px]" />
           <span class="shrink-0 text-ink-faint2">–</span>
-          <input v-model="customTo" type="date" :min="customFrom" class="h-8 min-w-0 flex-1 rounded-ctlSm border border-line-control bg-surface px-1.5 tabular-nums text-[12px] text-ink-600 touch:h-11" />
+          <UiDateInput v-model="customTo" :min="customFrom" size="sm" class="min-w-0 flex-1 !pl-2 !text-[12px]" />
         </div>
         <UiBtn variant="primary" size="sm" class="mt-2 w-full" :disabled="!customFrom || !customTo || customFrom > customTo" @click="applyCustom">
           {{ t('Apply', 'Aplicar') }}

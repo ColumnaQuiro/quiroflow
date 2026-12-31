@@ -131,7 +131,7 @@ const fieldId = useId()
       </div>
       <div>
         <label :for="`${fieldId}-collectDate-${purchase.id}`" class="block text-[11px] text-ink-muted">{{ t('Date paid', 'Fecha del pago') }}</label>
-        <UiInput :id="`${fieldId}-collectDate-${purchase.id}`" v-model="date" type="date" :max="todayPaymentDate()" data-cy="bono-collect-date" size="sm" class="mt-0.5" />
+        <UiDateInput :id="`${fieldId}-collectDate-${purchase.id}`" v-model="date" :max="todayPaymentDate()" data-cy="bono-collect-date" size="sm" class="mt-0.5" />
       </div>
       <UiBtn size="sm" variant="primary" :disabled="collecting" @click="submit">
         {{ collecting ? t('Recording…', 'Registrando…') : t('Record payment', 'Registrar pago') }}

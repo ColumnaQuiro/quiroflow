@@ -61,7 +61,7 @@ describe('The help assistant', () => {
       cy.get('[data-cy=help-slot]').should('have.length', 2).last().click()
       cy.location('pathname').should('eq', '/calendar')
       cy.get('input[data-time-field]', { timeout: 20000 }).first().should('have.value', '12:00')
-      cy.get('input[type=date]').first().should('have.value', '2030-03-05')
+      cy.get('input[data-date-field]').first().should('have.attr', 'data-value', '2030-03-05')
       cy.location('search').should('not.contain', 'new=1')
     })
   })

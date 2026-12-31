@@ -48,7 +48,7 @@ describe('Appointment booking and billing checkout', () => {
             // correct by the time the panel mounts; choosing the
             // practitioner here means this spec no longer depends on that.
             cy.contains('[data-cy=create-practitioner]', SEEDED_PRACTITIONER).click()
-            cy.get('input[type="date"]').clear().type(dateInputValue(bookedDay))
+            cy.get('input[data-date-field]').clear().type(dateInputValue(bookedDay))
             cy.get('[data-cy=create-submit]').click()
           })
 

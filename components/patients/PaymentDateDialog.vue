@@ -86,7 +86,7 @@ function save() {
       </p>
       <template v-else>
         <UiField :label="t(`Paid on (recorded: ${formatShortDateYear(`${current}T12:00:00`)})`, `Pagado el (registrado: ${formatShortDateYear(`${current}T12:00:00`)})`)">
-          <UiInput v-model="value" type="date" :min="min" :max="max" data-cy="payment-date-input" data-autofocus class="w-44" />
+          <UiDateInput v-model="value" :min="min" :max="max" data-cy="payment-date-input" data-autofocus class="w-44" />
         </UiField>
         <p v-if="factura" class="text-[13px] leading-snug text-ink-muted" data-cy="payment-date-factura">
           {{

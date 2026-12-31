@@ -28,8 +28,8 @@ describe('Patients export by first visit', () => {
           cy.visit('/reports/data-exports')
           cy.get('[data-cy=data-export-date-basis]').select('first_visit')
           cy.get('[data-cy=data-export-range]').click()
-          cy.get('input[type=date]').first().type(day(-10))
-          cy.get('input[type=date]').last().type(day(0))
+          cy.get('input[data-date-field]').first().type(`{selectall}${day(-10)}`)
+          cy.get('input[data-date-field]').last().type(`{selectall}${day(0)}`)
           cy.get('[data-cy=data-export-range-apply]').click()
           cy.get('[data-cy=data-export-count]').should('have.attr', 'data-count', '1')
 

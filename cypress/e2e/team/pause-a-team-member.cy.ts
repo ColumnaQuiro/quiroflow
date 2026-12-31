@@ -38,7 +38,7 @@ describe('Pausing a team member', () => {
       cy.get('[data-cy=member-more]').click()
       cy.get('[data-cy=member-absence-add]').click()
       cy.get('[data-cy=member-absence-kind-parental]').click()
-      cy.get('[data-cy=member-absence-from]').should('have.value', today)
+      cy.get('[data-cy=member-absence-from]').should('have.attr', 'data-value', today)
       cy.get('[data-cy=member-absence-save]').click()
 
       cy.get('[data-cy=member-absence-row]').should('have.length', 1)
@@ -58,7 +58,7 @@ describe('Pausing a team member', () => {
         // Back in a fortnight: the block now ends that morning.
         const back = plusDays(today, 14)
         cy.get('[data-cy=member-absence-return]').click()
-        cy.get('[data-cy=member-absence-new-return]').type(back)
+        cy.get('[data-cy=member-absence-new-return]').type(`{selectall}${back}`)
         cy.get('[data-cy=confirm-dialog-confirm]').click()
         cy.get('[data-cy=member-absence-span]').should('not.contain', 'no return date yet')
         cy.task<Block[]>('db:selectRows', { table: 'availability_blocks', columns: 'id, starts_at, ends_at, note', match: { id: absence!.block_ids[0] } }).then(([block]) => {

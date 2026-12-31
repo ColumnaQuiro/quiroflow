@@ -133,9 +133,9 @@ const missingNpi = computed(() => (preview.value?.providers ?? []).some((p) => !
       <div class="flex flex-col gap-2">
         <span class="text-[13px] text-ink-500">{{ t('Period', 'Periodo') }}</span>
         <div class="flex flex-wrap items-center gap-2">
-          <UiInput v-model="from" type="date" :max="to" class="w-[150px]" :aria-label="t('From', 'Desde')" data-cy="superbill-from" />
+          <UiDateInput v-model="from" :max="to" class="w-[150px]" :aria-label="t('From', 'Desde')" data-cy="superbill-from" />
           <span class="text-ink-500">–</span>
-          <UiInput v-model="to" type="date" :min="from" class="w-[150px]" :aria-label="t('To', 'Hasta')" data-cy="superbill-to" />
+          <UiDateInput v-model="to" :min="from" class="w-[150px]" :aria-label="t('To', 'Hasta')" data-cy="superbill-to" />
         </div>
         <div class="flex flex-wrap gap-3">
           <UiBtn v-for="p in presets" :key="p.key" variant="link" tone="muted" @click="usePreset(p)">{{ p.label }}</UiBtn>

@@ -86,11 +86,11 @@ const fieldId = useId()
     <div class="flex gap-3">
       <div class="flex-1">
         <label :for="`${fieldId}-startDate`" class="block text-[12.5px] font-normal text-ink-600">{{ t('Start date', 'Fecha de inicio') }}</label>
-        <UiInput :id="`${fieldId}-startDate`" v-model="startDate" type="date" required class="mt-1 w-full" />
+        <UiDateInput :id="`${fieldId}-startDate`" v-model="startDate" required class="mt-1 w-full" />
       </div>
       <div class="flex-1">
         <label :for="`${fieldId}-endDate`" class="block text-[12.5px] font-normal text-ink-600">{{ t('End date', 'Fecha de fin') }}</label>
-        <UiInput :id="`${fieldId}-endDate`" v-model="endDate" type="date" required :min="startDate" class="mt-1 w-full" />
+        <UiDateInput :id="`${fieldId}-endDate`" v-model="endDate" required :min="startDate" class="mt-1 w-full" />
       </div>
     </div>
     <label class="flex items-center gap-2 text-[13px] text-ink-600">

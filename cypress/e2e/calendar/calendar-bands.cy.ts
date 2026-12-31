@@ -51,7 +51,7 @@ describe('Calendar bands', () => {
       // It blocks nothing: Monday 09:00 is free in the new-appointment panel.
       openNewAppointmentPanel()
       cy.get('[data-cy=create-sheet]').within(() => {
-        cy.get('input[type="date"]').clear().type(dateInputValue(monday))
+        cy.get('input[data-date-field]').clear().type(dateInputValue(monday))
         cy.get('input[data-time-field]').clear().type('09:00')
         cy.get('[data-cy=create-clash]').should('not.exist')
         cy.get('button[aria-label="Close"]').first().click()

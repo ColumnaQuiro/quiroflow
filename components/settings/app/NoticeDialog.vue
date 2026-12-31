@@ -244,7 +244,7 @@ const fieldLabel = 'flex items-center justify-between gap-2 text-[13.5px] text-i
             </div>
             <label class="flex w-[170px] flex-col gap-1.5">
               <span :class="fieldLabel">{{ t('Until', 'Hasta') }}</span>
-              <UiInput v-model="endsOn" type="date" :min="todayIso" data-cy="app-banner-ends" />
+              <UiDateInput v-model="endsOn" :min="todayIso" data-cy="app-banner-ends" />
             </label>
           </div>
           <label class="flex items-center gap-2 text-[14px] text-ink-900">

@@ -179,11 +179,11 @@ const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
         </label>
         <label :class="label">
           {{ t('From', 'Desde') }}
-          <UiInput v-model="form.starts_on" type="date" data-cy="contract-from" />
+          <UiDateInput v-model="form.starts_on" data-cy="contract-from" />
         </label>
         <label :class="label">
           {{ t('Until', 'Hasta') }}
-          <UiInput v-model="form.ends_on" type="date" :min="form.starts_on || undefined" data-cy="contract-to" />
+          <UiDateInput v-model="form.ends_on" :min="form.starts_on || undefined" data-cy="contract-to" />
           <span class="text-[12px] font-normal text-ink-muted">{{ t('Empty if it has no end.', 'Vacío si no tiene fin.') }}</span>
         </label>
         <label :class="label">

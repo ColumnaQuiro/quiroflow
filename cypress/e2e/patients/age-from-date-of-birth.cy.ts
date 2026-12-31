@@ -12,7 +12,7 @@ describe('Age from the date of birth', () => {
         cy.visit(`/patients/${patient.id}`)
         cy.get('button[aria-label="Edit all details"]').click()
 
-        cy.get('[data-cy=patient-details] input[type=date]').type(bornYearsAgo(15), { scrollBehavior: 'center' })
+        cy.get('[data-cy=patient-details] input[data-date-field]').type(`{selectall}${bornYearsAgo(15)}`, { scrollBehavior: 'center' })
         cy.get('[data-cy=patient-age]').should('have.text', '15 years old')
         cy.get('[data-cy=patient-age-minor-hint]').should('contain', '15 years old').contains('button', 'Mark as under age').click({ scrollBehavior: 'center' })
         cy.get('[data-cy=patient-age-minor-hint]').should('not.exist')

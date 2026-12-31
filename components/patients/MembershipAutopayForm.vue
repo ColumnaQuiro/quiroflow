@@ -139,7 +139,7 @@ async function startDirectDebit() {
     </template>
     <label class="flex flex-col gap-0.5 text-[11px] text-ink-muted2">
       {{ t('First charge on or after', 'Primer cobro a partir del') }}
-      <UiInput v-model="startDate" type="date" size="sm" data-cy="membership-autopay-start" />
+      <UiDateInput v-model="startDate" size="sm" data-cy="membership-autopay-start" />
     </label>
     <span v-if="paidUntil && startDate === paidUntil" class="w-full text-[11.5px] text-ink-700" data-cy="membership-autopay-paid-until">
       {{ t('Already paid up to that date, so autopay starts there and nothing is charged twice.', 'Ya está pagado hasta esa fecha: el pago automático empieza ahí y no se cobra dos veces.') }}

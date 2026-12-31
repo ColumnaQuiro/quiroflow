@@ -144,7 +144,7 @@ const label = 'flex flex-col gap-1 text-[13px] font-normal text-ink-700'
       <div class="flex flex-wrap gap-3">
         <label v-if="form.category === 'payslip'" :class="label">
           {{ t('Month', 'Mes') }}
-          <UiInput v-model="form.month" type="month" data-cy="documents-month" />
+          <UiDateInput v-model="form.month" month data-cy="documents-month" />
         </label>
         <label v-if="files.length <= 1" :class="label" class="min-w-[14rem] flex-1">
           {{ t('Name (optional)', 'Nombre (opcional)') }}

@@ -325,7 +325,7 @@ const toggle = 'h-[30px] rounded-ctl border px-2.5 text-[12px] font-normal disab
 
       <UiBtn v-if="!readOnly && !session.cancelled_at && !isPast && !editing" size="sm" class="self-start" data-cy="class-edit" @click="startEdit">{{ t('Edit session', 'Editar sesión') }}</UiBtn>
       <form v-if="editing" class="grid grid-cols-2 gap-3 border-y border-line-divider py-4" data-cy="class-edit-form" @submit.prevent="saveEdit">
-        <UiField :label="t('Day', 'Día')"><UiInput v-model="edit.date" type="date" required data-cy="class-edit-date" /></UiField>
+        <UiField :label="t('Day', 'Día')"><UiDateInput v-model="edit.date" required data-cy="class-edit-date" /></UiField>
         <UiField :label="t('Time', 'Hora')"><UiTimeInput v-model="edit.time" required data-cy="class-edit-time" /></UiField>
         <UiField :label="t('Given by', 'La da')">
           <UiSelect v-model="edit.practitionerId" data-cy="class-edit-practitioner">

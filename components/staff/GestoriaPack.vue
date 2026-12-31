@@ -56,7 +56,7 @@ const td = 'border-t border-line-row px-3 py-2.5 align-top text-[13px] text-ink-
 <template>
   <div class="flex flex-col gap-4" data-cy="gestoria-pack" :data-ready="loading ? undefined : 'true'">
     <div class="flex flex-wrap items-center gap-2">
-      <UiInput v-model="month" type="month" :aria-label="t('Month', 'Mes')" data-cy="gestoria-pack-month" />
+      <UiDateInput v-model="month" month :aria-label="t('Month', 'Mes')" data-cy="gestoria-pack-month" />
       <span class="flex-1" />
       <template v-if="props.download">
         <UiBtn :disabled="exportsBlocked" data-cy="gestoria-pack-csv" @click="props.download(url('csv'), `gestoria-${month}.csv`)">{{ t('CSV to import', 'CSV para importar') }}</UiBtn>

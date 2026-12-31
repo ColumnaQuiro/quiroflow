@@ -62,7 +62,7 @@ describe('Book next appointment, from a visit', () => {
         chosen('[data-cy=create-type]').should('contain.text', 'Revisión')
         chosen('[data-cy=create-practitioner]').should('contain.text', SEEDED_PRACTITIONER)
         cy.get('[data-cy=create-when]').should('contain.text', '10:00')
-        cy.get('input[type=date]').first().should('have.value', inDays(7))
+        cy.get('input[data-date-field]').first().should('have.attr', 'data-value', inDays(7))
       })
     })
   })
@@ -97,11 +97,11 @@ describe('Book next appointment, from a visit', () => {
 
         cy.get('[data-cy=create-sheet]').should('be.visible').within(() => {
           cy.get('[data-cy=create-patient-selected]').should('contain.text', 'Carla Conplan')
-          cy.get('input[type=date]').first().should('have.value', inDays(4))
+          cy.get('input[data-date-field]').first().should('have.attr', 'data-value', inDays(4))
           cy.get('[data-cy=create-when]').should('contain.text', '17:30')
           // A suggestion, not a rule: any other day is one edit away.
-          cy.get('input[type=date]').first().clear().type(inDays(9))
-          cy.get('input[type=date]').first().should('have.value', inDays(9))
+          cy.get('input[data-date-field]').first().clear().type(inDays(9))
+          cy.get('input[data-date-field]').first().should('have.attr', 'data-value', inDays(9))
           cy.get('[data-cy=create-patient-selected]').should('contain.text', 'Carla Conplan')
         })
       })

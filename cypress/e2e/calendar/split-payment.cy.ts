@@ -32,7 +32,7 @@ describe('Splitting an appointment payment across methods', () => {
             // practitioner tab by loadAppointments() and so never reaches
             // the grid -- see openNewAppointmentPanel().
             cy.contains('[data-cy=create-practitioner]', SEEDED_PRACTITIONER).click()
-            cy.get('input[type="date"]').clear().type(dateInputValue(bookedDay))
+            cy.get('input[data-date-field]').clear().type(dateInputValue(bookedDay))
             cy.get('[data-cy=create-submit]').click()
           })
           cy.get('[data-cy=create-sheet]').should('not.exist')

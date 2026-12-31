@@ -29,6 +29,7 @@ export const WIDGET_REGISTRY: WidgetDef[] = [
   { type: 'no_show_rate', label: 'No-show rate', labelEs: 'Tasa de ausencias', defaultSize: 'sm', component: 'DashboardNoShowRateMiniWidget' },
   { type: 'recalls_due', label: 'Recalls due', labelEs: 'Recordatorios pendientes', defaultSize: 'sm', component: 'DashboardRecallsDueMiniWidget' },
   { type: 'continuity_alerts', label: 'Care plans behind schedule', labelEs: 'Planes de cuidados con retraso', defaultSize: 'sm', component: 'DashboardContinuityAlertsMiniWidget' },
+  { type: 'visits_by_type', label: 'Visits by type', labelEs: 'Visitas por tipo', defaultSize: 'sm', component: 'DashboardVisitsByTypeWidget' },
   { type: 'total_patients', label: 'Total patients', labelEs: 'Total de pacientes', defaultSize: 'sm', component: 'DashboardTotalPatientsWidget' },
   { type: 'appointment_distribution_mini', label: 'Appointment distribution', labelEs: 'Distribución de citas', defaultSize: 'sm', component: 'DashboardAppointmentDistributionMiniWidget' },
   // Note: despite their type/component names, DashboardStatisticsMiniWidget's

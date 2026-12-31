@@ -21,6 +21,10 @@ describe('previousSoFar', () => {
     const p = previousSoFar(new Date(2026, 11, 28), new Date(2026, 11, 28, 13, 0), 'week')
     expect([ymd(p.from), ymd(p.to), p.to.getHours()]).toEqual(['2026-12-21', '2026-12-21', 13])
   })
+  it('compares today with the same hours of yesterday', () => {
+    const p = previousSoFar(new Date(2027, 0, 1), new Date(2027, 0, 1, 13, 0), 'today')
+    expect([ymd(p.from), p.from.getHours(), ymd(p.to), p.to.getHours()]).toEqual(['2026-12-31', 0, '2026-12-31', 13])
+  })
   it('compares a month up to today with the same dates of the one before', () => {
     const p = previousSoFar(new Date(2027, 0, 1), new Date(2027, 0, 4, 9), 'month')
     expect([ymd(p.from), ymd(p.to)]).toEqual(['2026-12-01', '2026-12-04'])

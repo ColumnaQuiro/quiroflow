@@ -35,6 +35,8 @@ const props = defineProps<{
   /** The drawer has its own heading. */
   untitled?: boolean
   counts: { booked: number; seen: number; rescheduled: number; cancelled: number; missed: number }
+  /** The visits seen, by type (utils/visitTypeCounts); empty until read. */
+  byType?: { key: string; label: string; n: number }[]
   /** Collected and invoiced, for a role that sees them; empty otherwise. */
   takings: { key: string; label: string; value: string }[]
   takingsLoading?: boolean
@@ -133,18 +135,29 @@ function toggleFigures() {
       <div class="mx-1 mt-0.5 h-[5px] overflow-hidden rounded-pill bg-line" role="progressbar" :aria-valuenow="seenShare" aria-valuemin="0" aria-valuemax="100" :aria-label="t('Visits seen today', 'Citas atendidas hoy')">
         <div class="h-full rounded-pill bg-ink-700 transition-[width] duration-300" :style="{ width: `${loading ? 0 : seenShare}%` }" data-cy="glance-bar" />
       </div>
-      <div v-if="figuresOpen" class="px-1 pt-3" data-cy="glance-figures">
-        <NuxtLink v-if="takings.length" to="/reports/daily-transactions" class="-mx-1 mb-2 grid grid-cols-2 rounded-ctlSm px-1 py-1 hover:bg-surface-subtle" data-cy="glance-takings" :title="t('Open Daily transactions', 'Abrir Transacciones del día')">
+      <!-- What was seen, what it brought in, what did not happen: three groups,
+           a hairline between them. -->
+      <div v-if="figuresOpen" class="divide-y divide-line-row px-1" data-cy="glance-figures">
+        <div v-if="byType?.length" class="py-3" data-cy="glance-by-type">
+          <div v-for="f in byType" :key="f.key" class="flex h-[26px] items-center justify-between text-[12.5px]" :data-cy="`glance-type-${f.key}`">
+            <span class="text-ink-600">{{ f.label }}</span>
+            <UiSkeleton v-if="loading" class="h-3.5 w-5 rounded-ctlSm" />
+            <span v-else class="font-medium tabular-nums" :class="f.n === 0 ? 'text-ink-faint' : 'text-ink-900'">{{ f.n }}</span>
+          </div>
+        </div>
+        <NuxtLink v-if="takings.length" to="/reports/daily-transactions" class="-mx-1 grid grid-cols-2 px-1 py-3 hover:bg-surface-subtle" data-cy="glance-takings" :title="t('Open Daily transactions', 'Abrir Transacciones del día')">
           <span v-for="row in takings" :key="row.key" :data-cy="`glance-${row.key}`">
             <span class="block text-[11px] text-ink-muted">{{ row.label }}</span>
             <UiSkeleton v-if="takingsLoading" class="mt-1 h-4 w-14 rounded-ctlSm" />
             <span v-else class="block tabular-nums text-[14px] font-medium text-ink-900" :class="{ 'select-none blur-sm': privacy }">{{ row.value }}</span>
           </span>
         </NuxtLink>
-        <div v-for="f in figures" :key="f.key" class="flex h-6 items-center justify-between text-[12.5px]" :data-cy="`glance-${f.key}`">
-          <span class="text-ink-600">{{ f.label }}</span>
-          <UiSkeleton v-if="loading" class="h-3.5 w-5 rounded-ctlSm" />
-          <span v-else class="tabular-nums" :class="f.n === 0 ? 'text-ink-faint' : f.bad ? 'font-medium text-danger-text' : 'font-medium text-ink-900'">{{ f.n }}</span>
+        <div class="py-3">
+          <div v-for="f in figures" :key="f.key" class="flex h-[26px] items-center justify-between text-[12.5px]" :data-cy="`glance-${f.key}`">
+            <span class="text-ink-600">{{ f.label }}</span>
+            <UiSkeleton v-if="loading" class="h-3.5 w-5 rounded-ctlSm" />
+            <span v-else class="tabular-nums" :class="f.n === 0 ? 'text-ink-faint' : f.bad ? 'font-medium text-danger-text' : 'font-medium text-ink-900'">{{ f.n }}</span>
+          </div>
         </div>
       </div>
     </div>

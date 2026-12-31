@@ -34,6 +34,7 @@ import type { FlowRow } from '~/components/calendar/ClinicToday.vue'
 import { firstOfMonth, monthsBaseFor, patientMonths } from '~/utils/calendarMonths'
 import { isRouteAllowed } from '~/utils/routePermissions'
 import type { Database } from '~/types/database.types'
+import { visitTypeRows, type VisitTally } from '~/utils/visitTypeCounts'
 import { CALENDAR_ALL_PRACTITIONERS, CALENDAR_APPOINTMENT_SELECT, CALENDAR_UNASSIGNED_PRACTITIONER, calendarRangeBounds, practitionerScope, useCalendarRange, type CalendarAvailabilityBlock, type LoadedRange } from '~/composables/useCalendarRange'
 import { printPeople, printShortName, type PrintPerson, type PrintVisit } from '~/utils/calendarPrint'
 import { patientAge } from '~/utils/patientAge'
@@ -1267,6 +1268,8 @@ function owesCents(patientId: string) {
 const todayRows = ref<AppointmentRow[]>([])
 const todayGlance = ref({ booked: 0, seen: 0, rescheduled: 0, cancelled: 0, missed: 0 })
 const todayOwedByPatient = ref<Record<string, number>>({})
+const visitsByType = useVisitsByType()
+const todayTally = ref<VisitTally | null>(null)
 // Until the first answer, the glance and the tracker show placeholders, not
 // zeros: "0 booked" on a full day reads as a fact.
 const todayLoaded = ref(false)
@@ -1280,6 +1283,7 @@ async function loadToday(withTakings = true) {
   if (!clinicId) {
     todayRows.value = []
     todayGlance.value = { booked: 0, seen: 0, rescheduled: 0, cancelled: 0, missed: 0 }
+    todayTally.value = null
     todayLoaded.value = true
     return
   }
@@ -1287,6 +1291,14 @@ async function loadToday(withTakings = true) {
   const start = startOfDay(new Date())
   const end = addDays(start, 1)
   if (seesTakings.value && withTakings) takings.load(clinicId, start, end)
+  // What was seen, by type: on its own, so today's visits do not wait for it
+  // nor go with it if it fails.
+  visitsByType({ from: start, until: end, clinicId }).then(
+    (tally) => {
+      if (token === todayToken) todayTally.value = tally
+    },
+    (e) => console.error('calendar: visits by type failed', e),
+  )
   // Today's rows, and beside them calendar_today_details: the moves out of
   // today and what each patient waiting to pay owes. The balances used to be
   // a second round, once the rows said who was at checkout; the function
@@ -1378,6 +1390,7 @@ const clinicToday = computed(() => ({
   privacy: privacy.value,
   readOnly: readOnly.value,
   counts: todayGlance.value,
+  byType: todayTally.value ? visitTypeRows(todayTally.value, t) : [],
   takings: takingsRows.value,
   takingsLoading: !takings.loaded.value,
 }))

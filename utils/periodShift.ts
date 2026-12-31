@@ -20,12 +20,14 @@ export function shiftPeriodEnd(to: Date, months: number): Date {
 
 /**
  * What a period so far is compared with: the same part of the one before. A
- * week, up to the same weekday and time of last week; a month, up to the same
+ * day, up to the same time of the day before; a week, up to the same weekday
+ * and time of last week; a month, up to the same
  * date of last month; the rolling periods, the same length just before.
  */
 export function previousSoFar(from: Date, soFar: Date, period?: string): { from: Date; to: Date } {
-  if (period === 'week') {
-    const back = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - 7, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds())
+  if (period === 'today' || period === 'week') {
+    const days = period === 'week' ? 7 : 1
+    const back = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate() - days, d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds())
     return { from: back(from), to: back(soFar) }
   }
   if (period === 'month' || period === 'lastMonth') {

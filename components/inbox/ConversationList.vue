@@ -56,6 +56,8 @@ const emit = defineEmits<{
   prefetchLead: [c: LeadConversation]
   cancelLeadPrefetch: []
   loadMore: []
+  /** Right-clicked: its menu, at the pointer (InboxRowMenu). */
+  menu: [row: Row, e: MouseEvent]
 }>()
 
 const t = useT()
@@ -68,6 +70,12 @@ const leadWindowPill = (c: LeadConversation) => inboxLeadWindowPill(c, props.now
 const leadSnoozeState = (c: LeadConversation) => snoozeStateOf(props.leadSnoozes[c.key], c.lastMessageAt, props.leadReads[c.key])
 // Who has it, in the header's own words (InboxWhoAnswers).
 const whoAnswers = (state: 'handling' | 'paused' | 'needs_human', by?: string | null) => whoAnswersLabel({ state, by: by ?? null }, props.myName, t, props.quiet)
+// While choosing several, the browser's own: the bar above acts on them all.
+function onMenu(row: Row, e: MouseEvent) {
+  if (props.selectionMode) return
+  e.preventDefault()
+  emit('menu', row, e)
+}
 const labelOf = (id: string) => props.labels.find((l) => l.id === id)
 </script>
 
@@ -82,6 +90,7 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
       :data-key="row.c.key"
       :aria-current="selectedKey === row.c.key && !selectionMode ? 'true' : undefined"
       @click="emit('openLead', row.c)"
+      @contextmenu="onMenu(row, $event)"
       @mouseenter="emit('prefetchLead', row.c)"
       @mouseleave="emit('cancelLeadPrefetch')"
     >
@@ -143,6 +152,7 @@ const labelOf = (id: string) => props.labels.find((l) => l.id === id)
       class="flex w-full items-start gap-3 px-4 pt-3 text-left"
       :class="(selectedKey === row.c.key && !selectionMode) || selectedKeys.has(row.c.key) ? 'bg-chip-bg' : 'hover:bg-surface-subtle'"
       @click="emit('open', row.c)"
+      @contextmenu="onMenu(row, $event)"
       @mouseenter="emit('prefetch', row.c)"
       @mouseleave="emit('cancelPrefetch')"
     >

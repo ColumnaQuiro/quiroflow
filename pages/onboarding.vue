@@ -5,7 +5,7 @@ import { looksLikePhoneNumber, toE164Loose } from '~/utils/phone'
 import { previewSlug } from '~/components/onboarding/previewFixtures'
 import { hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
-import { clinicZoneForCountry, countryForZone, utcOffsetLabel, zoneFromId, zoneInCountry } from '~/utils/timeZones'
+import { clinicZoneForCountry, countryForZone, utcOffsetLabel, zoneFromId, zoneInCountry, zoneNameIn } from '~/utils/timeZones'
 import { CLINIC_TYPE_KEYS, CLINIC_TYPE_PROFILES, defaultHiddenModules, orderedClinicTypes, startingAppointmentTypes, type ClinicTypeKey } from '~/utils/clinicTypes'
 
 definePageMeta({ layout: false })
@@ -18,6 +18,7 @@ const user = useSupabaseUser()
 const route = useRoute()
 const store = useAccountStore()
 const t = useT()
+const { preference } = useLang()
 
 // Steps 2-6 of the sign-up (signup.vue is step 1): the clinic, what kind of
 // clinic it is, its hours, who treats there, and the end. Preferences (theme,
@@ -118,7 +119,7 @@ function browserZone(): string | null {
 watch(country, (code) => {
   if (!zoneInCountry(timezone.value, code)) timezone.value = clinicZoneForCountry(code, browserZone())
 })
-const zoneLabel = computed(() => `${zoneFromId(timezone.value).city} (${utcOffsetLabel(timezone.value)})`)
+const zoneLabel = computed(() => `${zoneNameIn(zoneFromId(timezone.value), preference.value).city} (${utcOffsetLabel(timezone.value)})`)
 
 // The clinic's opening hours (clinics.business_hours). A clinic created
 // without them has every day empty, which the booking page reads as nobody to

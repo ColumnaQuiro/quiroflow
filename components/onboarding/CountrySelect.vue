@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { COUNTRIES_BY_NAME, countryByCode } from '~/utils/countries'
+import { countryByCode } from '~/utils/countries'
 import { normalizeSearchTerm } from '~/utils/searchText'
 
 // The country picker: a clinic's country in onboarding, a default dial code
@@ -20,6 +20,7 @@ const props = withDefaults(defineProps<{ id: string; describedBy?: string; dial?
 const model = defineModel<string>({ required: true })
 
 const t = useT()
+const { countries, countryName } = useCountries()
 
 const open = ref(false)
 const query = ref('')
@@ -32,7 +33,7 @@ const root = ref<HTMLElement | null>(null)
 const selected = computed(() => countryByCode(model.value))
 
 const pool = computed(() =>
-  COUNTRIES_BY_NAME.filter((c) => (!props.only || props.only.includes(c.code)) && !props.exclude?.includes(c.code)),
+  countries.value.filter((c) => (!props.only || props.only.includes(c.code)) && !props.exclude?.includes(c.code)),
 )
 
 const results = computed(() => {
@@ -42,7 +43,7 @@ const results = computed(() => {
   // plus when they are hunting for "34".
   const bare = term.replace(/^\+/, '')
   return pool.value.filter(
-    (c) => normalizeSearchTerm(c.name).includes(term) || c.dial.replace(/^\+/, '').startsWith(bare) || normalizeSearchTerm(c.code) === term,
+    (c) => normalizeSearchTerm(c.name).includes(term) || normalizeSearchTerm(countryByCode(c.code).name).includes(term) || c.dial.replace(/^\+/, '').startsWith(bare) || normalizeSearchTerm(c.code) === term,
   )
 })
 
@@ -145,7 +146,7 @@ const listboxId = computed(() => `${props.id}-listbox`)
     >
       <OnboardingCountryFlag :code="selected.code" />
       <span v-if="dial" class="text-[15px] font-normal text-ink-900 lg:text-[14px]">{{ selected.dial || '—' }}</span>
-      <span class="truncate text-[15px] lg:text-[14px]" :class="dial ? 'text-ink-500' : 'text-ink-900'">{{ selected.name }}</span>
+      <span class="truncate text-[15px] lg:text-[14px]" :class="dial ? 'text-ink-500' : 'text-ink-900'">{{ countryName(selected.code) }}</span>
       <span class="flex-1" />
       <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" class="h-3.5 w-3.5 shrink-0 text-ink-muted">
         <path :d="open ? 'M4 10L8 6L12 10' : 'M4 6.5L8 10.5L12 6.5'" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />

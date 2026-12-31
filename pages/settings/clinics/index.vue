@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { dayKeyFor, hasBusinessHoursConfigured, type BusinessHours } from '~/utils/businessHours'
 import { dayRangesText } from '~/utils/clinicHours'
-import { utcOffsetLabel, zoneFromId } from '~/utils/timeZones'
+import { utcOffsetLabel, zoneFromId, zoneNameIn } from '~/utils/timeZones'
 
 // Settings -> Clinics: the locations, each opening onto its own page
 // (/settings/clinics/<id>) where everything about it is edited in one place.
@@ -15,6 +15,7 @@ const supabase = useSupabaseClient()
 const store = useAccountStore()
 const router = useRouter()
 const t = useT()
+const { preference } = useLang()
 const { formatShortDateYear } = useDates()
 const { showToast } = useToast()
 
@@ -82,7 +83,7 @@ onMounted(async () => {
 
 function metaLine(c: ClinicRow) {
   const today = dayRangesText(c.business_hours, dayKeyFor(new Date()), t('and', 'y'))
-  const zone = zoneFromId(c.timezone)
+  const zone = zoneNameIn(zoneFromId(c.timezone), preference.value)
   return [
     c.address ?? t('No address', 'Sin dirección'),
     c.phone ?? t('No phone', 'Sin teléfono'),

@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { Json } from '~/types/database.types'
-import { COUNTRIES_BY_NAME } from '~/utils/countries'
 import { moveItem } from '~/utils/appointmentTypes'
 import {
   PATIENT_ATTRIBUTE_COLUMNS,
@@ -45,6 +44,7 @@ import {
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
+const { countries } = useCountries()
 const { showToast } = useToast()
 
 type State = 'hidden' | 'optional' | 'required'
@@ -522,7 +522,7 @@ const ownGrid = 'grid grid-cols-[28px_minmax(0,1fr)_150px_34px] items-center gap
               </label>
               <UiSkeleton v-if="loading" class="h-9 w-full rounded-ctl sm:w-[280px]" />
               <UiSelect v-else id="phone-country" v-model="phoneCountry" data-cy="default-phone-country" class="w-full min-w-0 sm:!w-[280px]" @change="setPhoneCountry">
-                <option v-for="c in COUNTRIES_BY_NAME" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
+                <option v-for="c in countries" :key="c.code" :value="c.code">{{ c.flag }} {{ c.dial }} {{ c.name }}</option>
               </UiSelect>
             </div>
             <div class="border-t border-line-row" />

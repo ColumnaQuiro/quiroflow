@@ -52,7 +52,7 @@ describe('Calendar bands', () => {
       openNewAppointmentPanel()
       cy.get('[data-cy=create-sheet]').within(() => {
         cy.get('input[type="date"]').clear().type(dateInputValue(monday))
-        cy.get('input[type="time"]').clear().type('09:00')
+        cy.get('input[data-time-field]').clear().type('09:00')
         cy.get('[data-cy=create-clash]').should('not.exist')
         cy.get('button[aria-label="Close"]').first().click()
       })

@@ -46,7 +46,7 @@ describe('The confirmation box and the "booked" automations', () => {
         cy.get('[data-cy=create-patient-search]').type('Marina')
         cy.contains('[data-cy=create-patient-result]', 'Marina Soto').click()
         cy.get('input[type="date"]').clear().type(dateInputValue(tomorrow(10)))
-        cy.get('input[type="time"]').clear().type('10:00')
+        cy.get('input[data-time-field]').clear().type('10:00')
 
         // Not this type: nothing to name, the box reads as it always did.
         cy.contains('[data-cy=create-type]', 'Ajuste').click()

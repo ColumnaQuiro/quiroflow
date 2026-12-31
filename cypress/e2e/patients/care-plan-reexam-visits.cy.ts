@@ -151,7 +151,7 @@ describe('Care plan re-exam visits', () => {
           cy.get('[data-cy=create-sheet]').within(() => {
             cy.contains('[data-cy=create-type]', 'Ajuste').click()
             cy.get('input[type="date"]').clear().type(dateInputValue(first))
-            cy.get('input[type="time"]').clear().type('10:00')
+            cy.get('input[data-time-field]').clear().type('10:00')
             cy.get('[data-cy=create-more] summary').click()
             // Following the plan once it has loaded -- choosing before then is
             // undone by that prefill.

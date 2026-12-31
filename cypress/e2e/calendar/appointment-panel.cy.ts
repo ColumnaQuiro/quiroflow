@@ -210,7 +210,7 @@ describe('Opening a visit', () => {
       cy.get('[data-cy=appt-sheet]').within(() => {
         cy.get('[data-cy=appt-tab-summary]').click()
         cy.get('[data-cy=appt-edit]').click()
-        cy.get('[data-cy=appt-edit-form] input[type=time]').clear().type('12:30')
+        cy.get('[data-cy=appt-edit-form] input[data-time-field]').clear().type('12:30')
         cy.get('[data-cy=appt-edit-save]').click()
         cy.get('[data-cy=appt-sheet-when]').should('contain.text', '12:30–13:00')
         cy.get('[data-cy=mark-no-show]').should('not.be.disabled').click()

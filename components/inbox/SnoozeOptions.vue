@@ -55,7 +55,7 @@ const snoozed = computed(() => !!props.snoozedUntil && Date.parse(props.snoozedU
       <p class="text-[12.5px] text-ink-muted">{{ t('Another time', 'Otra fecha') }}</p>
       <div class="mt-1 flex gap-1.5">
         <UiInput v-model="customDate" type="date" :min="minDate" class="min-w-0 flex-1" data-cy="thread-snooze-date" />
-        <UiInput v-model="customTime" type="time" class="w-[96px] !px-2" data-cy="thread-snooze-time" />
+        <UiTimeInput v-model="customTime" class="w-[96px] !px-2" data-cy="thread-snooze-time" />
       </div>
       <UiBtn variant="primary" class="mt-1.5 w-full" :disabled="!customValid" data-cy="thread-snooze-custom" @click="customAt && emit('snooze', customAt.toISOString())">
         {{ t('Snooze', 'Posponer') }}

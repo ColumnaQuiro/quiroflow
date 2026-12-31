@@ -211,7 +211,7 @@ describe('Calendar: the day at a glance', () => {
       cy.get('[data-cy=slot-ghost]').should('not.exist')
 
       cy.get('[data-cy=calendar-grid]').type('{leftarrow}{enter}')
-      cy.get('input[type="time"]').should('have.value', '10:00')
+      cy.get('input[data-time-field]').should('have.value', '10:00')
     })
   })
 })

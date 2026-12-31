@@ -66,7 +66,7 @@ describe('Group classes', () => {
         cy.contains('[data-cy=create-practitioner]', 'No practitioner').should('not.exist')
         cy.contains('[data-cy=create-practitioner]', 'Test Owner').click()
         cy.get('[data-cy=create-sheet] input[type=date]').clear().type(dateInputValue(tomorrow))
-        cy.get('[data-cy=create-sheet] input[type=time]').clear().type('19:00')
+        cy.get('[data-cy=create-sheet] input[data-time-field]').clear().type('19:00')
         cy.get('[data-cy=create-weeks]').clear().type('3')
         cy.get('[data-cy=create-places]').should('have.value', '8')
         cy.get('[data-cy=create-submit]').should('contain', 'Create 3 sessions').click()
@@ -98,7 +98,7 @@ describe('Group classes', () => {
               cy.contains('[data-cy=create-type]', 'Escuela de espalda').click()
               cy.contains('[data-cy=create-practitioner]', 'Test Owner').click()
               cy.get('[data-cy=create-sheet] input[type=date]').clear().type(dateInputValue(tomorrow10))
-              cy.get('[data-cy=create-sheet] input[type=time]').clear().type('10:00')
+              cy.get('[data-cy=create-sheet] input[data-time-field]').clear().type('10:00')
               // It is on, with one place left: nothing to create, somebody to add.
               cy.get('[data-cy=create-session-existing]').should('contain', '1 of 2 places taken')
               cy.get('[data-cy=create-weeks]').should('not.exist')

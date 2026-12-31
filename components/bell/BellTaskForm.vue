@@ -65,7 +65,7 @@ async function save() {
     </UiField>
     <div class="grid grid-cols-2 gap-3">
       <UiField :label="t('Day (optional)', 'Día (opcional)')"><UiInput v-model="day" type="date" class="w-full" data-cy="bell-task-day" /></UiField>
-      <UiField :label="t('Time', 'Hora')"><UiInput v-model="time" type="time" class="w-full" :disabled="!day" data-cy="bell-task-time" /></UiField>
+      <UiField :label="t('Time', 'Hora')"><UiTimeInput v-model="time" class="w-full" :disabled="!day" data-cy="bell-task-time" /></UiField>
     </div>
     <p v-if="forRole" class="text-[13px] text-ink-muted">{{ t(`Everyone in ${forRole} gets it. When somebody does it, it goes from the others’ lists and you are told.`, `Le sale a todo el rol ${forRole}. Cuando alguien la hace, desaparece para los demás y a ti te llega un aviso.`) }}</p>
     <p v-else-if="forOther" class="text-[13px] text-ink-muted">{{ t('You are told when it is done.', 'Cuando la haga, te llega un aviso.') }}</p>

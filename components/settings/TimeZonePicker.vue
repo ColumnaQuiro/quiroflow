@@ -1,11 +1,12 @@
 <script setup lang="ts">
-import { allZones, FREQUENT_ZONES, searchZones, utcOffsetLabel, zoneFromId } from '~/utils/timeZones'
+import { allZones, FREQUENT_ZONES, searchZones, utcOffsetLabel, zoneFromId, zoneNameIn } from '~/utils/timeZones'
 
 // Any IANA time zone, searchable. In the page's flow rather than floating, so
 // it can sit inside a dialog without being clipped by it.
 const props = defineProps<{ modelValue: string }>()
 const emit = defineEmits<{ 'update:modelValue': [string] }>()
 const t = useT()
+const { preference } = useLang()
 
 const open = ref(false)
 const query = ref('')
@@ -13,9 +14,9 @@ const search = ref<{ focus: () => void } | null>(null)
 const zones = allZones()
 const LIMIT = 50
 
-const current = computed(() => zoneFromId(props.modelValue))
-const matches = computed(() => (query.value.trim() ? searchZones(zones, query.value) : FREQUENT_ZONES))
-const shown = computed(() => matches.value.slice(0, LIMIT))
+const current = computed(() => zoneNameIn(zoneFromId(props.modelValue), preference.value))
+const matches = computed(() => (query.value.trim() ? searchZones(zones, query.value, preference.value) : FREQUENT_ZONES))
+const shown = computed(() => matches.value.slice(0, LIMIT).map((z) => ({ id: z.id, ...zoneNameIn(z, preference.value) })))
 const listId = `tz-${Math.random().toString(36).slice(2, 9)}`
 
 function toggle() {

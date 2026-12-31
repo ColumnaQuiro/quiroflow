@@ -40,7 +40,7 @@ describe('Booking with a practitioner outside their hours', () => {
         cy.contains('[data-cy=create-patient-result]', 'Irene Fuera').click()
         cy.contains('[data-cy=create-type]', 'Ajuste').click()
         cy.get('input[type="date"]').clear().type(dateInputValue(tomorrow()))
-        cy.get('input[type="time"]').clear().type('10:00')
+        cy.get('input[data-time-field]').clear().type('10:00')
 
         // Away from the owner first, so choosing them back is a real choice
         // of a card that is out of hours, not the one already selected.

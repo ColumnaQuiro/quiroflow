@@ -71,8 +71,8 @@ describe('Online booking windows per appointment type', () => {
           cy.get('[data-cy=hours-not-set]').scrollIntoView().should('be.visible')
           // Tuesday on: the editor's default range, then narrowed to 10:00-11:00.
           cy.get('[data-cy=hours-day][data-day=tue] [data-cy=hours-day-toggle]').first().click()
-          cy.get('[data-cy=hours-day][data-day=tue] [data-cy=hours-range] input[type=time]').first().invoke('val', '10:00').trigger('input')
-          cy.get('[data-cy=hours-day][data-day=tue] [data-cy=hours-range] input[type=time]').eq(1).invoke('val', '11:00').trigger('input')
+          cy.get('[data-cy=hours-day][data-day=tue] [data-cy=hours-range] input[data-time-field]').first().invoke('val', '10:00').trigger('input')
+          cy.get('[data-cy=hours-day][data-day=tue] [data-cy=hours-range] input[data-time-field]').eq(1).invoke('val', '11:00').trigger('input')
         })
         cy.contains('button', 'Save').click()
         cy.contains(/^Saved$/).should('be.visible')

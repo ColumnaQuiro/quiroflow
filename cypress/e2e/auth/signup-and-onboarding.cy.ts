@@ -97,7 +97,7 @@ describe('Signup and onboarding', () => {
     // a typical week. The zone beside it comes from the country -- every
     // clinic used to be created in Madrid's, wherever it was.
     cy.contains('h1', `When is ${clinicName} open?`, { timeout: 15000 }).should('be.visible')
-    cy.get('[data-cy=onboarding-timezone-label]').should('contain', 'Lisboa')
+    cy.get('[data-cy=onboarding-timezone-label]').should('contain', 'Lisbon')
     cy.get('[data-cy=hours-day][data-day=mon] [data-cy=hours-range]').should('have.length', 2)
     cy.get('[data-cy=hours-day][data-day=sat] [data-cy=hours-day-toggle]').should('have.attr', 'aria-checked', 'false').click()
     cy.get('[data-test=hours-continue]').click()

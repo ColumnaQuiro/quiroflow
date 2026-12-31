@@ -1,6 +1,8 @@
 // Time zones for a clinic, which can be anywhere: the list is every IANA zone
 // the browser knows, with the ones Spanish-speaking clinics use most first.
 
+import type { UiLanguage } from './uiLanguage'
+
 export interface ZoneOption {
   id: string
   city: string
@@ -17,6 +19,40 @@ export const FREQUENT_ZONES: ZoneOption[] = [
   { id: 'America/Argentina/Buenos_Aires', city: 'Buenos Aires', region: 'Argentina' },
   { id: 'America/Santiago', city: 'Santiago', region: 'Chile' },
 ]
+
+// The same eight in the other interface languages, as [city, region]. The rest
+// of the list is the zones' own ids, which have no language.
+const FREQUENT_NAMES: Record<Exclude<UiLanguage, 'es'>, Record<string, [string, string]>> = {
+  en: {
+    'Europe/Madrid': ['Madrid', 'Mainland Spain and Balearics'],
+    'Atlantic/Canary': ['Canary Islands', 'Spain'],
+    'Europe/Lisbon': ['Lisbon', 'Portugal'],
+    'Europe/London': ['London', 'United Kingdom'],
+    'America/Mexico_City': ['Mexico City', 'Mexico'],
+  },
+  pt: {
+    'Europe/Madrid': ['Madri', 'Espanha peninsular e Baleares'],
+    'Atlantic/Canary': ['Canárias', 'Espanha'],
+    'Europe/London': ['Londres', 'Reino Unido'],
+    'America/Mexico_City': ['Cidade do México', 'México'],
+    'America/Bogota': ['Bogotá', 'Colômbia'],
+  },
+  de: {
+    'Europe/Madrid': ['Madrid', 'Spanisches Festland und Balearen'],
+    'Atlantic/Canary': ['Kanarische Inseln', 'Spanien'],
+    'Europe/Lisbon': ['Lissabon', 'Portugal'],
+    'Europe/London': ['London', 'Vereinigtes Königreich'],
+    'America/Mexico_City': ['Mexiko-Stadt', 'Mexiko'],
+    'America/Bogota': ['Bogotá', 'Kolumbien'],
+    'America/Argentina/Buenos_Aires': ['Buenos Aires', 'Argentinien'],
+  },
+}
+
+/** A zone's city and region as a screen in that language names them. */
+export function zoneNameIn(zone: ZoneOption, lang: UiLanguage): { city: string; region: string } {
+  const own = lang === 'es' ? undefined : FREQUENT_NAMES[lang][zone.id]
+  return own ? { city: own[0], region: own[1] } : { city: zone.city, region: zone.region }
+}
 
 /** Every zone the runtime knows, frequent ones first; the frequent list alone where Intl cannot say. */
 export function allZones(): ZoneOption[] {
@@ -55,11 +91,14 @@ function fold(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
-/** Zones matching what was typed, by city, region or id, accents ignored. */
-export function searchZones(zones: ZoneOption[], query: string): ZoneOption[] {
+/** Zones matching what was typed, by city, region (in Spanish and in `lang`) or id, accents ignored. */
+export function searchZones(zones: ZoneOption[], query: string, lang: UiLanguage = 'es'): ZoneOption[] {
   const q = fold(query.trim())
   if (!q) return zones
-  return zones.filter((z) => fold(`${z.city} ${z.region} ${z.id}`).includes(q))
+  return zones.filter((z) => {
+    const named = zoneNameIn(z, lang)
+    return fold(`${z.city} ${z.region} ${named.city} ${named.region} ${z.id}`).includes(q)
+  })
 }
 
 // The zones of each country onboarding offers (utils/countries.ts), the one

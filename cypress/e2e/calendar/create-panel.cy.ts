@@ -93,21 +93,21 @@ describe('Booking from the create panel', () => {
         // 11:00 tomorrow is Clara's. Another patient at the same time is not
         // in the way: most clinics see several an hour.
         cy.get('input[type="date"]').clear().type(dateInputValue(tomorrow()))
-        cy.get('input[type="time"]').clear().type('11:00')
+        cy.get('input[data-time-field]').clear().type('11:00')
         cy.get('[data-cy=create-free]').should('contain.text', 'is free')
         cy.get('[data-cy=create-clash]').should('not.exist')
         cy.contains('[data-cy=create-practitioner]', 'Test Owner').should('contain.text', 'Free')
         cy.get('[data-cy=create-submit]').should('not.be.disabled')
 
         // 12:00 is blocked, and that still stops the booking.
-        cy.get('input[type="time"]').clear().type('12:00')
+        cy.get('input[data-time-field]').clear().type('12:00')
         cy.get('[data-cy=create-clash]').should('contain.text', 'doesn’t fit').and('contain.text', 'a block at 12:00')
         cy.contains('[data-cy=create-practitioner]', 'Test Owner').should('contain.text', 'With a block')
         cy.get('[data-cy=create-submit]').should('be.disabled').and('contain.text', 'Choose another time')
 
         // The next free times; the first is the start of that day.
         cy.get('[data-cy=create-alternatives] button').should('have.length.at.least', 1).first().click()
-        cy.get('input[type="time"]').should('have.value', '08:00')
+        cy.get('input[data-time-field]').should('have.value', '08:00')
         cy.get('[data-cy=create-clash]').should('not.exist')
         cy.get('[data-cy=create-free]').should('contain.text', 'is free')
 

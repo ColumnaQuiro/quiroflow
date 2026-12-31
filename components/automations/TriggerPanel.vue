@@ -255,7 +255,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
         <label v-if="atom.timing && def.allowsAt && atom.timing.unit === 'days'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
           <input type="checkbox" class="h-4 w-4 accent-brand" :checked="!!atom.timing.at" data-test="trigger-at-on" @change="setTiming({ at: ($event.target as HTMLInputElement).checked ? '09:00' : null })" />
           {{ t('At a time of day', 'A una hora del día') }}
-          <AutomationsDraftInput v-if="atom.timing.at" type="time" step="300" class="w-28" :model-value="atom.timing.at" data-test="trigger-at" @update:model-value="setTiming({ at: $event || '09:00' })" />
+          <UiTimeInput v-if="atom.timing.at" step="300" class="w-28" :model-value="atom.timing.at" data-test="trigger-at" @update:model-value="setTiming({ at: $event || '09:00' })" />
         </label>
         <p v-if="atom.timing" :class="HINT" data-test="trigger-timing-text">{{ timingText(t, atom, rule.filters) }}{{ timingHint }}</p>
       </div>

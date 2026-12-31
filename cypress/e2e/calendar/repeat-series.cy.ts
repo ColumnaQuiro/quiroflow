@@ -35,7 +35,7 @@ function fillBooking(patientSearch: string, patientName: string, start: Date, re
     cy.contains('[data-cy=create-patient-result]', patientName).click()
     cy.contains('[data-cy=create-type]', 'Ajuste').click()
     cy.get('input[type="date"]').clear().type(dateInputValue(start))
-    cy.get('input[type="time"]').clear().type(`${String(start.getHours()).padStart(2, '0')}:00`)
+    cy.get('input[data-time-field]').clear().type(`${String(start.getHours()).padStart(2, '0')}:00`)
     cy.get('[data-cy=create-more] summary').click()
     cy.contains('label', 'Repeat').find('select').select(repeat)
     cy.get('[data-cy=create-send-confirmation]').uncheck()
@@ -177,7 +177,7 @@ describe('A new patient booked from the panel', () => {
         cy.get('[data-cy=create-new-patient]').click()
         cy.contains('[data-cy=create-type]', 'Ajuste').click()
         cy.get('input[type="date"]').clear().type(dateInputValue(at))
-        cy.get('input[type="time"]').clear().type('18:00')
+        cy.get('input[data-time-field]').clear().type('18:00')
         cy.get('[data-cy=create-send-confirmation]').uncheck()
 
         // Declined: nothing written, not even the patient.

@@ -18,7 +18,9 @@ const TABLE_PARTS = new Set(['td', 'th', 'tr', 'thead', 'tbody', 'tfoot'])
 const SIBLINGS: Record<string, string[]> = { option: ['option'], li: ['li'], td: ['td', 'th'], th: ['td', 'th'], tr: ['tr', 'td', 'th'] }
 /** What a list of those sits in: a table inside a cell does not end that cell. */
 const HOLDERS = new Set(['table', 'select', 'ul', 'ol'])
-const TAG = /<!--[\s\S]*?-->|<(script|style|textarea)\b[\s\S]*?<\/\1\s*>|<(\/?)([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/gi
+// A quote only opens a value right after its =. Elsewhere it is a stray one, as
+// in a patient's tabs (style="display:none""), and the tag still ends at its >.
+const TAG = /<!--[\s\S]*?-->|<(script|style|textarea)\b[\s\S]*?<\/\1\s*>|<(\/?)([a-z][a-z0-9]*)((?:=\s*(?:"[^"]*"|'[^']*')|=(?!\s*["'])|[^=>])*)>/gi
 
 /**
  * The same page with every tag closed where a browser would close it.

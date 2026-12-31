@@ -1,4 +1,6 @@
-// The Send WhatsApp dialog's template picker: every template's text is
+import { connectWhatsapp } from '../../support/whatsapp'
+
+// The Send dialog's WhatsApp template picker: every template's text is
 // readable before choosing it, with the patient's name already in it, and the
 // list opens on the patient's language. Meta's template list and the send are
 // stubbed: what is asserted is what the staff member sees and what QuiroFlow
@@ -19,6 +21,7 @@ const template = (name: string, language: string, bodyText: string) => ({
 describe('Choosing a WhatsApp template by its text', () => {
   it('shows each template’s text before it is chosen, filtered by language and searchable', () => {
     cy.seedStaffAccount().then((account) => {
+      connectWhatsapp(account.accountId)
       cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Marta', lastName: 'Ejemplo', phone: '600000004' }).then((patient) => {
         cy.task('db:updateRows', { table: 'patients', values: { preferred_language: 'en' }, match: { id: patient.id } })
         cy.intercept('GET', '/api/whatsapp/templates*', {
@@ -58,7 +61,7 @@ describe('Choosing a WhatsApp template by its text', () => {
         // Chosen: the full message and its fields, as before; the send is unchanged.
         cy.get('[data-cy=whatsapp-template-selected]').should('contain', 'Descarga app').and('contain', 'English')
         cy.contains('Hi {{1}}, you can now carry your visits on your phone.').should('be.visible')
-        cy.contains('button', 'Send').click()
+        cy.get('[data-cy=send-submit]').click()
         cy.wait('@send').its('request.body').should('deep.include', { patientId: patient.id, templateName: 'descarga_app', templateLanguage: 'en', variables: ['Marta'] })
       })
     })

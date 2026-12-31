@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Tables } from '~/types/database.types'
-import { APP_DOWNLOAD_TEMPLATE } from '~/utils/appLinks'
+import { APP_DOWNLOAD_TEMPLATE, appInviteWords } from '~/utils/appLinks'
 
 // The patient record.
 //
@@ -370,7 +370,6 @@ const recordActionsProps = computed(() => ({
   status: patient.value?.status ?? 'active',
   canMessage: canMessage.value,
   canContact: canContact.value,
-  hasPhone: !!primaryNumber.value,
   canEdit: can('patients_edit'),
   canManageRecord: can('patients_delete_merge'),
   canExport: store.isOwner,
@@ -556,27 +555,27 @@ const recordActionsOn = {
       </div>
     </div>
 
-    <LazySendWhatsAppModal
+    <LazySendMessage
       v-if="whatsAppOpen"
       :patient-id="patient.id"
-      :patient-first-name="patient.first_name"
-      :patient-preferred-language="patient.preferred_language"
-      personal
+      :title="t(`Send a message to ${patient.first_name}`, `Enviar un mensaje a ${patient.first_name}`)"
+      :first-name="patient.first_name"
+      :language="patient.preferred_language"
       @close="whatsAppOpen = false"
-      @sent="whatsAppOpen = false"
     />
 
-    <LazySendWhatsAppModal
+    <LazySendMessage
       v-if="appInviteOpen"
       :patient-id="patient.id"
-      :patient-first-name="patient.first_name"
-      :patient-preferred-language="patient.preferred_language"
-      :default-template-name="APP_DOWNLOAD_TEMPLATE"
-      :allow-template-override="false"
-      :title="t('Send the app on WhatsApp', 'Enviar la app por WhatsApp')"
+      :title="t(`Send the app to ${patient.first_name}`, `Enviar la app a ${patient.first_name}`)"
+      :first-name="patient.first_name"
+      :language="patient.preferred_language"
+      fixed
+      v-bind="appInviteWords(store.currentClinic?.name ?? '', patient.preferred_language)"
+      :template-name="APP_DOWNLOAD_TEMPLATE"
+      only-template
       :missing-template-message="t(`This needs an approved WhatsApp template called ${APP_DOWNLOAD_TEMPLATE}, with the patient's first name as {{1}} and the store links as buttons. Create it in WhatsApp Manager.`, `Hace falta una plantilla de WhatsApp aprobada llamada ${APP_DOWNLOAD_TEMPLATE}, con el nombre del paciente como {{1}} y los enlaces de las tiendas como botones. Créala en el Administrador de WhatsApp.`)"
       @close="appInviteOpen = false"
-      @sent="appInviteOpen = false; showToast(t('App link sent on WhatsApp.', 'Enlace de la app enviado por WhatsApp.'))"
     />
 
     <LazyPatientsCancelFutureAppointmentsModal

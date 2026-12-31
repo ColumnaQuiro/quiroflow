@@ -3,6 +3,13 @@ import { sendAsReceptionist, noteInConversation, type ReceptionistTarget } from 
 import { runActionsList, type ActionRow, type PatientForAction } from '~/server/utils/runAutomationActions'
 import { afterUnattendedCancellation } from '~/server/utils/unattendedCancellation'
 import { isWithin24hWindow } from '~/server/utils/whatsappSend'
+import { contactableTutor } from '~/server/utils/minorTutor'
+import { clinicHasWhatsApp, patientSendRoutes } from '~/server/utils/patientSendRoutes'
+import { sendResendEmail } from '~/server/utils/resend'
+import { automaticSmsPhone, sendSms } from '~/server/utils/smsSend'
+import { sendableEmailAddress } from '~/utils/emailAddress'
+import type { SendChannel } from '~/utils/sendRoutes'
+import { deskSms } from '~/utils/smsText'
 import { currencyForRegion, formatMoney } from '~/utils/money'
 import { accountRegionOf } from '~/server/utils/accountMoney'
 import {
@@ -46,7 +53,8 @@ import {
 //
 // Messages go as free text when they wrote in the last 24 hours, and as an
 // approved Utility template otherwise (DEPOSIT_TEMPLATES). A template that is
-// not approved is a logged problem, never a stopped release.
+// not approved is a logged problem, never a stopped release. A clinic without
+// WhatsApp says them by text or email instead (noticeChannel).
 
 /** Visits looked at per tick; a clinic has a handful a day. */
 const MAX_PER_TICK = 200
@@ -97,6 +105,54 @@ async function whatsAppWindowOpen(service: any, accountId: string, patientId: st
   return isWithin24hWindow(newest)
 }
 
+/**
+ * How a deposit's messages reach this patient: what the desk picked, or
+ * WhatsApp where the clinic has it, as always. A clinic without it writes on
+ * the patient's own channel out of the ones that work -- a time must not be
+ * released on somebody nothing ever told.
+ */
+async function noticeChannel(service: any, accountId: string, patient: PatientRow, chosen?: SendChannel): Promise<SendChannel | null> {
+  if (chosen) return chosen
+  if (await clinicHasWhatsApp(service, accountId)) return 'whatsapp'
+  const writeTo = patient.is_minor ? (await contactableTutor(service, patient.id))?.id : patient.id
+  if (!writeTo) return null
+  const [routes] = await patientSendRoutes(service, service, accountId, [writeTo], { as: 'automatic' })
+  return routes?.preferred ?? null
+}
+
+/** Texts are in English only: what each clinic's number was approved for (smsText.ts). */
+function noticeLanguage(patient: PatientRow, channel: SendChannel | null) {
+  return channel === 'sms' ? 'en' : depositLanguage(patient.preferred_language)
+}
+
+/** By text or email, to the patient or, for a minor, their guardian. */
+async function tellWithoutWhatsApp(service: any, accountId: string, patient: PatientRow, notice: Notice, channel: 'sms' | 'email'): Promise<boolean> {
+  try {
+    const tutor = patient.is_minor ? await contactableTutor(service, patient.id) : null
+    if (patient.is_minor && !tutor) return false
+    const writeTo = tutor?.id ?? patient.id
+    const { data: visit } = await service.from('appointments').select('clinics(name)').eq('id', notice.appointmentId).maybeSingle()
+    const clinicName: string = visit?.clinics?.name ?? ''
+    if (channel === 'sms') {
+      const phone = await automaticSmsPhone(service, accountId, writeTo)
+      if (!phone) return false
+      const { sent } = await sendSms(service, { accountId, ...phone, text: deskSms(clinicName, notice.text), patientId: writeTo, appointmentId: notice.appointmentId, purpose: 'other' })
+      return sent
+    }
+    const to = sendableEmailAddress(tutor ? tutor.email : patient.email)
+    if (!to) return false
+    const language = depositLanguage(patient.preferred_language)
+    const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const words = escape(notice.text).replace(/(https?:\/\/\S+)/g, '<a href="$1">$1</a>')
+    const subject = language === 'en' ? `Your deposit at ${clinicName || 'the clinic'}` : `Tu depósito en ${clinicName || 'la clínica'}`
+    await sendResendEmail({ to, subject, html: `<div style="font-family:sans-serif;font-size:15px;line-height:1.6"><p>${words}</p></div>`, accountId })
+    return true
+  } catch (err) {
+    console.error(`[deposit] ${notice.template} for appointment ${notice.appointmentId} not sent by ${channel}:`, (err as Error)?.message ?? err)
+    return false
+  }
+}
+
 interface Notice {
   template: DepositTemplate
   text: string
@@ -108,8 +164,9 @@ interface Notice {
  * One message to the patient: free text inside WhatsApp's window, the
  * approved template outside it. Whether it went; a failure is logged.
  */
-async function tellPatient(event: H3Event, service: any, origin: string, accountId: string, patient: PatientRow, notice: Notice): Promise<boolean> {
-  if (patient.do_not_contact) return false
+async function tellPatient(event: H3Event, service: any, origin: string, accountId: string, patient: PatientRow, notice: Notice, channel: SendChannel | null): Promise<boolean> {
+  if (patient.do_not_contact || !channel) return false
+  if (channel !== 'whatsapp') return tellWithoutWhatsApp(service, accountId, patient, notice, channel)
   try {
     if (await whatsAppWindowOpen(service, accountId, patient.id)) {
       await sendAsReceptionist(event, service, accountId, { kind: 'patient', patientId: patient.id, channel: 'whatsapp' }, notice.text)
@@ -149,12 +206,13 @@ function firstWord(name: string | null | undefined): string {
  * says it in its own reply). Marks the visit as told, which is what earns
  * them a "we have received it" once they pay.
  */
-export async function sendDepositLink(event: H3Event, service: any, origin: string, accountId: string, appointmentId: string, deposit: RequestedDeposit): Promise<boolean> {
+export async function sendDepositLink(event: H3Event, service: any, origin: string, accountId: string, appointmentId: string, deposit: RequestedDeposit, chosen?: SendChannel): Promise<boolean> {
   const { data: appt } = await service.from('appointments').select('id, patient_id, clinic_id, starts_at').eq('id', appointmentId).eq('account_id', accountId).maybeSingle()
   if (!appt?.patient_id) return false
   const { data: patient } = await service.from('patients').select(PATIENT_COLUMNS).eq('id', appt.patient_id).maybeSingle()
   if (!patient) return false
-  const language = depositLanguage(patient.preferred_language)
+  const channel = await noticeChannel(service, accountId, patient as PatientRow, chosen)
+  const language = noticeLanguage(patient as PatientRow, channel)
   const [timeZone, region] = await Promise.all([clinicTimeZone(service, accountId, appt.clinic_id), accountRegionOf(service, accountId)])
   const currency = currencyForRegion(region)
   const visit = depositWhen(appt.starts_at, timeZone, language, region)
@@ -166,7 +224,7 @@ export async function sendDepositLink(event: H3Event, service: any, origin: stri
     text,
     appointmentId,
     extra: { invoiceAmountOwed: formatMoney(deposit.amountCents, { currency }), invoicePayLink: deposit.payLink, depositVisitAt: appt.starts_at, depositDueAt: deposit.dueAt ?? undefined },
-  })
+  }, channel)
   if (sent) await markLinkSent(service, appointmentId)
   return sent
 }
@@ -273,14 +331,15 @@ async function runOne(event: H3Event, service: any, origin: string, row: DueRow,
     if (!row.deposit_link_sent_at && !row.payment_reminded_at) return 'paid'
     const patient = await readPatient()
     if (!patient) return 'paid'
-    const language = depositLanguage(patient.preferred_language)
+    const channel = await noticeChannel(service, row.account_id, patient)
+    const language = noticeLanguage(patient, channel)
     const [timeZone, region] = await Promise.all([clinicTimeZone(service, row.account_id, row.clinic_id), accountRegionOf(service, row.account_id)])
     const sent = await tellPatient(event, service, origin, row.account_id, patient, {
       template: 'paid',
       text: depositPaidText({ firstName: patient.first_name, visitAt: row.starts_at, timeZone, language, region }),
       appointmentId: row.id,
       extra: { depositVisitAt: row.starts_at },
-    })
+    }, channel)
     return sent ? 'paid_told' : 'paid'
   }
 
@@ -292,7 +351,8 @@ async function runOne(event: H3Event, service: any, origin: string, row: DueRow,
     const patient = await readPatient()
     if (!patient || !invoice?.pay_token || owed <= 0) return 'reminder_skipped'
     const link = `${origin}/api/pay/${invoice.pay_token}`
-    const language = depositLanguage(patient.preferred_language)
+    const channel = await noticeChannel(service, row.account_id, patient)
+    const language = noticeLanguage(patient, channel)
     const [timeZone, region] = await Promise.all([clinicTimeZone(service, row.account_id, row.clinic_id), accountRegionOf(service, row.account_id)])
     const currency = currencyForRegion(region)
     const sent = await tellPatient(event, service, origin, row.account_id, patient, {
@@ -300,7 +360,7 @@ async function runOne(event: H3Event, service: any, origin: string, row: DueRow,
       text: depositReminderText({ firstName: patient.first_name, amountCents: owed, link, visitAt: row.starts_at, dueAt: row.payment_due_at, timeZone, language, currency, region }),
       appointmentId: row.id,
       extra: { invoiceAmountOwed: formatMoney(owed, { currency }), invoicePayLink: link, depositVisitAt: row.starts_at, depositDueAt: row.payment_due_at },
-    })
+    }, channel)
     return sent ? 'reminded' : 'reminder_failed'
   }
 
@@ -311,17 +371,19 @@ async function runOne(event: H3Event, service: any, origin: string, row: DueRow,
   const patient = await readPatient()
   let told = false
   if (patient) {
-    const language = depositLanguage(patient.preferred_language)
+    const channel = await noticeChannel(service, row.account_id, patient)
+    const language = noticeLanguage(patient, channel)
     const [timeZone, region] = await Promise.all([clinicTimeZone(service, row.account_id, row.clinic_id), accountRegionOf(service, row.account_id)])
     told = await tellPatient(event, service, origin, row.account_id, patient, {
       template: 'released',
       text: depositReleasedText({ firstName: patient.first_name, visitAt: row.starts_at, timeZone, language, region }),
       appointmentId: row.id,
       extra: { depositVisitAt: row.starts_at },
-    })
+    }, channel)
     const when = depositWhen(row.starts_at, timeZone, 'es', region)
+    const by = channel === 'sms' ? 'por SMS' : channel === 'email' ? 'por correo' : 'por WhatsApp'
     const target: ReceptionistTarget = { kind: 'patient', patientId: row.patient_id, channel: 'whatsapp' }
-    await noteInConversation(service, row.account_id, target, `Cita del ${when} cancelada automáticamente: el depósito no se pagó a tiempo. ${told ? 'Se le ha avisado por WhatsApp.' : 'No se le ha podido avisar por WhatsApp.'}`)
+    await noteInConversation(service, row.account_id, target, `Cita del ${when} cancelada automáticamente: el depósito no se pagó a tiempo. ${told ? `Se le ha avisado ${by}.` : `No se le ha podido avisar${channel ? ` ${by}` : ''}.`}`)
   }
   await afterUnattendedCancellation(service, origin, row.account_id, row.id, row.patient_id)
   return told ? 'released_told' : 'released'

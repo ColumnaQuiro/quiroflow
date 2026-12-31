@@ -33,7 +33,7 @@ function done(message: string) {
     :receipts="payable"
     :format-date="props.formatDate"
     @close="open = false"
-    @sent="done(t('Payment link sent by WhatsApp', 'Enlace de pago enviado por WhatsApp'))"
-    @copied="done(t('Payment link copied', 'Enlace de pago copiado'))"
+    @sent="(channel) => done(sentByChannel(channel, t))"
+    @copied="open = false"
   />
 </template>

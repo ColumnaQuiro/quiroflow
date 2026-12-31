@@ -16,6 +16,10 @@ describe('patient thread', () => {
     expect(thread.map((m) => [m.id, m.channel])).toEqual([['w1', 'whatsapp'], ['e1', 'email'], ['w2', 'whatsapp']])
   })
 
+  it('names a text message as one, not as a WhatsApp', () => {
+    expect(patientThread([whatsapp({ channel: 'sms' }), whatsapp({ id: 'w2', channel: 'whatsapp' })], [], t).map((m) => m.channel)).toEqual(['sms', 'whatsapp'])
+  })
+
   it('reads an email in the same words as a WhatsApp', () => {
     const status = (over: Partial<ThreadEmailRow>) => patientThread([], [email(over)], t)[0]!.status
     expect(status({})).toBe('sent')

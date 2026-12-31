@@ -1,7 +1,10 @@
+import { connectWhatsapp } from '../../support/whatsapp'
+
 describe('WhatsApp Inbox', () => {
   it('starts a new conversation with a patient who has no WhatsApp history', () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nadia', lastName: 'Novak' }).then(() => {
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nadia', lastName: 'Novak', phone: '600000006' }).then(() => {
+        connectWhatsapp(account.accountId)
         cy.login(account.email, account.password)
         cy.visit('/inbox')
 
@@ -18,6 +21,46 @@ describe('WhatsApp Inbox', () => {
         // No free-text composer for a conversation with no inbound history yet --
         // WhatsApp only allows template sends until the patient has messaged in.
         cy.get('[data-cy=composer-text]').should('not.exist')
+      })
+    })
+  })
+
+  it('says so when the clinic has neither WhatsApp nor texts', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Nadia', lastName: 'Novak', phone: '600000006' }).then(() => {
+        cy.login(account.email, account.password)
+        cy.visit('/inbox')
+        cy.clickUntil('[data-cy=inbox-new]', 'input[placeholder="Search patients…"]')
+        cy.get('input[placeholder="Search patients…"]').type('Nadia')
+        cy.contains('li', 'Nadia Novak').click()
+        cy.get('[data-cy=thread-blocked]').should('contain', 'no WhatsApp or text messages connected')
+        cy.contains('button', 'Send template').should('not.exist')
+      })
+    })
+  })
+
+  it('starts by text at a US clinic, and says why somebody cannot be texted', () => {
+    cy.seedStaffAccount().then((account) => {
+      const us = (firstName: string, phone: string) => cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName, lastName: 'Texan', phone, phoneCountryCode: 'US' })
+      us('Dana', '8175550142').then((dana) => {
+        cy.task('db:setSmsClinic', { accountId: account.accountId, phoneNumber: `+1888555${String(Math.floor(Math.random() * 1e4)).padStart(4, '0')}`, patientId: dana.id })
+        us('Ezra', '8175550143')
+        cy.intercept('POST', '/api/sms/send', { ok: true }).as('text')
+        cy.login(account.email, account.password)
+        cy.visit('/inbox')
+        const start = (name: string) => {
+          cy.clickUntil('[data-cy=inbox-new]', 'input[placeholder="Search patients…"]')
+          cy.get('input[placeholder="Search patients…"]').type(name)
+          cy.contains('li', `${name} Texan`).click()
+        }
+        // Never agreed to texts: said, and no box to type in.
+        start('Ezra')
+        cy.get('[data-cy=thread-blocked]').should('contain', 'have not agreed to receive texts')
+        cy.get('[data-cy=composer-text]').should('not.exist')
+
+        start('Dana')
+        cy.get('[data-cy=composer-text]').type('Your visit is ready{enter}')
+        cy.wait('@text').its('request.body').should('deep.include', { patientId: dana.id, text: 'Your visit is ready' })
       })
     })
   })

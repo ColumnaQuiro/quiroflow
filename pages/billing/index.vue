@@ -194,10 +194,9 @@ function goToPage(p: number) {
   load()
 }
 
-// Unpaid receipts can be ticked and their patients sent a WhatsApp template
-// together (BulkSendWhatsAppModal, as from Recalls) -- the same send and the
-// same permission. Whoever has no phone, is a minor or asked not to be
-// contacted is left out before the dialog opens, and counted.
+// Unpaid receipts can be ticked and their patients written to together
+// (send/Bulk.vue, as from Recalls), which says how many each channel reaches
+// and who is left out.
 const canRemind = computed(() => statusFilter.value === 'unpaid' && can('recalls_access'))
 const selected = ref(new Set<string>())
 function toggleSelected(id: string) {
@@ -211,14 +210,11 @@ function toggleAllOnPage() {
   selected.value = allOnPageSelected.value ? new Set() : new Set(invoices.value.map((i) => i.id))
 }
 const remindTargets = ref<{ patientId: string; firstName: string }[] | null>(null)
-const remindSkipped = ref(0)
 async function openRemind() {
   const ids = [...new Set(invoices.value.filter((i) => selected.value.has(i.id) && i.patient_id).map((i) => i.patient_id!))]
   if (!ids.length) return
-  const { data } = await supabase.from('patients').select('id, first_name, has_phone, is_minor, do_not_contact').in('id', ids)
-  const reachable = (data ?? []).filter((p) => p.has_phone && !p.is_minor && !p.do_not_contact)
-  remindSkipped.value = ids.length - reachable.length
-  remindTargets.value = reachable.map((p) => ({ patientId: p.id, firstName: p.first_name }))
+  const { data } = await supabase.from('patients').select('id, first_name').in('id', ids)
+  remindTargets.value = (data ?? []).map((p) => ({ patientId: p.id, firstName: p.first_name }))
 }
 // Sent: the selection is done with, but the dialog stays to say who it did
 // not reach. It used to close here, and a refused message was never seen.
@@ -227,7 +223,6 @@ function onReminded() {
 }
 function closeRemind() {
   remindTargets.value = null
-  remindSkipped.value = 0
 }
 
 // "1–25 of 460", for the footer.
@@ -417,17 +412,8 @@ const emptyState = computed(() => {
       <!-- Selecting unpaid receipts to remind their patients (openRemind). -->
       <div v-if="canRemind && !loading && invoices.length && selected.size" class="mt-4 flex min-h-10 items-center gap-3 text-[13px] text-ink-700" data-cy="billing-select-bar">
         <span class="flex-1">{{ t(`${selected.size} selected`, `${selected.size} seleccionados`) }}</span>
-        <UiBtn variant="primary" size="sm" data-cy="billing-remind" @click="openRemind">{{ t('Send WhatsApp', 'Enviar WhatsApp') }}</UiBtn>
+        <UiBtn variant="primary" size="sm" data-cy="billing-remind" @click="openRemind">{{ t('Send a message', 'Enviar un mensaje') }}</UiBtn>
       </div>
-      <p v-if="remindTargets && remindSkipped" role="status" class="mt-2 flex items-center gap-2 text-[13px] text-ink-700" data-cy="billing-remind-skipped">
-        <svg class="h-3.5 w-3.5 shrink-0" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><circle cx="8" cy="8" r="6" /><path d="M8 5v3.5M8 11h.01" stroke-linecap="round" /></svg>
-        {{
-          t(
-            `${remindSkipped} ${remindSkipped === 1 ? 'patient is' : 'patients are'} left out: no phone, a minor, or asked not to be contacted.`,
-            `${remindSkipped} ${remindSkipped === 1 ? 'paciente queda' : 'pacientes quedan'} fuera: sin teléfono, menor o no quiere ser contactado.`,
-          )
-        }}
-      </p>
 
       <!-- Empty: one grey sentence that says which filter emptied the list. -->
       <p v-if="!loading && invoices.length === 0" class="mt-8 text-[13.5px] text-ink-muted2" data-cy="billing-empty">
@@ -523,6 +509,6 @@ const emptyState = computed(() => {
       </template>
     </div>
 
-    <BulkSendWhatsAppModal v-if="remindTargets?.length" :targets="remindTargets" @close="closeRemind" @sent="onReminded" />
+    <SendBulk v-if="remindTargets?.length" :targets="remindTargets" @close="closeRemind" @sent="onReminded" />
   </div>
 </template>

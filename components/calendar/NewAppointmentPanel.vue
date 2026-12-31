@@ -12,6 +12,7 @@ import { findFreeSlots, firstClash, type Busy } from '~/utils/freeSlots'
 import { seriesProblems, seriesStarts, type RepeatRule, type SeriesProblem } from '~/utils/repeatSeries'
 import { visitMarkerLabel } from '~/utils/carePlanVisitMarkers'
 import { raiseInvoice } from '~/utils/raiseInvoice'
+import type { SendChannel } from '~/utils/sendRoutes'
 import { creditExceedsSpendable } from '~/utils/visitCharging'
 import { planVisitsToBook } from '~/utils/planRenewal'
 import { usualAppointmentTypeId } from '~/utils/usualAppointmentType'
@@ -174,6 +175,8 @@ watch(
 const note = ref('')
 const repeat = ref<'none' | 'daily' | 'weekly' | 'monthly' | 'care_plan'>('none')
 const sendConfirmation = ref(true)
+/** "por SMS ▾"; null leaves it to the clinic's settings. The deposit's link goes the same way. */
+const confirmBy = ref<SendChannel | null>(null)
 const error = ref('')
 const saving = ref(false)
 
@@ -188,7 +191,7 @@ const selectedAppointmentType = computed(() => allTypes.value.find((x) => x.id =
 const isGroup = computed(() => selectedAppointmentType.value?.class_capacity != null)
 
 // A type that asks for a deposit on every booking (Settings › Appointment
-// types › payment): the desk can send the link by WhatsApp with the booking,
+// types › payment): the desk can send the link with the booking,
 // and the time is released if it is not paid (server/utils/depositRelease.ts).
 // Read for the type chosen, not carried by calendar_reference.
 const typeDeposit = ref<{ amountCents: number; hoursToPay: number | null } | null>(null)
@@ -889,7 +892,7 @@ const bookedKey = (patientId: string, at: Date) => `${patientId}|${at.getTime()}
 async function book(requested: Date[]) {
   if (isGroup.value) {
     error.value =
-      (await saveGroupSession(requested, duration.value, { clinicId: clinicId.value!, roomId: roomId.value || null }, hasPatient.value ? { id: bookingPatientId, note: note.value.trim() || null, sendConfirmation: sendConfirmation.value } : null)) ?? error.value
+      (await saveGroupSession(requested, duration.value, { clinicId: clinicId.value!, roomId: roomId.value || null }, hasPatient.value ? { id: bookingPatientId, note: note.value.trim() || null, sendConfirmation: sendConfirmation.value, confirmBy: confirmBy.value } : null)) ?? error.value
     if (!error.value) emit('saved')
     return
   }
@@ -942,10 +945,10 @@ async function book(requested: Date[]) {
   // One booking, one confirmation. A series -- a care plan's visits -- is one
   // message too: the first visit's confirmation and the list of every date,
   // not a confirmation per visit (send-series-confirmation).
-  if (sendConfirmation.value && createdIds.length === 1) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: createdIds[0] } }).catch(() => {})
-  if (sendConfirmation.value && createdIds.length > 1) useStaffFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: createdIds } }).catch(() => {})
+  if (sendConfirmation.value && createdIds.length === 1) useStaffFetch('/api/appointments/send-confirmation', { method: 'POST', body: { appointmentId: createdIds[0], channel: confirmBy.value } }).catch(() => {})
+  if (sendConfirmation.value && createdIds.length > 1) useStaffFetch('/api/appointments/send-series-confirmation', { method: 'POST', body: { appointmentIds: createdIds, channel: confirmBy.value } }).catch(() => {})
   // Its deposit, for one visit not paid here and now.
-  if (typeDeposit.value && askDeposit.value && !collectPayment.value && createdIds.length === 1) useStaffFetch('/api/appointments/request-deposit', { method: 'POST', body: { appointmentId: createdIds[0] } }).catch(() => {})
+  if (typeDeposit.value && askDeposit.value && !collectPayment.value && createdIds.length === 1) useStaffFetch('/api/appointments/request-deposit', { method: 'POST', body: { appointmentId: createdIds[0], channel: confirmBy.value } }).catch(() => {})
   if (failed) return
   // The payment belongs to the first visit asked for, even when a retry is
   // only booking the dates after it.
@@ -1302,10 +1305,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
 
       <div class="create-footer flex shrink-0 flex-col gap-3 border-t border-line bg-surface px-5 py-3 sm:px-6">
         <div v-if="!isGroup || hasPatient" class="flex flex-col">
-          <label class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
-            <input v-model="sendConfirmation" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-send-confirmation" />
-            {{ t('Send WhatsApp confirmation', 'Enviar confirmación por WhatsApp') }}
-          </label>
+          <div class="flex min-h-9 touch:min-h-11 items-center gap-1 text-[13px] text-ink-700">
+            <label class="flex items-center gap-2">
+              <input v-model="sendConfirmation" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-send-confirmation" />
+              {{ t('Send confirmation', 'Enviar confirmación') }}
+            </label>
+            <SendChannelPicker v-model="confirmBy" :patient-id="patientMode === 'existing' ? selectedPatient?.id : null" :disabled="!sendConfirmation && !(typeDeposit && askDeposit)" />
+          </div>
           <!-- What else the box decides: the clinic's own "booked" automations go with it, ticked or not. -->
           <p v-if="bookedAutomationList" class="pl-6 text-[12.5px] leading-snug text-ink-muted" data-cy="create-booked-automations">
             {{ sendConfirmation ? t(`Also sent: ${bookedAutomationList}`, `También se envía: ${bookedAutomationList}`) : t(`Not sent either: ${bookedAutomationList}`, `Tampoco se enviará: ${bookedAutomationList}`) }}
@@ -1314,7 +1320,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', onKeydown))
         <label v-if="typeDeposit && !isGroup && !collectPayment && repeat === 'none'" class="flex min-h-9 touch:min-h-11 items-center gap-2 text-[13px] text-ink-700">
           <input v-model="askDeposit" type="checkbox" class="h-4 w-4 accent-brand" data-cy="create-ask-deposit" />
           <span>
-            {{ t(`Ask for the ${formatMoney(typeDeposit.amountCents)} deposit by WhatsApp`, `Pedir el depósito de ${formatMoney(typeDeposit.amountCents)} por WhatsApp`) }}
+            {{ t(`Ask for the ${formatMoney(typeDeposit.amountCents)} deposit`, `Pedir el depósito de ${formatMoney(typeDeposit.amountCents)}`) }}
             <span v-if="typeDeposit.hoursToPay" class="text-ink-muted">· {{ t(`released if unpaid in ${typeDeposit.hoursToPay} h`, `se libera si no se paga en ${typeDeposit.hoursToPay} h`) }}</span>
           </span>
         </label>

@@ -17,6 +17,7 @@ import { sendPushToPatients } from './pushNotifications'
 import { contactableTutor, tutorEmailNote } from './minorTutor'
 import { automaticSmsPhone, sendSms } from './smsSend'
 import { appointmentSms } from '~/utils/smsText'
+import type { SendChannel } from '~/utils/sendRoutes'
 
 // The server runs in UTC, so formatting a UTC Date with toLocaleString and no
 // timeZone renders the UTC wall-clock time, not the clinic's -- a booking at
@@ -477,6 +478,8 @@ interface CommunicationSettings {
   emailBody: string | null
   whatsappTemplateName: string | null
   whatsappTemplateLanguage: string
+  /** The channel the desk picked for this one message ("por SMS ▾"). In place of the patient's own, never past a STOP or a missing template. */
+  chosen?: SendChannel
 }
 
 async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'confirmation' | 'reminder', settings: CommunicationSettings): Promise<boolean> {
@@ -489,11 +492,11 @@ async function sendForPurpose(supabase: any, appointmentId: string, purpose: 'co
 
   // Where a text may go: the recipient's phone, once they have agreed and not
   // answered STOP (smsSend.ts). A tutor's own agreement, for a minor.
-  const smsPhone = settings.channels.includes('sms') ? await automaticSmsPhone(supabase, ctx.accountId, recipient.patientId) : null
+  const smsPhone = settings.chosen === 'sms' || (!settings.chosen && settings.channels.includes('sms')) ? await automaticSmsPhone(supabase, ctx.accountId, recipient.patientId) : null
 
   // The patient's own channel for this message, out of what the clinic has on
   // and set up (utils/channels.ts). "None" stops here: nothing, push included.
-  const channels = channelsForPatient(
+  const channels = settings.chosen ? [settings.chosen, ...settings.channels.filter((c) => c === 'push')] : channelsForPatient(
     settings.channels.filter((c) => (c === 'whatsapp' ? !!settings.whatsappTemplateName : c === 'email' ? !!(settings.emailSubject && settings.emailBody) : true)),
     purpose === 'reminder' ? ctx.reminderChannel : ctx.confirmationChannel,
     { whatsapp: await hasContactNumber(supabase, recipient.patientId), email: !!recipient.email, sms: !!smsPhone },
@@ -631,9 +634,34 @@ export async function claimStaffAlert(supabase: any, appointmentId: string): Pro
   return (data?.length ?? 0) > 0
 }
 
-export async function sendAppointmentConfirmation(supabase: any, accountId: string, appointmentId: string): Promise<boolean> {
+/**
+ * What a confirmation of this visit says by text and by email, for the desk
+ * to read before sending it by hand. The email is the clinic's own, without
+ * its formatting.
+ */
+export async function confirmationWords(supabase: any, accountId: string, appointmentId: string): Promise<{ sms: string; email: string } | null> {
+  const [ctx, { data: account }] = await Promise.all([
+    loadAppointmentContext(supabase, appointmentId),
+    supabase.from('accounts').select('email_confirmation_body').eq('id', accountId).maybeSingle(),
+  ])
+  if (!ctx || ctx.accountId !== accountId) return null
+  const email = mergeText(account?.email_confirmation_body ?? '', ctx)
+    .replace(/<br\s*\/?>|<\/(p|div|li|h\d)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return { sms: appointmentSms('confirmation', { clinicName: ctx.clinicName, clinicPhone: ctx.clinicPhone, startsAt: ctx.startsAt, timeZone: ctx.clinicTimezone, videoUrl: ctx.videoUrl }), email }
+}
+
+export async function sendAppointmentConfirmation(supabase: any, accountId: string, appointmentId: string, chosen?: SendChannel, again = false): Promise<boolean> {
   const { data: thisAppt } = await supabase.from('appointments').select('patient_id').eq('id', appointmentId).maybeSingle()
-  if (thisAppt?.patient_id) {
+  // `again`: a person pressing Send on this one visit, not a run of bookings.
+  if (thisAppt?.patient_id && !again) {
     const since = new Date(Date.now() - CONFIRMATION_COOLDOWN_MINUTES * 60_000).toISOString()
     const { data: justConfirmed } = await supabase
       .from('appointments')
@@ -653,8 +681,10 @@ export async function sendAppointmentConfirmation(supabase: any, accountId: stri
   if (!account) return false
 
   const sent = await sendForPurpose(supabase, appointmentId, 'confirmation', {
-    enabled: account.appointment_confirmation_enabled,
-    channels: account.appointment_confirmation_channels ?? [],
+    // Picked by hand, it goes even where the automatic one is off.
+    enabled: account.appointment_confirmation_enabled || !!chosen,
+    channels: account.appointment_confirmation_enabled ? (account.appointment_confirmation_channels ?? []) : [],
+    chosen,
     emailSubject: account.email_confirmation_subject,
     emailBody: account.email_confirmation_body,
     whatsappTemplateName: account.whatsapp_confirmation_template_name,
@@ -790,27 +820,31 @@ export async function sendSeriesConfirmation(
   accountId: string,
   appointmentIds: string[],
   sendWhatsAppList?: (patientId: string, text: string) => Promise<void>,
+  chosen?: SendChannel,
 ): Promise<{ first: boolean; list: string[] }> {
   const out = { first: false, list: [] as string[] }
   const { data: appts } = await supabase.from('appointments').select('id, starts_at').in('id', appointmentIds).order('starts_at')
   const rows = (appts as { id: string; starts_at: string }[] | null) ?? []
   if (!rows.length) return out
 
-  out.first = await sendAppointmentConfirmation(supabase, accountId, rows[0].id)
+  out.first = await sendAppointmentConfirmation(supabase, accountId, rows[0].id, chosen)
   if (rows.length < 2) return out
 
   const { data: account } = await supabase.from('accounts').select('appointment_confirmation_enabled, appointment_confirmation_channels').eq('id', accountId).maybeSingle()
-  if (!account?.appointment_confirmation_enabled) return out
+  if (!account?.appointment_confirmation_enabled && !chosen) return out
   const ctx = await loadAppointmentContext(supabase, rows[0].id)
   const recipient = ctx?.recipient
   if (!ctx || !recipient) return out
   // The list goes where the first visit's confirmation went: the patient's
   // channel, or nowhere for "None". Not by text, which a list of dates does
   // not fit in: somebody on SMS gets theirs by email.
-  const channels = channelsForPatient(account.appointment_confirmation_channels ?? [], ctx.confirmationChannel, {
-    whatsapp: await hasContactNumber(supabase, recipient.patientId),
-    email: !!recipient.email,
-  })
+  const on: string[] = account?.appointment_confirmation_enabled ? (account.appointment_confirmation_channels ?? []) : []
+  const channels: string[] = chosen
+    ? [chosen === 'sms' ? 'email' : chosen, ...on.filter((c) => c === 'push')]
+    : channelsForPatient(on, ctx.confirmationChannel, {
+        whatsapp: await hasContactNumber(supabase, recipient.patientId),
+        email: !!recipient.email,
+      })
 
   const when = (iso: string, long: boolean) =>
     new Date(iso).toLocaleString(regionalLocale('es-ES', ctx.region), { weekday: long ? 'long' : 'short', day: 'numeric', month: long ? 'long' : 'short', ...clockHourOptions(ctx.region), minute: '2-digit', timeZone: ctx.clinicTimezone })

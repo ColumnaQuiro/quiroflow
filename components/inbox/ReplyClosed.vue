@@ -13,6 +13,8 @@ defineProps<{
   /** They have never written: not a window that shut. */
   isNew?: boolean
   template: boolean
+  /** Why this person cannot be written to at all on this channel. */
+  blocked?: string | null
   buttonTest?: string
 }>()
 defineEmits<{ template: [] }>()
@@ -23,7 +25,8 @@ const t = useT()
   <div class="flex flex-col gap-2.5">
     <p class="flex items-start gap-2 text-[12.5px] leading-snug text-ink-500">
       <svg width="15" height="15" viewBox="0 0 16 16" class="mt-px shrink-0 text-ink-900" aria-hidden="true"><circle cx="8" cy="8" r="6.4" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M8 4.8v3.6M8 10.9v.1" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>
-      <span v-if="isNew">{{ t(`${name} hasn't written to you on WhatsApp yet, so the first message has to be an approved template.`, `${name} aún no te ha escrito por WhatsApp, así que el primer mensaje tiene que ser una plantilla aprobada.`) }}</span>
+      <span v-if="blocked" data-cy="thread-blocked">{{ blocked }}</span>
+      <span v-else-if="isNew">{{ t(`${name} hasn't written to you on WhatsApp yet, so the first message has to be an approved template.`, `${name} aún no te ha escrito por WhatsApp, así que el primer mensaje tiene que ser una plantilla aprobada.`) }}</span>
       <!-- Instagram has no template escape hatch: outside the window there is
       nothing to send, only a wait. Saying "send a template instead" and
       showing the button sends staff looking for one that cannot exist. -->

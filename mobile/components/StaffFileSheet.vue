@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // What can be done with one of the patient's files: open it, hand a copy
-// over, rename it, send it to their WhatsApp protected by a password, and
+// over, rename it, send it to them protected by a password, and
 // delete it. The last two are the web's Files tab (usePatientFileActions):
 // inbox_access to send, patient_files_delete to delete.
+import type { SendChannel } from '../../utils/sendRoutes'
 import { editableFileName, renamedFileName } from '../../utils/renameFile'
 
 interface FileRow {
@@ -22,7 +23,7 @@ const confirm = useAppConfirm()
 const logAccess = useAccessLog()
 
 const mode = ref<'menu' | 'rename' | 'protect'>('menu')
-const title = computed(() => (mode.value === 'rename' ? t('Rename file', 'Renombrar archivo') : mode.value === 'protect' ? t('Send protected by WhatsApp', 'Enviar protegido por WhatsApp') : props.file.file_name))
+const title = computed(() => (mode.value === 'rename' ? t('Rename file', 'Renombrar archivo') : mode.value === 'protect' ? t('Send with a password', 'Enviar con contraseña') : props.file.file_name))
 const rowClass = 'flex min-h-12 w-full items-center border-b border-line-divider py-2 text-left text-[15px] last:border-b-0 active:bg-surface-subtle disabled:opacity-50'
 
 // ---- a copy: the app's share sheet saves it, prints it or passes it on
@@ -67,14 +68,14 @@ async function saveRename() {
 
 // ---- protected, into their WhatsApp chat
 const canSendProtected = computed(() => can('inbox_access') && isProtectableFile(props.file))
-const { password, saveId, caption, captionEdited, busy, error: sendError, canSaveId, leaksPassword, ready, passwordNote, open: openProtect, send } = useProtectedFileSend<FileRow>(() => props.patientId)
+const { channel, channelOptions, sendable, password, saveId, caption, captionEdited, busy, error: sendError, canSaveId, leaksPassword, ready, passwordNote, open: openProtect, send } = useProtectedFileSend<FileRow>(() => props.patientId)
 async function protect() {
   await openProtect(props.file)
   mode.value = 'protect'
 }
 async function sendProtected() {
   if (!(await send())) return
-  showToast(t('Sent to the patient on WhatsApp, password-protected.', 'Enviado al paciente por WhatsApp, protegido con contraseña.'))
+  showToast(t('Sent to the patient, password-protected.', 'Enviado al paciente, protegido con contraseña.'))
   emit('close')
 }
 
@@ -113,7 +114,7 @@ function submit() {
       <button type="button" :class="[rowClass, 'text-ink-900']" data-cy="patient-file-open" @click="emit('open')">{{ t('Open', 'Abrir') }}</button>
       <button v-if="file.storage_path" type="button" :disabled="sharing" :class="[rowClass, 'text-ink-900']" data-cy="patient-file-download" @click="download">{{ sharing ? t('Preparing…', 'Preparando…') : t('Save or share a copy', 'Guardar o compartir una copia') }}</button>
       <button type="button" :class="[rowClass, 'text-ink-900']" data-cy="patient-file-rename" @click="mode = 'rename'">{{ t('Rename', 'Renombrar') }}</button>
-      <button v-if="canSendProtected" type="button" :class="[rowClass, 'text-ink-900']" data-cy="file-send-protected" @click="protect">{{ t('Send protected by WhatsApp', 'Enviar protegido por WhatsApp') }}</button>
+      <button v-if="canSendProtected" type="button" :class="[rowClass, 'text-ink-900']" data-cy="file-send-protected" @click="protect">{{ t('Send with a password', 'Enviar con contraseña') }}</button>
       <button v-if="can('patient_files_delete')" type="button" :disabled="deleting" :class="[rowClass, 'text-danger-text']" data-cy="file-delete" @click="askDelete">{{ deleting ? t('Deleting…', 'Eliminando…') : t('Delete', 'Eliminar') }}</button>
     </div>
 
@@ -123,7 +124,9 @@ function submit() {
     </template>
 
     <template v-else>
-      <p class="text-[14px] leading-snug text-ink-900">{{ t(`${file.file_name} goes to the patient's WhatsApp as a PDF that only opens with this password.`, `${file.file_name} se envía al WhatsApp del paciente como un PDF que solo se abre con esta contraseña.`) }}</p>
+      <p class="text-[14px] leading-snug text-ink-900">{{ t(`${file.file_name} goes to the patient as a PDF that only opens with this password.`, `${file.file_name} se envía al paciente como un PDF que solo se abre con esta contraseña.`) }}</p>
+      <UiSkeleton v-if="!sendable" class="h-[84px] w-full rounded-ctl" />
+      <UiRadioRows v-else :model-value="channel ?? undefined" :options="channelOptions" :label="t('How to send it', 'Cómo enviarlo')" :disabled="busy" @update:model-value="channel = ($event as SendChannel) ?? null" />
       <label class="block text-[13px] text-ink-muted">
         {{ t('Password', 'Contraseña') }}
         <UiInput v-model="password" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" class="mt-1 w-full tabular-nums" data-cy="send-protected-password" />
@@ -138,7 +141,7 @@ function submit() {
         <UiTextarea v-model="caption" rows="4" class="mt-1 w-full" data-cy="send-protected-caption" @input="captionEdited = true" />
         <span v-if="leaksPassword" class="mt-1 block text-danger-text">{{ t('The message must not contain the password.', 'El mensaje no puede incluir la contraseña.') }}</span>
       </label>
-      <p class="text-[13px] leading-snug text-ink-muted">{{ t('WhatsApp only allows this within 24 hours of the patient\'s last message to you.', 'WhatsApp solo lo permite en las 24 horas siguientes al último mensaje del paciente.') }}</p>
+      <p v-if="channel === 'whatsapp'" class="text-[13px] leading-snug text-ink-muted">{{ t('WhatsApp only allows this within 24 hours of the patient\'s last message to you.', 'WhatsApp solo lo permite en las 24 horas siguientes al último mensaje del paciente.') }}</p>
       <p v-if="sendError" role="alert" class="text-[13px] text-danger-text" data-cy="send-protected-error">{{ sendError }}</p>
     </template>
 

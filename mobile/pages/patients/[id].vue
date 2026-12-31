@@ -45,6 +45,7 @@ interface Patient {
   created_at: string
   photo_storage_path: string | null
   red_flags: string | null
+  preferred_language: string | null
   yellow_flags: string | null
   sticky_note: string | null
   chief_complaint: string | null
@@ -76,7 +77,7 @@ async function loadPatient() {
   const { data, error } = await supabase
     .from('patients')
     .select(
-      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, default_practitioner_id, account_id, status, gender, tutor_patient_id, external_reference, pregnancy_due_date, pregnancy_multiples, pregnancy_notes, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
+      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, preferred_language, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, default_practitioner_id, account_id, status, gender, tutor_patient_id, external_reference, pregnancy_due_date, pregnancy_multiples, pregnancy_notes, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
     )
     .eq('id', patientId)
     .maybeSingle()
@@ -302,10 +303,9 @@ const canBook = computed(() => {
 })
 // Not canContact: "do not contact" stops automatic messages and campaigns,
 // not a person opening their thread to write to them. A minor, still not.
-const canWhatsApp = computed(() => !!patient.value && !patient.value.is_minor && can('inbox_access') && !!whatsappNumber.value)
+const canWhatsApp = computed(() => !!patient.value && !patient.value.is_minor && can('inbox_access') && !!(whatsappNumber.value ?? primaryNumber.value))
 
-// The app's own Inbox thread with this patient, which sends through the same
-// route as the web Inbox and holds the same 24-hour rule.
+// The app's own Inbox thread with this patient, on whatever channel it has.
 function openWhatsApp() {
   pendingConversationKey.value = patientId
   navigateTo('/inbox')
@@ -593,7 +593,7 @@ onMounted(() => {
             </template>
           </section>
           <template v-if="patient && !contextLoading">
-            <StaffPatientMessages :patient-id="patientId" :first-name="patient.first_name" :email="patient.email" :is-minor="patient.is_minor" />
+            <StaffPatientMessages :patient-id="patientId" :first-name="patient.first_name" :language="patient.preferred_language" :email="patient.email" :is-minor="patient.is_minor" />
             <PatientsOwnPatientRow class="border-t border-line pt-3" :patient-id="patientId" :practitioner-id="patient.default_practitioner_id" :can-edit="can('patients_edit')" />
             <StaffPatientFamily :patient="patient" />
             <StaffPatientPregnancy :patient="patient" :today="clinicToday" @changed="loadPatient" />
@@ -706,7 +706,7 @@ onMounted(() => {
 
         <!-- ===== Archivos: forms, then files ===== -->
         <template v-else-if="tab === 'files'">
-          <StaffPatientForms :patient-id="patientId" :send-to="canContact ? (whatsappNumber ?? primaryNumber) : null" />
+          <StaffPatientForms :patient-id="patientId" :first-name="patient?.first_name ?? ''" :send-to="canContact ? (whatsappNumber ?? primaryNumber) : null" />
           <StaffPatientLetters v-if="context && patient" :patient-id="patientId" />
 
           <!-- Files, as RLS returns them for this role -->

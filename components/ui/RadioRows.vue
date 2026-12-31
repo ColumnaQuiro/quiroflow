@@ -6,6 +6,8 @@ export interface UiRadioRow {
   note?: string
   /** At the right end of the line: an amount. */
   end?: string
+  /** Shown, and cannot be chosen: the note says why. */
+  disabled?: boolean
   cy?: string
 }
 </script>
@@ -29,13 +31,13 @@ const name = useId()
   <fieldset class="flex flex-col">
     <legend class="sr-only">{{ props.label }}</legend>
     <div v-for="o in props.options" :key="o.value" class="border-t border-line-divider py-3">
-      <label class="flex cursor-pointer items-start gap-2.5">
-        <input v-model="model" type="radio" :name="name" :value="o.value" :disabled="props.disabled" :data-cy="o.cy" class="mt-[3px] h-[15px] w-[15px] shrink-0 cursor-pointer accent-ink-900" />
+      <label class="flex items-start gap-2.5" :class="o.disabled ? 'cursor-default' : 'cursor-pointer'">
+        <input v-model="model" type="radio" :name="name" :value="o.value" :disabled="props.disabled || o.disabled" :data-cy="o.cy" class="mt-[3px] h-[15px] w-[15px] shrink-0 cursor-pointer accent-ink-900 disabled:cursor-default" />
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span class="text-[13px] leading-normal text-ink-900">{{ o.label }}</span>
+          <span class="text-[13px] leading-normal" :class="o.disabled ? 'text-ink-muted' : 'text-ink-900'">{{ o.label }}</span>
           <span v-if="o.note" class="text-[12.5px] leading-normal text-ink-muted">{{ o.note }}</span>
         </span>
-        <span v-if="o.end" class="shrink-0 text-[13px] leading-normal tabular-nums text-ink-900">{{ o.end }}</span>
+        <span v-if="o.end" class="min-w-0 truncate text-[13px] leading-normal tabular-nums" :class="o.disabled ? 'text-ink-muted' : 'text-ink-900'">{{ o.end }}</span>
       </label>
       <div v-if="model === o.value && $slots[o.value]" class="pl-[25px]">
         <slot :name="o.value" />

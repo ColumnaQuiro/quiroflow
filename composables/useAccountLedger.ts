@@ -23,9 +23,6 @@ interface AccountLedgerSource {
   readonly bonos?: OwingBono[]
   readonly sharedBonoDraws?: LedgerSharedBonoDraw[]
   readonly spendableCreditCents: number
-  readonly sendingInvoiceId: string
-  readonly sendResultInvoiceId: string
-  readonly sendResultMessage: string
   readonly canDeleteInvoices: boolean
   readonly canDeletePayments: boolean
   readonly canChangePaymentMethod: boolean
@@ -52,8 +49,6 @@ interface AccountLedgerActs {
 
 export function useAccountLedger(props: AccountLedgerSource, act: AccountLedgerActs) {
   const t = useT()
-  // "Send receipt by WhatsApp" beside "Email receipt" on each receipt row.
-  const whatsapp = useInvoiceWhatsApp(() => props.patientId)
   const { defaultMethod, labelFor: methodLabel } = usePaymentMethods()
   // In the staff member's language. toLocaleDateString(undefined) took the
   // browser's, so a Spanish front desk on an English-language Mac read "28 Oct".
@@ -173,26 +168,8 @@ export function useAccountLedger(props: AccountLedgerSource, act: AccountLedgerA
         key: 'documents',
         actions: [
           { key: 'open', label: t('Open receipt', 'Abrir recibo'), icon: 'open', to: `/billing/${invoiceId}` },
-          props.sendResultInvoiceId === invoiceId
-            ? { key: 'email', label: props.sendResultMessage, icon: 'mail', textOnly: true }
-            : {
-                key: 'email',
-                label: props.sendingInvoiceId === invoiceId ? t('Sending…', 'Enviando…') : t('Email receipt', 'Enviar recibo por correo'),
-                icon: 'mail',
-                disabled: props.sendingInvoiceId === invoiceId,
-                run: () => act.sendInvoice(invoiceId),
-              },
-          whatsapp.results.value[invoiceId]
-            ? { key: 'whatsapp', label: whatsapp.results.value[invoiceId]!.message, icon: 'mail', textOnly: true, dataCy: 'ledger-whatsapp-result' }
-            : {
-                key: 'whatsapp',
-                label: whatsapp.sendingId.value === invoiceId ? t('Sending…', 'Enviando…') : t('Send receipt by WhatsApp', 'Enviar recibo por WhatsApp'),
-                icon: 'mail',
-                disabled: !whatsapp.canSend.value || whatsapp.sendingId.value === invoiceId,
-                title: whatsapp.reason.value || undefined,
-                dataCy: 'ledger-send-whatsapp',
-                run: () => whatsapp.send('invoice', invoiceId),
-              },
+          // By email or WhatsApp, whichever they have: the screen opens "Enviar" (send/Document.vue).
+          { key: 'send', label: t('Send receipt', 'Enviar recibo'), icon: 'mail', dataCy: 'ledger-send', run: () => act.sendInvoice(invoiceId) },
         ],
       })
       push(openVisit())

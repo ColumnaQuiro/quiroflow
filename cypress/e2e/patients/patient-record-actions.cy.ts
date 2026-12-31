@@ -27,7 +27,7 @@ describe('What the patient record can still do', () => {
         // Message -- the rail's WhatsApp button and the header's Message
         // button were the same modal.
         cy.get('[data-cy=banner-message]').click()
-        cy.contains('Send WhatsApp').should('be.visible')
+        cy.contains('Send a message to Casilda').should('be.visible')
         cy.get('body').type('{esc}')
 
         // Take payment used to be a rail button called Charge. Wherever it

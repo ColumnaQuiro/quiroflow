@@ -1,11 +1,14 @@
+import { connectWhatsapp } from '../../support/whatsapp'
+
 // Sending a patient one of their files as a PDF only their DNI/NIE opens --
 // or a password the clinic tells them, when there is no DNI on file. The
 // password never travels in the message beside it.
 
-describe('Sending a patient file protected by WhatsApp', () => {
+describe('Sending a patient file with a password', () => {
   it('locks it with the DNI on file and says so, without saying what it is', () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Emmanuel', nationalId: '12345678z' }).then((p) => {
+      connectWhatsapp(account.accountId)
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, phone: '600000005', firstName: 'Emmanuel', nationalId: '12345678z' }).then((p) => {
         cy.task('db:storePatientFile', { accountId: account.accountId, patientId: p.id, fileName: 'Informe.pdf' })
         cy.intercept('POST', '/api/patients/files/*/send-protected', { statusCode: 200, body: { success: true } }).as('send')
 
@@ -19,15 +22,16 @@ describe('Sending a patient file protected by WhatsApp', () => {
         cy.get('[data-cy="send-protected-caption"]').invoke('val').should('contain', 'DNI/NIE').and('not.contain', '12345678')
 
         cy.get('[data-cy="confirm-dialog"]').contains('button', 'Send').click()
-        cy.wait('@send').its('request.body').should('deep.include', { password: '12345678Z', saveAsNationalId: false })
-        cy.contains('Sent to the patient on WhatsApp, password-protected.').should('be.visible')
+        cy.wait('@send').its('request.body').should('deep.include', { password: '12345678Z', saveAsNationalId: false, channel: 'whatsapp' })
+        cy.contains('Sent to the patient, password-protected.').should('be.visible')
       })
     })
   })
 
   it('asks for a password when there is no DNI, and can keep a DNI typed in', () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana' }).then((p) => {
+      connectWhatsapp(account.accountId)
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, phone: '600000005', firstName: 'Ana' }).then((p) => {
         cy.task('db:storePatientFile', { accountId: account.accountId, patientId: p.id, fileName: 'Informe.pdf' })
         cy.intercept('POST', '/api/patients/files/*/send-protected', { statusCode: 200, body: { success: true } }).as('send')
 
@@ -53,7 +57,8 @@ describe('Sending a patient file protected by WhatsApp', () => {
 
   it('will not send a message that gives the password away', () => {
     cy.seedStaffAccount().then((account) => {
-      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', nationalId: '12345678Z' }).then((p) => {
+      connectWhatsapp(account.accountId)
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, phone: '600000005', firstName: 'Ana', nationalId: '12345678Z' }).then((p) => {
         cy.task('db:storePatientFile', { accountId: account.accountId, patientId: p.id, fileName: 'Informe.pdf' })
 
         cy.login(account.email, account.password)
@@ -70,7 +75,8 @@ describe('Sending a patient file protected by WhatsApp', () => {
     // Not stubbed: the stored test file is not a readable PDF, so the real
     // endpoint refuses it before WhatsApp is ever involved.
     cy.seedStaffAccount().then((account) => {
-      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Ana', nationalId: '12345678Z' }).then((p) => {
+      connectWhatsapp(account.accountId)
+      cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, phone: '600000005', firstName: 'Ana', nationalId: '12345678Z' }).then((p) => {
         cy.task('db:storePatientFile', { accountId: account.accountId, patientId: p.id, fileName: 'Informe.pdf' })
 
         cy.login(account.email, account.password)

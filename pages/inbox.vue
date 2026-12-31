@@ -137,7 +137,6 @@ const loadingMore = ref(false)
 const listFailed = ref(false)
 const loadMoreFailed = ref(false)
 const { showToast } = useToast()
-const patients = ref<PatientOption[]>([])
 const loading = ref(true)
 const ready = ref(false)
 const search = ref('')
@@ -441,14 +440,6 @@ onMounted(async () => {
   await loadList()
   ready.value = true
 })
-// Bounded on purpose -- this only backs the "New" picker's empty-query
-// browse list; searchComposePatients below queries the DB directly.
-onMounted(async () => {
-  const { data, error } = await supabase.from('patients').select('id, first_name, last_name').order('first_name').limit(20)
-  if (error) throw error
-  patients.value = data ?? []
-})
-
 // --- Growth tier -------------------------------------------------------
 // Lead conversations live in their own list and are merged in only at the
 // display layer, never into `conversations` above. That keeps every real
@@ -1119,19 +1110,7 @@ watch(thread, () => {
   }
 })
 
-const composeOpen = ref(false)
-const composeQuery = ref('')
-const composeEl = ref<HTMLElement | null>(null)
-const { results: composeSearchResults } = usePatientSearch<PatientOption>(composeQuery, { limit: 20 })
-const filteredComposePatients = computed(() => (composeQuery.value.trim() ? composeSearchResults.value : patients.value))
-function onClickOutsideCompose(e: MouseEvent) {
-  if (composeEl.value && !composeEl.value.contains(e.target as Node)) composeOpen.value = false
-}
-onMounted(() => document.addEventListener('click', onClickOutsideCompose))
-onUnmounted(() => document.removeEventListener('click', onClickOutsideCompose))
 function startConversationWith(p: PatientOption) {
-  composeOpen.value = false
-  composeQuery.value = ''
   const existing = conversations.value.find((c) => c.patientId === p.id)
   if (existing) {
     selectedKey.value = existing.key
@@ -1433,14 +1412,17 @@ watch(thread, async (msgs) => {
   mediaUrls.value = next
 })
 
-// Which channel a reply goes out on: whatever the most recent message in
-// the thread used. In-app has no 24h session-window restriction (that's a
-// WhatsApp-specific rule) and staff can't cold-start one -- a patient has
-// to have sent at least one in-app message first -- so an empty thread
-// (a brand-new conversation from "+ New") always defaults to whatsapp, or to
-// a text message in a US clinic that sends them (useClinicSms).
-const { sendsSms } = useClinicSms(() => store.accountId)
-const replyChannel = computed(() => (thread.value.length === 0 ? (sendsSms.value ? 'sms' : 'whatsapp') : thread.value[thread.value.length - 1].channel))
+// Which channel a reply goes out on: whatever the most recent message in the
+// thread used, or the one picked in the message box. In-app has no 24h window
+// (that is WhatsApp's), and staff cannot start one, so an empty thread goes on
+// a phone channel the clinic has (useInboxChannel).
+const { channel: replyChannel, options: channelOptions, blocked: channelBlocked, pick: pickChannel } = useInboxChannel({
+  accountId: () => store.accountId,
+  conversation: () => selectedKey.value,
+  patientId: () => selected.value?.patientId,
+  ready: () => threadReady.value,
+  lastChannel: () => thread.value.at(-1)?.channel,
+})
 const within24h = computed(() => {
   // Unknown until the thread has loaded -- no "more than 24h" warning, no
   // template prompt, for a conversation that has not arrived yet.
@@ -1873,43 +1855,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
 <template>
   <div class="flex h-full flex-col">
     <UiPageHeader :title="t('Inbox', 'Bandeja de entrada')">
-      <!-- The page's one action, as an icon named on hover like every page
-      action in the «lujo y simplicidad» screens. -->
-      <div v-if="view === 'active'" ref="composeEl" class="relative shrink-0">
-        <UiIconBtn
-          size="md"
-          :label="t('New conversation', 'Nueva conversación')"
-          data-cy="inbox-new"
-          :data-tip="composeOpen ? undefined : t('New conversation', 'Nueva conversación')"
-          :aria-expanded="composeOpen"
-          aria-haspopup="dialog"
-          @click="composeOpen = !composeOpen"
-        >
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6.5A2.5 2.5 0 0 1 6.5 4h11A2.5 2.5 0 0 1 20 6.5v7a2.5 2.5 0 0 1-2.5 2.5H10l-4.5 3.5V16h0A1.5 1.5 0 0 1 4 14.5z" /><path d="M12 7.5v5M9.5 10h5" /></svg>
-        </UiIconBtn>
-        <div v-if="composeOpen" class="absolute right-0 top-[calc(100%+4px)] z-30 w-72 rounded-card border border-line bg-surface p-2 shadow-popover">
-          <UiInput
-            v-model="composeQuery"
-            type="search"
-            autocomplete="off"
-            name="search"
-            data-1p-ignore
-            data-lpignore="true"
-            autofocus
-            :aria-label="t('Search patients', 'Buscar pacientes')"
-            :placeholder="t('Search patients…', 'Buscar pacientes…')"
-            class="w-full"
-          />
-          <ul class="mt-1 max-h-64 overflow-y-auto">
-            <li v-for="p in filteredComposePatients" :key="p.id">
-              <button type="button" class="flex min-h-9 touch:min-h-11 w-full items-center rounded-ctlSm px-2.5 text-left text-[14px] text-ink-700 hover:bg-surface-subtle" @click="startConversationWith(p)">
-                <span class="pii">{{ p.first_name }} {{ p.last_name ?? '' }}</span>
-              </button>
-            </li>
-            <li v-if="filteredComposePatients.length === 0" class="px-2.5 py-2 text-[13px] text-ink-faint">{{ t('No matches', 'Sin coincidencias') }}</li>
-          </ul>
-        </div>
-      </div>
+      <InboxNewMessage v-if="view === 'active'" @pick="startConversationWith" />
     </UiPageHeader>
     <div class="flex flex-1 overflow-hidden bg-surface">
       <!-- Conversation list. Full-width on mobile (there's no room for a
@@ -2528,7 +2474,9 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             :conversation="selected.key"
             :sending="sending"
             :disabled="!threadReady"
-            :can-write="within24h"
+            :can-write="within24h && !channelBlocked"
+            :channels="channelOptions"
+            @channel="pickChannel"
             :media="inboxChannelTakesFiles(replyChannel)"
             :channel="replyChannel"
             :account-id="store.accountId!"
@@ -2558,7 +2506,7 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             @cancel-note="noteMode = false"
           >
             <template #closed>
-              <InboxReplyClosed :name="selected.name" :channel="replyChannel" :channel-label="channelName(replyChannel)" :is-new="isNewConversation" :template="!!(selected.patientId || selected.phoneNumber) && inboxChannelTakesFiles(replyChannel)" data-cy="thread-window-closed" @template="templateModalOpen = true" />
+              <InboxReplyClosed :name="selected.name" :blocked="channelBlocked" :channel="replyChannel" :channel-label="channelName(replyChannel)" :is-new="isNewConversation" :template="!channelBlocked && !!(selected.patientId || selected.phoneNumber) && inboxChannelTakesFiles(replyChannel)" data-cy="thread-window-closed" @template="templateModalOpen = true" />
             </template>
           </InboxComposer>
         </div>

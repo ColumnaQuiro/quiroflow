@@ -2,7 +2,7 @@
 import { formatMoney } from '../../utils/money'
 import { optionTotalCents, readInstallmentOptions } from '../../utils/bonoInstallments'
 import { bonoSaleDefaultCents, specialBonoPriceCents } from '../../utils/bonoSale'
-import { docAsksSomething, formToFillMessage } from '../../utils/formToFillMessage'
+import { docAsksSomething } from '../../utils/formToFillMessage'
 import { toE164 } from '../../utils/phone'
 
 // The checkout's "Pendiente" (CheckoutDialog, column 3): what is still open
@@ -10,7 +10,7 @@ import { toE164 } from '../../utils/phone'
 //
 //   Forms        sent and not filled in (patient_docs with completed_at null,
 //                the same rule the calendar's pending_forms counts by), sent
-//                again by WhatsApp the way the record's Docs tab sends them
+//                again the way the record's Docs tab sends them (SendForm)
 //   The bono     running out: "Le quedarán N sesiones", and "Renovar bono"
 //                opens the checkout's own bono sale (BonoSaleFields). The
 //                sale is not made on its own button: the dialog's one button
@@ -42,7 +42,6 @@ const t = useT()
 const store = useAccountStore()
 const { can } = usePermission()
 const { formatShortDate } = useDates()
-const { showToast } = useToast()
 
 // How "running out" is read: two sessions or fewer once this visit is paid.
 // The calendar's block turns amber at one (AppointmentBlock lowBono); this is
@@ -54,45 +53,23 @@ const RUNNING_OUT_AT = 2
 interface PendingDoc { id: string; title: string; language: string | null; public_token: string; created_at: string }
 const docs = ref<PendingDoc[]>([])
 const phone = ref<string | null>(null)
-const isMinor = ref(false)
 const sentIds = ref<string[]>([])
-const sendingId = ref<string | null>(null)
-const sendError = ref<{ id: string; message: string } | null>(null)
 
-// The forms, whether they are a minor and their number come with everything
+// The forms and their number come with everything
 // else the visit's window reads on opening (useAppointmentOpen).
 const open = useAppointmentOpen()
 onMounted(async () => {
   if (!shows('forms')) return
   const patient = (await open.load(props.appointmentId).catch(() => null))?.patient ?? null
   docs.value = (patient?.pending_docs ?? []).filter((d) => docAsksSomething(d.fields)).map((d) => ({ id: d.id, title: d.title, language: d.language, public_token: d.public_token, created_at: d.created_at }))
-  isMinor.value = !!patient?.is_minor
   phone.value = patient?.phone ? toE164(patient.phone.number, patient.phone.country_code) : null
 })
 
-// Both senders refuse a minor (inboxSend), so the button is not offered for one.
-const canSendForms = computed(() => !props.readOnly && !!phone.value && !isMinor.value && can('inbox_access'))
-function docLink(doc: PendingDoc) {
-  return `${window.location.origin}/doc/${doc.public_token}`
-}
-async function sendDoc(doc: PendingDoc) {
-  if (sendingId.value) return
-  sendingId.value = doc.id
-  sendError.value = null
-  try {
-    await useStaffFetch('/api/whatsapp/inbox-send', { method: 'POST', body: { patientId: props.patientId, text: formToFillMessage(doc, props.firstName, docLink(doc)).text } })
-    sentIds.value = [...sentIds.value, doc.id]
-    showToast(t('Form sent by WhatsApp', 'Formulario enviado por WhatsApp'))
-  } catch (err: any) {
-    // Most often WhatsApp's 24-hour window: free text only goes to someone
-    // who wrote in the last day. The fallback is WhatsApp on this computer.
-    sendError.value = { id: doc.id, message: err?.data?.statusMessage ?? t('The form could not be sent.', 'No se ha podido enviar el formulario.') }
-  } finally {
-    sendingId.value = null
-  }
-}
-function waMeLink(doc: PendingDoc) {
-  return `https://wa.me/${(phone.value ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(formToFillMessage(doc, props.firstName, docLink(doc)).text)}`
+const canSendForms = computed(() => !props.readOnly && (can('inbox_access') || can('recalls_access')))
+const sendingDoc = ref<PendingDoc | null>(null)
+function onFormSent() {
+  if (sendingDoc.value) sentIds.value = [...sentIds.value, sendingDoc.value.id]
+  sendingDoc.value = null
 }
 
 // ---- The bono -----------------------------------------------------------
@@ -215,22 +192,19 @@ const showNote = computed(() => shows('note') && !!props.stickyNote?.trim())
         <div class="min-w-0 flex-1">
           <p class="truncate text-[13px] font-normal text-ink-900">{{ doc.title }}</p>
           <p class="text-[12px] text-ink-muted">
-            <template v-if="sentIds.includes(doc.id)">{{ t('Sent by WhatsApp just now', 'Enviado por WhatsApp ahora') }}</template>
+            <template v-if="sentIds.includes(doc.id)">{{ t('Sent just now', 'Enviado ahora') }}</template>
             <template v-else>{{ t(`Not filled in · since ${formatShortDate(doc.created_at)}`, `Sin rellenar · desde el ${formatShortDate(doc.created_at)}`) }}</template>
           </p>
         </div>
-        <UiBtn v-if="canSendForms && !sentIds.includes(doc.id)" size="sm" :disabled="sendingId === doc.id" data-cy="checkout-pending-form-send" @click="sendDoc(doc)">
-          {{ sendingId === doc.id ? t('Sending…', 'Enviando…') : t('Send by WhatsApp', 'Enviar por WhatsApp') }}
+        <UiBtn v-if="canSendForms && !sentIds.includes(doc.id)" size="sm" data-cy="checkout-pending-form-send" @click="sendingDoc = doc">
+          {{ t('Send', 'Enviar') }}
         </UiBtn>
         <UiBtn v-else-if="!sentIds.includes(doc.id)" size="sm" :to="`/patients/${patientId}?tab=attachments`" class="shrink-0">
           {{ t('See', 'Ver') }}
         </UiBtn>
       </div>
-      <p v-if="sendError?.id === doc.id" role="alert" class="text-[12px] text-danger-text">
-        {{ sendError.message }}
-        <a :href="waMeLink(doc)" target="_blank" rel="noopener" class="ml-1 font-normal underline">{{ t('Open WhatsApp on this computer', 'Abrir WhatsApp en este ordenador') }}</a>
-      </p>
     </div>
+    <SendForm v-if="sendingDoc" :patient-id="patientId" :first-name="firstName" :clinic-name="store.currentClinic?.name ?? ''" :doc="sendingDoc" :phone-digits="phone" @close="sendingDoc = null" @sent="onFormSent" />
 
     <div v-if="bono && !sold" class="flex flex-col gap-2 rounded-ctl border border-line bg-surface px-3 py-2.5" data-cy="checkout-pending-bono">
       <div class="flex items-center gap-2">

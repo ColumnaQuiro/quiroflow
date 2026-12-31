@@ -1,5 +1,11 @@
 import { serverSupabaseServiceRole } from '#supabase/server'
-import { sendResendEmail } from '~/server/utils/resend'
+import { deliverEmail, sendResendEmail } from '~/server/utils/resend'
+import { EmailDeferred, withEmailScope } from '~/server/utils/emailBudget'
+import { unsubscribeClinicName, unsubscribeLinks } from '~/server/utils/unsubscribe'
+import { unsubscribeFooterHtml, unsubscribeHeaders } from '~/utils/automationEmail'
+import { emailGreeting } from '~/utils/formToFillMessage'
+
+const escapeName = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
 // Send a patient a plain message by email.
 //
@@ -20,7 +26,16 @@ import { sendResendEmail } from '~/server/utils/resend'
 // re-deciding per channel.
 export default defineEventHandler(async (event) => {
   const patientId = getRouterParam(event, 'id')
-  const body = await readBody<{ subject?: string; body?: string }>(event)
+  const body = await readBody<{
+    subject?: string
+    body?: string
+    /** The language the words are in, for the greeting above them. The patient's own when absent. */
+    language?: string
+    /** One of a list (BulkSendModal), not a person writing to them: stops at "do not contact". */
+    bulk?: boolean
+    /** The list is advertising (Recalls): only who agreed to it, with the way out under it. */
+    marketing?: boolean
+  }>(event)
   if (!patientId || !body?.body?.trim()) {
     throw createError({ statusCode: 400, statusMessage: 'A message body is required' })
   }
@@ -29,20 +44,26 @@ export default defineEventHandler(async (event) => {
 
   const { data: patient } = await supabase
     .from('patients')
-    .select('id, first_name, email, is_minor')
+    .select('id, first_name, email, is_minor, do_not_contact, marketing_channels, preferred_language')
     .eq('id', patientId)
     .maybeSingle()
   if (!patient) {
     throw createError({ statusCode: 404, statusMessage: 'Patient not found' })
   }
-  // Only a minor. This is the email a person writes to this one patient from
-  // their Communications tab (its only caller); "do not contact" stops
-  // automatic messages and campaigns, not that.
+  // Only a minor, for an email a person writes to this one patient; "do not
+  // contact" stops automatic messages and lists (below), not that.
   if (patient.is_minor) {
     throw createError({ statusCode: 400, statusMessage: 'This patient must not be contacted directly' })
   }
   if (!patient.email) {
     throw createError({ statusCode: 400, statusMessage: 'Patient has no email address' })
+  }
+
+  if ((body.bulk || body.marketing) && patient.do_not_contact) {
+    throw createError({ statusCode: 400, statusMessage: 'This patient has asked not to be contacted' })
+  }
+  if (body.marketing && !(patient.marketing_channels ?? []).includes('email')) {
+    throw createError({ statusCode: 400, statusMessage: 'This patient has not agreed to receive offers by email' })
   }
 
   const subject = body.subject?.trim() || 'A message from your clinic'
@@ -57,11 +78,28 @@ export default defineEventHandler(async (event) => {
     .replace(/>/g, '&gt;')
     .replace(/\n/g, '<br />')
   const html = `<div style="font-family:sans-serif;font-size:15px;line-height:1.6">
-      <p>Hola ${patient.first_name},</p>
+      <p>${escapeName(emailGreeting(patient.first_name, body.language ?? patient.preferred_language))}</p>
       <p>${escaped}</p>
     </div>`
 
-  const sent = await sendResendEmail({ to: patient.email, subject, html, accountId: teamMember.account_id })
+  // A list takes from the day's budget for campaigns, not from the part kept
+  // for reminders and confirmations (emailBudget.ts).
+  const inBulk = <T>(send: () => Promise<T>) => withEmailScope({ kind: 'bulk', accountId: teamMember.account_id }, send).catch((e) => {
+    if (e instanceof EmailDeferred) throw createError({ statusCode: 429, statusMessage: "Today's limit of emails to lists has been reached. Send the rest tomorrow." })
+    throw e
+  })
+  let sent: { id: string | null }
+  if (body.marketing) {
+    const links = unsubscribeLinks(getRequestURL(event).origin, 'patient', patient.id)
+    if (!links) throw createError({ statusCode: 500, statusMessage: 'The unsubscribe link could not be made, so nothing was sent' })
+    const clinicName = await unsubscribeClinicName(supabase, teamMember.account_id)
+    const { id } = await inBulk(() => deliverEmail({ to: patient.email!, subject, html: `${html}${unsubscribeFooterHtml(links.page, clinicName, body.language ?? patient.preferred_language)}`, headers: unsubscribeHeaders(links), accountId: teamMember.account_id }))
+    sent = { id }
+  } else if (body.bulk) {
+    sent = await inBulk(() => deliverEmail({ to: patient.email!, subject, html, accountId: teamMember.account_id }))
+  } else {
+    sent = await sendResendEmail({ to: patient.email, subject, html, accountId: teamMember.account_id })
+  }
 
   // Recorded after the send and never allowed to fail it: the mail has gone
   // by this point, and throwing over a bookkeeping row would tell the caller

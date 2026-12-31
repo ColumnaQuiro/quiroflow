@@ -107,7 +107,7 @@ watch([() => context.value?.teamMemberId, scope, allowed], () => load(), { immed
 const initialsOf = (r: { first_name: string; last_name: string | null }) => ((r.first_name?.[0] ?? '') + (r.last_name?.[0] ?? '')).toUpperCase() || '?'
 const shortDate = (iso: string) => new Date(iso.length === 10 ? `${iso}T12:00:00Z` : iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', timeZone: iso.length === 10 ? 'UTC' : tz.value })
 const cadence = (r: Alert) => cadenceLabel({ frequency_value: r.frequency_value, frequency_unit: r.frequency_unit, visits_per_period: r.visits_per_period }, t)
-const canWhatsApp = (r: { patient_id: string }) => can('communication_config') && !!phones.value[r.patient_id] && !blocked.value[r.patient_id]
+const canSend = (r: { patient_id: string }) => can('recalls_access') && !blocked.value[r.patient_id]
 const canBook = computed(() => !!context.value && !restricted('calendar_read_only') && (context.value.isOwner || context.value.permissions.calendar_scope !== 'none'))
 const sendingTo = ref<{ patient_id: string; first_name: string; preferred_language: string | null } | null>(null)
 function onSent() {
@@ -154,7 +154,7 @@ function onSent() {
               <span class="shrink-0 rounded-pill border border-danger-border bg-danger-bg px-2 py-0.5 text-[11.5px] font-normal text-danger-text">{{ r.days_overdue === 1 ? t('1 day', '1 día') : t(`${r.days_overdue} days`, `${r.days_overdue} días`) }}</span>
             </div>
             <div class="mt-2.5 flex gap-2">
-              <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="plan-alert-whatsapp" @click="sendingTo = r">WhatsApp</AppButton>
+              <AppButton variant="primary" v-if="canSend(r)" class="flex-1" data-cy="plan-alert-send" @click="sendingTo = r">{{ t('Send', 'Enviar') }}</AppButton>
               <AppButton v-if="phones[r.patient_id]" :href="phones[r.patient_id]" class="flex-1" data-cy="plan-alert-call">{{ t('Call', 'Llamar') }}</AppButton>
               <AppButton v-if="canBook" :to="`/patients/${r.patient_id}?book=1`" class="flex-1" data-cy="plan-alert-book">{{ t('Book', 'Reservar') }}</AppButton>
             </div>
@@ -176,8 +176,8 @@ function onSent() {
                 </NuxtLink>
                 <span class="shrink-0 rounded-pill border border-warning-border bg-warning-bg px-2 py-0.5 text-[11.5px] font-normal text-warning-text">{{ t(`${r.days_without} days`, `${r.days_without} días`) }}</span>
               </div>
-              <div v-if="canWhatsApp(r) || phones[r.patient_id]" class="mt-2.5 flex gap-2">
-                <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="exercise-alert-whatsapp" @click="sendingTo = r">WhatsApp</AppButton>
+              <div v-if="canSend(r) || phones[r.patient_id]" class="mt-2.5 flex gap-2">
+                <AppButton variant="primary" v-if="canSend(r)" class="flex-1" data-cy="exercise-alert-send" @click="sendingTo = r">{{ t('Send', 'Enviar') }}</AppButton>
                 <AppButton v-if="phones[r.patient_id]" :href="phones[r.patient_id]" class="flex-1">{{ t('Call', 'Llamar') }}</AppButton>
               </div>
             </article>
@@ -186,11 +186,13 @@ function onSent() {
       </div>
     </template>
 
-    <WhatsAppTemplateSheet
+    <SendMessage
       v-if="sendingTo"
       :patient-id="sendingTo.patient_id"
-      :patient-first-name="sendingTo.first_name"
-      :patient-preferred-language="sendingTo.preferred_language"
+      :title="t(`Send a message to ${sendingTo.first_name}`, `Enviar un mensaje a ${sendingTo.first_name}`)"
+      :first-name="sendingTo.first_name"
+      :language="sendingTo.preferred_language"
+      purpose="list"
       @close="sendingTo = null"
       @sent="onSent"
     />

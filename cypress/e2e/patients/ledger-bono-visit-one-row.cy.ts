@@ -62,8 +62,7 @@ describe('A bono visit in the account ledger', () => {
               cy.get('[data-cy=ledger-row-detail]').within(() => {
                 cy.contains('Left after this visit').should('be.visible')
                 cy.contains('a', 'Open receipt').should('have.attr', 'href', `/billing/${receipts[0].id}`)
-                cy.contains('button', 'Email receipt').should('be.visible')
-                cy.get('[data-cy=ledger-send-whatsapp]').should('exist')
+                cy.get('[data-cy=ledger-send]').should('be.visible')
                 cy.get('[data-cy=ledger-open-visit]').should('have.attr', 'href', `/calendar?appointment=${eff.sessions[0].appointment_id}`)
               })
 

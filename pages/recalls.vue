@@ -615,7 +615,7 @@ async function restore(p: Parked) {
   refreshAll()
 }
 
-// --- WhatsApp ----------------------------------------------------------------------
+// --- Sending -----------------------------------------------------------------------
 const sendingTo = ref<Recall | null>(null)
 function onSent() {
   if (sendingTo.value) refreshLastAction(sendingTo.value.patient_id!)
@@ -627,10 +627,6 @@ const historyFor = ref<Recall | null>(null)
 const selectedIds = ref<Set<string>>(new Set())
 const selectedRecalls = computed(() => filtered.value.filter((r) => selectedIds.value.has(r.patient_id!)))
 const allVisibleSelected = computed(() => filtered.value.length > 0 && filtered.value.every((r) => selectedIds.value.has(r.patient_id!)))
-// Nobody without a phone is sent a WhatsApp: the bulk send says how many it
-// skips instead of failing on them one by one.
-const reachableSelected = computed(() => selectedRecalls.value.filter((r) => hasPhone(r.patient_id!)))
-const unreachableCount = computed(() => selectedRecalls.value.length - reachableSelected.value.length)
 function toggleSelectAll() {
   const next = new Set(selectedIds.value)
   if (allVisibleSelected.value) for (const r of filtered.value) next.delete(r.patient_id!)
@@ -643,12 +639,12 @@ function toggleSelect(id: string) {
   else next.add(id)
   selectedIds.value = next
 }
-const bulkWhatsAppOpen = ref(false)
+const bulkSendOpen = ref(false)
 function onBulkSent() {
-  for (const r of reachableSelected.value) refreshLastAction(r.patient_id!)
+  for (const r of selectedRecalls.value) refreshLastAction(r.patient_id!)
 }
-function closeBulkWhatsApp() {
-  bulkWhatsAppOpen.value = false
+function closeBulkSend() {
+  bulkSendOpen.value = false
   selectedIds.value = new Set()
 }
 const assignMenuOpen = ref(false)
@@ -887,10 +883,7 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
           <!-- Bulk bar -->
           <div v-if="tab === 'queue' && selectedIds.size > 0" class="flex flex-wrap items-center gap-2 rounded-ctl bg-surface-subtle px-3 py-2" data-cy="recalls-bulk">
             <strong class="text-[13.5px] font-medium text-ink-900">{{ t(`${selectedIds.size} selected`, `${selectedIds.size} seleccionados`) }}</strong>
-            <UiBtn variant="primary" data-cy="recalls-bulk-whatsapp" :disabled="reachableSelected.length === 0" @click="bulkWhatsAppOpen = true">
-              {{ t(`WhatsApp to ${reachableSelected.length}`, `WhatsApp a ${reachableSelected.length}`) }}
-            </UiBtn>
-            <span v-if="unreachableCount" class="text-[12.5px] text-ink-muted" data-cy="recalls-bulk-skipped">{{ t(`${unreachableCount} without a phone, skipped`, `${unreachableCount} sin teléfono, se salta`) }}</span>
+            <UiBtn variant="primary" data-cy="recalls-bulk-send" @click="bulkSendOpen = true">{{ t(`Send to ${selectedRecalls.length}`, `Enviar a ${selectedRecalls.length}`) }}</UiBtn>
             <div class="relative" data-row-menu>
               <UiBtn variant="ghost" data-cy="recalls-bulk-assign" :disabled="assigning" @click="assignToMenuOpen = !assignToMenuOpen">{{ t('Assign to…', 'Asignar a…') }}</UiBtn>
               <div v-if="assignToMenuOpen" role="menu" class="absolute left-0 top-full z-20 mt-1 flex w-52 flex-col rounded-ctl border border-line bg-surface p-1 shadow-popover" data-cy="recalls-bulk-assign-menu">
@@ -1001,10 +994,9 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
                 <UiIconBtn
                   icon="message"
                   size="md"
-                  :label="t('Send the recall on WhatsApp', 'Enviar el recordatorio por WhatsApp')"
-                  data-cy="recall-whatsapp"
-                  :disabled="!hasPhone(r.patient_id!)"
-                  :data-tip="hasPhone(r.patient_id!) ? t('Send the recall on WhatsApp', 'Enviar el recordatorio por WhatsApp') : t('No phone: add one on their chart', 'Sin teléfono: añádelo en su ficha')"
+                  :label="t('Send the recall', 'Enviar el recordatorio')"
+                  data-cy="recall-send"
+                  :data-tip="t('Send the recall', 'Enviar el recordatorio')"
                   @click="sendingTo = r"
                 />
                 <UiIconBtn
@@ -1158,20 +1150,23 @@ const QUEUE_COLUMNS = 'xl:grid-cols-[36px_minmax(0,2fr)_140px_144px_104px_minmax
     />
 
     <ContactHistoryModal v-if="historyFor" :patient-id="historyFor.patient_id!" :patient-name="fullNameOf(historyFor)" @close="historyFor = null" />
-    <SendWhatsAppModal
+    <SendMessage
       v-if="sendingTo"
       :patient-id="sendingTo.patient_id!"
-      :patient-first-name="sendingTo.first_name ?? ''"
-      :patient-preferred-language="sendingTo.preferred_language ?? undefined"
-      :default-template-name="store.whatsappRecallTemplateName"
+      :title="t(`Send the recall to ${sendingTo.first_name ?? ''}`, `Enviar el recordatorio a ${sendingTo.first_name ?? ''}`)"
+      :first-name="sendingTo.first_name"
+      :language="sendingTo.preferred_language"
+      purpose="marketing"
+      :template-name="store.whatsappRecallTemplateName"
       @close="sendingTo = null"
       @sent="onSent"
     />
-    <BulkSendWhatsAppModal
-      v-if="bulkWhatsAppOpen"
-      :targets="reachableSelected.map((r) => ({ patientId: r.patient_id!, firstName: r.first_name ?? '' }))"
+    <SendBulk
+      v-if="bulkSendOpen"
+      :targets="selectedRecalls.map((r) => ({ patientId: r.patient_id!, firstName: r.first_name ?? '' }))"
       :default-template-name="store.whatsappRecallTemplateName"
-      @close="closeBulkWhatsApp"
+      marketing
+      @close="closeBulkSend"
       @sent="onBulkSent"
     />
   </div>

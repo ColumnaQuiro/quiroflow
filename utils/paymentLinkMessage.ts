@@ -12,6 +12,7 @@
 
 import type { AccountRegion } from './money'
 import { regionalLocale } from './uiLanguage'
+import { deskSms } from './smsText'
 import { valuesInSlots } from './whatsappTemplateSlots'
 
 export const PAYMENT_LINK_TEMPLATE = 'enlace_de_pago_o_tarjeta'
@@ -63,6 +64,19 @@ export function paymentLinkVariables(bodyText: string, facts: PaymentLinkFacts, 
   if (!used.includes(facts.link)) return null
   // Meta refuses a send with an empty blank (131008).
   return used.every((v) => v.trim()) ? used : null
+}
+
+/** By email, in their language: the words of the WhatsApp message. */
+export function paymentLinkEmail(facts: PaymentLinkFacts, language: string | null | undefined): { subject: string; text: string } {
+  const code = language?.toLowerCase().startsWith('en') ? 'en' : 'es'
+  const values = [facts.firstName, paymentLinkPurpose(facts, code), facts.link, facts.clinicName]
+  const text = paymentLinkText(PAYMENT_LINK_WORDING.body[code], values).replace(/^(Hola|Hi) ,/, '$1,')
+  return { subject: code === 'en' ? `Payment link from ${facts.clinicName}` : `Enlace de pago de ${facts.clinicName}`, text }
+}
+
+/** By text: no name and no mention of the visit, which anybody could read on a locked screen. */
+export function paymentLinkSms(facts: PaymentLinkFacts): string {
+  return deskSms(facts.clinicName, `you can pay ${facts.amount} here: ${facts.link}`)
 }
 
 /** The message as the patient reads it. */

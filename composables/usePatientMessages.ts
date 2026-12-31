@@ -16,7 +16,7 @@ export function usePatientMessages(patientId: () => string) {
     const [{ data, error }, { data: emails, error: emailError }] = await Promise.all([
       supabase
         .from('whatsapp_messages')
-        .select('id, direction, purpose, template_name, status, error_code, error_message, body_preview, created_at')
+        .select('id, direction, purpose, template_name, status, error_code, error_message, body_preview, channel, created_at')
         .eq('patient_id', id)
         // Oldest first. A thread reads forwards; the old list read backwards.
         .order('created_at'),

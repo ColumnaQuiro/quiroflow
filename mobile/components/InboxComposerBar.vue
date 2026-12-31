@@ -16,9 +16,12 @@ const props = defineProps<{
   saving: boolean
   team: { id: string; full_name: string }[]
   myId: string | null
+  /** The channels to choose between; none with only one. */
+  channel: string
+  channels: { value: string; label: string; disabled?: boolean }[]
 }>()
 const text = defineModel<string>({ required: true })
-const emit = defineEmits<{ send: []; note: [body: string, mentions: string[]]; plus: []; camera: []; mic: []; typing: []; focus: [] }>()
+const emit = defineEmits<{ send: []; channel: [channel: string]; note: [body: string, mentions: string[]]; plus: []; camera: []; mic: []; typing: []; focus: [] }>()
 const t = useT()
 const box = ref<HTMLTextAreaElement>()
 const filled = computed(() => text.value.trim().length > 0)
@@ -123,6 +126,7 @@ defineExpose({
       <span class="absolute inset-0 flex items-center justify-center transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none" :class="panelOpen ? 'rotate-45 opacity-0' : 'rotate-0 opacity-100'"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg></span>
       <span class="absolute inset-0 flex items-center justify-center transition-opacity duration-150 ease-out motion-reduce:transition-none" :class="panelOpen ? 'opacity-100' : 'opacity-0'"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2.5" y="5.5" width="19" height="13" rx="2.5" /><path d="M6.5 9.5h.01M10.2 9.5h.01M13.9 9.5h.01M17.5 9.5h.01M6.5 12.3h.01M10.2 12.3h.01M13.9 12.3h.01M17.5 12.3h.01M8.5 15.3h7" /></svg></span>
     </button>
+    <InboxChannelSelect v-if="!note && channels.length" :channel="channel" :channels="channels" @pick="emit('channel', $event)" />
     <!-- The placeholder is drawn here rather than by the textarea. The buttons
          beside it swap the moment the text is cleared, and iOS's WebKit
          repainted the native placeholder at the box's old width as well as its

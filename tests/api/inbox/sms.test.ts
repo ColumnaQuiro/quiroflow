@@ -130,6 +130,55 @@ describe('Text messages', () => {
     })
   })
 
+  it('says how a patient can be written to, and why not by text', () => {
+    seed({ consent: false }, (clinic) => {
+      cy.login(clinic.account.email, clinic.account.password)
+      const routes = (purpose = '') => cy.request(`/api/patients/${clinic.patientId}/send-routes${purpose}`).its('body')
+      // No WhatsApp at this clinic, so it is not a row at all.
+      routes().then((body: any) => {
+        expect(body.preferred).to.eq(null)
+        expect(body.routes.map((r: any) => [r.channel, r.blocker])).to.deep.eq([['sms', 'no_consent'], ['email', 'no_email']])
+      })
+      cy.task('db:updateRows', { table: 'patients', values: { sms_consent_at: new Date().toISOString(), email: 'paula@example.test' }, match: { id: clinic.patientId } })
+      routes().then((body: any) => {
+        expect(body.preferred).to.eq('sms')
+        expect(body.routes.every((r: any) => r.blocker === null)).to.eq(true)
+      })
+      // Advertising never goes by text, and by email only to who agreed to it.
+      routes('?for=marketing').then((body: any) => expect(body.routes.map((r: any) => [r.channel, r.blocker])).to.deep.eq([['email', 'no_marketing']]))
+      text(clinic, 'STOP').then(() => {
+        routes().then((body: any) => {
+          expect(body.preferred).to.eq('email')
+          expect(body.routes.find((r: any) => r.channel === 'sms').blocker).to.eq('stopped')
+        })
+      })
+    })
+  })
+
+  it('confirms on the channel picked at the desk, over the clinic\'s own', () => {
+    seed({}, (clinic) => {
+      // Automatic confirmations are off: only the pick sends this one.
+      cy.task('db:setAutomaticMessages', { accountId: clinic.account.accountId, confirmation: false, channels: ['email'] })
+      cy.task('db:createAppointment', { accountId: clinic.account.accountId, clinicId: clinic.account.clinicId, patientId: clinic.patientId, startsAt: new Date(Date.now() + 5 * 86_400_000).toISOString() }).then((appointment: any) => {
+        cy.login(clinic.account.email, clinic.account.password)
+        cy.request({ method: 'POST', url: '/api/appointments/send-confirmation', body: { appointmentId: appointment.id, channel: 'sms' } }).then(() => {
+          expect(sent).to.have.length(1)
+          expect(sent[0]!.To).to.eq(clinic.phone)
+        })
+      })
+    })
+  })
+
+  it('does not say how to reach another clinic\'s patient', () => {
+    seed({}, (theirs) => {
+      seed({}, (mine) => {
+        cy.login(mine.account.email, mine.account.password)
+        cy.request({ url: `/api/patients/${theirs.patientId}/send-routes`, failOnStatusCode: false }).its('status').should('eq', 404)
+        cy.request({ method: 'POST', url: '/api/patients/send-routes', body: { patientIds: [theirs.patientId] } }).its('body').should('deep.eq', [])
+      })
+    })
+  })
+
   it('takes a brought-over patient as one who can be texted, in a US clinic only, and keeps an unticked box', () => {
     const consent = (id: string) => cy.task<any[]>('db:selectRows', { table: 'patients', columns: 'sms_consent_at, sms_consent_source', match: { id } }).then((rows) => rows[0])
     const bring = (accountId: string, reference: string | null) =>

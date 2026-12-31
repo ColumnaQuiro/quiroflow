@@ -5,8 +5,8 @@
 //
 // Same rows and order as the web (recall_candidates, priority first, then the
 // longest lapse), and the same writes per action:
-//   WhatsApp   WhatsAppTemplateSheet -> /api/whatsapp/send, preselecting the
-//              account's recall template; the route logs 'sent_whatsapp'
+//   Send       SendMessage: by WhatsApp the account's recall template (the route
+//              logs 'sent_whatsapp'), by email words of their own
 //   Call       the phone's dialler, then the outcome into contact_log
 //   Posponer   patients.recall_snoozed_until
 //   Descartar  patients.recall_status 'dismissed'; Restaurar puts them back,
@@ -213,11 +213,8 @@ function lastSeen(r: Recall) {
 }
 
 // -- Actions ---------------------------------------------------------------------
-// Listing templates needs communication_config (as in the Inbox); the send
-// route goes to the WhatsApp-flagged number or else the first one, so any
-// number on file will do.
-const canTemplate = computed(() => can('communication_config'))
-const canWhatsApp = (r: Recall) => canTemplate.value && !!reach.value[r.patient_id]?.phone && !reach.value[r.patient_id]?.blocked
+// Which channels this one can be written to on, the dialog says.
+const canSend = (r: Recall) => can('recalls_access') && !reach.value[r.patient_id]?.blocked
 const sendingTo = ref<Recall | null>(null)
 const menuFor = ref<Recall | null>(null)
 const calledFor = ref<Recall | null>(null)
@@ -237,10 +234,7 @@ async function refreshLast(patientId: string) {
 function onSent() {
   const r = sendingTo.value
   sendingTo.value = null
-  if (r) {
-    refreshLast(r.patient_id)
-    say(t('WhatsApp sent.', 'WhatsApp enviado.'))
-  }
+  if (r) refreshLast(r.patient_id)
 }
 // Dialling leaves the app; the outcome is asked for when it is back.
 function call(r: Recall) {
@@ -375,9 +369,9 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
               <span class="shrink-0 rounded-pill px-2 py-0.5 text-[11.5px] font-normal" :class="longLapse(r) ? 'border border-warning-border bg-warning-bg text-warning-text' : 'bg-chip-bg text-chip-text'">{{ overdue(r) }}</span>
             </div>
             <div class="mt-2.5 flex gap-2">
-              <AppButton variant="primary" v-if="canWhatsApp(r)" class="flex-1" data-cy="recall-whatsapp" @click="sendingTo = r">
+              <AppButton variant="primary" v-if="canSend(r)" class="flex-1" data-cy="recall-send" @click="sendingTo = r">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 01-12.3 7.5L3 21l2-5.5A8.5 8.5 0 1121 11.5z" /></svg>
-                WhatsApp
+                {{ t('Send', 'Enviar') }}
               </AppButton>
               <AppButton v-if="reach[r.patient_id]?.phone" class="flex-1" data-cy="recall-call" @click="call(r)">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z" /></svg>
@@ -419,12 +413,14 @@ const canBook = computed(() => !!context.value && !restricted('calendar_read_onl
       <AppButton variant="quiet" @click="menuFor = null; calledFor = null">{{ calledFor ? t('Not now', 'Ahora no') : t('Close', 'Cerrar') }}</AppButton>
     </AppSheet>
 
-    <WhatsAppTemplateSheet
+    <SendMessage
       v-if="sendingTo"
       :patient-id="sendingTo.patient_id"
-      :patient-first-name="sendingTo.first_name ?? ''"
-      :default-template-name="recallTemplate"
-      :patient-preferred-language="sendingTo.preferred_language"
+      :title="t(`Send the recall to ${sendingTo.first_name ?? ''}`, `Enviar el recordatorio a ${sendingTo.first_name ?? ''}`)"
+      :first-name="sendingTo.first_name"
+      :language="sendingTo.preferred_language"
+      purpose="marketing"
+      :template-name="recallTemplate ?? undefined"
       @close="sendingTo = null"
       @sent="onSent"
     />

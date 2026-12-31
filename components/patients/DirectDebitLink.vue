@@ -5,6 +5,9 @@
 // second mandate. When they sign, the webhook pairs it with this patient and
 // it shows above. `created` once a link exists, so the tab reloads its
 // direct-debit state (the pending link, the mandates).
+import { deskSms } from '../../utils/smsText'
+import type { SendChannel } from '../../utils/sendRoutes'
+
 const props = defineProps<{
   patientId: string
   /** Whether they have any mandate at all, usable or not. */
@@ -20,7 +23,7 @@ const { showToast } = useToast()
 const { preference: lang } = useLang()
 
 const link = ref<{ url: string; subject: string; text: string } | null>(null)
-const busy = ref<'' | 'create' | 'email' | 'whatsapp'>('')
+const busy = ref<'' | 'create'>('')
 const fieldId = useId()
 
 const pendingDay = computed(() => (props.pendingSince ? new Date(props.pendingSince).toLocaleDateString(uiLocaleTag(lang.value), { day: 'numeric', month: 'short' }) : ''))
@@ -48,25 +51,22 @@ async function copy() {
   }
 }
 
-// Through the patient's own Communications email and the Inbox's WhatsApp
-// send, so the same guards apply: a minor's email is refused, and WhatsApp
-// free text only goes inside its 24-hour window (its error says so).
-async function send(channel: 'email' | 'whatsapp') {
+// Sent like any other message (SendDialog), so the same guards apply. By
+// WhatsApp it is free text, which only goes inside its 24-hour window.
+const store = useAccountStore()
+const sendOpen = ref(false)
+const messages = computed(() => {
   const l = link.value
-  if (!l) return
-  busy.value = channel
-  try {
-    if (channel === 'email') {
-      await useStaffFetch(`/api/patients/${props.patientId}/send-email`, { method: 'POST', body: { subject: l.subject, body: l.text } })
-    } else {
-      await useStaffFetch('/api/whatsapp/inbox-send', { method: 'POST', body: { patientId: props.patientId, text: l.text } })
-    }
-    showToast(channel === 'email' ? t('Direct debit link sent by email', 'Enlace de domiciliación enviado por email') : t('Direct debit link sent by WhatsApp', 'Enlace de domiciliación enviado por WhatsApp'))
-  } catch (err: any) {
-    showToast(err?.data?.statusMessage ?? t('The link could not be sent. Copy it and send it another way.', 'No se pudo enviar el enlace. Cópialo y envíalo de otra forma.'), 'error', 10000)
-  } finally {
-    busy.value = ''
-  }
+  if (!l) return null
+  return { sms: deskSms(store.currentClinic?.name ?? '', `set up your direct debit here: ${l.url}`), whatsapp: l.text, email: l.text }
+})
+async function send(channel: SendChannel) {
+  if (!link.value || !messages.value) return
+  await sendToPatient(props.patientId, channel, { text: messages.value[channel], subject: link.value.subject })
+}
+function onSent(channel: SendChannel) {
+  sendOpen.value = false
+  showToast(sentByChannel(channel, t))
 }
 </script>
 
@@ -90,16 +90,12 @@ async function send(channel: 'email' | 'whatsapp') {
       <UiInput :id="`${fieldId}-ddLink`" :model-value="link.url" readonly size="sm" class="mt-0.5 w-full tabular-nums" data-cy="direct-debit-link-url" @focus="($event.target as HTMLInputElement).select()" />
       <div class="mt-2 flex flex-wrap gap-2">
         <UiBtn variant="secondary" size="sm" data-cy="direct-debit-link-copy" @click="copy">{{ t('Copy', 'Copiar') }}</UiBtn>
-        <UiBtn variant="secondary" size="sm" :disabled="!!busy" data-cy="direct-debit-link-email" @click="send('email')">
-          {{ busy === 'email' ? t('Sending…', 'Enviando…') : t('Send by email', 'Enviar por email') }}
-        </UiBtn>
-        <UiBtn v-if="!contactBlocked" variant="secondary" size="sm" :disabled="!!busy" data-cy="direct-debit-link-whatsapp" @click="send('whatsapp')">
-          {{ busy === 'whatsapp' ? t('Sending…', 'Enviando…') : t('Send by WhatsApp', 'Enviar por WhatsApp') }}
-        </UiBtn>
+        <UiBtn variant="secondary" size="sm" :disabled="!!busy" data-cy="direct-debit-link-send" @click="sendOpen = true">{{ t('Send', 'Enviar') }}</UiBtn>
         <UiBtn variant="ghost" size="sm" :disabled="!!busy" :title="t('Closes this link and makes a new one', 'Anula este enlace y crea uno nuevo')" data-cy="direct-debit-link-new" @click="open(true)">
           {{ t('New link', 'Nuevo enlace') }}
         </UiBtn>
       </div>
     </div>
+    <SendDialog v-if="sendOpen && link" :patient-id="patientId" :title="t('Send the direct debit link', 'Enviar el enlace de domiciliación')" :purpose="contactBlocked ? 'list' : 'person'" :messages="messages" :link="link.url" :send="send" @sent="onSent" @close="sendOpen = false" />
   </div>
 </template>

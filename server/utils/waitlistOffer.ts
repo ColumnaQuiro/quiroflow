@@ -8,6 +8,9 @@ import { regionalLocale } from '~/utils/uiLanguage'
 import { clockHourOptions } from '~/utils/regionalClock'
 import { isRoomBlock } from '~/server/utils/clinicClosures'
 import { rulesForRaisedEvent } from '~/server/utils/automationAtomRules'
+import { clinicHasWhatsApp } from '~/server/utils/patientSendRoutes'
+import { activeSmsNumber, automaticSmsPhone, sendSms } from '~/server/utils/smsSend'
+import { deskSms, smsWhen } from '~/utils/smsText'
 
 export { WAITLIST_OFFER_TTL_HOURS } from '~/utils/waitlistOffer'
 
@@ -172,7 +175,7 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
     supabase.from('accounts').select('waitlist_offer_mode, region').eq('id', slot.accountId).maybeSingle(),
     entries,
     // The hours an entry names (preferred_time_*) are the clinic's clock.
-    supabase.from('clinics').select('timezone').eq('id', slot.clinicId).maybeSingle(),
+    supabase.from('clinics').select('name, timezone').eq('id', slot.clinicId).maybeSingle(),
     whoGaveUpSlot(supabase, slot),
   ])
   const candidates = (waiting ?? []).filter((c: { patient_id: string }) => !gaveUp.has(c.patient_id))
@@ -202,6 +205,8 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
     minute: '2-digit',
     timeZone,
   })
+
+  const byText = !(await clinicHasWhatsApp(service, slot.accountId)) && !!(await activeSmsNumber(service, slot.accountId))
 
   let offered = 0
   for (const match of chosen) {
@@ -239,6 +244,15 @@ export async function offerNextWaitlistEntry(supabase: any, origin: string, slot
     if (!patient) continue // offered either way; just couldn't load who to notify
 
     const claimLink = `${origin}/waitlist/${claimToken}`
+    // The offer is a WhatsApp template (the clinic's automation). A clinic
+    // without WhatsApp that sends texts offers it by text instead.
+    if (byText) {
+      const phone = patient.do_not_contact || patient.is_minor ? null : await automaticSmsPhone(service, slot.accountId, patient.id).catch(() => null)
+      if (phone) {
+        const words = `a time opened up on ${smsWhen(slot.startsAt, timeZone)}. To take it: ${claimLink}`
+        await sendSms(service, { accountId: slot.accountId, ...phone, text: deskSms(clinic?.name ?? '', words), patientId: patient.id, purpose: 'other' }).catch((e) => console.error('[waitlist] the text with the offer failed', e))
+      }
+    }
     for (const rule of rules ?? []) {
       if (!(await ruleFiltersMatch(supabase, patient.id, rule.filters as AutomationFilters))) continue
       await dispatchPatientRule(supabase, service, slot.accountId, rule.id, patient, origin, undefined, undefined, {

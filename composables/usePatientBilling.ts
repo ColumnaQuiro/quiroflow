@@ -455,24 +455,6 @@ export function usePatientBilling(props: { readonly patientId: string }) {
   async function onLedgerCreditsChanged() {
     await loadAll()
   }
-  const sendingInvoiceId = ref('')
-  const sendResultInvoiceId = ref('')
-  const sendResultMessage = ref('')
-  async function sendInvoiceEmail(invoiceId: string) {
-    sendingInvoiceId.value = invoiceId
-    sendResultInvoiceId.value = ''
-    try {
-      await useStaffFetch(`/api/invoices/${invoiceId}/send`, { method: 'POST' })
-      sendResultMessage.value = t('Sent', 'Enviado')
-    } catch (e: any) {
-      sendResultMessage.value = e?.data?.message ?? t('Failed to send', 'No se pudo enviar')
-    }
-    sendingInvoiceId.value = ''
-    sendResultInvoiceId.value = invoiceId
-    setTimeout(() => {
-      if (sendResultInvoiceId.value === invoiceId) sendResultInvoiceId.value = ''
-    }, 3000)
-  }
 
   // Deleting a receipt removes the receipt and its own lines, and nothing else.
   //
@@ -1825,10 +1807,6 @@ export function usePatientBilling(props: { readonly patientId: string }) {
     mandateLabel,
     canSendDirectDebitLink,
     onLedgerCreditsChanged,
-    sendingInvoiceId,
-    sendResultInvoiceId,
-    sendResultMessage,
-    sendInvoiceEmail,
     deleteInvoice,
     deleteInvoiceNow,
     changePaymentMethod,

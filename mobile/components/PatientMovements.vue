@@ -31,6 +31,7 @@ const { formatShortDateYear } = useDates()
 const b = props.billing
 const { can, canTakePayments, spendableCreditCents, gocardlessPaymentIds, invoices, ledgerPayments, methodName } = b
 
+const sendingReceipt = ref<string | null>(null)
 const ledger = useAccountLedger(
   reactive({
     patientId: toRef(props, 'patientId'),
@@ -45,9 +46,6 @@ const ledger = useAccountLedger(
     bonos: b.purchases,
     sharedBonoDraws: b.ledgerSharedBonoDraws,
     spendableCreditCents: b.spendableCreditCents,
-    sendingInvoiceId: b.sendingInvoiceId,
-    sendResultInvoiceId: b.sendResultInvoiceId,
-    sendResultMessage: b.sendResultMessage,
     canDeleteInvoices: computed(() => can('financials_edit_all')),
     canDeletePayments: computed(() => can('financials_edit_all') && can('payments_allocate')),
     canChangePaymentMethod: computed(() => can('financials_edit_all') && can('payments_allocate')),
@@ -58,7 +56,10 @@ const ledger = useAccountLedger(
   }),
   {
     takePayment: (target) => emit('collect', target),
-    sendInvoice: b.sendInvoiceEmail,
+    sendInvoice: (id) => {
+      sendingReceipt.value = id
+      close()
+    },
     deleteInvoice: (id) => {
       const invoice = invoices.value.find((i) => i.id === id)
       if (invoice) b.deleteInvoice(invoice)
@@ -216,5 +217,6 @@ const all = ref(false)
       @save="saveRefund"
       @close="refundDialog = null"
     />
+    <SendDocument v-if="sendingReceipt" :id="sendingReceipt" kind="invoice" :patient-id="patientId" :title="t('Send receipt', 'Enviar recibo')" @close="sendingReceipt = null" />
   </section>
 </template>

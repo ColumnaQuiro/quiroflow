@@ -1,6 +1,6 @@
 import { dateInputValue, openNewAppointmentPanel } from '../../support/calendar'
 
-// "Send WhatsApp confirmation" decides everything that goes to the patient
+// "Send confirmation" decides everything that goes to the patient
 // because of the booking, the clinic's own "booked" automations included:
 // unticked, none of them starts (fire.post.ts `quiet`). It used to stop only
 // the confirmation, and a clinic's "booked" message went out regardless with

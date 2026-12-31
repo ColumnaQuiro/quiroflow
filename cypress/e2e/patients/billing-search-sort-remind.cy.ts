@@ -1,3 +1,5 @@
+import { connectWhatsapp } from '../../support/whatsapp'
+
 // Billing (pages/billing/index.vue): with hundreds of unpaid receipts it had
 // no search, one order and no way to act on several at once. Now a receipt is
 // found by patient or number, the list sorts by amount, and unpaid receipts
@@ -7,6 +9,7 @@
 describe('Billing: search, sort and remind', () => {
   it('finds, orders and reminds unpaid receipts', () => {
     cy.seedStaffAccount().then((account) => {
+      connectWhatsapp(account.accountId)
       const owes = (first: string, number: string, cents: number, phone?: string) =>
         cy.task<{ id: string }>('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: first, lastName: 'Debe', ...(phone ? { phone } : {}) }).then((p) =>
           cy.task('db:createInvoice', { accountId: account.accountId, patientId: p.id, invoiceNumber: number, totalCents: cents, status: 'unpaid' }),
@@ -50,8 +53,8 @@ describe('Billing: search, sort and remind', () => {
       cy.get('[data-cy=billing-select-page]').check()
       cy.get('[data-cy=billing-select-bar]').should('contain', '3 selected')
       cy.get('[data-cy=billing-remind]').click()
-      cy.get('[data-cy=billing-remind-skipped]').should('contain', '1 patient is left out')
-      cy.contains('[role=dialog] h2', 'Send WhatsApp to 2 patients').should('be.visible')
+      cy.contains('[role=dialog] h2', 'Send to 3 patients').should('be.visible')
+      cy.get('[data-cy=bulk-left-out]').should('contain', 'No phone number 1')
 
       // The whole batch, then how it went: it used to say "sent" after the
       // first message, and to close here before anyone saw a refused one.

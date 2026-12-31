@@ -88,9 +88,9 @@ describe('Translating a form', () => {
         // Picking it asks how it goes to the patient; it used to open the
         // staff editor here and send nothing.
         cy.get('[data-cy=doc-send-dialog]').should('contain', 'Send Intake to Ellis')
-          .and('contain', 'There is no email or WhatsApp to send it to from here.')
+          .and('contain', 'It cannot be sent from here. You can copy the link.')
         cy.contains('button', 'Mark as completed').should('not.exist')
-        cy.get('[data-cy=confirm-dialog-cancel]').click()
+        cy.get('[data-cy=doc-send-dialog]').contains('button', 'Cancel').click()
         cy.get('[data-cy=doc-send-dialog]').should('not.exist')
         cy.get('[data-cy=doc-send]').should('have.length', 1)
 

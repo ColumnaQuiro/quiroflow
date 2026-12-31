@@ -40,8 +40,6 @@ const { methods: paymentMethods, ensureLoaded: ensurePaymentMethodsLoaded, defau
 const paymentMethod = ref<string>('card')
 const savingPayment = ref(false)
 const error = ref('')
-const sending = ref(false)
-const sendMessage = ref('')
 
 const { balanceCents, creditLedgerCents, spendableCreditCents, refresh: refreshCreditSummary } = usePatientFinancialSummary(() => invoice.value?.patient_id ?? '')
 const { issueFactura } = useFacturas()
@@ -326,21 +324,8 @@ async function confirmVoid() {
   else if (paid?.length) sayHasPayments()
 }
 
-// The same receipt, by WhatsApp: disabled, saying why, until the clinic has
-// chosen its template and this patient has a number (useInvoiceWhatsApp).
-const whatsapp = useInvoiceWhatsApp(() => invoice.value?.patient_id)
 
-async function sendEmail() {
-  sendMessage.value = ''
-  sending.value = true
-  try {
-    await useStaffFetch(`/api/invoices/${invoiceId}/send`, { method: 'POST' })
-    sendMessage.value = t('Receipt emailed.', 'Recibo enviado por correo.')
-  } catch (e: any) {
-    sendMessage.value = e?.data?.message ?? t('Failed to send email.', 'No se pudo enviar el correo.')
-  }
-  sending.value = false
-}
+const sendOpen = ref(false)
 
 async function downloadPdf() {
   const blob = await useStaffFetch<Blob>(`/api/invoices/${invoiceId}/pdf`, { responseType: 'blob' })
@@ -484,19 +469,9 @@ const fieldId = useId()
 
           <div class="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-surface-subtle2 px-4 py-4 sm:px-6 print:hidden">
             <div class="flex flex-wrap items-center gap-2">
-              <UiBtn variant="secondary" :disabled="sending || !invoice.patients?.email" @click="sendEmail">
-                {{ sending ? t('Sending…', 'Enviando…') : t('Send by email', 'Enviar por correo') }}
-              </UiBtn>
-              <!-- The span carries the tooltip: a disabled button does not show its own everywhere. -->
-              <span :title="whatsapp.reason.value || undefined" data-cy="invoice-whatsapp-wrap">
-                <UiBtn variant="secondary" data-cy="invoice-send-whatsapp" :disabled="!whatsapp.canSend.value || whatsapp.sendingId.value === invoiceId" @click="whatsapp.send('invoice', invoiceId)">
-                  {{ whatsapp.sendingId.value === invoiceId ? t('Sending…', 'Enviando…') : t('Send by WhatsApp', 'Enviar por WhatsApp') }}
-                </UiBtn>
-              </span>
+              <UiBtn variant="secondary" data-cy="invoice-send" :disabled="!invoice.patient_id" @click="sendOpen = true">{{ t('Send', 'Enviar') }}</UiBtn>
               <UiBtn variant="secondary" @click="downloadPdf">{{ t('Download PDF', 'Descargar PDF') }}</UiBtn>
               <UiBtn v-if="original" variant="secondary" data-cy="invoice-practicehub-original" @click="openOriginal">{{ t('PracticeHub original (PDF)', 'Original de PracticeHub (PDF)') }}</UiBtn>
-              <span v-if="sendMessage" class="text-[12.5px] text-ink-muted2">{{ sendMessage }}</span>
-              <span v-if="whatsapp.results.value[invoiceId]" class="text-[12.5px]" :class="whatsapp.results.value[invoiceId]!.ok ? 'text-ink-muted2' : 'font-semibold text-danger-text'" data-cy="invoice-whatsapp-result">{{ whatsapp.results.value[invoiceId]!.message }}</span>
             </div>
             <UiBtn
               v-if="canTakePayments"
@@ -508,13 +483,7 @@ const fieldId = useId()
             </UiBtn>
           </div>
         </div>
-        <p v-if="!invoice.patients?.email" class="text-[12px] text-ink-faint2 print:hidden">
-          {{ t('Add an email address to this patient to enable sending.', 'Añade una dirección de correo a este paciente para poder enviarla.') }}
-        </p>
-        <p v-if="whatsapp.reason.value && !whatsapp.canSend.value" class="text-[12px] text-ink-faint2 print:hidden" data-cy="invoice-whatsapp-reason">
-          {{ t('By WhatsApp:', 'Por WhatsApp:') }} {{ whatsapp.reason.value }}
-          <NuxtLink v-if="whatsapp.needsSetup.value" to="/settings/messages?open=invoice" class="font-normal text-brand-text hover:text-brand-hover">{{ t('Open WhatsApp settings', 'Abrir ajustes de WhatsApp') }}</NuxtLink>
-        </p>
+        <SendDocument v-if="sendOpen && invoice.patient_id" :id="invoice.id" kind="invoice" :patient-id="invoice.patient_id" :title="t(`Send receipt ${invoice.invoice_number}`, `Enviar el recibo ${invoice.invoice_number}`)" @close="sendOpen = false" />
 
         <div class="rounded-card border border-line bg-surface p-4 sm:p-6 print:hidden">
           <h2 class="text-[14px] font-semibold tracking-tightTitle text-ink-900">{{ t('Payments', 'Pagos') }}</h2>

@@ -77,17 +77,16 @@ watch([offeredLanguages, patientLanguage], () => {
   const own = patientLanguage.value
   sendLanguage.value = own && (offeredLanguages.value as readonly string[]).includes(own) ? own : 'es'
 })
-// Who the send dialog writes to. A minor is never written to directly: both
-// senders refuse it (send-email, inboxSend), so the dialog does not offer them.
-const recipient = ref<{ firstName: string; email: string | null; isMinor: boolean } | null>(null)
+// Who the send dialog writes to.
+const recipient = ref<{ firstName: string } | null>(null)
 onMounted(async () => {
   const { data } = await supabase
     .from('patients')
-    .select('preferred_language, first_name, email, is_minor')
+    .select('preferred_language, first_name')
     .eq('id', props.patientId)
-    .maybeSingle<{ preferred_language: string | null; first_name: string | null; email: string | null; is_minor: boolean | null }>()
+    .maybeSingle<{ preferred_language: string | null; first_name: string | null }>()
   patientLanguage.value = data?.preferred_language ?? null
-  recipient.value = data ? { firstName: data.first_name ?? '', email: data.email?.trim() || null, isMinor: !!data.is_minor } : null
+  recipient.value = data ? { firstName: data.first_name ?? '' } : null
 })
 const hasLanguage = (tpl: Template) => sendLanguage.value === 'es' || !!docTranslationsOf(tpl.translations)[sendLanguage.value]
 
@@ -124,99 +123,9 @@ async function copyLink(doc: Doc) {
 // the clinic's own email and WhatsApp (the senders BillingTab's direct debit
 // link uses, with their guards), and filling it in at the clinic is one of
 // the choices rather than the only thing that happens.
-type SendChannel = 'email' | 'whatsapp'
 const sendAsk = ref<Doc | null>(null)
-const sendChannel = ref<SendChannel | null>(null)
-const sendBusy = ref(false)
-const sendError = ref('')
-const sendChannels = computed<SendChannel[]>(() => {
-  if (!recipient.value || recipient.value.isMinor) return []
-  const out: SendChannel[] = []
-  if (recipient.value.email && can('recalls_access')) out.push('email')
-  if (patientPhoneDigits.value && can('inbox_access')) out.push('whatsapp')
-  return out
-})
 function askToSend(doc: Doc) {
   sendAsk.value = doc
-  sendError.value = ''
-  sendChannel.value = sendChannels.value[0] ?? null
-}
-// What the patient reads, in the form's own language: a form sent in
-// English should not arrive under a Spanish sentence.
-function patientMessage(doc: Doc): { subject: string; greeting: string; body: string; text: string } {
-  const name = recipient.value?.firstName?.trim() ?? ''
-  const link = docLink(doc)
-  const m = (() => {
-    switch (doc.language) {
-      case 'en':
-        return { subject: `Form to fill in: ${doc.title}`, greeting: name ? `Hi ${name},` : 'Hi,', body: `We are sending you "${doc.title}" to fill in. It takes a couple of minutes, from your phone: ${link}` }
-      case 'fr':
-        return { subject: `Formulaire à remplir : ${doc.title}`, greeting: name ? `Bonjour ${name},` : 'Bonjour,', body: `Nous vous envoyons « ${doc.title} » à remplir. Cela prend quelques minutes, depuis votre téléphone : ${link}` }
-      case 'ca':
-        return { subject: `Formulari per omplir: ${doc.title}`, greeting: name ? `Hola ${name},` : 'Hola,', body: `T'enviem «${doc.title}» perquè l'omplis. Són un parell de minuts, des del mòbil: ${link}` }
-      default:
-        return { subject: `Formulario para rellenar: ${doc.title}`, greeting: name ? `Hola ${name},` : 'Hola,', body: `Te enviamos «${doc.title}» para que lo rellenes. Son un par de minutos, desde el móvil: ${link}` }
-    }
-  })()
-  return { ...m, text: `${m.greeting}\n\n${m.body}` }
-}
-async function sendDoc() {
-  const doc = sendAsk.value
-  const channel = sendChannel.value
-  if (!doc || !channel) return
-  sendBusy.value = true
-  sendError.value = ''
-  const { subject, body, text } = patientMessage(doc)
-  try {
-    if (channel === 'email') {
-      // send-email writes the "Hola <name>," itself, above the body.
-      await useStaffFetch(`/api/patients/${props.patientId}/send-email`, { method: 'POST', body: { subject, body } })
-    } else {
-      // As a message in their chat when they wrote in the last 24 hours, in
-      // QuiroFlow's form template when not (server/api/docs/[id]/send-whatsapp):
-      // free text is refused past that window, and most first visits are past it.
-      await useStaffFetch(`/api/docs/${doc.id}/send-whatsapp`, { method: 'POST', body: { text } })
-    }
-    showToast(channel === 'email' ? t(`Form sent by email to ${recipient.value?.email}`, `Formulario enviado por email a ${recipient.value?.email}`) : t('Form sent by WhatsApp', 'Formulario enviado por WhatsApp'))
-    recordRefresh.changed()
-    sendAsk.value = null
-  } catch (err: any) {
-    sendError.value = sendErrorMessage(err)
-  } finally {
-    sendBusy.value = false
-  }
-}
-// The first form sent past the 24-hour window submits QuiroFlow's form
-// template to WhatsApp, which reviews it before it can be used: those two
-// refusals are said here, in the interface's language. Anything else is the
-// server's own words. The fallbacks are under the message either way.
-function sendErrorMessage(err: any): string {
-  const reason = err?.data?.data?.reason
-  if (reason === 'template_pending') {
-    return t(
-      'WhatsApp is reviewing the message forms are sent in, because this patient has not written in the last 24 hours. It usually takes a few minutes: try again shortly, or send it by email.',
-      'WhatsApp está revisando el mensaje con el que se envían los formularios, porque este paciente no os ha escrito en las últimas 24 horas. Suele tardar unos minutos: vuelve a probar en un rato, o envíalo por email.',
-    )
-  }
-  if (reason === 'template_rejected') {
-    return t(
-      'WhatsApp did not approve the message forms are sent in to patients who have not written lately. Send it by email, or open it in WhatsApp on this computer.',
-      'WhatsApp no ha aprobado el mensaje con el que se envían los formularios a quien no os ha escrito últimamente. Envíalo por email, o ábrelo en WhatsApp en este ordenador.',
-    )
-  }
-  return err?.data?.statusMessage ?? t('The form could not be sent.', 'No se ha podido enviar el formulario.')
-}
-// The fallback when the clinic's WhatsApp cannot send (the template still in
-// review, or no WhatsApp connected): WhatsApp on this computer, message ready.
-function waMeLink(doc: Doc) {
-  return `https://wa.me/${patientPhoneDigits.value}?text=${encodeURIComponent(patientMessage(doc).text)}`
-}
-// With nowhere to send it, the dialog's main button copies the link instead.
-async function onSendConfirm() {
-  if (sendChannels.value.length) return sendDoc()
-  if (sendAsk.value) await copyLink(sendAsk.value)
-  showToast(t('Link copied', 'Enlace copiado'))
-  sendAsk.value = null
 }
 function fillHere(doc: Doc) {
   sendAsk.value = null
@@ -540,49 +449,22 @@ function metaFor(doc: Doc) {
       </div>
     </template>
 
-    <UiConfirmDialog
+    <SendForm
       v-if="sendAsk"
-      :title="recipient?.firstName ? t(`Send ${sendAsk.title} to ${recipient.firstName}`, `Enviar ${sendAsk.title} a ${recipient.firstName}`) : t(`Send ${sendAsk.title}`, `Enviar ${sendAsk.title}`)"
-      :confirm-label="sendChannels.length ? (sendBusy ? t('Sending…', 'Enviando…') : t('Send', 'Enviar')) : t('Copy link', 'Copiar enlace')"
-      :cancel-label="t('Not now', 'Ahora no')"
-      :busy="sendBusy"
-      :disabled="sendChannels.length > 0 && !sendChannel"
-      data-cy="doc-send-dialog"
-      @confirm="onSendConfirm"
-      @cancel="sendAsk = null"
+      :patient-id="patientId"
+      :first-name="recipient?.firstName"
+      :clinic-name="store.currentClinic?.name ?? ''"
+      :doc="sendAsk"
+      :phone-digits="patientPhoneDigits"
+      @close="sendAsk = null"
+      @sent="sendAsk = null; recordRefresh.changed()"
     >
-      <fieldset v-if="sendChannels.length" class="flex flex-col gap-1.5">
-        <legend class="mb-1 text-[13px] text-ink-muted">{{ t('It reaches them as a link to fill in from their phone.', 'Le llega como un enlace para rellenarlo desde el móvil.') }}</legend>
-        <label v-for="channel in sendChannels" :key="channel" class="flex cursor-pointer items-center gap-2.5 rounded-ctl border px-3 py-2 text-[14px] touch:py-3" :class="sendChannel === channel ? 'border-brand bg-brand-tint' : 'border-line hover:bg-surface-subtle'">
-          <input v-model="sendChannel" type="radio" name="doc-send-channel" :value="channel" class="accent-brand" :data-cy="`doc-send-channel-${channel}`" />
-          <span class="font-normal text-ink-900">{{ channel === 'email' ? t('By email', 'Por email') : t('By WhatsApp', 'Por WhatsApp') }}</span>
-          <span class="min-w-0 truncate text-ink-muted">{{ channel === 'email' ? recipient?.email : `+${patientPhoneDigits}` }}</span>
-        </label>
-      </fieldset>
-      <p v-else class="text-[13.5px] leading-snug text-ink-700">
-        {{ recipient?.isMinor
-          ? t('This patient is under age, so QuiroFlow does not write to them directly. Copy the link for their guardian, or fill it in here.', 'Es menor de edad, así que QuiroFlow no le escribe directamente. Copia el enlace para su tutor, o rellénalo aquí.')
-          : t('There is no email or WhatsApp to send it to from here. Copy the link, or fill it in here.', 'No hay email ni WhatsApp al que enviarlo desde aquí. Copia el enlace, o rellénalo aquí.') }}
-      </p>
-      <div v-if="sendError" role="alert" class="rounded-ctl border border-danger-border bg-danger-bg px-3 py-2 text-[13px] text-danger-text" data-cy="doc-send-error">
-        {{ sendError }}
-        <a
-          v-if="sendChannel === 'whatsapp' && patientPhoneDigits"
-          :href="waMeLink(sendAsk)"
-          target="_blank"
-          rel="noopener"
-          class="mt-1 block font-normal underline"
-        >{{ t('Open it in WhatsApp on this computer instead', 'Abrirlo en WhatsApp en este ordenador') }}</a>
-      </div>
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line-divider pt-3 text-[13px]">
-        <UiBtn v-if="sendChannels.length" variant="link" inline class="touch:min-h-11" @click="copyLink(sendAsk)">
-          {{ copiedId === sendAsk.id ? t('Copied!', '¡Copiado!') : t('Copy link', 'Copiar enlace') }}
-        </UiBtn>
-        <UiBtn variant="link" inline class="touch:min-h-11" :title="t('Opens the patient’s form in a new tab, to fill in at the clinic', 'Abre el formulario del paciente en una pestaña nueva, para rellenarlo en la clínica')" data-cy="doc-fill-here" @click="fillHere(sendAsk)">
+      <template #after>
+        <UiBtn variant="link" inline class="self-start text-[13px] touch:min-h-11" :title="t('Opens the patient’s form in a new tab, to fill in at the clinic', 'Abre el formulario del paciente en una pestaña nueva, para rellenarlo en la clínica')" data-cy="doc-fill-here" @click="fillHere(sendAsk)">
           {{ t('They are here: fill it in on this screen', 'Está aquí: rellenarlo en esta pantalla') }}
         </UiBtn>
-      </div>
-    </UiConfirmDialog>
+      </template>
+    </SendForm>
 
     <UiConfirmDialog
       v-if="deleteAsk"

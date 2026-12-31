@@ -305,8 +305,7 @@ const canBook = computed(() => {
 // not a person opening their thread to write to them. A minor, still not.
 const canWhatsApp = computed(() => !!patient.value && !patient.value.is_minor && can('inbox_access') && !!(whatsappNumber.value ?? primaryNumber.value))
 
-// The app's own Inbox thread with this patient, which sends through the same
-// route as the web Inbox and holds the same 24-hour rule.
+// The app's own Inbox thread with this patient, on whatever channel it has.
 function openWhatsApp() {
   pendingConversationKey.value = patientId
   navigateTo('/inbox')

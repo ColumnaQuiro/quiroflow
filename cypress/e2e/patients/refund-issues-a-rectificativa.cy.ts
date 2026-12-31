@@ -24,7 +24,7 @@ describe('Refunding a paid visit', () => {
         cy.contains('button', 'Take payment').click()
         cy.get('[data-cy=charge-sheet]').as('form')
         cy.get('[data-cy=charge-submit]').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'the visit was documented').to.have.length(1)

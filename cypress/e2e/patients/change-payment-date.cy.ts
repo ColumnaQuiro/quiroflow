@@ -29,7 +29,7 @@ describe('Changing a payment date', () => {
           cy.contains('button', 'Take payment').click()
           cy.get('[data-cy=charge-sheet]').as('form')
           cy.get('[data-cy=charge-submit]').click()
-          cy.contains('button', 'Recording…').should('not.exist')
+          cy.get('[data-cy=charge-sheet]').should('not.exist')
 
           cy.task('db:facturasFor', { patientId: patient.id }).then((before: any) => {
             expect(before, 'a factura for the payment').to.have.length(1)

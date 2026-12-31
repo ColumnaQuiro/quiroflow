@@ -29,7 +29,7 @@ describe('A payment records who took it', () => {
         cy.get('[data-cy=charge-sheet]').as('form')
         // The first row already defaults to the full balance in cash.
         cy.get('[data-cy=charge-submit]').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
 
         // The ledger names the person, resolved through the embedded
         // team_members row rather than any client-side list.

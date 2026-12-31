@@ -295,15 +295,15 @@ async function downloadStatement() {
     <template v-else>
       <!-- Scrolls sideways on a phone rather than squeezing every column. -->
       <div ref="list" class="overflow-x-auto">
-        <table class="w-full min-w-[640px] text-[13.5px]">
+        <table class="w-full text-[13.5px] sm:min-w-[640px]">
           <thead class="border-b border-line-divider text-left text-[13px] text-ink-muted2">
             <tr>
-              <th class="w-[112px] py-2 pr-3 font-normal">{{ t('Date', 'Fecha') }}</th>
-              <th class="px-3 py-2 font-normal">{{ t('Entry', 'Concepto') }}</th>
-              <th class="w-[120px] px-3 py-2 font-normal">{{ t('Number', 'Número') }}</th>
-              <th class="w-[104px] px-3 py-2 text-right font-normal">{{ t('Amount', 'Importe') }}</th>
-              <th class="w-[170px] px-3 py-2 font-normal">{{ t('Payment', 'Pago') }}</th>
-              <th class="w-[34px] py-2"><span class="sr-only">{{ t('Open', 'Abrir') }}</span></th>
+              <th class="w-[84px] py-2 pr-2 font-normal sm:w-[112px] sm:pr-3">{{ t('Date', 'Fecha') }}</th>
+              <th class="px-2 py-2 font-normal sm:px-3">{{ t('Entry', 'Concepto') }}</th>
+              <th class="hidden w-[120px] px-3 py-2 font-normal sm:table-cell">{{ t('Number', 'Número') }}</th>
+              <th class="px-2 py-2 text-right font-normal sm:w-[104px] sm:px-3">{{ t('Amount', 'Importe') }}</th>
+              <th class="px-2 py-2 font-normal sm:w-[170px] sm:px-3">{{ t('Payment', 'Pago') }}</th>
+              <th class="w-5 py-2 sm:w-[34px]"><span class="sr-only">{{ t('Open', 'Abrir') }}</span></th>
             </tr>
           </thead>
           <template v-for="g in groups" :key="g.key">
@@ -316,19 +316,21 @@ async function downloadStatement() {
               </tr>
               <template v-for="e in g.entries" :key="e.key">
                 <tr class="cursor-pointer hover:bg-surface-subtle" :class="expandedKey === e.key ? '' : 'border-b border-line-divider'" data-cy="ledger-row" @click="toggleExpanded(e.key)">
-                  <td class="whitespace-nowrap py-3.5 pr-3 align-top text-ink-muted2" :class="e.row.voided ? 'opacity-60' : ''">{{ formatShortDateYear(e.row.date) }}</td>
-                  <td class="px-3 py-3.5 align-top">
+                  <td class="whitespace-nowrap py-3.5 pr-2 align-top sm:pr-3 text-ink-muted2" :class="e.row.voided ? 'opacity-60' : ''">{{ formatShortDateYear(e.row.date) }}</td>
+                  <td class="px-2 py-3.5 align-top sm:px-3">
                     <!-- The whole row toggles on click; this button is what a
                          keyboard and a screen reader reach it by. Its click
                          bubbles to the row, so it carries no handler of its own. -->
                     <button type="button" class="flex w-full min-w-0 flex-col rounded-ctlSm text-left outline-none focus-visible:shadow-focus" :class="e.row.voided ? 'opacity-60' : ''" :aria-expanded="expandedKey === e.key">
                       <span class="text-ink-900" :class="expandedKey === e.key ? 'font-medium' : ''"><span :class="plainReceipt(e) ? 'sr-only' : ''">{{ e.row.description }}<template v-if="e.row.sub"> · </template></span>{{ e.row.sub }}</span>
+                      <!-- On a phone the number has no column of its own. -->
+                      <span v-if="e.row.ref" class="whitespace-nowrap text-[13px] tabular-nums text-ink-muted2 sm:hidden">{{ e.row.ref }}</span>
                       <span v-if="e.row.note" class="text-[13px] text-ink-muted2">{{ e.row.note }}</span>
                     </button>
                   </td>
-                  <td class="whitespace-nowrap px-3 py-3.5 align-top tabular-nums text-ink-muted2">{{ e.row.ref }}</td>
-                  <td data-cy="ledger-amount" class="whitespace-nowrap px-3 py-3.5 text-right align-top tabular-nums" :class="e.row.voided || e.row.noMoneyMoved ? 'text-ink-muted2' : 'text-ink-900'">{{ e.amountText }}</td>
-                  <td class="px-3 py-3.5 align-top text-ink-muted2">
+                  <td class="hidden whitespace-nowrap px-3 py-3.5 align-top tabular-nums text-ink-muted2 sm:table-cell">{{ e.row.ref }}</td>
+                  <td data-cy="ledger-amount" class="whitespace-nowrap px-2 py-3.5 text-right align-top tabular-nums sm:px-3" :class="e.row.voided || e.row.noMoneyMoved ? 'text-ink-muted2' : 'text-ink-900'">{{ e.amountText }}</td>
+                  <td class="px-2 py-3.5 align-top text-ink-muted2 sm:px-3">
                     <span data-cy="ledger-status" class="block" :class="paidQuietly(e) ? 'sr-only' : e.statusClass" :title="e.row.statusTitle">{{ e.row.statusText }}</span>
                     <span data-cy="ledger-paid-with" class="block">{{ e.paidWith === '—' && e.row.statusText ? '' : e.paidWith }}</span>
                   </td>
@@ -337,8 +339,8 @@ async function downloadStatement() {
                   </td>
                 </tr>
                 <tr v-if="expandedKey === e.key" class="border-b border-line-divider">
-                  <td />
-                  <td colspan="5" class="px-3 pb-5 pt-0.5" data-cy="ledger-row-detail">
+                  <td class="hidden sm:table-cell" />
+                  <td colspan="5" class="pb-5 pt-0.5 sm:px-3" data-cy="ledger-row-detail">
                     <div class="grid gap-x-8 gap-y-5 md:grid-cols-2">
                       <div class="min-w-0">
                         <p class="text-[13px] text-ink-muted2">{{ t('Lines', 'Líneas') }}</p>

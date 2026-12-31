@@ -236,7 +236,7 @@ const menu = computed<UiMenuItemDef[]>(() => {
   const items: UiMenuItemDef[] = []
   if (props.can('visit_notes_edit')) items.push({ label: t('Change the date', 'Cambiar la fecha'), note: nameOf(a), action: () => (redating.value = a), cy: 'squat-change-date' })
   if (props.can('visit_notes_delete')) {
-    const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete the one of ${nameOf(x)}`, `Borrar la del ${nameOf(x)}`), action: () => (removing.value = x), danger: true, cy })
+    const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete ${nameOf(x)}`, `Borrar la del ${nameOf(x)}`), action: () => (removing.value = x), danger: true, cy })
     items.push(erase(a, 'squat-delete'))
     if (earlier.value) items.push(erase(earlier.value, 'squat-delete-earlier'))
   }

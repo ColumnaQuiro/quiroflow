@@ -30,7 +30,7 @@ describe('Paying an invoice in full', () => {
           cy.get('[data-cy=charge-sheet]').as('form')
           // The first row already defaults to the full balance in cash.
           cy.get('[data-cy=charge-submit]').click()
-          cy.contains('button', 'Recording…').should('not.exist')
+          cy.get('[data-cy=charge-sheet]').should('not.exist')
 
           cy.task('db:invoiceById', { invoiceId: invoice.id }).then((row: any) => {
             expect(row.status, 'settled by its own payment').to.eq('paid')

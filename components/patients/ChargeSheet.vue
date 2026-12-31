@@ -53,7 +53,7 @@ const receipts = computed(() => {
   return list.map((i) => ({
     value: i.id,
     label: props.descriptions[i.id]?.join(', ') || i.invoice_number,
-    note: [i.invoice_number, props.madeAt[i.id] ? formatShortDate(props.madeAt[i.id]) : ''].filter(Boolean).join(' · '),
+    note: [props.descriptions[i.id]?.length ? i.invoice_number : '', props.madeAt[i.id] ? formatShortDate(props.madeAt[i.id]) : ''].filter(Boolean).join(' · '),
     end: formatMoney(props.owedOnReceipt.get(i.id) ?? i.total_cents),
     cy: 'charge-receipt',
   }))
@@ -172,11 +172,11 @@ const fieldId = useId()
     </template>
 
     <p v-if="error" role="alert" class="pb-4 text-[13px] text-danger-text" data-cy="charge-error">{{ error }}</p>
-    <PatientsExcessCreditNotice v-if="leftOverCents > 0" :patient-id="patientId" :cents="leftOverCents" @close="emit('close')" />
+    <PatientsExcessCreditNotice v-if="leftOverCents > 0" :patient-id="patientId" :cents="leftOverCents" @used="emit('taken', true)" @close="emit('close')" />
 
     <div v-else-if="waiting" class="space-y-3 pt-2"><UiSkeleton v-for="i in 4" :key="i" class="h-9 w-full rounded-ctl" /></div>
 
-    <form v-else-if="paying" :id="`${fieldId}-pay`" class="space-y-8 pt-1" data-cy="charge-pay" @submit.prevent="takePayment">
+    <form v-else-if="paying" :id="`${fieldId}-pay`" class="space-y-8 pt-1" data-cy="charge-pay" novalidate @submit.prevent="takePayment">
       <section>
         <h3 :class="H3">{{ t('What', 'Qué') }}</h3>
         <UiRadioRows :model-value="invoiceId" :options="receipts" :label="t('What', 'Qué')" @update:model-value="chooseReceipt" />

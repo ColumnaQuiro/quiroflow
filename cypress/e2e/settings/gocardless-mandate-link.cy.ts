@@ -130,6 +130,7 @@ describe('GoCardless: new mandates, refunds and retries', () => {
       cy.openHowTheyPay()
       cy.get('[data-cy=patient-direct-debit]', SLOW).should('contain.text', '••78')
       cy.get('[data-cy=direct-debit-link]').should('not.exist')
+      cy.get('[data-cy=charge-close]').click()
 
       // And the membership collects on it, with Success+ retries asked for.
       cy.get('[data-cy=membership-autopay-open]', SLOW).click()

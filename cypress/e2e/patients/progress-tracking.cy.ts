@@ -28,8 +28,8 @@ describe('Progress tracking', () => {
         cy.task('db:insertRows', {
           table: 'posture_assessments',
           rows: [
-            { account_id: account.accountId, patient_id: patient.id, taken_at: '2026-06-02T09:00:00Z', height_cm: 170, views: { right: side(560) }, metrics: {} },
-            { account_id: account.accountId, patient_id: patient.id, taken_at: '2026-09-08T09:00:00Z', height_cm: 170, views: { right: side(520) }, metrics: {} },
+            { account_id: account.accountId, patient_id: patient.id, taken_at: '2026-06-02T09:00:00Z', height_cm: 170, views: { right: side(560) }, metrics: { right: { earForward: 6, shoulderForward: 0 } } },
+            { account_id: account.accountId, patient_id: patient.id, taken_at: '2026-09-08T09:00:00Z', height_cm: 170, views: { right: side(520) }, metrics: { right: { earForward: 2, shoulderForward: 0 } } },
           ],
         })
         cy.task<{ id: string }>('db:createAppointment', { accountId: account.accountId, clinicId: account.clinicId, patientId: patient.id, practitionerId: account.teamMemberId, startsAt: todayAt(10, 0) }).then((today) => {

@@ -162,9 +162,11 @@ describe('GoCardless direct debit', () => {
         .should('deep.equal', [{ id: 'CU1', metadata: { practicehub_ref: 'PH-77', quiroflow_patient_id: s.patientId } }])
 
       cy.visit(`/patients/${s.patientId}?tab=money`)
+      cy.openHowTheyPay()
       cy.get('[data-cy=patient-direct-debit]', SLOW).should('contain.text', '••34')
       // The reference the patient sees on their bank statement.
       cy.get('[data-cy=patient-direct-debit-reference]').should('contain.text', 'PH-REF')
+      cy.get('[data-cy=charge-close]').click()
       cy.get('[data-cy=membership-autopay-open]', SLOW).click()
       cy.get('[data-cy=membership-autopay-form]').within(() => {
         cy.root().submit()

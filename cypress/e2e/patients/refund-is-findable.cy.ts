@@ -68,7 +68,7 @@ describe('Finding the refund', () => {
       // The dead end: Void is refused and points at refunding instead, so a
       // refund has to be reachable from here.
       cy.contains('button', 'Void receipt').should('be.disabled')
-      cy.ledgerRowAction('Refund…')
+      cy.contains('button', 'Refund…').click()
 
       cy.location('pathname').should('eq', `/patients/${patient.id}`)
       cy.location('search').should('contain', `refund=${invoice.id}`)

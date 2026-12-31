@@ -36,7 +36,7 @@ describe('A payment taken on an earlier day', () => {
         const earlier = localDate(-12)
         cy.get('[data-cy=take-payment-date]').clear().type(earlier)
         cy.get('[data-cy=charge-submit]').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
 
         cy.task('db:paymentsFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'one payment').to.have.length(1)

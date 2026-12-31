@@ -35,7 +35,7 @@ describe('Refunding one payment of a split', () => {
         cy.get('[data-cy=charge-amount]').eq(1).clear().type('20')
         cy.get('[data-cy=charge-method]').eq(1).select('Card')
         cy.get('[data-cy=charge-submit]').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
 
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'one document per payment').to.have.length(2)

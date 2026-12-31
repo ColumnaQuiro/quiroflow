@@ -62,6 +62,9 @@ describe('A payment link by WhatsApp', () => {
       cy.get('[data-cy="charge-open"]').click()
       cy.get('[data-cy="charge-receipt"]').should('have.length', 2)
       cy.get('[data-cy="charge-method-link"]').click()
+      // It opens on the latest one.
+      cy.get('[data-cy="send-message"]').should('contain', 'pagar el recibo INV-2042, 20,00')
+      cy.contains('[data-cy="charge-sheet"] label', 'INV-2041').click()
       cy.get('[data-cy="send-message"]').should('contain', 'pagar el recibo INV-2041, 45,00')
       cy.contains('[data-cy="charge-sheet"] label', 'INV-2042').click()
       cy.get('[data-cy="send-message"]').should('contain', 'Hola Marta').and('contain', 'pagar el recibo INV-2042, 20,00').and('contain', '/api/pay/')
@@ -93,7 +96,7 @@ describe('A payment link by WhatsApp', () => {
     cy.task('db:startMetaGraphStub', { templates: [{ ...approved[0]!, status: 'PENDING' }] })
     connect(account)
     cy.task('db:setStripePublishableKey', { accountId: account.accountId, key: 'pk_test_payment_link' })
-    owing(account, localNumber()).then(({ patientId, first }) => {
+    owing(account, localNumber()).then(({ patientId, second }) => {
       cy.login(account.email, account.password)
       cy.visit(`/patients/${patientId}?tab=money`, {
         onBeforeLoad(win) {
@@ -106,13 +109,13 @@ describe('A payment link by WhatsApp', () => {
       cy.get('[data-cy="send-submit"]').should('not.exist')
       cy.get('[data-cy="send-copy"]').click()
       cy.contains('Link copied').should('be.visible')
-      tokenOf(first).then((token) => {
+      tokenOf(second).then((token) => {
         cy.get('@copied').its('firstCall.args.0').should('match', new RegExp(`/api/pay/${token}$`))
       })
       cy.task<any[]>('db:metaGraphStubSends').should('have.length', 0)
 
       // The server says the same to a request made without the dialog.
-      cy.request({ method: 'POST', url: `/api/invoices/${first}/send-payment-link`, failOnStatusCode: false }).its('status').should('eq', 400)
+      cy.request({ method: 'POST', url: `/api/invoices/${second}/send-payment-link`, failOnStatusCode: false }).its('status').should('eq', 400)
     })
   })
 

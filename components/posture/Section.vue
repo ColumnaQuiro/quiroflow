@@ -396,7 +396,7 @@ const menu = computed<UiMenuItemDef[]>(() => {
     action: () => void setShared(x, !x.shared_with_patient),
     cy,
   })
-  const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete the one of ${nameOf(x)}`, `Borrar la del ${nameOf(x)}`), action: () => (removing.value = x), danger: true, cy })
+  const erase = (x: Assessment, cy: string): UiMenuItemDef => ({ label: t(`Delete ${nameOf(x)}`, `Borrar la del ${nameOf(x)}`), action: () => (removing.value = x), danger: true, cy })
   const items: UiMenuItemDef[] = []
   if (b) {
     items.push({ label: comparing.value ? t('Preparing…', 'Preparando…') : t('Comparison report (PDF)', 'Informe comparativo (PDF)'), action: openComparison, disabled: comparing.value, cy: 'posture-comparison-report' })

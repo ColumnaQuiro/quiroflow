@@ -221,9 +221,8 @@ Cypress.Commands.add('chargeAmount', (amount: string) => {
 // Cobrar › the last line of «Something else»).
 Cypress.Commands.add('openHowTheyPay', () => {
   cy.get('[data-cy="charge-open"]', { timeout: 20000 }).click()
-  cy.get('[data-cy="charge-sheet"]').then(($sheet) => {
-    if ($sheet.find('[data-cy="charge-other"]').length) cy.get('[data-cy="charge-other"]').click()
-  })
+  // With nothing owed it is already there, and the click lands on a sentence.
+  cy.get('[data-cy="charge-other"], [data-cy="charge-nothing-owed"]').first().click()
   cy.get('[data-cy="charge-card"]').click()
 })
 // What a line of the ledger can undo sits in the ⋯ of its open detail.

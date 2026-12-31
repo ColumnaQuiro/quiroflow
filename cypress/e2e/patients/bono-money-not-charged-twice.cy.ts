@@ -65,9 +65,6 @@ describe('Buying a bono', () => {
         // credit row alone: no payment, no factura, and the money never
         // reached the takings -- one patient's €150 came in this way.
         cy.get('[data-cy=charge-open]').click()
-        cy.get('[data-cy=charge-sheet]').then(($sheet) => {
-          if ($sheet.find('[data-cy=charge-other]').length) cy.get('[data-cy=charge-other]').click()
-        })
         cy.get('[data-cy=charge-credit]').click()
         cy.get('[data-cy=charge-sheet] input[type="number"]').first().clear().type('150')
         cy.get('[data-cy=charge-sheet]').contains('button', 'Add credit').click()

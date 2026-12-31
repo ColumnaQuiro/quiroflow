@@ -40,7 +40,7 @@ describe('Payment methods', () => {
         cy.get('@form').contains('label', 'Cheque regalo').click()
         cy.get('@form').contains('label', 'Bank transfer').click()
         cy.get('[data-cy=charge-submit]').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
 
         // And it is what got stored -- the key, not the label, so renaming the
         // method later does not orphan the payment.

@@ -72,7 +72,7 @@ const verdict = computed(() => {
     worse ? t(`Worse in ${worse}.`, `Peor en ${worse}.`) : '',
     same ? t(`The same in ${same}.`, `Igual en ${same}.`) : '',
   ].filter(Boolean)
-  const list = (moves: readonly (typeof ROM_MOVES)[number][]) => new Intl.ListFormat(t('en-GB', 'es-ES'), { style: 'long', type: 'conjunction' }).format(moves.map((m) => moveShort(m, t)))
+  const list = (moves: readonly (typeof ROM_MOVES)[number][]) => new Intl.ListFormat(t('en-GB', 'es-ES'), { style: 'long', type: 'conjunction' }).format(moves.map((m) => moveShort(m, t))).replace(/\.$/, '') // «rot.» already ends the sentence
   const still = b.painful.filter((m) => a.painful.includes(m))
   const now = b.painful.filter((m) => !a.painful.includes(m))
   if (still.length) said.push(t(`Still hurts: ${list(still)}.`, `Aún duele: ${list(still)}.`))

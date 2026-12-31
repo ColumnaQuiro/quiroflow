@@ -64,7 +64,7 @@ describe('A factura for each payment', () => {
         cy.contains('button', 'Take payment').click()
         cy.contains('[data-cy=charge-sheet] label', 'Credit on account').should('contain', '100,00').click()
         cy.get('[data-cy=charge-submit]').click()
-        cy.contains('button', 'Recording…').should('not.exist')
+        cy.get('[data-cy=charge-sheet]').should('not.exist')
         cy.task('db:facturasFor', { patientId: patient.id }).then((rows: any) => {
           expect(rows, 'spending credit is not a new fiscal event').to.have.length(0)
         })

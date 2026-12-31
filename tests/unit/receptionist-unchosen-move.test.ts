@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { asksToMoveVisit, confirmsVisitStays, keepsTheVisit, unchosenMoveCancelledText, unchosenMoveDue, unchosenMoveVisitInWords } from '~/utils/receptionistUnchosenMove'
+import { asksToMoveVisit, confirmsVisitStays, givesUpTheVisit, keepsTheVisit, unchosenMoveCancelledText, unchosenMoveDue, unchosenMoveVisitInWords } from '~/utils/receptionistUnchosenMove'
 
 // A visit somebody asked to change and chose no new time for: cancelled by
 // the 15-minute job (server/utils/receptionistUnchosenMove.ts), so the time
@@ -40,6 +40,25 @@ describe('asksToMoveVisit', () => {
   // How somebody turns down an earlier time the clinic offered them unasked:
   // their visit is one they never asked to give up.
   it.each(['No puedo ese día', 'Mañana no me va bien', 'Confirmar'])('not a request: %s', (text) => expect(asksToMoveVisit(text)).toBe(false))
+})
+
+describe('givesUpTheVisit', () => {
+  it.each([
+    'Cambiar cita',
+    'Hola Marion! Necesito cambiar la cita del jueves, tengo trabajo y no podré ir.',
+    'Buenas tardes para si puedes cambiar la cita del jueves . El jueves no puedo',
+    'Mañana no puedo ir, ¿me la podéis cambiar?',
+    '¿Me puedes anular la cita?',
+    "I can't make it tomorrow, could you change it?",
+  ])('gives it up: %s', (text) => expect(givesUpTheVisit(text)).toBe(true))
+
+  it.each([
+    'Hola, perdona querría cambiar la hora a las 18h o antes, podría ser?, gracias',
+    'Querría cambiar la hora a las 18h, si es posible',
+    '¿Se puede mover a las 17:00?',
+    'Could I move it to 5pm?',
+    'Otro día',
+  ])('only asks, or says nothing of it: %s', (text) => expect(givesUpTheVisit(text)).toBe(false))
 })
 
 describe('keepsTheVisit', () => {
@@ -241,6 +260,29 @@ describe('cancelUnchosenMoves', () => {
     writer = db
     expect(await cancelUnchosenMoves(EVENT, db)).toEqual([])
     expect(db.tables.appointments![0]!.status).toBe('booked')
+  })
+
+  // 29 Dec 2026: the visit she would have kept was cancelled after 27 minutes.
+  const QUESTION = 'Hola, perdona querría cambiar la hora a las 17h o antes, podría ser?, gracias'
+
+  it('keeps a visit they only asked about moving, with the offer still open to choose from', async () => {
+    const db = world([])
+    db.tables.whatsapp_messages = [wa('inbound', '2026-12-20T17:20:00.000Z', QUESTION), OFFER_MESSAGE]
+    writer = db
+    expect(await cancelUnchosenMoves(EVENT, db)).toEqual([])
+    expect(db.tables.appointments![0]!.status).toBe('booked')
+    expect(db.tables.receptionist_offers![0]!.status).toBe('open')
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['said just before that they cannot come', '2026-12-20T17:19:00.000Z'],
+    ['say so after the offer', '2026-12-20T17:23:00.000Z'],
+  ])('still cancels it when they %s', async (_name, at) => {
+    const db = world([])
+    db.tables.whatsapp_messages = [wa('inbound', '2026-12-20T17:20:00.000Z', QUESTION), OFFER_MESSAGE, wa('inbound', at, 'Mañana no puedo ir')]
+    writer = db
+    expect(await cancelUnchosenMoves(EVENT, db)).toEqual([{ key: PATIENT, outcome: 'cancelled' }])
   })
 
   it('does nothing while the receptionist is not answering, or the conversation is paused', async () => {

@@ -23,6 +23,8 @@ const t = useT()
 // switch to it is the way to Account, as before.
 const family = useFamily()
 const familyOpen = ref(false)
+// Peeks out from behind the initials of whoever is on screen.
+const nextPerson = computed(() => family.people.value.find((p) => p.patientId !== family.active.value?.patientId))
 const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const { settings } = usePatientAppInfo()
 // What the clinic shows in the app (Settings › App de pacientes › Visibilidad).
@@ -164,10 +166,13 @@ onBeforeUnmount(() => { homeReady.value = false })
             data-cy="family-switcher-toggle"
             @click="familyOpen = true"
           >
-            <span
-              class="flex h-8 w-8 items-center justify-center rounded-full text-[11.5px] font-normal"
-              :class="family.actingForOther.value ? 'bg-info-bg text-info-text' : 'bg-surface-subtle text-ink-900'"
-            >{{ personInitials(family.active.value) }}</span>
+            <span class="relative flex" :class="nextPerson ? 'ml-1.5' : ''">
+              <span v-if="nextPerson" class="absolute -left-[7px] top-0.5 h-7 w-7 rounded-full" :class="nextPerson.isSelf ? 'bg-chip-bg' : 'bg-info-bg'" />
+              <span
+                class="relative flex h-8 w-8 items-center justify-center rounded-full text-[11.5px] font-normal ring-2 ring-surface"
+                :class="family.actingForOther.value ? 'bg-info-bg text-info-text' : 'bg-chip-bg text-ink-900'"
+              >{{ personInitials(family.active.value) }}</span>
+            </span>
             {{ t('Family', 'Familia') }}
           </button>
           <!-- Account, sign out and account deletion moved off the home header

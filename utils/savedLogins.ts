@@ -22,6 +22,10 @@ export interface SavedLogin {
   // The person's name and their account's, for the list. Display only.
   name: string
   clinic: string
+  // Their photo's path in team-member-photos, for the pile of photos behind
+  // the app's own (mobile/components/AccountPile.vue). Missing on a login kept
+  // before 31 Dec 2026 until it is next used; initials stand in.
+  photo?: string | null
   // null once it can no longer be used: left unused past SAVED_LOGIN_DAYS, or
   // refused by the server (signed out elsewhere, password changed).
   tokens: SavedLoginTokens | null
@@ -68,6 +72,7 @@ export function parseSavedLogins(raw: string | null, now: Date = new Date()): Sa
       email: item.email,
       name: typeof item.name === 'string' ? item.name : '',
       clinic: typeof item.clinic === 'string' ? item.clinic : '',
+      photo: typeof item.photo === 'string' ? item.photo : null,
       tokens: stale ? null : item.tokens,
       usedAt: item.usedAt,
     })
@@ -93,4 +98,11 @@ export function removeSavedLogin(list: SavedLogin[], userId: string): SavedLogin
 export function refreshSavedLoginTokens(list: SavedLogin[], userId: string, tokens: SavedLoginTokens, now: Date = new Date()): SavedLogin[] {
   if (!list.some((l) => l.userId === userId)) return list
   return list.map((l) => (l.userId === userId ? { ...l, tokens, usedAt: now.toISOString() } : l))
+}
+
+// What a kept login goes by under its photo: the clinic when it is the same
+// person's other login, the person when it is somebody else's.
+export function savedLoginLabel(login: Pick<SavedLogin, 'name' | 'clinic' | 'email'>, currentName: string | null | undefined): string {
+  const same = login.name.trim().toLowerCase() === (currentName ?? '').trim().toLowerCase()
+  return (same ? login.clinic || login.name : login.name || login.clinic) || login.email
 }

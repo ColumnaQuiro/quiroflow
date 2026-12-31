@@ -338,6 +338,7 @@ The app in `mobile/` (staff and patients, iOS and Android) keeps every role, tok
 - **The head** (`.qf-plane`): the page's own white, title 22px 600, a hairline under it (`.qf-lip`). It used to be a deep indigo plane ruled with a grid, with a tinted sheet whose rounded edge sat over it; the class names stayed so the screens did not have to change.
 - **The page**: white (`surface-page` = `surface`). Lists are rows on hairlines; what still is a card has a hairline border and no shadow (as on the web).
 - **The tab bar**: flat and white, a hairline above it, no capsule and no shadow. The current tab is the brand colour in its icon and label, with no pill. The Inbox's unread count is a brand-coloured number beside the icon, not a red badge.
+- **Changing account**: the other logins on the phone (or the family) are a pile of photos in the head of the sheet behind the person's own (`AccountPile.vue`). It spreads into a row; the one picked trades places with the one in use. A login that has to sign in again is greyed and says so.
 - **Clinic colour**: on the patient side the clinic's colour is the brand colour (`useClinicBrand`), so it reaches the primary button and the current tab, and nothing else. The head stays white.
 - **Shapes and type**: headlines 22px; figures 26 to 40px, 600, -0.03em, tabular (`.qf-figure`). The 18px ceiling of the Small Type Rule is a web rule and does not apply here.
 

@@ -7,7 +7,7 @@ import { PRACTICEHUB_LISTS } from '~/utils/practicehubImport/types'
 // across every step it does, where the current step stands, and what each
 // finished step wrote. The tab can be closed at any point -- the job carries
 // on, and whoever started it gets an email when it ends. Every source uses it:
-// Quirocitas, PracticeHub, QuiroHiro and Mindbody (job.source).
+// Quirocitas, PracticeHub, QuiroHiro, Mindbody and Organízate (job.source).
 const props = defineProps<{ job: ImportJobRow }>()
 const emit = defineEmits<{ cancel: [] }>()
 
@@ -63,6 +63,14 @@ function mindbodyListName(index: number): string {
   ][index] ?? ''
 }
 
+// The lists an Organízate read walks, in order (ORGANIZATE_LISTS on the server).
+function organizateListName(index: number): string {
+  return [
+    t('patient list', 'lista de pacientes'), t('treatments and bonos', 'tratamientos y bonos'), t('appointments', 'citas'), t('cancellations', 'cancelaciones'),
+    t('payments', 'pagos'), t('patients', 'pacientes'), t('documents', 'documentos'),
+  ][index] ?? ''
+}
+
 const now = computed(() => {
   const p = progress.value
   if (props.job.status === 'queued') return t('Starting…', 'Empezando…')
@@ -83,6 +91,12 @@ const now = computed(() => {
     return p.pageCount && (p.page ?? 1) > 1
       ? t(`Reading Mindbody: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} of ${nf.format(p.pageCount)}`, `Leyendo Mindbody: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} de ${nf.format(p.pageCount)}`)
       : t(`Reading Mindbody: ${list}…`, `Leyendo Mindbody: ${list}…`)
+  }
+  if (current.value === 'read' && source.value === 'organizate') {
+    const list = organizateListName(p.listIndex ?? 0)
+    return p.pageCount && (p.page ?? 1) > 1
+      ? t(`Reading Organízate: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} of ${nf.format(p.pageCount)}`, `Leyendo Organízate: ${list}, ${nf.format(Math.min(p.page ?? 1, p.pageCount))} de ${nf.format(p.pageCount)}`)
+      : t(`Reading Organízate: ${list}…`, `Leyendo Organízate: ${list}…`)
   }
   if (current.value === 'read') {
     if (p.phase === 'patients' && p.total) return t(`Reading patients: ${nf.format(p.done ?? 0)} of ${nf.format(p.total)}`, `Leyendo pacientes: ${nf.format(p.done ?? 0)} de ${nf.format(p.total)}`) + (p.failed ? t(` · ${p.failed} could not be read`, ` · ${p.failed} sin leer`) : '')
@@ -129,6 +143,7 @@ watch(() => props.job.id, () => { stopping.value = false })
       </div>
       <p class="text-[12.5px] text-ink-muted2">{{ t('This runs on QuiroFlow\'s server: you can close this page or the browser. You will get an email when it finishes.', 'Esto se hace en el servidor de QuiroFlow: puedes cerrar esta página o el navegador. Te llegará un email cuando termine.') }}</p>
       <p v-if="progress.paused" class="text-[12.5px] text-warning-text" data-cy="qc-job-paused">{{ t('Paused for a moment: QuiroFlow\'s database is busy, and the import waits so the clinics are not slowed down. It carries on by itself.', 'En pausa un momento: la base de datos de QuiroFlow está ocupada y la importación espera para no ralentizar a las clínicas. Sigue sola.') }}</p>
+      <p v-if="progress.limited" class="text-[12.5px] text-warning-text" data-cy="qc-job-limited">{{ t('Organízate is asking to wait: it has opened too many pages for this clinic. The import carries on by itself in a while.', 'Organízate pide esperar: ha abierto demasiadas páginas para esta clínica. La importación sigue sola dentro de un rato.') }}</p>
       <p v-if="progress.lastError" class="text-[12.5px] text-warning-text">{{ t(`Retrying after a problem: ${progress.lastError}`, `Reintentando tras un problema: ${progress.lastError}`) }}</p>
     </template>
 

@@ -113,6 +113,9 @@ export const IMPORTED_SOURCES: ImportedSource[] = [
   { key: 'quirohiro-sale', program: 'QuiroHiro', kind: 'cargo', table: 'invoices', prefix: 'QH-sale-', describe: without('QHV-') },
   // A Mindbody sale is a till sale: its id, not an invoice number.
   { key: 'mindbody', program: 'Mindbody', kind: 'cargo', table: 'invoices', prefix: 'MB-', describe: without('MBS-') },
+  // An Organízate payment, or a debt, each with a charge raised by the importer.
+  // The invoices Organízate issued are not imported, so none of these is one.
+  { key: 'organizate', program: 'Organízate', kind: 'cargo', table: 'invoices', prefix: 'OZ-', describe: without('OZ-') },
   // CPM's account movements. Its own invoices (MFACTURAS, 2016-2022) are not
   // imported (scripts/cpm/rows.ts), so none of these is one.
   { key: 'cpm', program: 'CPM', kind: 'cargo', table: 'invoices', prefix: 'CPM-cargo-', describe: without('CPM-') },

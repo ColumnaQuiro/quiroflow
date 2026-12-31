@@ -31,6 +31,7 @@ describe('what an imported row was in the program it came from', () => {
     ['QuiroHiro invoice', 'QH-inv-64f0', 'QHI-000123', 'QuiroHiro', 'factura', '000123'],
     ['QuiroHiro payment link', 'QH-sale-64f1', 'QHV-ABCD1234', 'QuiroHiro', 'cargo', 'ABCD1234'],
     ['Mindbody sale', 'MB-sale-88', 'MBS-88', 'Mindbody', 'cargo', '88'],
+    ['Organízate payment', 'OZ-charge-77', 'OZ-77', 'Organízate', 'cargo', '77'],
     ['CPM charge', 'CPM-cargo-9', 'CPM-9', 'CPM', 'cargo', '9'],
     ['CPM money given back', 'CPM-devol-10', 'CPM-10-D', 'CPM', 'cargo', '10-D'],
     ['the public API', 'erp-77', 'R-77', null, 'cargo', 'R-77'],

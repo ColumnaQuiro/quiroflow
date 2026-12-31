@@ -28,7 +28,7 @@ import type { ImportJobRow } from '~/composables/useImportJob'
 // charged in Stripe is in Ajustes › Pagos, under the Stripe connection.
 
 type Via = 'key' | 'web' | 'gocardless' | 'file'
-type SourceKey = 'practicehub' | 'quirocitas' | 'quirohiro' | 'mindbody' | 'other'
+type SourceKey = 'practicehub' | 'quirocitas' | 'quirohiro' | 'mindbody' | 'organizate' | 'other'
 
 interface Step {
   key: string
@@ -82,6 +82,8 @@ const quirohiro = useQuirohiroConnection()
 const { job: quirohiroJob } = useImportJob('quirohiro')
 const mindbody = useMindbodyConnection()
 const { job: mindbodyJob } = useImportJob('mindbody')
+const organizate = useOrganizateConnection()
+const { job: organizateJob } = useImportJob('organizate')
 // PracticeHub's website sign-in: Invoice originals and Signed forms read with
 // it, because PracticeHub's API does not give them out.
 const web = usePracticeHubWeb(() => false)
@@ -96,8 +98,8 @@ type CountedTable = 'patients' | 'appointments' | 'payments' | 'package_purchase
 function headCount(table: CountedTable, prefix?: string) {
   const q = supabase.from(table).select('*', { count: 'exact', head: true }).eq('account_id', store.accountId!)
   // Unprefixed is PracticeHub's (bare numbers): not the "QC-" rows Quirocitas
-  // writes, nor QuiroHiro's "QH-", nor Mindbody's "MB-".
-  return prefix ? q.like('external_reference', `${prefix}%`) : q.not('external_reference', 'is', null).not('external_reference', 'like', 'QC-%').not('external_reference', 'like', 'QH-%').not('external_reference', 'like', 'MB-%')
+  // writes, nor QuiroHiro's "QH-", nor Mindbody's "MB-", nor Organízate's "OZ-".
+  return prefix ? q.like('external_reference', `${prefix}%`) : q.not('external_reference', 'is', null).not('external_reference', 'like', 'QC-%').not('external_reference', 'like', 'QH-%').not('external_reference', 'like', 'MB-%').not('external_reference', 'like', 'OZ-%')
 }
 const counted = (table: CountedTable, prefix?: string) => () => headCount(table, prefix)
 
@@ -148,7 +150,7 @@ const sources = computed<Source[]>(() => [
       { key: 'care_plans', label: t('Care plans', 'Planes de cuidados'), desc: t('Visits per week and dates.', 'Visitas por semana y fechas.'), via: 'key', count: counted('care_plans', 'PH-careplan-') },
       { key: 'patient_logs', label: t('Patient logs', 'Registros de pacientes'), desc: t('History entries.', 'Entradas del historial.'), via: 'key', count: counted('contact_log', 'PH-log-') },
       // A sticky note is a column on the patient: PracticeHub's patients that have one.
-      { key: 'sticky_notes', label: t('Sticky notes', 'Notas adhesivas'), desc: t('Front-desk reminders.', 'Recordatorios de recepción.'), via: 'key', count: () => supabase.from('patients').select('*', { count: 'exact', head: true }).eq('account_id', store.accountId!).not('external_reference', 'is', null).not('external_reference', 'like', 'QC-%').not('external_reference', 'like', 'QH-%').not('external_reference', 'like', 'MB-%').not('sticky_note', 'is', null).neq('sticky_note', '') },
+      { key: 'sticky_notes', label: t('Sticky notes', 'Notas adhesivas'), desc: t('Front-desk reminders.', 'Recordatorios de recepción.'), via: 'key', count: () => supabase.from('patients').select('*', { count: 'exact', head: true }).eq('account_id', store.accountId!).not('external_reference', 'is', null).not('external_reference', 'like', 'QC-%').not('external_reference', 'like', 'QH-%').not('external_reference', 'like', 'MB-%').not('external_reference', 'like', 'OZ-%').not('sticky_note', 'is', null).neq('sticky_note', '') },
       { key: 'custom_form_responses', label: t('Form responses', 'Respuestas de formularios'), desc: t('What each patient answered.', 'Lo que contestó cada paciente.'), via: 'key', count: counted('patient_docs', 'PH-form-') },
       { key: 'signed_forms', label: t('Signed forms', 'Formularios firmados'), desc: t('Consents and admissions.', 'Consentimientos y admisiones.'), via: 'web', count: counted('patient_files', 'PH-form-pdf-') },
       { key: 'exercises', label: t('Exercises', 'Ejercicios'), desc: t('The library, and each patient’s.', 'La biblioteca y los de cada paciente.'), via: 'key', count: counted('exercises', 'PH-exercise-') },
@@ -225,6 +227,28 @@ const sources = computed<Source[]>(() => [
     ],
   },
   {
+    key: 'organizate',
+    label: 'Organízate',
+    fullLabel: t('Import everything', 'Importar todo'),
+    canRunAll: organizateConnected(organizate.value),
+    connections: [
+      {
+        kind: 'web',
+        label: t('Web sign-in', 'Acceso web'),
+        info: t('The centre code, username and password you sign in to Organízate with.', 'El código de centro, el usuario y la contraseña con los que entras en Organízate.'),
+        state: connectionsRead.value ? (organizateConnected(organizate.value) ? 'connected' : 'off') : null,
+        summary: organizateConnected(organizate.value) ? t(`Connected · ${organizate.value!.centre ?? ''}`, `Conectado · ${organizate.value!.centre ?? ''}`) : t('Not connected', 'Sin conectar'),
+      },
+    ],
+    steps: [
+      { key: 'patients', label: t('Patients', 'Pacientes'), desc: t('Details, phones and practitioner.', 'Datos, teléfonos y quiropráctico.'), via: 'web', count: counted('patients', 'OZ-') },
+      { key: 'appointments', label: t('Appointments', 'Citas'), desc: t('Past and upcoming visits.', 'Visitas pasadas y futuras.'), via: 'web', count: counted('appointments', 'OZ-') },
+      { key: 'ledger', label: t('Payments', 'Pagos'), desc: t('Charges and what paid for them.', 'Cargos y con qué se pagaron.'), via: 'web', count: counted('payments', 'OZ-') },
+      { key: 'bonos', label: 'Bonos', desc: t('Sessions used, price and expiry.', 'Sesiones gastadas, precio y caducidad.'), via: 'web', count: counted('package_purchases', 'OZ-') },
+      { key: 'files', label: t('Files', 'Archivos'), desc: t('The documents in each patient’s history.', 'Los documentos del historial de cada paciente.'), via: 'web', count: counted('patient_files', 'OZ-') },
+    ],
+  },
+  {
     key: 'other',
     label: t('Another system', 'Otro sistema'),
     fullLabel: null,
@@ -234,8 +258,8 @@ const sources = computed<Source[]>(() => [
   },
 ])
 
-// QuiroHiro and Mindbody have one run for everything: a step's panel is it.
-const isOneRun = (key: string) => key === 'quirohiro' || key === 'mindbody'
+// QuiroHiro, Mindbody and Organízate have one run for everything: a step's panel is it.
+const isOneRun = (key: string) => key === 'quirohiro' || key === 'mindbody' || key === 'organizate'
 
 // --- which source ----------------------------------------------------------------
 // Kept in the URL (?source=…&type=…) so a reload, a bookmark, or a link sent to
@@ -244,7 +268,7 @@ const isOneRun = (key: string) => key === 'quirohiro' || key === 'mindbody'
 // sends a clinic to pair its mandates: that step is PracticeHub's.
 const querySource = typeof route.query.source === 'string' ? route.query.source : null
 const gocardlessAlias = querySource === 'gocardless'
-const SOURCE_KEYS: SourceKey[] = ['practicehub', 'quirocitas', 'quirohiro', 'mindbody', 'other']
+const SOURCE_KEYS: SourceKey[] = ['practicehub', 'quirocitas', 'quirohiro', 'mindbody', 'organizate', 'other']
 const sourceKey = ref<SourceKey | ''>(gocardlessAlias ? 'practicehub' : SOURCE_KEYS.includes(querySource as SourceKey) ? (querySource as SourceKey) : '')
 const activeSource = computed(() => sources.value.find((s) => s.key === sourceKey.value) ?? null)
 
@@ -265,6 +289,7 @@ function defaultSource(): SourceKey | '' {
   if (quirocitasConnected(quirocitas.value)) return 'quirocitas'
   if (quirohiroConnected(quirohiro.value)) return 'quirohiro'
   if (mindbodyConnected(mindbody.value)) return 'mindbody'
+  if (organizateConnected(organizate.value)) return 'organizate'
   if (web.status.value?.email) return 'practicehub'
   return everImported.value ? 'practicehub' : ''
 }
@@ -360,7 +385,7 @@ function viaWords(via: Via) {
 
 // The last full run that wrote, for «Última sincronización».
 const sourceJob = (): ImportJobRow | null =>
-  sourceKey.value === 'practicehub' ? practiceHubJob.value : sourceKey.value === 'quirohiro' ? quirohiroJob.value : sourceKey.value === 'mindbody' ? mindbodyJob.value : sourceKey.value === 'quirocitas' ? quirocitasJob.value : null
+  sourceKey.value === 'practicehub' ? practiceHubJob.value : sourceKey.value === 'quirohiro' ? quirohiroJob.value : sourceKey.value === 'mindbody' ? mindbodyJob.value : sourceKey.value === 'organizate' ? organizateJob.value : sourceKey.value === 'quirocitas' ? quirocitasJob.value : null
 const jobRunning = computed(() => importJobActive(sourceJob()))
 const lastSync = computed(() => {
   const j = sourceJob()
@@ -516,6 +541,9 @@ async function disconnect(c: Connection) {
     } else if (source.key === 'mindbody') {
       await useStaffFetch('/api/import/mindbody-connection', { method: 'DELETE' })
       mindbody.value = null
+    } else if (source.key === 'organizate') {
+      await useStaffFetch('/api/import/organizate-connection', { method: 'DELETE' })
+      organizate.value = null
     }
     showToast(t('Disconnected', 'Desconectado'))
   } catch (e) {
@@ -536,6 +564,7 @@ async function closePanel() {
     } else if (sourceKey.value === 'quirocitas') await loadQuirocitasConnection(true)
     else if (sourceKey.value === 'quirohiro') await loadQuirohiroConnection(true)
     else if (sourceKey.value === 'mindbody') await loadMindbodyConnection(true)
+    else if (sourceKey.value === 'organizate') await loadOrganizateConnection(true)
     loadCounts({ quiet: true })
   }
 }
@@ -582,6 +611,7 @@ onMounted(async () => {
     loadQuirocitasCopy({ counts: true }),
     loadQuirohiroConnection(),
     loadMindbodyConnection(),
+    loadOrganizateConnection(),
     sample.ensure(),
   ])
   everImported.value = (count ?? 0) > 0
@@ -650,7 +680,7 @@ const pendingGrid = 'grid grid-cols-[28px_minmax(140px,200px)_minmax(0,232px)_10
                 <div :class="row">
                   <span :class="labelCol">
                     <label for="import-source">{{ t('Import from', 'Importar desde') }}</label>
-                    <UiInfoTip :text="t('PracticeHub, Quirocitas, QuiroHiro, Mindbody or another system with a patient file.', 'PracticeHub, Quirocitas, QuiroHiro, Mindbody u otro sistema con un archivo de pacientes.')" />
+                    <UiInfoTip :text="t('PracticeHub, Quirocitas, QuiroHiro, Mindbody, Organízate or another system with a patient file.', 'PracticeHub, Quirocitas, QuiroHiro, Mindbody, Organízate u otro sistema con un archivo de pacientes.')" />
                   </span>
                   <UiSelect id="import-source" :model-value="sourceKey" class="w-[220px]" data-cy="import-source" @update:model-value="selectSource(String($event))">
                     <option v-if="!sourceKey" value="" disabled>{{ t('Choose the system', 'Elige el sistema') }}</option>
@@ -809,6 +839,7 @@ const pendingGrid = 'grid grid-cols-[28px_minmax(140px,200px)_minmax(0,232px)_10
           <ImportQuirocitasConnection v-else-if="sourceKey === 'quirocitas'" />
           <ImportQuirohiroConnection v-else-if="sourceKey === 'quirohiro'" />
           <ImportMindbodyConnection v-else-if="sourceKey === 'mindbody'" />
+          <ImportOrganizateConnection v-else-if="sourceKey === 'organizate'" />
         </template>
 
         <!-- Everything at once -->
@@ -817,6 +848,7 @@ const pendingGrid = 'grid grid-cols-[28px_minmax(140px,200px)_minmax(0,232px)_10
           <ImportQuirocitasFullImport v-else-if="sourceKey === 'quirocitas'" />
           <ImportQuirohiroFullImport v-else-if="sourceKey === 'quirohiro'" />
           <ImportMindbodyFullImport v-else-if="sourceKey === 'mindbody'" />
+          <ImportOrganizateFullImport v-else-if="sourceKey === 'organizate'" />
         </template>
 
         <ImportPracticeHubReconciliation v-else-if="panel.kind === 'reconcile'" @report="onReconciled" />
@@ -853,6 +885,7 @@ const pendingGrid = 'grid grid-cols-[28px_minmax(140px,200px)_minmax(0,232px)_10
               {{ t('This comes in with Import everything: there is no separate step for it.', 'Esto llega con Importar todo: no tiene un paso aparte.') }}
             </p>
             <ImportQuirohiroFullImport v-if="sourceKey === 'quirohiro'" />
+            <ImportOrganizateFullImport v-else-if="sourceKey === 'organizate'" />
             <ImportMindbodyFullImport v-else />
           </template>
           <ImportGenericCsvPatientsImporter v-else />

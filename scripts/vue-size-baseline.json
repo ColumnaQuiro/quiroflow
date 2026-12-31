@@ -38,7 +38,7 @@
   "pages/settings/appointment-types/[id].vue": 1465,
   "pages/settings/education/[id].vue": 665,
   "pages/settings/fields.vue": 655,
-  "pages/settings/import.vue": 863,
+  "pages/settings/import.vue": 896,
   "pages/settings/integrations.vue": 656,
   "pages/settings/online-booking.vue": 857,
   "pages/settings/packages.vue": 648,

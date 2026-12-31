@@ -3,9 +3,9 @@
 // channel. The rows say how many each one reaches, and who is left out and
 // why; the server checks each patient again as it sends. By WhatsApp it is an
 // approved template; by text or email, the words written here.
-import { deskSms } from '~/utils/smsText'
-import { sendBlockerText, sendChannelName, type SendBlocker, type SendChannel, type SendRoutes } from '~/utils/sendRoutes'
-import { slotOrder } from '~/utils/whatsappTemplateSlots'
+import { deskSms } from '../../utils/smsText'
+import { sendBlockerText, sendChannelName, type SendBlocker, type SendChannel, type SendRoutes } from '../../utils/sendRoutes'
+import { slotOrder } from '../../utils/whatsappTemplateSlots'
 
 interface Target { patientId: string; firstName: string }
 interface Template {

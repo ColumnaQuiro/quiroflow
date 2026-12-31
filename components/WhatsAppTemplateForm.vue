@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Tables } from '~/types/database.types'
-import { valuesInSlots } from '~/utils/whatsappTemplateSlots'
+import type { Tables } from '../types/database.types'
+import { valuesInSlots } from '../utils/whatsappTemplateSlots'
 
 // Choosing an approved WhatsApp template and filling it in: the body of
 // SendWhatsAppModal, and of "Enviar" when WhatsApp is the row ticked

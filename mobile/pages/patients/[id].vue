@@ -45,6 +45,7 @@ interface Patient {
   created_at: string
   photo_storage_path: string | null
   red_flags: string | null
+  preferred_language: string | null
   yellow_flags: string | null
   sticky_note: string | null
   chief_complaint: string | null
@@ -76,7 +77,7 @@ async function loadPatient() {
   const { data, error } = await supabase
     .from('patients')
     .select(
-      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, default_practitioner_id, account_id, status, gender, tutor_patient_id, external_reference, pregnancy_due_date, pregnancy_multiples, pregnancy_notes, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
+      'id, first_name, last_name, email, date_of_birth, created_at, photo_storage_path, preferred_language, red_flags, yellow_flags, sticky_note, chief_complaint, diagnosis, goals, is_minor, do_not_contact, default_practitioner_id, account_id, status, gender, tutor_patient_id, external_reference, pregnancy_due_date, pregnancy_multiples, pregnancy_notes, practitioner:team_members!patients_default_practitioner_id_fkey(full_name), clinic:clinics(timezone)',
     )
     .eq('id', patientId)
     .maybeSingle()
@@ -706,7 +707,7 @@ onMounted(() => {
 
         <!-- ===== Archivos: forms, then files ===== -->
         <template v-else-if="tab === 'files'">
-          <StaffPatientForms :patient-id="patientId" :first-name="patient.first_name" :send-to="canContact ? (whatsappNumber ?? primaryNumber) : null" />
+          <StaffPatientForms :patient-id="patientId" :first-name="patient?.first_name ?? ''" :send-to="canContact ? (whatsappNumber ?? primaryNumber) : null" />
           <StaffPatientLetters v-if="context && patient" :patient-id="patientId" />
 
           <!-- Files, as RLS returns them for this role -->

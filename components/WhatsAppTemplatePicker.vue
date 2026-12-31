@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { exampleCount } from '~/utils/whatsappTemplateDraft'
-import { slotOrder } from '~/utils/whatsappTemplateSlots'
+import { exampleCount } from '../utils/whatsappTemplateDraft'
+import { slotOrder } from '../utils/whatsappTemplateSlots'
 
 // Choosing a WhatsApp template by what it says. The send dialogs used to
 // offer a dropdown of raw Meta names ("recall_sin_proxima_cita (es)"), so the

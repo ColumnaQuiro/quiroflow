@@ -1,3 +1,4 @@
+import type { Ref } from 'vue'
 import { countriesIn, countryNameIn } from '../utils/countries'
 import { uiLocaleTag } from '../utils/uiLanguage'
 
@@ -9,4 +10,10 @@ export function useCountries() {
     countries: computed(() => countriesIn(locale.value)),
     countryName: (code: string) => countryNameIn(code, locale.value),
   }
+}
+
+/** One country's name in the interface's language, following its code. */
+export function useCountryName(code: Ref<string>) {
+  const { countryName } = useCountries()
+  return computed(() => countryName(code.value))
 }

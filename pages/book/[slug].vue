@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { countriesIn } from '~/utils/countries'
 import { looksLikePhoneNumber } from '~/utils/phone'
 import { emailLooksWrong } from '~/utils/emailAddress'
 import { effectiveDuration, effectivePriceCents, type AppointmentTypeOverride } from '~/utils/appointmentOverrides'
@@ -108,7 +107,7 @@ const supabase = useSupabaseClient()
 // Applied once the clinic's settings are known (applyBooking, onMounted).
 const queryLang = typeof route.query.lang === 'string' ? bookingLanguageOfTag(route.query.lang) : null
 const siteLang = typeof route.query.site_lang === 'string' ? bookingLanguageOfTag(route.query.site_lang) : null
-const { lang, locale, dateLocale, region: bookingRegion, say } = useBookingLang()
+const { lang, locale, dateLocale, countries, region: bookingRegion, say } = useBookingLang()
 if (import.meta.server) {
   lang.value = queryLang ?? bookingLanguageFromAcceptLanguage(useRequestHeader('accept-language'))
   useResponseHeader('Netlify-Vary').value = 'query,language=es|en|fr'
@@ -1023,7 +1022,6 @@ const dialCode = ref('ES')
 // native list still names every country, but "🇪🇸 +34 Spain" in the closed
 // field took the whole row on a phone and squeezed the number input to a
 // sliver nobody could type into.
-const countries = computed(() => countriesIn(dateLocale.value))
 const selectedCountry = computed(() => countries.value.find((c) => c.code === dialCode.value))
 const phoneNumber = ref('')
 const note = ref('')

@@ -24,7 +24,6 @@ import {
 const supabase = useSupabaseClient()
 const store = useAccountStore()
 const t = useT()
-const { countryName } = useCountries()
 const { showToast } = useToast()
 
 // The CSV export carries "Mobile" and "Home" as bare strings with no
@@ -133,7 +132,7 @@ async function loadFromPracticeHub() {
 // account's own country, not Spain's -- a clinic in Lisbon importing without
 // a connection should get Portuguese numbers, not the bug this replaced.
 const defaultCountry = computed(() => store.defaultPhoneCountry)
-const defaultCountryName = computed(() => countryName(defaultCountry.value))
+const defaultCountryName = useCountryName(defaultCountry)
 
 // How many of the numbers about to be written are foreign. Worth showing:
 // it is the difference between this import and the one that made every

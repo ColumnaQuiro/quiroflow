@@ -1,3 +1,4 @@
+import { countriesIn } from '../utils/countries'
 import { BOOKING_LOCALES, type BookingLanguage } from '~/utils/bookingLanguage'
 import type { AccountRegion } from '~/utils/money'
 
@@ -24,8 +25,9 @@ export function useBookingLang() {
   const region = useState<AccountRegion>('booking-region', () => 'eu')
   const locale = computed(() => BOOKING_LOCALES[lang.value])
   const dateLocale = computed(() => regionalLocale(BOOKING_LOCALES[lang.value], region.value))
+  const countries = computed(() => countriesIn(dateLocale.value))
   function say(text: Record<BookingLanguage, string>) {
     return text[lang.value]
   }
-  return { lang, locale, dateLocale, region, say }
+  return { lang, locale, dateLocale, countries, region, say }
 }

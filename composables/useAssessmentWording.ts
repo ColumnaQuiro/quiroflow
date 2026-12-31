@@ -1,6 +1,6 @@
 import type { Ref } from 'vue'
-import type { PostureView } from '~/utils/posture'
-import { postureMissing } from '~/utils/posture'
+import type { PostureView } from '../utils/posture'
+import { postureMissing } from '../utils/posture'
 
 /** How the posture and squat assessments of one patient are named on screen: by the day they were taken. */
 export function useAssessmentWording(list: Ref<{ id: string; taken_at: string }[]>) {

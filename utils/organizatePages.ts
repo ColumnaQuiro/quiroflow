@@ -1,4 +1,4 @@
-import { parse, type HTMLElement } from 'node-html-parser'
+import { parse as parseHtml, type HTMLElement } from 'node-html-parser'
 
 // Organízate's pages, read. Which pages, and why each one is safe to open, is
 // in server/utils/organizate.ts; this is only the parsing, kept apart so it
@@ -9,6 +9,48 @@ import { parse, type HTMLElement } from 'node-html-parser'
 // \s covers the non-breaking spaces the pages are full of.
 const squash = (s: string) => s.replace(/\s+/g, ' ').trim()
 const textOf = (el: HTMLElement | null | undefined) => (el ? squash(el.structuredText) : '')
+
+// --- the HTML itself -----------------------------------------------------------------
+
+const VOID = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'])
+const TABLE_PARTS = new Set(['td', 'th', 'tr', 'thead', 'tbody', 'tfoot'])
+/** Opening one of these ends the open one before it, as in a browser. */
+const SIBLINGS: Record<string, string[]> = { option: ['option'], li: ['li'], td: ['td', 'th'], th: ['td', 'th'], tr: ['tr', 'td', 'th'] }
+/** What a list of those sits in: a table inside a cell does not end that cell. */
+const HOLDERS = new Set(['table', 'select', 'ul', 'ol'])
+const TAG = /<!--[\s\S]*?-->|<(script|style|textarea)\b[\s\S]*?<\/\1\s*>|<(\/?)([a-z][a-z0-9]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/gi
+
+/**
+ * The same page with every tag closed where a browser would close it.
+ * Organízate leaves some open (a <label> in the Morosidad form, an <i> in each
+ * of its rows) and the parser then loses what they were in: the whole form, or
+ * the row, which reads as nobody owing anything.
+ */
+export function organizateBalanced(html: string): string {
+  const open: string[] = []
+  const closeTo = (n: number) => open.splice(n).reverse().map((t) => `</${t}>`).join('')
+  const out = html.replace(TAG, (whole, raw: string | undefined, slash: string | undefined, name: string | undefined) => {
+    if (raw || !name) return whole
+    const tag = name.toLowerCase()
+    if (VOID.has(tag)) return slash ? '' : whole
+    if (!slash) {
+      let from = open.length
+      for (let i = open.length - 1; SIBLINGS[tag] && i >= 0 && !HOLDERS.has(open[i]!); i--) if (SIBLINGS[tag].includes(open[i]!)) from = i
+      const ended = closeTo(from)
+      open.push(tag)
+      return ended + whole
+    }
+    // A stray closing tag does not reach outside the cell or table it is in.
+    for (let i = open.length - 1; i >= 0; i--) {
+      if (open[i] === tag) return closeTo(i)
+      if (open[i] === 'table' || (tag !== 'table' && !TABLE_PARTS.has(tag) && (open[i] === 'td' || open[i] === 'th'))) break
+    }
+    return ''
+  })
+  return out + closeTo(0)
+}
+
+const parse = (html: string) => parseHtml(organizateBalanced(html))
 
 // --- forms and tables ---------------------------------------------------------------
 

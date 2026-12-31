@@ -3,7 +3,7 @@ import { OrganizateLimitError, organizateIsLimitPage } from '../../server/utils/
 import { memoryOrganizateStore, organizateReadInto, organizateRest, organizateSnapshotFrom } from '../../server/utils/organizateImportJob'
 import type { ImportJobProgress } from '../../utils/importJobReport'
 import { organizateImporter } from '../../utils/organizateImport'
-import { organizateHistoryForm, organizateListForm, parseOrganizateBonos, parseOrganizateDocs, parseOrganizatePayments } from '../../utils/organizatePages'
+import { organizateBalanced, organizateHistoryForm, organizateListForm, parseOrganizateBonos, parseOrganizateDebts, parseOrganizateDocs, parseOrganizatePayments } from '../../utils/organizatePages'
 import { organizateAppointmentRows, organizateBonoRows, organizateCents, organizateDate, organizateFileRows, organizateLedgerRows, organizatePatientFinder, type OrganizateSnapshot } from '../../utils/organizateRows'
 
 // Organízate pages as the site draws them, with invented people.
@@ -63,6 +63,27 @@ describe('reading the pages', () => {
     expect(doc).toMatchObject({ id: '10-131', fecha: '01/12/2026', pdf: 'opcion=plantillas&vista=plantillas_pdf&sc=1&id=131' })
     expect(organizateFileRows({ docs: [{ ...doc!, patientId: '1' }] })[0]).toMatchObject({ ref: 'OZ-file-10-131', patientRef: 'OZ-1', fileName: 'Ficha primera visita 2026-12-01.pdf' })
     expect(parseOrganizateDocs(card('<a href="index.php?opcion=plantillas&amp;vista=plantillas_pdf_email&amp;id=1"></a>'), '2026-12')[0]!.pdf).toBeNull()
+  })
+})
+
+describe('tags Organízate leaves open', () => {
+  const radio = (v: string) => `<div><label class="r"><input type="radio" name="tipo_listado" value="${v}"><i></i> ${v}</div>`
+
+  it('finds the debts form, whose labels are never closed', () => {
+    const html = `<div><form id="x"></form></div><div><form><input type="hidden" name="opcion" value="morosidad"><input type="hidden" name="pag_act" value=""><div><div>${radio('paciente')}${radio('concepto')}</div></div><input name="importe_fin" value=""></form></div><div><form><input name="cod_form" value="k"></form></div>`
+    expect(organizateListForm(html)).toEqual([['opcion', 'morosidad'], ['pag_act', ''], ['importe_fin', '']])
+  })
+
+  it('reads every debt when each row has an icon that is never closed', () => {
+    const row = (who: string) => `<tr><td>${who}</td><td><a href="#"><i class="fa"></a></td><td>Cita</td><td>01/12/2026</td><td>50,00 €</td><td>20,00 €</td><td></td></tr>`
+    const html = `<table><thead><tr>${['Paciente', '', 'Tipo', 'Fecha', 'Total', 'Restante', ''].map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${row('Marta Ejemplo Uno')}${row('Luis Muestra Dos')}</tbody></table>`
+    expect(parseOrganizateDebts(html)).toEqual(['Marta Ejemplo Uno', 'Luis Muestra Dos'].map((paciente) => ({ paciente, tipo: 'Cita', fecha: '01/12/2026', total: '50,00 €', restante: '20,00 €' })))
+  })
+
+  it('closes what is open, drops a stray closing tag, and leaves scripts and good pages alone', () => {
+    expect(organizateBalanced('<table><tr><td><b>a</div><td>b</tr></table></p>')).toBe('<table><tr><td><b>a</b></td><td>b</td></tr></table>')
+    const good = '<div title="a > b"><!-- <p> --><script>if (a < b) "<div>"</script><select><option>1</option></select><br><p>x</p></div>'
+    expect(organizateBalanced(good)).toBe(good)
   })
 })
 

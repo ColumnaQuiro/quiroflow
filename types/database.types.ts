@@ -6782,6 +6782,7 @@ export type Database = {
           id: string
           name: string
           price_cents: number
+          sort_order: number | null
         }
         Insert: {
           account_id: string
@@ -6791,6 +6792,7 @@ export type Database = {
           id?: string
           name: string
           price_cents?: number
+          sort_order?: number | null
         }
         Update: {
           account_id?: string
@@ -6800,6 +6802,7 @@ export type Database = {
           id?: string
           name?: string
           price_cents?: number
+          sort_order?: number | null
         }
         Relationships: [
           {
@@ -14002,6 +14005,7 @@ export type Database = {
       acting_patient: { Args: { p_patient_id: string | null; p_clinical?: boolean }; Returns: { id: string; account_id: string }[] }
       get_appointment_type_usage: { Args: { p_account_id: string }; Returns: Json }
       reorder_appointment_types: { Args: { p_ids: string[] }; Returns: undefined }
+      reorder_memberships: { Args: { p_ids: string[] }; Returns: undefined }
       reorder_referral_sources: { Args: { p_ids: string[] }; Returns: undefined }
       rename_referral_source: { Args: { p_id: string; p_name: string }; Returns: number }
       cancel_patient_appointment: { Args: { p_appointment_id: string }; Returns: Json }

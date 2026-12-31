@@ -111,6 +111,31 @@ describe('Block colour and repeat rules', () => {
         for (const r of rows) expect(new Date(r.ends_at).getTime() - new Date(r.starts_at).getTime()).to.eq(2 * 3600_000)
       })
 
+      // Between two dates: only next week's two are painted another colour,
+      // from a code that is none of the presets.
+      const nextMonday = new Date(monday)
+      nextMonday.setDate(nextMonday.getDate() + 7)
+      const nextFriday = new Date(monday)
+      nextFriday.setDate(nextFriday.getDate() + 11)
+      cy.get('[data-cy=cal-blocked]').first().click()
+      cy.get('[data-cy=block-scope-dates]').should('not.exist')
+      cy.get('[data-cy=block-scope-between]').check()
+      cy.get('[data-cy=block-scope-from]').clear().type(dateInputValue(nextMonday))
+      cy.get('[data-cy=block-scope-to]').clear().type(dateInputValue(nextFriday))
+      cy.get('[data-cy=block-color-code]').clear().type('24B3').blur()
+      cy.get('[data-cy=block-color-error]').should('contain', '6 characters')
+      cy.get('[data-cy=block-color-code]').clear().type('24B357')
+      cy.get('[data-cy=block-color-error]').should('not.exist')
+      cy.get('[data-cy=block-color-preview]').should('have.attr', 'title', '#24b357')
+      cy.contains('button', /^Save$/).click()
+      cy.get('.fixed.inset-0.z-50').should('not.exist')
+      cy.task<{ starts_at: string; color: string }[]>('db:selectRows', { table: 'availability_blocks', columns: 'starts_at, color', match: { account_id: account.accountId } }).then((rows) => {
+        expect(rows).to.have.length(5)
+        const inside = rows.filter((r) => new Date(r.starts_at) >= nextMonday && new Date(r.starts_at) <= nextFriday)
+        expect(inside).to.have.length(2)
+        for (const r of rows) expect(r.color).to.eq(inside.includes(r) ? '#24b357' : TEAL)
+      })
+
       // Only this one: the other four stay.
       cy.get('[data-cy=cal-blocked]').first().click()
       cy.get('[data-cy=block-scope-one]').should('be.checked')

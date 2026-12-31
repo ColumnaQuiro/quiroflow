@@ -239,6 +239,14 @@ body strong {
   --color-danger-bg3: 255 248 248;
   --color-danger-border: 244 218 222;
 
+  /* A missed visit on the calendar ("No vino"). Pink in Suave; a soft red in
+     Intenso, which keeps its dark text in both themes. */
+  --color-noshow-bg: 252 218 220;
+  --color-noshow-text: 159 29 43;
+  --color-noshow-solid: 238 156 162;
+  --color-noshow-solid-on: 34 37 47;
+  --color-noshow-solid-sign: 122 20 32;
+
   --color-chip-bg: 241 242 245;
   --color-chip-bg2: 244 245 248;
   --color-chip-border: 228 229 235;
@@ -336,6 +344,9 @@ body strong {
   --color-danger-bg2: 50 26 30;
   --color-danger-bg3: 54 30 33;
   --color-danger-border: 74 33 42;
+
+  --color-noshow-bg: 84 38 46;
+  --color-noshow-text: 252 165 176;
 
   --color-chip-bg: 38 40 49;
   --color-chip-bg2: 42 44 53;

@@ -103,3 +103,16 @@ export function inboxLeadWindowPill(c: { lastDirection?: string; channel: string
   if (!c.lastDirection) return null
   return replyWindowPill({ direction: c.lastDirection, channel: c.channel, at: c.lastMessageAt, body: c.preview, mediaType: c.lastMediaType }, now)
 }
+
+/** The conversation a right-click in the list was on (components/inbox/RowMenu). */
+export interface InboxRowMenuTarget {
+  key: string
+  name: string
+  unread: boolean
+  assignedTo: string | null
+  snoozedUntil: string | null
+  archived: boolean
+  /** A lead's thread has neither: they are kept per patient conversation. */
+  archivable: boolean
+  labels: boolean
+}

@@ -29,6 +29,9 @@ function retry() {
   attempt.value++
 }
 
+// For the widget's own actions (a PDF of it needs what to print).
+const frame = ref<HTMLElement | null>(null)
+
 // The width chip used to print the size key itself ("sm", "md", "lg").
 const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', 'Ancho'), lg: t('Full width', 'Ancho completo') })[props.size])
 </script>
@@ -38,6 +41,7 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
        for every block, Dec 2026). data-widget-frame is how the report-figures
        specs find a widget's title. -->
   <div
+    ref="frame"
     class="relative border-t bg-surface pt-4"
     :class="[SIZE_COL_SPAN[props.size], editing ? 'border-ink-900' : 'border-line']"
     data-widget-frame
@@ -60,6 +64,7 @@ const sizeLabel = computed(() => ({ sm: t('Narrow', 'Estrecho'), md: t('Wide', '
       </div>
       <div class="ml-auto flex shrink-0 items-center gap-1">
         <span v-if="meta && !editing" class="text-[11.5px] text-ink-muted2">{{ meta }}</span>
+        <slot v-if="!editing" name="actions" :frame="frame" />
         <template v-if="editing">
           <!-- Dragging is mouse-only, so the arrows are the way to reorder
                from a keyboard or on the front-desk iPad. -->

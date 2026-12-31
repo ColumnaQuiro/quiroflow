@@ -21,6 +21,7 @@ import DashboardWidgetLoading from '~/components/dashboard/WidgetLoading.vue'
 // WidgetFrame like any widget error, with its "Try again".
 const widget = (loader: AsyncComponentLoader) => defineAsyncComponent({ loader, loadingComponent: DashboardWidgetLoading, delay: 0, suspensible: false })
 const WIDGET_COMPONENTS: Record<string, Component> = {
+  DashboardVisitsByTypeWidget: widget(() => import('~/components/dashboard/VisitsByTypeWidget.vue')),
   DashboardTotalPatientsWidget: widget(() => import('~/components/dashboard/TotalPatientsWidget.vue')),
   DashboardAppointmentDistributionMiniWidget: widget(() => import('~/components/dashboard/AppointmentDistributionMiniWidget.vue')),
   DashboardStatisticsMiniWidget: widget(() => import('~/components/dashboard/StatisticsMiniWidget.vue')),
@@ -33,7 +34,7 @@ const WIDGET_COMPONENTS: Record<string, Component> = {
 // their title: memberships_mini and upcoming_visits_mini count the calendar
 // month (and their rows say so), so a date range above them was a claim about
 // figures it did not describe.
-const PERIOD_SCOPED_TYPES = new Set(['appointment_distribution_mini', 'statistics_mini'])
+const PERIOD_SCOPED_TYPES = new Set(['appointment_distribution_mini', 'statistics_mini', 'visits_by_type'])
 
 const store = useAccountStore()
 const { practitioners, load: loadFilterOptions } = useReportFilterOptions()
@@ -73,7 +74,7 @@ const hiddenTypes = computed(() => (dashboardMode.value === 'own' ? [...CLINIC_W
 // The period every figure on the Panel describes. A week and a month run to
 // their end, so the visits still to come in them are counted; the money
 // compares only the part that has happened (usePanelFigures).
-type PeriodKey = 'week' | 'last7' | 'last30' | 'month' | 'lastMonth'
+type PeriodKey = 'today' | 'week' | 'last7' | 'last30' | 'month' | 'lastMonth'
 const DEFAULT_PERIOD: PeriodKey = 'week'
 // A string, not PeriodKey: it is a <select>'s v-model.
 const period = ref<string>(DEFAULT_PERIOD)
@@ -83,6 +84,7 @@ function wholeMonth(): DateRange {
   return { from: computePresetRange({ months: 1 }).from, to: `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}-${String(last.getDate()).padStart(2, '0')}` }
 }
 function rangeFor(key: string): DateRange {
+  if (key === 'today') return computePresetRange({})
   if (key === 'week') return getWeekRange()
   if (key === 'last7') return computePresetRange({ days: 7 })
   if (key === 'last30') return computePresetRange({ days: 30 })
@@ -91,6 +93,7 @@ function rangeFor(key: string): DateRange {
 }
 const range = computed<DateRange>(() => rangeFor(period.value))
 const periodOptions = computed(() => [
+  { value: 'today', label: t('Today', 'Hoy') },
   { value: 'week', label: t('This week', 'Esta semana') },
   { value: 'last7', label: t('Last 7 days', 'Últimos 7 días') },
   { value: 'last30', label: t('Last 30 days', 'Últimos 30 días') },
@@ -99,6 +102,7 @@ const periodOptions = computed(() => [
 ])
 // The period inside a sentence ("visitas esta semana"), and the one before it.
 const periodPhrase = computed(() => {
+  if (period.value === 'today') return t('today', 'hoy')
   if (period.value === 'week') return t('this week', 'esta semana')
   if (period.value === 'last7') return t('in the last 7 days', 'en los últimos 7 días')
   if (period.value === 'last30') return t('in the last 30 days', 'en los últimos 30 días')
@@ -106,6 +110,7 @@ const periodPhrase = computed(() => {
   return t('last month', 'el mes pasado')
 })
 const previousPhrase = computed(() => {
+  if (period.value === 'today') return t('this point yesterday', 'ayer a estas alturas')
   if (period.value === 'week') return t('this point last week', 'la semana pasada a estas alturas')
   if (period.value === 'last7') return t('the 7 days before', 'los 7 días anteriores')
   if (period.value === 'last30') return t('the 30 days before', 'los 30 días anteriores')
@@ -113,6 +118,7 @@ const previousPhrase = computed(() => {
   return t('the month before', 'el mes anterior')
 })
 const chartTitle = computed(() => {
+  if (period.value === 'today') return t('Visits today', 'Visitas hoy')
   if (period.value === 'week') return t('Visits this week', 'Visitas esta semana')
   if (period.value === 'last7') return t('Visits in the last 7 days', 'Visitas en los últimos 7 días')
   if (period.value === 'last30') return t('Visits in the last 30 days', 'Visitas en los últimos 30 días')
@@ -236,8 +242,9 @@ onMounted(() => {
 // Safe to format synchronously: these are plain days, which every timezone
 // reads as the same one; only the wording varies.
 function widgetMeta(type: string): string | undefined {
-  if (PERIOD_SCOPED_TYPES.has(type)) return `${formatShortDate(range.value.from)} – ${formatShortDate(range.value.to)}`
-  return undefined
+  if (!PERIOD_SCOPED_TYPES.has(type)) return undefined
+  if (range.value.from === range.value.to) return formatShortDate(range.value.from)
+  return `${formatShortDate(range.value.from)} – ${formatShortDate(range.value.to)}`
 }
 </script>
 
@@ -325,6 +332,9 @@ function widgetMeta(type: string): string | undefined {
             @drag-start="onDragStart"
             @drag-over="onDragOver"
           >
+            <template v-if="w.type === 'visits_by_type'" #actions="{ frame }">
+              <ReportsPdfButton :target="frame" :title="widgetTitle(w.type)" :range="range" :practitioner-id="selectedPractitioner" class="-my-2 -mr-2" />
+            </template>
             <component :is="WIDGET_COMPONENTS[widgetDef(w.type)?.component ?? '']" v-bind="widgetProps" />
           </DashboardWidgetFrame>
         </div>

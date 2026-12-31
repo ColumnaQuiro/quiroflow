@@ -2,6 +2,7 @@
 import { formatTime } from '~/utils/billing'
 import { formatMoney } from '~/utils/money'
 import type { VisitPayment } from '~/utils/visitPayment'
+import { numberVisits, type VisitGroup } from '~/utils/visitTypeCounts'
 
 // Every visit this patient has had or has booked, and -- the part that was
 // missing -- how each one was paid for.
@@ -37,7 +38,7 @@ interface AppointmentRow {
   confirmation_status: string | null
   clinic_id: string | null
   practitioner_name: string | null
-  appointment_types: { name: string; color: string | null } | null
+  appointment_types: { name: string; color: string | null; stage: string | null } | null
   team_members: { full_name: string } | null
   calendar_resources: { name: string } | null
 }
@@ -72,7 +73,7 @@ async function load() {
   const { data } = await supabase
     .from('appointments')
     .select(
-      'id, starts_at, ends_at, status, source, confirmation_status, clinic_id, practitioner_name, appointment_types(name, color), team_members(full_name), calendar_resources(name)',
+      'id, starts_at, ends_at, status, source, confirmation_status, clinic_id, practitioner_name, appointment_types(name, color, stage), team_members(full_name), calendar_resources(name)',
     )
     .eq('patient_id', props.patientId)
     .is('deleted_at', null)
@@ -108,6 +109,26 @@ const upcoming = computed(() =>
   appointments.value.filter((a) => a.status === 'booked' && new Date(a.starts_at) > new Date()).slice().reverse(),
 )
 const past = computed(() => appointments.value.filter((a) => !upcoming.value.includes(a)))
+
+// "Ajuste 14": which one of its kind each visit done was, and how many of each
+// there have been, under the title.
+const numbering = computed(() => numberVisits(appointments.value))
+function groupText({ key, name, n }: VisitGroup) {
+  if (key === 'first') return n === 1 ? t('1 first visit', '1 primera visita') : t(`${n} first visits`, `${n} primeras visitas`)
+  if (key === 'report') return n === 1 ? t('1 report', '1 informe') : t(`${n} reports`, `${n} informes`)
+  if (key === 'revision') return n === 1 ? t('1 revision', '1 revisión') : t(`${n} revisions`, `${n} revisiones`)
+  if (key === 'adjustment') return n === 1 ? t('1 adjustment', '1 ajuste') : t(`${n} adjustments`, `${n} ajustes`)
+  if (key === 'maintenance') return n === 1 ? t('1 maintenance visit', '1 mantenimiento') : t(`${n} maintenance visits`, `${n} mantenimientos`)
+  return `${name}: ${n}`
+}
+const summary = computed(() => numbering.value.groups.map(groupText).join(' · '))
+// A type whose own name ends in a number ("Informe 1") takes it in brackets,
+// or the two would read as one.
+function visitNumber(appt: AppointmentRow) {
+  const n = numbering.value.numbers[appt.id]
+  if (!n) return ''
+  return /\d\s*$/.test(appt.appointment_types?.name ?? '') ? `(${n})` : String(n)
+}
 
 function practitionerLabel(appt: AppointmentRow) {
   return appt.team_members?.full_name ?? appt.practitioner_name ?? null
@@ -263,10 +284,13 @@ const stats = computed(() => [
         :aria-labelledby="`appts-${group.key}-heading`"
       >
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-line-divider px-4 py-3">
-          <h2 :id="`appts-${group.key}-heading`" class="text-[13.5px] font-semibold text-ink-700">
-            {{ group.title }}
-            <span v-if="!loading" class="ml-1 font-normal text-ink-faint">{{ group.rows.length }}</span>
-          </h2>
+          <div>
+            <h2 :id="`appts-${group.key}-heading`" class="text-[13.5px] font-semibold text-ink-700">
+              {{ group.title }}
+              <span v-if="!loading" class="ml-1 font-normal text-ink-faint">{{ group.rows.length }}</span>
+            </h2>
+            <p v-if="group.key === 'past' && summary && !loading" class="mt-1 text-[13px] text-ink-muted" data-cy="visits-summary">{{ summary }}</p>
+          </div>
           <div v-if="group.key === 'upcoming'" class="flex items-center gap-2">
             <UiBtn variant="primary" size="sm" @click="navigateTo({ path: '/calendar', query: { patient: patientId } })">{{ t('Book visit', 'Reservar visita') }}</UiBtn>
             <div v-if="canCancelAll && upcoming.length >= 2" ref="upcomingMenuRoot" class="relative">
@@ -342,11 +366,11 @@ const stats = computed(() => [
                   data-cy="open-in-calendar"
                 >
                   <span class="tabular-nums">{{ formatTime(appt.starts_at) }}</span>
-                  <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}</span>
+                  <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}<span v-if="visitNumber(appt)" class="font-semibold tabular-nums" data-cy="visit-number">{{ ` ${visitNumber(appt)}` }}</span></span>
                 </NuxtLink>
                 <template v-else>
                   <span class="tabular-nums">{{ formatTime(appt.starts_at) }}</span>
-                  <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}</span>
+                  <span v-if="appt.appointment_types?.name"> · {{ appt.appointment_types.name }}<span v-if="visitNumber(appt)" class="font-semibold tabular-nums" data-cy="visit-number">{{ ` ${visitNumber(appt)}` }}</span></span>
                 </template>
               </p>
               <p v-if="whereLine(appt)" class="truncate text-[12px] text-ink-muted2">{{ whereLine(appt) }}</p>

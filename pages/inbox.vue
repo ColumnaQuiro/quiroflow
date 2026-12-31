@@ -1266,6 +1266,20 @@ async function snoozeLead(at: string | null) {
   await snoozeKey(lead.key, at)
 }
 
+// The right-click menu of a row in the list. The conversation being read cannot
+// stay open and be unread or put off: it closes, as from its own ···.
+const { rowMenu, openRowMenu, setRowUnread, snoozeRow } = useInboxRowMenu({
+  leadOwners,
+  hiddenUntil: (c: (typeof leadConversations.value)[number]) => (leadSnoozeState(c) === 'hidden' ? (leadSnoozes.value[c.key]?.snoozed_until ?? null) : null),
+  setReadAt,
+  snooze: snoozeKey,
+  close: (key) => {
+    if (selectedKey.value !== key) return
+    if (key.startsWith('lead:')) closeLeadThread()
+    selectedKey.value = null
+  },
+})
+
 // Who is looking after a conversation. Shared by the whole team, unlike the
 // three above; null takes it off whoever had it.
 const assignMenuFor = ref<'thread' | 'bulk' | 'lead' | null>(null)
@@ -2050,6 +2064,24 @@ const { pulling, refreshing: pullRefreshing, pullDistance, onTouchStart, onTouch
             @prefetch-lead="prefetchLeadThread"
             @cancel-lead-prefetch="cancelLeadPrefetch"
             @load-more="loadList({ append: true })"
+            @menu="openRowMenu"
+          />
+          <InboxRowMenu
+            v-if="rowMenu"
+            :target="rowMenu.target"
+            :x="rowMenu.x"
+            :y="rowMenu.y"
+            :labels="labels"
+            :applied-label-ids="myLabelsByKey[rowMenu.target.key] ?? []"
+            :team="team"
+            :my-id="myId"
+            @close="rowMenu = null"
+            @unread="setRowUnread(rowMenu!.target.key, $event)"
+            @archive="setArchived([rowMenu!.target.key], $event)"
+            @assign="assign([rowMenu!.target.key], $event)"
+            @snooze="snoozeRow(rowMenu!.target.key, $event)"
+            @toggle-label="toggleLabelForKeys($event, [rowMenu!.target.key])"
+            @create-label="(name: string, color: string) => createLabel(name, color, [rowMenu!.target.key])"
           />
         </div>
         <!-- The browser's notifications, while it has not been asked: one

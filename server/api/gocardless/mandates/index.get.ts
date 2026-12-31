@@ -61,7 +61,7 @@ export default defineEventHandler(async (event) => {
       .eq('account_id', teamMember.account_id)
       .not('gocardless_subscription_id', 'is', null),
     // The catalogue a synced subscription is booked as (gocardlessSubscriptionImport.ts).
-    admin.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').eq('account_id', teamMember.account_id).order('name'),
+    admin.from('memberships').select('id, name, price_cents, billing_interval, billing_interval_count').eq('account_id', teamMember.account_id).order('sort_order').order('name'),
   ])
 
   const customerById = new Map(customers.map((c) => [c.id, c]))

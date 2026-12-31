@@ -90,6 +90,7 @@ export function useSavedLogins(options: SavedLoginsOptions = {}) {
       email: session.user.email ?? '',
       name: store.teamMember.full_name,
       clinic: store.accountName,
+      photo: store.teamMember.photo_storage_path,
       tokens: { access_token: session.access_token, refresh_token: session.refresh_token },
       usedAt: new Date().toISOString(),
     })

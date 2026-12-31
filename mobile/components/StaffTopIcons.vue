@@ -10,10 +10,16 @@ const { privacy, togglePrivacy } = usePrivacyMode()
 const { counts } = useBell()
 const { unread: helpUnread } = useHelp()
 const { accountOpen } = useStaffQuick()
+const { others } = useSavedLogins()
 
 const bellLabel = computed(() => (counts.value.todo ? `${t('Tasks and notices', 'Tareas y avisos')}: ${t(`${counts.value.todo} to do`, `${counts.value.todo} por hacer`)}` : t('Tasks and notices', 'Tareas y avisos')))
 const initials = computed(() => nameInitials(context.value?.fullName ?? '?') || '?')
 const photoUrl = computed(() => (context.value?.photoStoragePath ? supabase.storage.from('team-member-photos').getPublicUrl(context.value.photoStoragePath).data.publicUrl : null))
+// Another login kept on this phone peeks out from behind the photo.
+const behind = computed(() => {
+  const next = others.value[0]
+  return next ? { initials: nameInitials(next.name || next.email), photo: next.photo ? supabase.storage.from('team-member-photos').getPublicUrl(next.photo).data.publicUrl : null, dim: !next.tokens } : null
+})
 const icon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-ink-700 active:bg-surface-subtle'
 </script>
 
@@ -36,7 +42,8 @@ const icon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full t
     <NuxtLink to="/bell" :class="icon" :aria-label="bellLabel" data-cy="top-bell"><BellMark :todo="counts.todo" :unread="counts.unread" :size="22" /></NuxtLink>
     <button type="button" :class="icon" aria-haspopup="dialog" :aria-label="helpUnread ? t('Your account. The QuiroFlow team has answered', 'Tu cuenta. Ha respondido el equipo de QuiroFlow') : t('Your account', 'Tu cuenta')" data-cy="top-account" @click="accountOpen = true">
       <span class="relative flex">
-        <span class="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface-subtle text-[12px] font-medium text-ink-700">
+        <span v-if="behind" class="absolute -left-[7px] top-0.5 flex h-7 w-7" data-cy="top-account-behind"><AccountPhoto :account="behind" class="text-[10px]" /></span>
+        <span class="relative flex h-8 w-8 items-center justify-center overflow-hidden rounded-full bg-surface-subtle text-[12px] font-medium text-ink-700" :class="behind ? 'ring-2 ring-surface' : ''">
           <img v-if="photoUrl" :src="photoUrl" alt="" class="h-full w-full object-cover" />
           <template v-else>{{ initials }}</template>
         </span>

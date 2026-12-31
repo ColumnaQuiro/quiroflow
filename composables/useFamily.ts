@@ -183,3 +183,10 @@ export function familyRelationWord(person: Pick<FamilyPerson, 'relation' | 'gend
   if (person.basis === 'guardian') return t('in your care', 'a tu cargo')
   return null
 }
+
+/** Who they are to me and how far my access goes: "Tú", "hijo", "pareja · citas y pagos". */
+export function describeFamilyPerson(person: FamilyPerson, t: (en: string, es: string) => string): string {
+  if (person.isSelf) return t('You', 'Tú')
+  const reach = person.access === 'admin' ? t('visits and payments', 'citas y pagos') : null
+  return [familyRelationWord(person, t), reach].filter(Boolean).join(' · ') || t('Family', 'Familiar')
+}

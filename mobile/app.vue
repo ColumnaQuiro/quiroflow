@@ -114,6 +114,8 @@ onUnmounted(() => {
     <AppLockScreen />
     <!-- A notification tap changing to another login kept on this phone -->
     <AppPushSwitching />
+    <!-- And one picked by its photo -->
+    <AppAccountSwitching />
     <!-- This copy is older than the server allows: only the store from here -->
     <AppUpdateRequired />
   </div>

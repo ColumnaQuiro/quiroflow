@@ -4,6 +4,7 @@ import {
   parseSavedLogins,
   refreshSavedLoginTokens,
   removeSavedLogin,
+  savedLoginLabel,
   upsertSavedLogin,
   type SavedLogin,
 } from '../../utils/savedLogins'
@@ -57,6 +58,20 @@ describe('parseSavedLogins', () => {
   it('treats an unreadable date as past its time', () => {
     const raw = JSON.stringify([login({ usedAt: 'yesterday' })])
     expect(parseSavedLogins(raw, NOW)[0].tokens).toBeNull()
+  })
+})
+
+describe('the photo and the label under it', () => {
+  it('keeps the photo path, and reads a login kept before there was one', () => {
+    const { photo: _none, ...older } = login({ userId: 'user-b' })
+    const rows = parseSavedLogins(JSON.stringify([login({ photo: 'acc/ana.jpg' }), older, login({ userId: 'user-c', photo: 7 as never })]), NOW)
+    expect(rows.map((l) => l.photo)).toEqual(['acc/ana.jpg', null, null])
+  })
+
+  it('names the clinic for the same person and the person for somebody else', () => {
+    expect(savedLoginLabel(login(), 'ana ejemplo ')).toBe('Clínica Uno')
+    expect(savedLoginLabel(login(), 'Berta Ejemplo')).toBe('Ana Ejemplo')
+    expect(savedLoginLabel(login({ name: '', clinic: '' }), 'Berta Ejemplo')).toBe('a@example.com')
   })
 })
 

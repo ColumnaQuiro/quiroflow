@@ -14,6 +14,11 @@
 // cold start as far as the Face ID lock can tell, so JUST_SWITCHED_KEY tells
 // plugins/app-lock.client.ts not to ask for the face that was just used.
 
+import { ref } from 'vue'
+
+/** The login being changed to from its photo, while the app loads again (AppAccountSwitching.vue). */
+export const switchingAccount = ref<{ label: string; initials: string; photo?: string | null } | null>(null)
+
 export const JUST_SWITCHED_KEY = 'quiroflow-login-switched'
 
 export function markJustSwitched() {
@@ -48,5 +53,24 @@ export function useAppSavedLogins() {
     await logins.forget(userId)
   }
 
-  return { ...logins, forget }
+  // From the pile of photos: the cover goes up first, and only then does the
+  // session change under it. It comes down with the page. A login that has to
+  // give its password again goes straight to the form.
+  async function switchCovered(userId: string, cover: NonNullable<typeof switchingAccount.value>) {
+    switchingAccount.value = cover
+    await new Promise((resolve) => setTimeout(resolve, 260))
+    try {
+      await logins.switchTo(userId)
+      // Forgotten in the meantime: nothing was changed and nothing loads.
+      if (!readSavedLogins().some((l) => l.userId === userId)) {
+        switchingAccount.value = null
+        await logins.refresh()
+      }
+    } catch {
+      // Half way: whichever session is in place, opened from scratch.
+      window.location.assign('/')
+    }
+  }
+
+  return { ...logins, forget, switchCovered }
 }

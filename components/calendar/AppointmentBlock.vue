@@ -19,8 +19,10 @@ import { calendarBlockPaint } from '../../utils/calendarBlockPaint'
 //   bono and its sessions, and whether it was booked online are the hover
 //   card's, not the block's (canvas "Ajustes del calendario: versión simple",
 //   6 Dec 2026). A no-show keeps its warning sign.
-// - Every flag is a line icon in the block's own text colour; nothing on the
-//   block is red. The icon's tooltip says what it is.
+// - Every flag is a line icon in the block's own text colour. The only red
+//   block is a no-show's: the whole of it, soft in Suave and stronger in
+//   Intenso, so it is seen across the day without being read (31 Dec 2026).
+//   The icon's tooltip says what it is.
 // - The appointment type's colour is a soft tint behind the visit and a thin
 //   bar of the full colour down its left edge, with the text in ink (canvas
 //   "Calendario — lujo y simplicidad", variant A "Tinte + barra", chosen 6 Dec
@@ -230,7 +232,7 @@ const boxStyle = computed(() => paint.value.style)
 const boxClass = computed(() => paint.value.box)
 // The bar down the left edge, unless that edge already carries the
 // practitioner's colour (a block too narrow for their initial).
-const showBar = computed(() => props.view.stage !== 'cancelled' && !paint.value.filled && (compactSize.value || (ladder.value.badge !== 'edge' && ladder.value.badge !== 'edge-top')))
+const showBar = computed(() => paint.value.bar && (compactSize.value || (ladder.value.badge !== 'edge' && ladder.value.badge !== 'edge-top')))
 
 // The optional flags, in their fixed order (utils/calendarView CALENDAR_AVISOS).
 type NameFlag = 'forms' | 'noNext' | 'birthday'
@@ -243,10 +245,9 @@ const flagOrder = computed(() => FLAG_ORDER)
 const nameFlags = computed(() => flagOrder.value.filter(flagFits))
 // Struck through: cancelled, or processed -- closed with its charge recorded --
 // the way PracticeHub strikes a processed visit. What is left unstruck on a
-// past day is what still needs someone. A no-show is not struck: it keeps its
-// type's colour, faded, and a warning sign (.appt-block-noshow, the pill), so
-// it reads as a visit of that type that did not happen rather than as one
-// more grey block (canvas "Cita no presentada", option B, 6 Dec 2026).
+// past day is what still needs someone. A no-show is not struck: it is pink,
+// with a warning sign (.appt-block-noshow, the pill), and its bar keeps the
+// type's colour (canvas "No vino", option E, 31 Dec 2026).
 const struck = computed(() => props.view.stage === 'cancelled' || !!props.view.processed)
 // A 1px line, a step lighter than the name: it says "done" without crossing
 // the name out so hard that a struck day stops being readable (clinic
@@ -260,12 +261,14 @@ const strikeClass = 'line-through decoration-ink-500 decoration-1'
 // text underline rather than as the practitioner. The gear can switch the
 // initial off (calendarView.practitionerBadge).
 const struckOrDone = computed(() => props.view.stage === 'completed' || props.view.stage === 'noshow' || struck.value)
-// The name's colour: muted for a finished visit, a step lighter than ink for a
-// no-show (its faded fill would make full ink shout), ink otherwise.
-const nameTone = computed(() => (done.value ? 'text-ink-muted' : props.view.stage === 'noshow' ? 'text-ink-500' : 'text-ink-900'))
-// The stage pill's colour. A no-show's is the warning amber, not the grey the
-// stage carries elsewhere: on the block the sign is what says it did not happen.
-const pillToneClass = computed(() => (props.view.stage === 'noshow' ? 'text-warning-accent' : STAGE_TONE_CLASS[STAGE_TONE[props.view.stage]]))
+// The name's colour: muted for a finished or cancelled visit, ink otherwise.
+const nameTone = computed(() => (done.value || props.view.stage === 'cancelled' ? 'text-ink-muted' : 'text-ink-900'))
+// The stage pill's colour. A no-show's is the red that goes with its pink box,
+// not the grey the stage carries elsewhere.
+const pillToneClass = computed(() => (props.view.stage === 'noshow' ? 'appt-noshow-sign' : STAGE_TONE_CLASS[STAGE_TONE[props.view.stage]]))
+// "No vino" in words beside the sign, where the day's column is wide enough
+// not to take it from the name.
+const noShowInWords = computed(() => props.view.stage === 'noshow' && !week.value && !compactSize.value && width.value >= 240)
 
 // What follows the time on the meta line. The time is its own span and never
 // shrinks: in a narrow week column the whole line used to truncate as one,
@@ -453,6 +456,7 @@ const ariaLabel = computed(() =>
         data-cy="appt-block-stage"
       >
         <CalendarStageIcon :stage="view.stage" />
+        <span v-if="noShowInWords" class="ml-1 whitespace-nowrap text-[12px] font-semibold">{{ t('No-show', 'No vino') }}</span>
       </span>
     </div>
 
@@ -584,16 +588,37 @@ const ariaLabel = computed(() =>
 .appt-block-done-solid .line-through {
   text-decoration-color: currentcolor;
 }
-.appt-block-done .appt-bar,
-.appt-block-noshow .appt-bar {
+.appt-block-done .appt-bar {
   background: color-mix(in srgb, var(--appt-type) 40%, rgb(var(--color-line-control)));
 }
 
-/* A no-show keeps its slot and a faint tint of its type, so the day still says
-   what kind of visit it was; the amber warning sign says it did not happen
-   (canvas "Cita no presentada", option B, 6 Dec 2026). Red is money only. */
+/* A no-show: pink whatever the type, the type on the bar at full colour. In
+   Intenso a stronger red, and no bar. Its text goes to ink, as the muted grey
+   does not read on either; on the Intenso red it is dark in both themes. */
 .appt-block-noshow {
-  background: color-mix(in srgb, var(--appt-type) 7%, rgb(var(--color-surface)));
+  background: rgb(var(--color-noshow-bg));
   border: 1px solid transparent;
+}
+.appt-block-noshow :is(.text-ink-muted, [data-cy='appt-block-lead-time']) {
+  color: rgb(var(--color-ink-800));
+}
+.appt-noshow-sign {
+  color: rgb(var(--color-noshow-text));
+}
+.appt-block-noshow-solid {
+  background: rgb(var(--color-noshow-solid));
+  color: rgb(var(--color-noshow-solid-on));
+}
+.appt-block-noshow-solid :is(.text-ink-900, .text-ink-muted, [data-cy='appt-block-lead-time']) {
+  color: rgb(var(--color-noshow-solid-on));
+}
+.appt-block-noshow-solid .appt-noshow-sign {
+  color: rgb(var(--color-noshow-solid-sign));
+}
+
+/* Cancelled: an empty, dashed box with the name struck. */
+.appt-block-cancelled {
+  background: rgb(var(--color-surface));
+  border: 1px dashed rgb(var(--color-line-controlHover));
 }
 </style>

@@ -65,6 +65,7 @@ interface Assessment {
   team_members: { full_name: string } | null
 }
 const list = ref<Assessment[]>([])
+const { day, shortDay, num, takenOn, viewsNote } = useAssessmentWording(list)
 const urls = ref<Record<string, string>>({})
 const loading = ref(true)
 
@@ -150,14 +151,6 @@ const kpis = computed<Figure[]>(() => {
     }
   })
 })
-// An assessment can be a single photo (postureMissing): its row and the
-// numbers above say which plane it lacks, rather than leave them out silently.
-const viewsNote = (a: Assessment) => {
-  const m = postureMissing(a.views)
-  if (m.includes('frontal')) return t('side only', 'solo de lado')
-  if (m.includes('side')) return t('no side photo', 'sin foto de lado')
-  return !a.views.front && a.views.back ? t('from the back, no front', 'de espalda, sin frente') : null
-}
 const newestMissing = computed(() => (pair.value.length ? postureMissing(pair.value[pair.value.length - 1]!.views) : []))
 // Whether a change in a KPI is towards aligned: lower for every one but the index.
 function kpiTone(k: { now: number | null; then: number | null; higherBetter?: boolean }): Figure['tone'] {
@@ -245,7 +238,6 @@ const sinceFirst = computed(() => {
   return t(`${signed} since ${shortDay(c.first.takenAt)}`, `${signed} desde el ${shortDay(c.first.takenAt)}`)
 })
 const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
 
 async function setShared(a: Assessment, shared: boolean) {
   const { error } = await supabase.from('posture_assessments').update({ shared_with_patient: shared }).eq('id', a.id)
@@ -386,7 +378,6 @@ async function remove() {
 // the earlier can be shown to the patient or deleted from here too, and
 // choosing it on the right gives it the rest.
 const redating = ref<Assessment | null>(null)
-const takenOn = (a: Assessment) => (list.value.some((x) => x.id !== a.id && day(x.taken_at) === day(a.taken_at)) ? `${day(a.taken_at)}, ${new Date(a.taken_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { hour: '2-digit', minute: '2-digit' })}` : day(a.taken_at))
 const menu = computed<UiMenuItemDef[]>(() => {
   const a = newest.value
   if (!a) return []
@@ -425,8 +416,6 @@ const metaOf = (a: Assessment) =>
   [a.team_members?.full_name, Object.keys(a.views).length === 1 ? t('1 photo', '1 foto') : t(`${Object.keys(a.views).length} photos`, `${Object.keys(a.views).length} fotos`), viewsNote(a), a.shared_with_patient ? t('Patient can see it', 'Lo ve el paciente') : null].filter(Boolean).join(' · ')
 const viewName = (v: PostureView) => (v === 'front' ? t('Front', 'Frente') : v === 'back' ? t('Back', 'Espalda') : v === 'right' ? t('Right side', 'Lado derecho') : t('Left side', 'Lado izquierdo'))
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
-const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString(t('en-GB', 'es-ES')))
 </script>
 
 <template>

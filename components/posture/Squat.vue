@@ -41,6 +41,7 @@ const lastTab = useState<{ patientId: string; tab: string } | null>('progress-la
 
 interface Assessment { id: string; taken_at: string; height_cm: number; views: SquatViews; notes: string | null; team_members: { full_name: string } | null }
 const list = ref<Assessment[]>([])
+const { day, shortDay, num, takenOn } = useAssessmentWording(list)
 const urls = ref<Record<string, string>>({})
 const loading = ref(true)
 
@@ -229,7 +230,6 @@ async function remove() {
 }
 
 const redating = ref<Assessment | null>(null)
-const takenOn = (a: Assessment) => (list.value.some((x) => x.id !== a.id && day(x.taken_at) === day(a.taken_at)) ? `${day(a.taken_at)}, ${new Date(a.taken_at).toLocaleTimeString(regionalLocale(t('en-GB', 'es-ES')), { hour: '2-digit', minute: '2-digit' })}` : day(a.taken_at))
 const menu = computed<UiMenuItemDef[]>(() => {
   const a = latest.value
   if (!a) return []
@@ -243,9 +243,6 @@ const menu = computed<UiMenuItemDef[]>(() => {
   return items
 })
 
-const day = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short', year: 'numeric' })
-const shortDay = (iso: string) => new Date(iso).toLocaleDateString(regionalLocale(t('en-GB', 'es-ES')), { day: 'numeric', month: 'short' })
-const num = (n: number | null | undefined) => (n === null || n === undefined ? '—' : n.toLocaleString(t('en-GB', 'es-ES'), { maximumFractionDigits: 2 }))
 const unitOf = (unit: string) => (unit === '°' ? '°' : ` ${unit}`)
 </script>
 

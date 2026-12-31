@@ -1,4 +1,4 @@
--- Two things the app's Inbox list needs to read like WhatsApp's.
+-- Three things the Inbox list needs to read like WhatsApp's.
 --
 -- 1. inbox_conversations.last_activity_at: when somebody last wrote, on either
 --    side. last_at is the newest message whatever it is, so a morning of
@@ -11,6 +11,12 @@
 -- 2. inbox_unread_message_counts(): how many messages are waiting in each
 --    conversation, for the number in the row's badge. Theirs, since I read it
 --    and since somebody here last answered.
+--
+-- 3. An automatic send no longer marks a conversation as read. Unread looked
+--    at the newest message alone, so a patient who wrote and then got their
+--    reminder stopped showing as unread with nobody having answered.
+--    waiting_since says since when they wait: their last message, when nothing
+--    but automatic sends came after it. Unread is that, not read by me.
 
 -- What nobody typed: an automation's step, WhatsApp's own away reply, or the
 -- confirmation, reminder and recall templates the crons send. One sent by hand
@@ -32,11 +38,29 @@ as $function$
   );
 $function$;
 
+-- Since when they wait for an answer, or null when nobody does. Whoever wrote
+-- last, as always; and, under an automatic send, a message from 31 Dec 2026 on.
+-- Older ones stay as each person left them: they would otherwise come back all
+-- at once, up to 140 for one person, most of them weeks old.
+create or replace function public.inbox_waiting_since(
+  p_last_direction text, p_last_at timestamptz, p_last_inbound_at timestamptz, p_last_answered_at timestamptz
+)
+returns timestamptz
+language sql
+immutable
+as $function$
+  select case
+    when p_last_direction = 'inbound' then p_last_at
+    when p_last_inbound_at > coalesce(p_last_answered_at, '-infinity'::timestamptz)
+     and p_last_inbound_at >= '2026-12-31 00:00:00+00'::timestamptz then p_last_inbound_at
+  end;
+$function$;
+
 -- Nullable: a head written by the function this replaces, while this commits,
 -- has none, and the view falls back to last_at for it.
-alter table public.inbox_conversation_heads add column last_activity_at timestamptz;
+alter table public.inbox_conversation_heads add column last_activity_at timestamptz, add column last_answered_at timestamptz;
 
--- As in 20261012114339, with last_activity_at.
+-- As in 20261012114339, with last_activity_at and last_answered_at.
 create or replace function public.refresh_inbox_head(p_account_id uuid, p_key text)
 returns void
 language plpgsql
@@ -58,7 +82,7 @@ begin
   insert into inbox_conversation_heads (
     account_id, conversation_key, lead_only, patient_id, phone_number, external_contact_id,
     last_message_id, last_channel, last_direction, last_status, last_body, last_template_name, last_media_type,
-    last_at, last_inbound_at, any_phone, any_external_id, last_activity_at
+    last_at, last_inbound_at, any_phone, any_external_id, last_activity_at, last_answered_at
   )
   select distinct on (lead_only)
     p_account_id, p_key, lead_only, patient_id, phone_number, external_contact_id,
@@ -67,7 +91,8 @@ begin
     max(created_at) filter (where direction = 'inbound') over w,
     max(phone_number) over w,
     max(external_contact_id) over w,
-    coalesce(max(created_at) filter (where not automatic) over w, min(created_at) over w)
+    coalesce(max(created_at) filter (where not automatic) over w, min(created_at) over w),
+    max(created_at) filter (where direction = 'outbound' and not automatic) over w
   from (
     select m.id, (m.lead_id is not null and m.patient_id is null) as lead_only, m.patient_id, m.phone_number, m.external_contact_id,
            m.channel, m.direction, m.status, m.body_preview as body, m.template_name, m.media_type, m.created_at,
@@ -88,24 +113,26 @@ $function$;
 revoke all on function public.refresh_inbox_head(uuid, text) from public, anon, authenticated;
 
 update public.inbox_conversation_heads h
-   set last_activity_at = f.at
+   set last_activity_at = f.at, last_answered_at = f.answered_at
   from (
     select account_id, conversation_key, lead_only,
-           coalesce(max(created_at) filter (where not automatic), min(created_at)) as at
+           coalesce(max(created_at) filter (where not automatic), min(created_at)) as at,
+           max(created_at) filter (where direction = 'outbound' and not automatic) as answered_at
       from (
         select m.account_id, coalesce(m.patient_id::text, m.phone_number, m.external_contact_id, 'unknown') as conversation_key,
-               (m.lead_id is not null and m.patient_id is null) as lead_only, m.created_at,
+               (m.lead_id is not null and m.patient_id is null) as lead_only, m.direction, m.created_at,
                public.inbox_is_automatic_send(m.direction, m.origin, m.rule_id, m.automation_action_id, m.template_name, m.purpose) as automatic
           from public.whatsapp_messages m
         union all
-        select a.account_id, a.patient_id::text, false, a.created_at, false
+        select a.account_id, a.patient_id::text, false, a.direction, a.created_at, false
           from public.patient_app_messages a
       ) msgs
      group by account_id, conversation_key, lead_only
   ) f
  where h.account_id = f.account_id and h.conversation_key = f.conversation_key and h.lead_only = f.lead_only;
 
--- As in 20261012114339, with last_activity_at added at the end.
+-- As in 20261012114339, with last_activity_at and waiting_since added at the
+-- end, and unread read from the latter.
 create or replace view public.inbox_conversations
   with (security_invoker = true)
   as
@@ -126,7 +153,8 @@ create or replace view public.inbox_conversations
            max(last_inbound_at) as last_inbound_at,
            max(any_phone) as any_phone,
            max(any_external_id) as any_external_id,
-           max(coalesce(last_activity_at, last_at)) as last_activity_at
+           max(coalesce(last_activity_at, last_at)) as last_activity_at,
+           max(last_answered_at) as last_answered_at
       from included
      group by account_id, conversation_key
   )
@@ -149,7 +177,7 @@ create or replace view public.inbox_conversations
     f.last_inbound_at,
     ia.team_member_id as assigned_to,
     r.last_read_at as my_last_read_at,
-    ((h.last_direction = 'inbound' and (r.last_read_at is null or r.last_read_at < h.last_at))
+    ((wa.waiting_since is not null and (r.last_read_at is null or r.last_read_at < wa.waiting_since))
       or coalesce(r.last_read_at = 'epoch'::timestamptz, false)
       or (s.snoozed_until <= now() and (r.last_read_at is null or r.last_read_at < s.snoozed_until))) as unread_for_me,
     (ar.conversation_key is not null) as my_archived,
@@ -159,9 +187,13 @@ create or replace view public.inbox_conversations
     coalesce(s.snoozed_until <= now() and (r.last_read_at is null or r.last_read_at < s.snoozed_until), false) as my_follow_up,
     case when s.snoozed_until <= now() and (r.last_read_at is null or r.last_read_at < s.snoozed_until)
          then greatest(h.last_at, s.snoozed_until) else h.last_at end as my_sort_at,
-    f.last_activity_at
+    f.last_activity_at,
+    wa.waiting_since
   from heads h
   join facts f on f.account_id = h.account_id and f.conversation_key = h.conversation_key
+  cross join lateral (
+    select inbox_waiting_since(h.last_direction, h.last_at, f.last_inbound_at, f.last_answered_at) as waiting_since
+  ) wa
   left join me on me.account_id = h.account_id
   left join patients p on p.id = h.patient_id
   left join inbox_assignments ia on ia.account_id = h.account_id and ia.conversation_key = h.conversation_key
@@ -236,21 +268,29 @@ $function$;
 revoke all on function public.inbox_unread_message_counts(uuid, text[]) from public, anon;
 grant execute on function public.inbox_unread_message_counts(uuid, text[]) to authenticated;
 
--- The same "when somebody last wrote" for a Growth account's lead threads,
--- which are listed by /api/growth/conversations and not by the view. Read by
--- that route, after its own check of who is asking.
+-- The same two times, when somebody last wrote and since when they wait, for a
+-- Growth account's lead threads, which are listed by /api/growth/conversations
+-- and not by the view. Read by that route, after its own check of who is asking.
 create or replace function public.inbox_lead_activity(p_account_id uuid)
-returns table (lead_id uuid, last_activity_at timestamptz)
+returns table (lead_id uuid, last_activity_at timestamptz, waiting_since timestamptz)
 language sql
 stable
 security invoker
 set search_path to 'public'
 as $function$
-  select m.lead_id,
-         coalesce(max(m.created_at) filter (where not inbox_is_automatic_send(m.direction, m.origin, m.rule_id, m.automation_action_id, m.template_name, m.purpose)), min(m.created_at))
-    from whatsapp_messages m
-   where m.account_id = p_account_id and m.lead_id is not null and m.patient_id is null
-   group by m.lead_id;
+  select x.lead_id,
+         coalesce(max(x.created_at) filter (where not x.automatic), min(x.created_at)),
+         inbox_waiting_since(
+           (array_agg(x.direction order by x.created_at desc))[1], max(x.created_at),
+           max(x.created_at) filter (where x.direction = 'inbound'),
+           max(x.created_at) filter (where x.direction = 'outbound' and not x.automatic))
+    from (
+      select m.lead_id, m.direction, m.created_at,
+             inbox_is_automatic_send(m.direction, m.origin, m.rule_id, m.automation_action_id, m.template_name, m.purpose) as automatic
+        from whatsapp_messages m
+       where m.account_id = p_account_id and m.lead_id is not null and m.patient_id is null
+    ) x
+   group by x.lead_id;
 $function$;
 
 revoke all on function public.inbox_lead_activity(uuid) from public, anon, authenticated;

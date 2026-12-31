@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { foldSnap, foldStops } from '../../mobile/composables/useFoldingHead'
 import { fullSwipeAt, swipeOutcome } from '../../mobile/composables/useRowSwipe'
-import { isAutomaticSend } from '../../utils/inboxActivity'
+import { isAutomaticSend, waitingAfter } from '../../utils/inboxActivity'
 
 // Views 46, search 50, tabs 44: the order they fold in.
 const stops = foldStops([46, 50, 44])
@@ -48,5 +48,16 @@ describe('what does not move a conversation to the top', () => {
     expect(isAutomaticSend({ direction: 'outbound', template_name: 'x', purpose: 'reminder', origin: 'team' })).toBe(false)
     expect(isAutomaticSend({ direction: 'outbound', purpose: 'other' })).toBe(false)
     expect(isAutomaticSend({ direction: 'inbound', rule_id: 'r' })).toBe(false)
+  })
+})
+
+describe('since when a conversation waits for an answer', () => {
+  const at = '2026-12-31T10:00:00+00:00'
+  const later = '2026-12-31T12:00:00+00:00'
+  it('survives an automatic send, and ends when somebody answers', () => {
+    expect(waitingAfter({ direction: 'inbound', created_at: later }, at)).toBe(later)
+    expect(waitingAfter({ direction: 'outbound', template_name: 'x', purpose: 'reminder', created_at: later }, at)).toBe(at)
+    expect(waitingAfter({ direction: 'outbound', rule_id: 'r', created_at: later }, null)).toBeNull()
+    expect(waitingAfter({ direction: 'outbound', created_at: later }, at)).toBeNull()
   })
 })

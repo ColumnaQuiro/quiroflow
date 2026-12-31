@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { inboxSnoozedNotice, readInboxSnoozes, setInboxSnooze, snoozeStateOf, type SnoozeRow } from '../../utils/inboxSnooze'
-import { isAutomaticSend, type ActivityMessage } from '../../utils/inboxActivity'
+import { isAutomaticSend, waitingAfter, type ActivityMessage } from '../../utils/inboxActivity'
 import { INBOX_MARKED_UNREAD_AT, readInboxReads, writeInboxReads } from '../../utils/inboxReads'
 import { inboxMessageWindowPill, inboxPreviewText } from '../../utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '../../utils/whatsappInbound'
@@ -26,7 +26,7 @@ interface Conversation {
   channel: string
   lastMessage: Message
   /** When somebody last wrote, which is what the list is ordered by: an automatic send does not count. */
-  activityAt?: string | null
+  activityAt?: string | null; waitingSince?: string | null
   unread: boolean
   /** Snoozed by me and still out of sight, until then (inbox_snoozes). */
   snoozedUntil?: string | null
@@ -151,6 +151,7 @@ function markedUnread(key: string) {
   const at = readTimestamps.value[key]
   return !!at && Date.parse(at) === 0
 }
+const unreadSince = (key: string, waiting: string | null | undefined) => markedUnread(key) || (!!waiting && (!readTimestamps.value[key] || readTimestamps.value[key] < waiting))
 
 interface LabelDef { id: string; name: string; color: string }
 const archivedKeys = ref<Set<string>>(new Set())
@@ -216,8 +217,8 @@ async function load(opts: { silent?: boolean } = {}) {
 }
 
 const { supportName } = useSupportContacts()
-interface LeadSummary { key: string; leadId: string; name: string; channel: string; unread: boolean; lastMessageAt: string; lastActivityAt?: string; lastDirection?: string; lastMediaType?: string | null; preview: string; previewWasNotSent?: boolean; photoPath?: string | null; phone: string | null; patientId: string | null; aiState?: string | null; takenOverBy?: string | null; hasDraft?: boolean }
-function summaryConversation(o: { key: string; patientId: string | null; phone: string | null; externalId: string | null; leadId: string | null; name: string; channel: string; direction: string; status: string; body: string | null; template: string | null; media: string | null; at: string; activityAt?: string | null }): Conversation {
+interface LeadSummary { key: string; leadId: string; name: string; channel: string; unread: boolean; lastMessageAt: string; lastActivityAt?: string; waitingSince?: string | null; lastDirection?: string; lastMediaType?: string | null; preview: string; previewWasNotSent?: boolean; photoPath?: string | null; phone: string | null; patientId: string | null; aiState?: string | null; takenOverBy?: string | null; hasDraft?: boolean }
+function summaryConversation(o: { key: string; patientId: string | null; phone: string | null; externalId: string | null; leadId: string | null; name: string; channel: string; direction: string; status: string; body: string | null; template: string | null; media: string | null; at: string; activityAt?: string | null; waitingSince: string | null }): Conversation {
   return {
     key: o.key,
     patientId: o.patientId,
@@ -243,15 +244,15 @@ function summaryConversation(o: { key: string; patientId: string | null; phone: 
       channel: o.channel,
       created_at: o.at,
     },
-    activityAt: o.activityAt ?? o.at,
+    activityAt: o.activityAt ?? o.at, waitingSince: o.waitingSince,
     unread: false,
   }
 }
-const SUMMARY_COLUMNS = 'conversation_key, patient_id, phone_number, external_contact_id, first_name, last_name, last_channel, last_direction, last_status, last_body, last_template_name, last_media_type, last_at, last_activity_at'
-type SummaryRow = { conversation_key: string; patient_id: string | null; phone_number: string | null; external_contact_id: string | null; first_name: string | null; last_name: string | null; last_channel: string | null; last_direction: string | null; last_status: string | null; last_body: string | null; last_template_name: string | null; last_media_type: string | null; last_at: string; last_activity_at: string | null }
+const SUMMARY_COLUMNS = 'conversation_key, patient_id, phone_number, external_contact_id, first_name, last_name, last_channel, last_direction, last_status, last_body, last_template_name, last_media_type, last_at, last_activity_at, waiting_since'
+type SummaryRow = { conversation_key: string; patient_id: string | null; phone_number: string | null; external_contact_id: string | null; first_name: string | null; last_name: string | null; last_channel: string | null; last_direction: string | null; last_status: string | null; last_body: string | null; last_template_name: string | null; last_media_type: string | null; last_at: string; last_activity_at: string | null; waiting_since: string | null }
 function fromSummaryRow(row: SummaryRow): Conversation {
   const name = row.first_name ? fullNameOf(row) : row.phone_number || supportName(row.external_contact_id) || (row.external_contact_id ? t('Instagram user', 'Usuario de Instagram') : t('Unknown', 'Desconocido'))
-  return summaryConversation({ key: row.conversation_key, patientId: row.patient_id, phone: row.phone_number, externalId: row.external_contact_id, leadId: null, name, channel: row.last_channel ?? 'whatsapp', direction: row.last_direction ?? 'inbound', status: row.last_status ?? 'sent', body: row.last_body, template: row.last_template_name, media: row.last_media_type, at: row.last_at, activityAt: row.last_activity_at })
+  return summaryConversation({ key: row.conversation_key, patientId: row.patient_id, phone: row.phone_number, externalId: row.external_contact_id, leadId: null, name, channel: row.last_channel ?? 'whatsapp', direction: row.last_direction ?? 'inbound', status: row.last_status ?? 'sent', body: row.last_body, template: row.last_template_name, media: row.last_media_type, at: row.last_at, activityAt: row.last_activity_at, waitingSince: row.waiting_since })
 }
 /** Adds conversations to the summaries, keeping one per key. */
 function mergeSummaries(more: Conversation[]) {
@@ -324,7 +325,7 @@ function applySummaries({ size, rows: page, leads, readAt }: Awaited<ReturnType<
   if (leads) leadPhotos.value = Object.fromEntries(leads.conversations.map((l) => [l.leadId, l.photoPath ?? null]))
   for (const l of leads?.conversations ?? []) {
     if (l.leadId && !leadNames.value[l.leadId]) leadNames.value = { ...leadNames.value, [l.leadId]: l.name }
-    list.push(summaryConversation({ key: l.key, patientId: null, phone: l.phone, externalId: null, leadId: l.leadId, name: l.name, channel: l.channel, direction: l.lastDirection ?? (l.unread ? 'inbound' : 'outbound'), status: l.previewWasNotSent ? 'would_send' : 'sent', body: l.preview, template: null, media: l.lastMediaType ?? null, at: l.lastMessageAt, activityAt: l.lastActivityAt }))
+    list.push(summaryConversation({ key: l.key, patientId: null, phone: l.phone, externalId: null, leadId: l.leadId, name: l.name, channel: l.channel, direction: l.lastDirection ?? (l.unread ? 'inbound' : 'outbound'), status: l.previewWasNotSent ? 'would_send' : 'sent', body: l.preview, template: null, media: l.lastMediaType ?? null, at: l.lastMessageAt, activityAt: l.lastActivityAt, waitingSince: l.waitingSince ?? null }))
   }
   // Kept: what a search or "Load more" found earlier stays in the list.
   const fresh = new Set(list.map((c) => c.key))
@@ -523,14 +524,13 @@ const conversations = computed<Conversation[]>(() => {
       lastMessage: last,
       // One just written here, and not in the list yet, is somebody writing.
       activityAt: sum && last.created_at <= sum.lastMessage.created_at ? sum.activityAt : last.created_at,
-      unread: markedUnread(key) || (last.direction === 'inbound' && (!readTimestamps.value[key] || readTimestamps.value[key] < last.created_at)),
+      unread: unreadSince(key, sum && last.created_at <= sum.lastMessage.created_at ? sum.waitingSince : waitingAfter(last, sum?.waitingSince)),
     })
   }
   // Every other conversation, from the list.
   for (const sum of summaries.value) {
     if (drawn.has(sum.key)) continue
-    const at = sum.lastMessage.created_at
-    list.push({ ...sum, name: supportName(sum.externalContactId) ?? sum.name, unread: markedUnread(sum.key) || (sum.lastMessage.direction === 'inbound' && (!readTimestamps.value[sum.key] || readTimestamps.value[sum.key] < at)) })
+    list.push({ ...sum, name: supportName(sum.externalContactId) ?? sum.name, unread: unreadSince(sum.key, sum.waitingSince) })
     drawn.add(sum.key)
   }
   // Snoozes: what they last wrote is what brings one back early (the view
@@ -1926,7 +1926,7 @@ function onMessageArrived(row: Record<string, unknown>, inApp = false) {
   const sum = summaries.value.find((c) => c.key === key)
   if (sum && Date.parse(m.created_at) > Date.parse(sum.lastMessage.created_at)) {
     const { direction, status, body_preview, template_name, media_type, channel: via, created_at } = m
-    const next: Conversation = { ...sum, channel: via, activityAt: isAutomaticSend(m) ? sum.activityAt : created_at, lastMessage: { ...sum.lastMessage, direction, status, body_preview, template_name, media_type, channel: via, created_at } }
+    const next: Conversation = { ...sum, channel: via, activityAt: isAutomaticSend(m) ? sum.activityAt : created_at, waitingSince: waitingAfter(m, sum.waitingSince), lastMessage: { ...sum.lastMessage, direction, status, body_preview, template_name, media_type, channel: via, created_at } }
     summaries.value = summaries.value.map((c) => (c.key === key ? next : c))
     if (direction === 'inbound') unreadCounts.value = { ...unreadCounts.value, [key]: (unreadCounts.value[key] ?? 0) + 1 }
   }

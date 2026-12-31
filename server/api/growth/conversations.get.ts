@@ -24,7 +24,8 @@ export default defineEventHandler(async (event) => {
   // alongside the leads rather than after them.
   const currencyRead = accountCurrency(supabase, teamMember.account_id)
   // When somebody last wrote in each, an automatic send aside: what the app's
-  // Inbox orders by. Without it (a failed read) the newest message stands in.
+  // Inbox orders by, and since when they wait for an answer. Without it (a
+  // failed read) the newest message stands in.
   const activityRead = supabase.rpc('inbox_lead_activity', { p_account_id: teamMember.account_id }).then((r) => r.data ?? [])
   const { data: leads, error } = await supabase
     .from('leads')
@@ -42,11 +43,13 @@ export default defineEventHandler(async (event) => {
 
   if (error) throw createError({ statusCode: 500, statusMessage: error.message })
   const currency = await currencyRead
-  const activity = new Map((await activityRead).map((r) => [r.lead_id, r.last_activity_at]))
+  const activity = new Map((await activityRead).map((r) => [r.lead_id, r]))
 
   const conversations = (leads ?? [])
     .map((lead) => {
       const last = lead.whatsapp_messages[0]!
+      const times = activity.get(lead.id)
+      const waitingSince = times ? times.waiting_since : last.direction === 'inbound' ? last.created_at : null
       const initials = lead.full_name
         .split(/\s+/)
         .filter(Boolean)
@@ -64,11 +67,13 @@ export default defineEventHandler(async (event) => {
         channel: last.channel,
         aiState: lead.ai_state,
         takenOverBy: lead.team_members?.full_name ?? null,
-        // Unread means the same thing it does for a patient thread: the last
-        // message is theirs and nobody has answered since.
-        unread: last.direction === 'inbound',
+        // Unread means the same thing it does for a patient thread: they wrote
+        // and nobody has answered since, an automatic send aside. Whether I
+        // have read it is the Inbox's to say, against waitingSince.
+        unread: waitingSince !== null,
+        waitingSince,
         lastMessageAt: last.created_at,
-        lastActivityAt: activity.get(lead.id) ?? last.created_at,
+        lastActivityAt: times?.last_activity_at ?? last.created_at,
         // For the "window closing" pill (utils/inboxReplyWindow.ts), which
         // needs who wrote last after `unread` has been read away.
         lastDirection: last.direction,

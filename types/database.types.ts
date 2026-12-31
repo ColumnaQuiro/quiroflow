@@ -13063,6 +13063,7 @@ export type Database = {
           external_contact_id: string | null
           first_name: string | null
           last_activity_at: string | null
+          waiting_since: string | null
           last_at: string | null
           last_body: string | null
           last_channel: string | null
@@ -13860,6 +13861,7 @@ export type Database = {
         Args: { p_account_id: string }
         Returns: {
           last_activity_at: string
+          waiting_since: string | null
           lead_id: string
         }[]
       }

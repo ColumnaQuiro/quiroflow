@@ -13,7 +13,7 @@ import { inboxSnoozedNotice, readInboxSnoozes, setInboxSnooze, snoozeStateOf, ty
 import { INBOX_MARKED_UNREAD_AT, readInboxReads, writeInboxReads } from '~/utils/inboxReads'
 import { threadTailSince, mergeThreadTail } from '~/utils/inboxThreadTail'
 import { replyWindowPill, REPLY_WINDOW_MS, REPLY_WINDOW_WARN_MS } from '~/utils/inboxReplyWindow'
-import { inboxAvatarInitials, inboxChannelName, inboxLeadWindowPill, inboxMessageWindowPill, type InboxRowMenuTarget } from '~/utils/inboxListFormat'
+import { inboxAvatarInitials, inboxChannelName, inboxLeadWindowPill, inboxMessageWindowPill } from '~/utils/inboxListFormat'
 import { reactableMessage, reactionEmoji } from '~/utils/whatsappInbound'
 
 // The Inbox: one row per conversation from the inbox_conversations view
@@ -1266,48 +1266,19 @@ async function snoozeLead(at: string | null) {
   await snoozeKey(lead.key, at)
 }
 
-// --- The right-click menu of a row in the list ---
-const rowMenu = ref<{ target: InboxRowMenuTarget; x: number; y: number } | null>(null)
-function openRowMenu(row: (typeof listRows.value)[number], e: MouseEvent) {
-  const target: InboxRowMenuTarget =
-    row.kind === 'lead'
-      ? {
-          key: row.c.key,
-          name: row.c.name,
-          unread: row.c.unread,
-          assignedTo: leadOwners.value[row.c.key] ?? null,
-          snoozedUntil: leadSnoozeState(row.c) === 'hidden' ? (leadSnoozes.value[row.c.key]?.snoozed_until ?? null) : null,
-          archived: false,
-          archivable: false,
-          labels: false,
-        }
-      : {
-          key: row.c.key,
-          name: row.c.name,
-          unread: row.c.unread,
-          assignedTo: row.c.assignedTo ?? null,
-          snoozedUntil: row.c.snoozedUntil ?? null,
-          archived: !!row.c.archived,
-          archivable: true,
-          labels: true,
-        }
-  rowMenu.value = { target, x: e.clientX, y: e.clientY }
-}
-// The conversation being read cannot stay open and be unread: it closes, as
-// it does from its own ···.
-function closeIfOpen(key: string) {
-  if (selectedKey.value !== key) return
-  if (key.startsWith('lead:')) closeLeadThread()
-  selectedKey.value = null
-}
-function setRowUnread(key: string, unread: boolean) {
-  if (unread) closeIfOpen(key)
-  void setReadAt([key], unread ? INBOX_MARKED_UNREAD_AT : new Date().toISOString())
-}
-function snoozeRow(key: string, at: string | null) {
-  if (at) closeIfOpen(key)
-  void snoozeKey(key, at)
-}
+// The right-click menu of a row in the list. The conversation being read cannot
+// stay open and be unread or put off: it closes, as from its own ···.
+const { rowMenu, openRowMenu, setRowUnread, snoozeRow } = useInboxRowMenu({
+  leadOwners,
+  hiddenUntil: (c) => (leadSnoozeState(c) === 'hidden' ? (leadSnoozes.value[c.key]?.snoozed_until ?? null) : null),
+  setReadAt,
+  snooze: snoozeKey,
+  close: (key) => {
+    if (selectedKey.value !== key) return
+    if (key.startsWith('lead:')) closeLeadThread()
+    selectedKey.value = null
+  },
+})
 
 // Who is looking after a conversation. Shared by the whole team, unlike the
 // three above; null takes it off whoever had it.

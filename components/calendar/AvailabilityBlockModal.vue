@@ -12,7 +12,6 @@
 // blocks nothing. It is saved in calendar_bands, never availability_blocks,
 // so nothing that decides whether a time is free ever sees it
 // (20261206154927_calendar_bands.sql says why).
-import { BLOCK_COLORS } from '~/utils/calendarPalette'
 import { BLOCK_KINDS, blockKindOf, type BlockKind } from '~/utils/blockKinds'
 import { BLOCK_REPEAT_MAX, blockAddDays, blockDayDiff, blockRepeatDays, type BlockRepeatRule, type BlockRepeatUnit } from '~/utils/blockRepeat'
 
@@ -155,11 +154,7 @@ const from = (name: BlockTable) => supabase.from(name as 'availability_blocks')
 const note = ref(props.block?.note ?? '')
 // '' is no colour: the grey stripes every block had before colours.
 const color = ref(props.block?.color ?? '')
-const chosenColor = computed(() => BLOCK_COLORS.find((c) => c.hex === color.value) ?? null)
-const { isCustom, pickerValue, input: colorInput, onPick, code, codeErrorId, codeError, onCodeInput, onCodeLeave, pickPreset, warnings: colorWarnings, rainbow } = useColorCode(color, {
-  presets: () => BLOCK_COLORS.map((c) => c.hex),
-  set: (hex) => (color.value = hex),
-})
+const colorField = ref<{ settle: () => boolean } | null>(null)
 
 // -- Repeat (PracticeHub's "Repeat Rules") ----------------------------------
 // One select whose labels are read off the chosen day ("Cada semana, el
@@ -308,9 +303,7 @@ async function save() {
   }
   error.value = scopeProblem()
   if (error.value) return
-  // A code left half-written would save the colour before it.
-  onCodeLeave()
-  if (codeError.value) return
+  if (colorField.value && !colorField.value.settle()) return
   saving.value = true
 
   const fields = {
@@ -503,84 +496,7 @@ const fieldId = useId()
         </UiField>
       </div>
 
-      <!-- No red among them: on the agenda red means money owed. One row, and
-           beside the code the system's own picker for any other. -->
-      <div>
-        <div role="radiogroup" :aria-labelledby="`${fieldId}-color`">
-          <div class="flex items-baseline justify-between">
-            <span :id="`${fieldId}-color`" class="text-[14px] text-ink-900">{{ t('Colour', 'Color') }}</span>
-            <button
-              type="button"
-              role="radio"
-              :aria-checked="color === ''"
-              data-cy="block-color-none"
-              class="rounded-ctlSm text-[13px] outline-none focus-visible:shadow-focus"
-              :class="color === '' ? 'text-ink-900' : 'text-ink-muted hover:text-ink-900 hover:underline'"
-              @click="pickPreset('')"
-            >{{ t('No colour', 'Sin color') }}</button>
-          </div>
-          <div class="mt-2 grid grid-cols-9 justify-items-start">
-            <button
-              v-for="c in BLOCK_COLORS"
-              :key="c.hex"
-              type="button"
-              role="radio"
-              :aria-checked="color === c.hex"
-              :title="t(c.en, c.es)"
-              :aria-label="t(c.en, c.es)"
-              data-cy="block-color"
-              :data-color="c.hex"
-              class="flex h-[34px] w-[34px] items-center justify-center rounded-full border-2 outline-none focus-visible:shadow-focus"
-              :class="color === c.hex ? 'border-ink-900' : 'border-transparent hover:border-line-controlHover'"
-              @click="pickPreset(c.hex)"
-            >
-              <span class="h-[26px] w-[26px] rounded-full" :style="{ background: c.hex }" />
-            </button>
-          </div>
-        </div>
-        <div class="mt-2.5 flex gap-2">
-          <label
-            class="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-ctl focus-within:shadow-focus"
-            :class="isCustom ? 'border-2 border-ink-900' : 'border border-line-control hover:border-line-controlHover'"
-            :title="t('Choose any colour', 'Elige cualquier color')"
-          >
-            <span class="h-[26px] w-[26px] rounded-full" :style="{ background: rainbow }" aria-hidden="true" />
-            <input ref="colorInput" type="color" :value="pickerValue" :aria-label="t('Choose any colour', 'Elige cualquier color')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="block-color-any" @input="onPick" />
-          </label>
-          <label
-            class="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-ctl border px-3 text-[13px] text-ink-muted focus-within:border-brand"
-            :class="codeError ? 'border-danger-text' : 'border-line-control hover:border-line-controlHover'"
-          >
-            {{ t('Code', 'Código') }}
-            <span aria-hidden="true">#</span>
-            <input
-              :value="code"
-              type="text"
-              autocomplete="off"
-              autocapitalize="characters"
-              spellcheck="false"
-              :aria-invalid="codeError ? true : undefined"
-              :aria-describedby="codeError ? codeErrorId : undefined"
-              class="w-0 min-w-0 flex-1 bg-transparent text-[14px] uppercase tabular-nums text-ink-900 outline-none touch:text-[16px]"
-              data-cy="block-color-code"
-              @input="onCodeInput"
-              @focus="($event.target as HTMLInputElement).select()"
-              @blur="onCodeLeave"
-              @keydown.enter.prevent="onCodeLeave"
-            />
-          </label>
-          <span
-            class="h-10 w-10 shrink-0 rounded-ctl"
-            :class="color ? '' : 'cal-block-swatch-none border border-line'"
-            :style="color ? { background: color } : undefined"
-            :title="chosenColor ? t(chosenColor.en, chosenColor.es) : color || t('No colour', 'Sin color')"
-            data-cy="block-color-preview"
-            aria-hidden="true"
-          />
-        </div>
-        <p v-if="codeError" :id="codeErrorId" role="alert" class="mt-1.5 text-[12.5px] text-danger-text" data-cy="block-color-error">{{ codeError }}</p>
-        <p v-for="w in colorWarnings" :key="w" class="mt-1.5 text-[12.5px] text-warning-text">{{ w }}</p>
-      </div>
+      <CalendarBlockColorField ref="colorField" v-model="color" />
 
       <!-- -my-2: the row's own padding is sized for a settings page, not a dialog. -->
       <div class="-my-2">
@@ -651,10 +567,3 @@ const fieldId = useId()
     </template>
   </UiModal>
 </template>
-
-<style scoped>
-/* "No colour" is the block as it has always looked: grey stripes. */
-.cal-block-swatch-none {
-  background: repeating-linear-gradient(135deg, rgb(var(--color-cal-block-stripe)) 0 3px, rgb(var(--color-surface)) 3px 7px);
-}
-</style>

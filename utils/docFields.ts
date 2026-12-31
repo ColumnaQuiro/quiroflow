@@ -40,6 +40,9 @@ export interface DocField {
   // types, this link) and takes nothing but each block's `value` from the
   // caller. An email answer only fills a blank patients.email, never
   // replaces one.
+  //
+  // Or `attr_<key>`, one of the clinic's own fields (utils/patientAttributes):
+  // the same two ways, written back by patient_docs_fill_custom_fields.
   patientField?: string
   // 'drawable_image' only: the object key in the public `doc-images` bucket
   // holding the diagram drawn on. A path rather than a URL, matching
@@ -233,15 +236,28 @@ export function newField(type: DocFieldType): DocField {
   return field
 }
 
+/** What the record holds, as an answer this block can show. */
+function knownAnswer(f: DocField, value: string | undefined): DocField['value'] | undefined {
+  if (!value) return undefined
+  if (f.type === 'checkbox') return value === 'true'
+  if (f.type !== 'choice') return value
+  if (f.multiple) return undefined
+  // A translated copy offers its own wording of the same options.
+  const at = (f.sourceOptions ?? f.options ?? []).findIndex((o) => o.trim() === value)
+  return at >= 0 ? f.options?.[at] : undefined
+}
+
 // Renders a template's fields for a specific patient: substitutes
 // {{field}} tokens in static block labels, and resets interactive blocks to
 // an empty value -- except one linked to a patient field (see
 // DocField.patientField) whose data already exists, which starts prefilled
 // with it instead so the patient isn't asked for something already on file.
-export function renderTemplateFields(fields: unknown, vars: Record<string, string>): DocField[] {
+// `linkValues`: the clinic's own fields as stored (patientAttributeLinkValues);
+// `vars` has them written out for a sentence, which no date input can read.
+export function renderTemplateFields(fields: unknown, vars: Record<string, string>, linkValues: Record<string, string> = {}): DocField[] {
   const list = Array.isArray(fields) ? (fields as DocField[]) : []
   return list.map((f) => {
-    const known = f.patientField ? vars[f.patientField] : undefined
+    const known = f.patientField ? knownAnswer(f, linkValues[f.patientField] ?? vars[f.patientField]) : undefined
     return {
       ...f,
       label: STATIC_BLOCK_TYPES.includes(f.type) ? fillMergeTokens(f.label, vars) : f.label,

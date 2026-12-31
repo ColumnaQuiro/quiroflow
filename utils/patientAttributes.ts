@@ -4,6 +4,7 @@
 // number with a dot, a date as YYYY-MM-DD, yes/no as true/false, a choice as
 // the option's text -- and the database refuses any other.
 import { formatLongDate, type DateLanguage } from './billing'
+import type { DocField } from './docFields'
 
 export const PATIENT_ATTRIBUTE_KINDS = ['text', 'long_text', 'number', 'date', 'boolean', 'choice'] as const
 export type PatientAttributeKind = (typeof PATIENT_ATTRIBUTE_KINDS)[number]
@@ -112,4 +113,30 @@ export function patientAttributeMergeVars(
     vars[patientAttributeMergeToken(row.patient_attributes.key)] = formatPatientAttributeValue(row.patient_attributes.kind, row.value, spanish)
   }
   return vars
+}
+
+/**
+ * The kinds of field a form question can fill. Which ones, and how the answer
+ * is written, is decided again in patient_docs_fill_custom_fields
+ * (20261230190000), when the patient completes the form.
+ */
+export function attributeKindsForBlock(field: Pick<DocField, 'type' | 'multiple'>): PatientAttributeKind[] {
+  switch (field.type) {
+    case 'short_text':
+    case 'long_text':
+      return ['text', 'long_text', 'number']
+    case 'date':
+      return ['date']
+    case 'choice':
+      return field.multiple ? [] : ['choice', 'text', 'long_text']
+    case 'checkbox':
+      return ['boolean']
+    default:
+      return []
+  }
+}
+
+/** The same answers as patientAttributeMergeVars, as they are stored: what a linked question starts from. */
+export function patientAttributeLinkValues(rows: { value: string; patient_attributes: { key: string } | null }[]): Record<string, string> {
+  return Object.fromEntries(rows.flatMap((r) => (r.patient_attributes ? [[patientAttributeMergeToken(r.patient_attributes.key), r.value]] : [])))
 }

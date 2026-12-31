@@ -123,7 +123,7 @@ describe('Every screen that spends credit marks the row as a spend', () => {
   // The Billing tab's own spends live in its panels now.
   const files = [
     'components/patients/CreditPanel.vue',
-    'components/patients/TakePaymentPanel.vue',
+    'composables/useTakePayment.ts',
     'components/patients/ActivateMembershipForm.vue',
     'composables/useVisitCharging.ts',
     'pages/billing/[id].vue',

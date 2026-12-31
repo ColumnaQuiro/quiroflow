@@ -195,10 +195,10 @@ const plainReceipt = (e: LedgerEntry) => e.row.kind === 'receipt' && !e.row.void
 const paidQuietly = (e: LedgerEntry) => e.row.statusTone === 'success' && !!e.paidWith && e.paidWith !== '—'
 
 // What is used daily stands under the row; what undoes money, in its ⋯.
-const MENU = ['money', 'delete']
-const rowMenu = (key: string): LedgerActionGroup[] => (rowActions.value[key] ?? []).filter((g) => MENU.includes(g.key))
-const rowButtons = (key: string): LedgerAction[] => (rowActions.value[key] ?? []).filter((g) => !MENU.includes(g.key)).flatMap((g) => g.actions)
-const rowHints = (key: string): string[] => (rowActions.value[key] ?? []).filter((g) => !MENU.includes(g.key) && g.hint).map((g) => g.hint!)
+const inMenu = (g: LedgerActionGroup) => g.key === 'money' || g.key === 'delete'
+const rowMenu = (key: string): LedgerActionGroup[] => (rowActions.value[key] ?? []).filter(inMenu)
+const rowButtons = (key: string): LedgerAction[] => (rowActions.value[key] ?? []).filter((g) => !inMenu(g)).flatMap((g) => g.actions)
+const rowHints = (key: string): string[] => (rowActions.value[key] ?? []).filter((g) => !inMenu(g) && g.hint).map((g) => g.hint!)
 
 // In the staff member's language. toLocaleDateString(undefined) took the
 // browser's, so a Spanish front desk on an English-language Mac read "28 Oct".

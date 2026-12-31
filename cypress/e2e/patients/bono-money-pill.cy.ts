@@ -44,7 +44,7 @@ describe('The balance pill', () => {
         cy.contains('264,00 € available').should('be.visible')
         // The sessions counter still says what is left in visits, which is
         // the other half of the picture and not money.
-        cy.contains('dt', 'In bonos').parent().should('contain', '264,00 €')
+        cy.get('[data-cy=money-account-figures]').should('have.attr', 'aria-label').and('contain', 'In bonos: 264,00')
       })
     })
   })

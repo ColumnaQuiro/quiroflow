@@ -286,7 +286,7 @@ const H3 = 'text-[15px] font-medium text-ink-900'
       <section aria-labelledby="money-owed" class="min-w-0">
         <h3 id="money-owed" class="text-[13px] font-normal text-ink-muted2">{{ t('Owed now', 'Debe ahora') }}</h3>
         <p class="mt-0.5 text-[24px] font-semibold leading-tight tabular-nums" :class="outstandingCents > 0 ? 'text-danger-text' : 'text-ink-900'">{{ formatMoney(outstandingCents) }}</p>
-        <p class="mt-1 text-[13px] text-ink-muted2" data-cy="owed-receipt">{{ owedLine }}</p>
+        <p class="mt-1 text-[13px] text-ink-muted2" :data-cy="outstandingCents > 0 ? 'owed-receipt' : undefined">{{ owedLine }}</p>
         <p v-if="outstandingCents > 0 && unallocatedCents > 0" class="text-[13px] text-ink-muted2" data-cy="owed-unallocated">{{ t('Paid without a receipt to settle', 'Pagado sin recibo asignado') }}: <span class="tabular-nums">−{{ formatMoney(unallocatedCents) }}</span></p>
       </section>
       <section aria-labelledby="money-account" class="min-w-0 border-line-divider sm:border-l sm:pl-8">

@@ -1270,7 +1270,7 @@ async function snoozeLead(at: string | null) {
 // stay open and be unread or put off: it closes, as from its own ···.
 const { rowMenu, openRowMenu, setRowUnread, snoozeRow } = useInboxRowMenu({
   leadOwners,
-  hiddenUntil: (c) => (leadSnoozeState(c) === 'hidden' ? (leadSnoozes.value[c.key]?.snoozed_until ?? null) : null),
+  hiddenUntil: (c: (typeof leadConversations.value)[number]) => (leadSnoozeState(c) === 'hidden' ? (leadSnoozes.value[c.key]?.snoozed_until ?? null) : null),
   setReadAt,
   snooze: snoozeKey,
   close: (key) => {

@@ -523,6 +523,21 @@ Confirming is a statement about the AEAT, so do the AEAT side first:
 A 4112 after confirming means one of those steps is missing or used the wrong
 procedure code. It does not mean the certificate is broken.
 
+## A factura says IVA or IGIC, and the database decides which
+
+`facturas.tax_type` (`20261230190500_factura_igic.sql`) is set by a trigger on
+insert and frozen: the clinic's choice in Settings → Invoicing
+(`accounts.factura_tax_type`), or the postcode of its fiscal address (35/38 is
+the Canaries) while it has not chosen. A rectificativa keeps the tax of the
+factura it corrects.
+
+So **nothing on a factura, a receipt or a report writes "IVA" by hand**. For an
+issued factura use its own `tax_type` with `taxLabel()` and
+`exemptionClause(code, type)` (`utils/facturaTax.ts`); for the clinic's current
+tax use `useFacturaTaxType()`, or the RPC `factura_tax_type_of` on the server.
+The exemption codes E1–E8 mean different laws under each tax. IPSI (Ceuta and
+Melilla) is not built: those clinics are treated as IVA.
+
 ## Interface languages: English and Spanish inline, Portuguese and German from a catalog
 
 Staff and patients can use the app in English, Spanish, Portuguese (Brazil)

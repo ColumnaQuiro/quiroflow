@@ -187,6 +187,22 @@ const KNOWN: { starts: string; en: string; es: string }[] = [
     en: 'Mindbody did not answer. Try again in a minute.',
     es: 'Mindbody no respondió. Vuelve a intentarlo en un minuto.',
   },
+  // server/utils/organizate.ts.
+  {
+    starts: 'Organízate did not accept that',
+    en: 'Organízate did not accept that centre code, username and password. Check that you can sign in to organizate.biz with them.',
+    es: 'Organízate no aceptó ese código de centro, usuario y contraseña. Comprueba que puedes entrar en organizate.biz con ellos.',
+  },
+  {
+    starts: 'Organízate is asking to wait',
+    en: 'Organízate is refusing pages for a while because it was asked for too many. Wait about half an hour and try again.',
+    es: 'Organízate no deja abrir páginas durante un rato porque se le han pedido demasiadas. Espera una media hora y vuelve a intentarlo.',
+  },
+  {
+    starts: 'Organízate did not answer',
+    en: 'Organízate did not answer. Try again in a minute.',
+    es: 'Organízate no respondió. Vuelve a intentarlo en un minuto.',
+  },
 ]
 
 /** The server's own text, from the response body (see utils/serverMessage.ts). */

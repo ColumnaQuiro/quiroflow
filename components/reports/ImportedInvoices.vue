@@ -11,7 +11,7 @@ import { IMPORTED_CSV_NAMES, importedCsvRows, type ImportedBlock, type ImportedR
 // numbering, and no base or IVA on record. What was only a charge there is
 // called that, and its list waits for a click. Nothing at all for a clinic
 // that imported nothing in the period.
-const props = defineProps<{ range: { from: string; to: string } }>()
+const props = defineProps<{ range: { from: string; to: string }; taxName?: string }>()
 
 const t = useT()
 const authedFetch = useAuthedFetch()
@@ -82,7 +82,7 @@ const td = 'px-3 py-2 text-[13px] text-ink-700 whitespace-nowrap'
     {{ t('The invoices from your previous program could not be loaded.', 'No se han podido cargar las facturas de tu programa anterior.') }}
     <UiBtn variant="link" tone="inherit" class="ml-2" @click="load">{{ t('Try again', 'Reintentar') }}</UiBtn>
   </p>
-  <ReportsModule v-for="b in blocks" :key="b.key" class="mt-8" :title="title(b)" :description="caveat(b)" data-cy="imported-block" :data-key="b.key">
+  <ReportsModule v-for="b in blocks" :key="b.key" class="mt-8" :title="title(b)" :description="caveat(b, taxName)" data-cy="imported-block" :data-key="b.key">
     <div class="mt-3 flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
       <p class="text-[13px] text-ink-muted">
         <span class="tabular-nums text-[19px] font-semibold text-ink-900" data-cy="imported-total">{{ formatMoney(b.totalCents) }}</span>

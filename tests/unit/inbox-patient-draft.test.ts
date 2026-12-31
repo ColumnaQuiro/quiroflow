@@ -10,8 +10,11 @@ let scope: EffectScope
 async function open(patientId = ref<string | null>('p1')) {
   const { useInboxPatientDraft } = await import('../../composables/useInboxPatientDraft')
   const lastMessage = ref<string>()
-  const draft = scope.run(() => useInboxPatientDraft({ patientId: () => patientId.value, changed: () => lastMessage.value }))!
-  return { draft, lastMessage, patientId }
+  // The thread read again with nothing new in it: the same last message.
+  const refreshes = ref(0)
+  const changed = () => (refreshes.value, lastMessage.value)
+  const draft = scope.run(() => useInboxPatientDraft({ patientId: () => patientId.value, changed }))!
+  return { draft, lastMessage, patientId, refreshes }
 }
 /** The oldest read still on its way comes back. */
 async function readReturns(body: string | null) {
@@ -45,6 +48,37 @@ describe('The draft waiting for the open patient', () => {
     expect(await draft.ask()).toBe(null)
     await readReturns(null)
     expect(draft.body.value).toBe('El martes a las 10:00.')
+  })
+
+  // One asked for is stored nowhere, so a later read never finds it.
+  it('keeps one just asked for when the conversation refreshes with nothing new', async () => {
+    const { draft, refreshes } = await open()
+    await readReturns(null)
+    await draft.ask()
+    refreshes.value++
+    await nextTick()
+    expect(waiting).toHaveLength(1)
+    await readReturns(null)
+    expect(draft.body.value).toBe('El martes a las 10:00.')
+  })
+
+  it('lets it go once they write again', async () => {
+    const { draft, lastMessage } = await open()
+    await readReturns(null)
+    await draft.ask()
+    lastMessage.value = 'm2'
+    await nextTick()
+    await readReturns(null)
+    expect(draft.body.value).toBe(null)
+  })
+
+  it('takes away a saved one a colleague dealt with', async () => {
+    const { draft, refreshes } = await open()
+    await readReturns('Hola')
+    refreshes.value++
+    await nextTick()
+    await readReturns(null)
+    expect(draft.body.value).toBe(null)
   })
 
   it('does not bring back one thrown away while it was being read', async () => {

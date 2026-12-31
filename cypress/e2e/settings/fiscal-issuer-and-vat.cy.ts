@@ -94,6 +94,39 @@ describe('The clinic facturas are issued under, and IVA', () => {
     })
   })
 
+  it('is IGIC for a fiscal address in the Canaries, and can be changed', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.task('db:updateClinic', { clinicId: account.clinicId, address: 'Calle Inventada 1, 35500 Arrecife' })
+      cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')
+      cy.login(account.email, account.password)
+      cy.visit('/settings/invoicing')
+      cy.get('[data-cy="factura-tax"]').scrollIntoView()
+      cy.get('[data-cy="tax-type-igic"]').should('have.attr', 'aria-checked', 'true')
+      cy.get('[data-cy="tax-exemption-code"]').should('contain', 'Decreto Legislativo 1/2025')
+
+      // A rate starts at the IGIC's general one, and 21 is not one of its own.
+      cy.get('[data-cy="tax-taxed"]').click()
+      cy.wait('@saveAccount')
+      cy.get('[data-cy="tax-rate"]').should('have.value', '7')
+      factura(account, { number: 'F-2026-0004', amountCents: 10700, taxFromAccount: true }).then((row: any) => {
+        expect(row.tax_type).to.eq('igic')
+        expect(row.tax_rate_bp).to.eq(700)
+        expect(row.tax_amount_cents).to.eq(700)
+      })
+
+      // Changed by hand, against the address: it says so, and it stays.
+      cy.get('[data-cy="tax-type-iva"]').click()
+      cy.wait('@saveAccount')
+      cy.get('[data-cy="tax-rate"]').should('have.value', '21')
+      cy.get('[data-cy="tax-type-warning"]').should('be.visible')
+      cy.get('[data-cy="tax-exempt"]').click()
+      cy.wait('@saveAccount')
+      cy.get('[data-cy="settings-saved"]').should('have.attr', 'data-state', 'saved')
+      cy.reload()
+      cy.get('[data-cy="tax-type-iva"]').should('have.attr', 'aria-checked', 'true')
+    })
+  })
+
   it('refuses a rate that is not a percentage', () => {
     cy.seedStaffAccount().then((account) => {
       cy.intercept('PATCH', '**/rest/v1/accounts*').as('saveAccount')

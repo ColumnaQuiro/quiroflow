@@ -35,6 +35,9 @@ import type { QuirohiroWho } from '~/utils/quirohiroRows'
 import { MindbodyError } from '~/server/utils/mindbody'
 import { mindbodyApplySlice, mindbodyReadSlice } from '~/server/utils/mindbodyImportJob'
 import type { MindbodyStepKind } from '~/utils/mindbodyImport'
+import { OrganizateError } from '~/server/utils/organizate'
+import { organizateApplySlice, organizateReadSlice } from '~/server/utils/organizateImportJob'
+import type { OrganizateStepKind } from '~/utils/organizateImport'
 
 // Runs an import job (import_jobs) one slice at a time.
 //
@@ -237,6 +240,11 @@ export async function runImportSlice(admin: Admin, jobId: string): Promise<{ cla
           ? await mindbodyReadSlice(admin, job, options, progress, deadline, beat, t)
           : await mindbodyApplySlice(admin, job, step as MindbodyStepKind, options, progress, beat, t,
             (plan, p) => writePlan(plan, step, p, deadline, beat, t))
+      } else if (job.source === 'organizate') {
+        outcome = step === 'read'
+          ? await organizateReadSlice(admin, job, progress, deadline, beat, t)
+          : await organizateApplySlice(admin, job, step as OrganizateStepKind, options, progress, beat, t,
+            (plan, p) => writePlan(plan, step, p, deadline, beat, t))
       } else {
         const login = await quirocitasLogin(admin, job.account_id)
         if (!login) throw new QuirocitasError('The Quirocitas connection is not saved any more.', 400)
@@ -245,6 +253,7 @@ export async function runImportSlice(admin: Admin, jobId: string): Promise<{ cla
           ? await readSlice(admin, job, client, login.baseUrl, options, progress, deadline, beat, t)
           : await applySlice(admin, job, client, step as QuirocitasStepKind, options, progress, deadline, beat, t)
       }
+      if (outcome.rest) rest = true
       progress = { ...outcome.progress, failures: 0 }
       if (outcome.result) {
         results.push(outcome.result)
@@ -262,7 +271,7 @@ export async function runImportSlice(admin: Admin, jobId: string): Promise<{ cla
     // address, or QuiroHiro refusing the token or a scope, will not fix
     // itself by trying again. A rate limit will.
     const httpStatus = (e as { statusCode?: unknown })?.statusCode
-    const permanent = e instanceof QuirocitasError || e instanceof QuirohiroError || e instanceof MindbodyError
+    const permanent = e instanceof QuirocitasError || e instanceof QuirohiroError || e instanceof MindbodyError || e instanceof OrganizateError
       ? e.statusCode >= 400 && e.statusCode < 500
       : job.source === 'practicehub' && typeof httpStatus === 'number' && httpStatus >= 400 && httpStatus < 500 && httpStatus !== 429
     if (permanent || failures >= MAX_FAILURES) {
@@ -400,7 +409,8 @@ async function reportImportPressure(
 
 // --- reading Quirocitas ---------------------------------------------------------------
 
-type Outcome = { progress: ImportJobProgress; result?: ImportJobStepResult }
+/** `rest`: the source asked to be left alone for a while, so the next slice waits for the cron. */
+type Outcome = { progress: ImportJobProgress; result?: ImportJobStepResult; rest?: boolean }
 
 /**
  * The read, as the browser used to do it (it is the same walk, see

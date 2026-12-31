@@ -1,4 +1,4 @@
-import { exemptionClause } from './facturaTax'
+import { exemptionClause, facturaTaxType, taxLabel } from './facturaTax'
 import { isReceipt } from './paymentReceipts'
 
 // The quarter (or month) for the gestoría: the libro registro de facturas
@@ -17,6 +17,11 @@ import { isReceipt } from './paymentReceipts'
 // its amounts less the ones it replaces, which is zero when only the
 // recipient or the concept was corrected. Amounts are written the Spanish way ("1234,56")
 // for Excel set to Spanish, and the CSVs use ';' (toCsv).
+//
+// A clinic in the Canaries issues with IGIC and its columns say so. A period
+// with both (the clinic moved, or corrected its setting) says which on each
+// row and keeps their totals on lines of their own: they are declared to two
+// different administrations.
 
 export interface GestoriaFactura {
   number: string
@@ -28,6 +33,8 @@ export interface GestoriaFactura {
   tax_rate_bp: number | null
   tax_amount_cents: number | null
   tax_exemption_code: string | null
+  /** facturas.tax_type. Absent is IVA. */
+  tax_type?: string | null
   recipient_name: string | null
   recipient_nif: string | null
   rectifies_number: string | null
@@ -64,7 +71,18 @@ export function eurPlain(cents: number): string {
 
 const rateLabel = (bp: number | null) => `${((bp ?? 0) / 100).toLocaleString('es-ES')} %`
 
+/**
+ * What to call the tax of these facturas: "IVA", "IGIC", or both. With none
+ * to go by, the clinic's own.
+ */
+export function taxNameOf(facturas: Pick<GestoriaFactura, 'tax_type'>[], clinicTaxType?: string | null): string {
+  const names = [...new Set(facturas.map((f) => taxLabel(f.tax_type)))].sort().reverse()
+  return names.length ? names.join(' / ') : taxLabel(clinicTaxType)
+}
+
 export function facturaBookRows(facturas: GestoriaFactura[], timeZone: string): Record<string, string>[] {
+  const tax = taxNameOf(facturas)
+  const both = tax.includes('/')
   return [...facturas]
     .sort((a, b) => a.issued_at.localeCompare(b.issued_at) || a.number.localeCompare(b.number))
     .map((f) => ({ f, book: facturaBookAmounts(f) }))
@@ -77,10 +95,11 @@ export function facturaBookRows(facturas: GestoriaFactura[], timeZone: string): 
       Destinatario: f.recipient_name ?? '',
       'NIF destinatario': f.recipient_nif ?? '',
       'Base imponible': eurPlain(book.baseCents),
-      'Tipo IVA': rateLabel(f.tax_rate_bp),
-      'Cuota IVA': eurPlain(book.cuotaCents),
+      ...(both ? { Impuesto: taxLabel(f.tax_type) } : {}),
+      [`Tipo ${tax}`]: rateLabel(f.tax_rate_bp),
+      [`Cuota ${tax}`]: eurPlain(book.cuotaCents),
       Total: eurPlain(book.totalCents),
-      Exención: f.tax_exemption_code ? `${f.tax_exemption_code} · ${exemptionClause(f.tax_exemption_code)}` : '',
+      Exención: f.tax_exemption_code ? `${f.tax_exemption_code} · ${exemptionClause(f.tax_exemption_code, f.tax_type)}` : '',
       'Forma de pago': f.payment_method ?? '',
       Concepto: f.description ?? '',
     }))
@@ -88,14 +107,15 @@ export function facturaBookRows(facturas: GestoriaFactura[], timeZone: string): 
 
 export interface IvaLine { key: string; label: string; count: number; baseCents: number; cuotaCents: number; totalCents: number }
 
-/** One line per IVA rate (and one per exemption), net of rectificativas, leaving annulled facturas out. */
+/** One line per rate of each tax (and one per exemption), net of rectificativas, leaving annulled facturas out. */
 export function ivaSummary(facturas: GestoriaFactura[]): { lines: IvaLine[]; total: IvaLine } {
   const by = new Map<string, IvaLine>()
   for (const f of facturas) {
     if (f.annulled_at) continue
     const exempt = !!f.tax_exemption_code
-    const key = exempt ? `exempt:${f.tax_exemption_code}` : `rate:${f.tax_rate_bp ?? 0}`
-    const label = exempt ? `Exenta (${f.tax_exemption_code})` : `IVA ${rateLabel(f.tax_rate_bp)}`
+    const igic = facturaTaxType(f.tax_type) === 'igic'
+    const key = `${igic ? 'igic:' : ''}${exempt ? `exempt:${f.tax_exemption_code}` : `rate:${f.tax_rate_bp ?? 0}`}`
+    const label = exempt ? `Exenta${igic ? ' de IGIC' : ''} (${f.tax_exemption_code})` : `${taxLabel(f.tax_type)} ${rateLabel(f.tax_rate_bp)}`
     const line = by.get(key) ?? { key, label, count: 0, baseCents: 0, cuotaCents: 0, totalCents: 0 }
     line.count++
     const book = facturaBookAmounts(f)
@@ -111,7 +131,8 @@ export function ivaSummary(facturas: GestoriaFactura[]): { lines: IvaLine[]; tot
 
 export function ivaSummaryRows(facturas: GestoriaFactura[]): Record<string, string>[] {
   const { lines, total } = ivaSummary(facturas)
-  return [...lines, total].map((l) => ({ Concepto: l.label, Facturas: String(l.count), 'Base imponible': eurPlain(l.baseCents), 'Cuota IVA': eurPlain(l.cuotaCents), Total: eurPlain(l.totalCents) }))
+  const cuota = `Cuota ${taxNameOf(facturas)}`
+  return [...lines, total].map((l) => ({ Concepto: l.label, Facturas: String(l.count), 'Base imponible': eurPlain(l.baseCents), [cuota]: eurPlain(l.cuotaCents), Total: eurPlain(l.totalCents) }))
 }
 
 export interface GestoriaPayment { paid_at: string; amount_cents: number; method: string; factura_number: string | null }

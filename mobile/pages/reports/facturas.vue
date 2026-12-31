@@ -12,9 +12,11 @@
 // report PDF on the app yet).
 import { computePresetRange, rangeBounds } from '../../../composables/useDateRangePresets'
 import { fetchAllRows } from '../../../composables/useFetchAllRows'
+import { useFacturaTaxType } from '../../../composables/useFacturaTaxType'
+import { taxLabel } from '../../../utils/facturaTax'
 import { formatMoney } from '../../../utils/money'
 import { DEFAULT_CLINIC_TIMEZONE } from '../../../utils/clinicClock'
-import { facturaBookRows, ivaSummary, KIND_ES, type GestoriaFactura } from '../../../utils/gestoriaExport'
+import { facturaBookRows, ivaSummary, KIND_ES, taxNameOf, type GestoriaFactura } from '../../../utils/gestoriaExport'
 import { reportCsv, shareReportFile, shareReportMessage } from '~/utils/shareReportFile'
 
 definePageMeta({ layout: 'practitioner' })
@@ -38,6 +40,7 @@ interface FacturaRow {
   tax_rate_bp: number | null
   tax_amount_cents: number | null
   tax_exemption_code: string | null
+  tax_type: string
   recipient_name: string | null
   recipient_nif: string | null
   rectifies_factura_id: string | null
@@ -68,7 +71,7 @@ async function load() {
     const data = await fetchAllRows<FacturaRow>((f, tt) =>
       supabase
         .from('facturas')
-        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method)')
+        .select('id, number, kind, issued_at, description, amount_cents, tax_base_cents, tax_rate_bp, tax_amount_cents, tax_exemption_code, tax_type, recipient_name, recipient_nif, rectifies_factura_id, rectification_type, rectified_base_cents, rectified_tax_cents, annulled_at, patient_id, patients(first_name, last_name, national_id), payments(method)')
         .gte('issued_at', from.toISOString())
         .lt('issued_at', to.toISOString())
         .order('issued_at', { ascending: false })
@@ -113,6 +116,7 @@ function asGestoria(r: FacturaRow): GestoriaFactura {
     tax_rate_bp: r.tax_rate_bp,
     tax_amount_cents: r.tax_amount_cents,
     tax_exemption_code: r.tax_exemption_code,
+    tax_type: r.tax_type,
     recipient_name: recipientOf(r) || null,
     recipient_nif: nifOf(r) || null,
     rectifies_number: r.rectifies_factura_id ? (numberById.value.get(r.rectifies_factura_id) ?? null) : null,
@@ -132,6 +136,9 @@ const filtered = computed(() => {
     return [r.number, recipientOf(r), nifOf(r), r.description ?? ''].some((s) => s.toLowerCase().includes(q))
   })
 })
+// IVA, or IGIC in the Canaries: what the facturas on screen carry.
+const { taxType } = useFacturaTaxType(() => context.value?.accountId)
+const taxName = computed(() => taxNameOf(filtered.value, taxType.value))
 const summary = computed(() => ivaSummary(filtered.value.map(asGestoria)))
 const kindCount = (k: string) => rows.value.filter((r) => r.kind === k).length
 
@@ -151,7 +158,7 @@ function subtitleOf(r: FacturaRow) {
   const rectifies = r.rectifies_factura_id ? numberById.value.get(r.rectifies_factura_id) : null
   // Base and IVA on the detail line, not under the total: beside the PDF
   // button there is no room for them on the right of a phone.
-  const tax = `${t('Base', 'Base')} ${formatMoney(r.tax_base_cents ?? r.amount_cents)} · ${t('IVA', 'IVA')} ${formatMoney(r.tax_amount_cents ?? 0)} ${rateOf(r)}`.trim()
+  const tax = `${t('Base', 'Base')} ${formatMoney(r.tax_base_cents ?? r.amount_cents)} · ${taxLabel(r.tax_type)} ${formatMoney(r.tax_amount_cents ?? 0)} ${rateOf(r)}`.trim()
   return [r.number, dateOf(r.issued_at), rectifies ? `${type} · ${r.rectification_type === 'S' ? t(`replaces ${rectifies}`, `sustituye a ${rectifies}`) : rectifies}` : type, nifOf(r) || null, tax].filter(Boolean).join(' · ')
 }
 function valueNoteOf(r: FacturaRow) {
@@ -211,7 +218,7 @@ async function sharePdf(r: FacturaRow) {
 </script>
 
 <template>
-  <ReportScreen :title="t('Issued facturas', 'Facturas emitidas')" path="/reports/facturas" :description="t('Every factura issued in the period, with its IVA', 'Todas las facturas emitidas en el periodo, con su IVA')">
+  <ReportScreen :title="t('Issued facturas', 'Facturas emitidas')" path="/reports/facturas" :description="taxName === 'IVA' ? t('Every factura issued in the period, with its IVA', 'Todas las facturas emitidas en el periodo, con su IVA') : t(`Every factura issued in the period, with its ${taxName}`, `Todas las facturas emitidas en el periodo, con su ${taxName}`)">
     <template #actions>
       <button
         type="button"
@@ -247,7 +254,7 @@ async function sharePdf(r: FacturaRow) {
       <ReportsStat :label="t('Tax base', 'Base imponible')" :loading="loading">
         <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-base">{{ formatMoney(summary.total.baseCents) }}</p>
       </ReportsStat>
-      <ReportsStat :label="t('IVA', 'IVA')" :loading="loading">
+      <ReportsStat :label="taxName" :loading="loading">
         <p class="tabular-nums text-[23px] font-semibold text-ink-900" data-cy="report-facturas-iva">{{ formatMoney(summary.total.cuotaCents) }}</p>
       </ReportsStat>
       <ReportsStat :label="t('Total', 'Total')" :loading="loading">
@@ -256,13 +263,13 @@ async function sharePdf(r: FacturaRow) {
       </ReportsStat>
     </div>
 
-    <ReportsModule v-if="summary.lines.length > 1" :title="t('By IVA rate', 'Por tipo de IVA')" :loading="loading" skeleton="list" :rows="3">
+    <ReportsModule v-if="summary.lines.length > 1" :title="taxName === 'IVA' ? t('By IVA rate', 'Por tipo de IVA') : t(`By ${taxName} rate`, `Por tipo de ${taxName}`)" :loading="loading" skeleton="list" :rows="3">
       <ul class="mt-1" data-cy="report-facturas-iva-lines">
         <ReportRow
           v-for="l in summary.lines"
           :key="l.key"
           :title="l.label"
-          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base')} ${formatMoney(l.baseCents)} · ${t('IVA', 'IVA')} ${formatMoney(l.cuotaCents)}`"
+          :subtitle="`${l.count} factura(s) · ${t('Base', 'Base')} ${formatMoney(l.baseCents)} · ${taxName} ${formatMoney(l.cuotaCents)}`"
           :value="formatMoney(l.totalCents)"
         />
       </ul>

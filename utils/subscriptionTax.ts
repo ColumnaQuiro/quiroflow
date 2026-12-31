@@ -40,8 +40,12 @@ export interface TaxClinic {
   timezone?: string | null
 }
 
-/** The postcode written in the address decides; the time zone only without one. */
-function clinicIsCanary(clinic: TaxClinic): boolean {
+/**
+ * The postcode written in the address decides; the time zone only without one.
+ * Also what suggests IGIC for the clinic's own facturas, where the database
+ * decides by the same rule: factura_tax_type_of(), 20261230190500.
+ */
+export function clinicIsCanary(clinic: TaxClinic): boolean {
   if (clinic.country && clinic.country !== 'ES') return false
   const postalCode = clinic.address?.match(/\b\d{5}\b/g)?.at(-1)
   return postalCode ? isCanaryPostalCode(postalCode) : clinic.timezone === 'Atlantic/Canary'

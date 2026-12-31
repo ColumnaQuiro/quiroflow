@@ -371,6 +371,9 @@ async function load(quiet = false) {
   const from = startOfLocalDate(dates[0], tz.value).toISOString()
   const to = startOfLocalDate(nextDate(dates[dates.length - 1]), tz.value).toISOString()
   const clinicId = context.value.clinicId
+  // Read now, not after the awaits below: signing out mid-load empties the
+  // context, and loadDetails then read accountId off null (QUIROFLOW-APP-A).
+  const accountId = context.value.accountId
   const ids = clinicIds.value
   const needStatic = !quiet || staticFor !== ids.join()
   const none = Promise.resolve({ data: null, error: null })
@@ -406,7 +409,7 @@ async function load(quiet = false) {
     return
   }
   appointments.value = (ap.data as unknown as Appointment[] | null) ?? []
-  void loadDetails(run, clinicId, from, to)
+  void loadDetails(run, clinicId, accountId, from, to)
   void loadWeekCounts(run, ids)
   classSessions.value = (cs.data as unknown as ClassSession[] | null) ?? []
   // Bands first, drawn behind the blocks. One that cannot be read is a background missing, not a broken day.
@@ -450,9 +453,9 @@ async function load(quiet = false) {
 // read fail, the payments alone, as before.
 const details = useAgendaDetails()
 const priceOverrides = ref<{ appointment_type_id: string; team_member_id: string; price_cents: number | null }[]>([])
-async function loadDetails(run: number, clinicId: string, from: string, to: string) {
+async function loadDetails(run: number, clinicId: string, accountId: string, from: string, to: string) {
   const visits = appointments.value.filter((a) => !a.class_session_id)
-  const ok = await details.load({ clinicId, accountId: context.value!.accountId, from, to, appointmentIds: visits.map((a) => a.id), patientIds: [...new Set(visits.map((a) => a.patient_id))] })
+  const ok = await details.load({ clinicId, accountId, from, to, appointmentIds: visits.map((a) => a.id), patientIds: [...new Set(visits.map((a) => a.patient_id))] })
   if (!ok && run === loadRun) await loadCharged(run)
 }
 const { fetchVisitPayments } = useVisitPayments()

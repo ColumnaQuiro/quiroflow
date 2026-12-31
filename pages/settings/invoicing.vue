@@ -1,10 +1,9 @@
 <script setup lang="ts">
 import type { TablesUpdate } from '~/types/database.types'
 import { SIF_NAME, SIF_VERSION } from '~/utils/sifIdentity'
-import { exemptionClause } from '~/utils/facturaTax'
 
 // Settings > Facturación: what makes a factura legal. Each clinic's fiscal
-// data, IVA, the factura and rectificativa series, and how many services say
+// data, IVA or IGIC, the factura and rectificativa series, and how many services say
 // their own «concepto en la factura». Receipts -- the visit's justificante,
 // with no fiscal value -- have their own page now (/settings/receipts).
 //
@@ -21,21 +20,6 @@ const { preference: lang } = useLang()
 const loading = ref(true)
 const saveState = ref<'idle' | 'saving' | 'saved' | 'error'>('idle')
 
-// --- IVA ------------------------------------------------------------------------
-// ColumnaQuiro's services are exempt (art. 20.Uno.3, cause E1), which is the
-// default; a clinic that is not exempt sets a rate. Applies to facturas issued
-// from now on -- each factura stores its own rate and cause.
-const taxMode = ref<'exempt' | 'taxed'>('exempt')
-const exemptionCode = ref('E1')
-const taxRate = ref('21')
-const EXEMPTION_CODES = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6'] as const
-const taxRateBp = computed(() => Math.round(Number(String(taxRate.value).replace(',', '.')) * 100))
-const taxError = computed(() => {
-  if (taxMode.value !== 'taxed') return ''
-  const bp = taxRateBp.value
-  return Number.isFinite(bp) && bp > 0 && bp <= 3000 ? '' : t('The IVA rate is a percentage between 0 and 30, e.g. 21.', 'El tipo de IVA es un porcentaje entre 0 y 30, p. ej. 21.')
-})
-
 async function writeAccount(update: TablesUpdate<'accounts'>) {
   saveState.value = 'saving'
   // Read back: an update a policy refuses is not an error, it changes nothing.
@@ -47,21 +31,6 @@ async function writeAccount(update: TablesUpdate<'accounts'>) {
   }
   saveState.value = 'saved'
   return true
-}
-
-async function saveTax() {
-  if (taxError.value) return
-  // Exempt: rate 0 and the cause, which the factura has to cite. Taxed: the
-  // rate, and no cause -- facturas_tax_coherent_check refuses both at once.
-  await writeAccount({
-    factura_tax_rate_bp: taxMode.value === 'taxed' ? taxRateBp.value : 0,
-    factura_tax_exemption_code: taxMode.value === 'exempt' ? exemptionCode.value : null,
-  })
-}
-function setTaxMode(m: 'exempt' | 'taxed') {
-  if (taxMode.value === m) return
-  taxMode.value = m
-  saveTax()
 }
 
 // --- Numbering -------------------------------------------------------------------
@@ -189,12 +158,6 @@ async function loadConcepts() {
 
 async function load() {
   loading.value = true
-  const { data } = await supabase.from('accounts').select('factura_tax_rate_bp, factura_tax_exemption_code').eq('id', store.accountId!).maybeSingle()
-  if (data) {
-    taxMode.value = data.factura_tax_exemption_code || !data.factura_tax_rate_bp ? 'exempt' : 'taxed'
-    exemptionCode.value = data.factura_tax_exemption_code ?? 'E1'
-    taxRate.value = data.factura_tax_rate_bp ? String(data.factura_tax_rate_bp / 100).replace('.', ',') : '21'
-  }
   await Promise.all([loadNumbering(), loadConcepts()])
   loading.value = false
 }
@@ -422,57 +385,7 @@ const h2 = 'text-[16px] font-medium text-ink-900'
             <UiSkeleton class="h-32 w-full rounded-ctl" />
           </template>
           <template v-else>
-            <!-- IVA -->
-            <section id="tax" aria-labelledby="h-tax" class="scroll-mt-4" data-cy="factura-tax">
-              <h3 id="h-tax" :class="[h2, 'flex items-center gap-1.5 pb-3']">
-                {{ t('IVA', 'IVA') }}
-                <span
-                  class="inline-flex h-[22px] w-[22px] items-center justify-center rounded-ctl text-ink-faint3"
-                  tabindex="0"
-                  role="img"
-                  :aria-label="t('Applies to new facturas; those already issued do not change.', 'Se aplica a las facturas nuevas; las ya emitidas no cambian.')"
-                  :title="t('Applies to new facturas; those already issued do not change.', 'Se aplica a las facturas nuevas; las ya emitidas no cambian.')"
-                >
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 7.5v.01" /></svg>
-                </span>
-              </h3>
-              <div :class="row">
-                <span class="flex-1 text-[14.5px] text-ink-900">{{ t('Facturas are', 'Las facturas van') }}</span>
-                <span class="inline-flex rounded-[9px] bg-chip-bg p-[3px]" v-glide role="radiogroup" :aria-label="t('IVA treatment', 'Tratamiento del IVA')">
-                  <button
-                    v-for="m in [{ v: 'exempt' as const, label: t('Exempt', 'Exentas'), cy: 'tax-exempt' }, { v: 'taxed' as const, label: t('With IVA', 'Con IVA'), cy: 'tax-taxed' }]"
-                    :key="m.v"
-                    type="button"
-                    role="radio"
-                    :aria-checked="taxMode === m.v"
-                    :data-cy="m.cy"
-                    class="h-[30px] touch:h-11 rounded-[7px] px-3.5 text-[14px]"
-                    :class="taxMode === m.v ? 'bg-surface font-medium text-ink-900' : 'text-ink-500'"
-                    @click="setTaxMode(m.v)"
-                  >{{ m.label }}</button>
-                </span>
-              </div>
-              <label v-if="taxMode === 'exempt'" :class="[row, 'flex-wrap gap-y-2 border-b']">
-                <span class="flex min-w-[200px] flex-1 flex-col gap-0.5">
-                  <span class="text-[14.5px] text-ink-900">{{ t('Reason for the exemption', 'Motivo de la exención') }}</span>
-                  <span :class="hint">{{ t('Health care by a registered professional is exempt.', 'La asistencia de un profesional sanitario colegiado está exenta.') }}</span>
-                </span>
-                <UiSelect v-model="exemptionCode" data-cy="tax-exemption-code" class="w-full max-w-[330px]" @change="saveTax">
-                  <option v-for="code in EXEMPTION_CODES" :key="code" :value="code">{{ code }} · {{ exemptionClause(code) }}</option>
-                </UiSelect>
-              </label>
-              <label v-else :class="[row, 'border-b']">
-                <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span class="text-[14.5px] text-ink-900">{{ t('IVA rate', 'Tipo de IVA') }}</span>
-                  <span v-if="taxError" class="text-[13px] text-danger-text" data-cy="tax-error">{{ taxError }}</span>
-                  <span v-else :class="hint">{{ t('Prices already include it: the factura splits what was paid into base and cuota.', 'Los precios ya lo incluyen: la factura separa lo pagado en base y cuota.') }}</span>
-                </span>
-                <span class="flex items-center gap-2 text-[14px] text-ink-500">
-                  <UiInput v-model="taxRate" type="text" inputmode="decimal" data-cy="tax-rate" :aria-label="t('IVA rate (%)', 'Tipo de IVA (%)')" :invalid="!!taxError" class="w-20 text-right" @change="saveTax" />
-                  %
-                </span>
-              </label>
-            </section>
+            <SettingsFacturaTax :save="writeAccount" />
 
             <!-- Numbering -->
             <section id="numbering" aria-labelledby="h-num" class="scroll-mt-4" data-cy="factura-numbering">

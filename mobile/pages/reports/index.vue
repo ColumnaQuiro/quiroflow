@@ -26,6 +26,7 @@ function goBack() {
 }
 const supabase = useSupabaseClient()
 const { context, loading, canOpen, hasReports, reportsPractitionerId } = useReportAccess()
+const { taxName } = useFacturaTaxType(() => context.value?.accountId)
 
 // Números for whoever the dashboard is for (dashboard_scope), as on My Day.
 const seesNumbers = computed(() => {
@@ -83,8 +84,8 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
   {
     label: t('Data', 'Datos'),
     items: [
-      { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: t('Every factura issued in a period, with base, IVA and total.', 'Todas las facturas emitidas en un periodo, con base, IVA y total.') },
-      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: t('Facturas, IVA and visits with DNI for the quarter, in one download.', 'Facturas, IVA y visitas con DNI del trimestre, en una descarga.') },
+      { to: '/reports/facturas', label: t('Issued facturas', 'Facturas emitidas'), description: taxName.value === 'IVA' ? t('Every factura issued in a period, with base, IVA and total.', 'Todas las facturas emitidas en un periodo, con base, IVA y total.') : t('Every factura issued in a period, with base, IGIC and total.', 'Todas las facturas emitidas en un periodo, con base, IGIC y total.') },
+      { to: '/reports/gestoria', label: t('Accountant', 'Gestoría'), description: taxName.value === 'IVA' ? t('Facturas, IVA and visits with DNI for the quarter, in one download.', 'Facturas, IVA y visitas con DNI del trimestre, en una descarga.') : t('Facturas, IGIC and visits with DNI for the quarter, in one download.', 'Facturas, IGIC y visitas con DNI del trimestre, en una descarga.') },
       { to: '/reports/data-exports', label: t('Data Exports', 'Exportaciones de datos'), description: t('Patients missing an email, phone, or a consent form.', 'Pacientes sin correo, teléfono o consentimiento.') },
     ],
   },

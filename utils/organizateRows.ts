@@ -279,19 +279,46 @@ export interface OrganizateBonoRow {
   sessionsUsed: number
   purchasedAt: string
   expiresAt: string | null
-  chargeRef: string | null
+  /** The others it is lent to ("Cedido" on their own page). */
+  sharedWithRefs: string[]
 }
 
 export const organizateBonoTypeRows = (s: Pick<OrganizateSnapshot, 'bonoTypes'>): OrganizateBonoTypeRow[] =>
   [...new Map(s.bonoTypes.filter((b) => b.sesiones > 0).map((b) => [slug(b.nombre), { ref: `OZ-bonotype-${slug(b.nombre)}`, name: clean(b.nombre), priceCents: organizateCents(b.precio), sessionCount: b.sesiones }])).values()]
+
+const isLent = (b: OrganizateBono) => /^cedido$/i.test(b.codigo)
+const bonoRef = (patientId: string, b: OrganizateBono) => `OZ-bono-${patientId}-${b.codigo}`
+
+/**
+ * A bono lent to somebody else is on their page too, with "Cedido" where its
+ * number goes and only their own visits under it. It is the owner's bono, not
+ * another one: the owner's has the same name, sessions and expiry, and lists
+ * every visit, the borrower's included. `lost` counts the ones that fit no
+ * bono, or more than one.
+ */
+export function organizateLentBonos(s: Pick<OrganizateSnapshot, 'records'>): { sharedWith: Map<string, string[]>; lost: number } {
+  const same = (b: OrganizateBono) => [organizateKey(b.nombre), b.total, b.quedan, b.caduca].join('|')
+  const owned = s.records.flatMap((r) => r.bonos.filter((b) => b.total > 0 && !isLent(b)).map((b) => ({ id: r.id, ref: bonoRef(r.id, b), key: same(b), visits: new Set(b.sesiones) })))
+  const sharedWith = new Map<string, string[]>()
+  let lost = 0
+  for (const r of s.records) {
+    for (const b of r.bonos) {
+      if (b.total <= 0 || !isLent(b)) continue
+      const fits = owned.filter((o) => o.id !== r.id && o.key === same(b) && b.sesiones.every((x) => o.visits.has(x)))
+      if (fits.length !== 1) { lost++; continue }
+      const { ref } = fits[0]!
+      sharedWith.set(ref, [...new Set([...(sharedWith.get(ref) ?? []), ozPatientRef(r.id)])])
+    }
+  }
+  return { sharedWith, lost }
+}
 
 export function organizateBonoRows(s: Pick<OrganizateSnapshot, 'readAt' | 'list' | 'bonoTypes' | 'records' | 'payments' | 'debts'>, timeZone: string): OrganizateBonoRow[] {
   const who = organizatePatientFinder(s)
   const types = new Map(organizateBonoTypeRows(s).map((b) => [organizateKey(b.name), b]))
   // What was really paid for a bono, from payments for that bono and nothing
   // else: a clinic sells the same bono at more than one price.
-  const paid = new Map<string, { cents: number; first: string }>()
-  const mentioned = new Map<string, string>()
+  const paid = new Map<string, number>()
   for (const p of s.payments) {
     const id = who(p.paciente, p.dni)
     const cents = organizateCents(p.importe)
@@ -299,11 +326,8 @@ export function organizateBonoRows(s: Pick<OrganizateSnapshot, 'readAt' | 'list'
     for (const raw of p.fechasConcepto) {
       const day = organizateDate(raw)
       if (!day) continue
-      const at = `${id}|${day}`
-      if (!mentioned.has(at)) mentioned.set(at, `OZ-charge-${p.id}`)
-      const key = `${at}|${organizateKey(p.concepto)}`
-      const here = paid.get(key)
-      paid.set(key, { cents: (here?.cents ?? 0) + cents, first: here?.first ?? `OZ-charge-${p.id}` })
+      const key = `${id}|${day}|${organizateKey(p.concepto)}`
+      paid.set(key, (paid.get(key) ?? 0) + cents)
     }
   }
   const owed = new Map<string, number>()
@@ -313,7 +337,8 @@ export function organizateBonoRows(s: Pick<OrganizateSnapshot, 'readAt' | 'list'
     if (id && day && isBono(d.tipo)) owed.set(`${id}|${day}`, (owed.get(`${id}|${day}`) ?? 0) + organizateCents(d.restante))
   }
 
-  return s.records.flatMap((r) => r.bonos.filter((b) => b.total > 0).map((b) => {
+  const { sharedWith } = organizateLentBonos(s)
+  return s.records.flatMap((r) => r.bonos.filter((b) => b.total > 0 && !isLent(b)).map((b) => {
     const type = types.get(organizateKey(b.nombre))
     const when = b.sesiones.flatMap((x) => {
       const day = organizateDate(x)
@@ -327,16 +352,16 @@ export function organizateBonoRows(s: Pick<OrganizateSnapshot, 'readAt' | 'list'
     const at = `${r.id}|${bought}`
     const own = paid.get(`${at}|${organizateKey(b.nombre)}`)
     return {
-      ref: `OZ-bono-${r.id}-${b.codigo}`,
+      ref: bonoRef(r.id, b),
       patientRef: ozPatientRef(r.id),
       typeRef: type?.ref ?? null,
       name: clean(b.nombre) || 'Bono',
-      priceCents: own ? own.cents + (owed.get(at) ?? 0) : type?.priceCents ?? 0,
+      priceCents: own ? own + (owed.get(at) ?? 0) : type?.priceCents ?? 0,
       sessionsTotal: b.total,
       sessionsUsed: Math.min(b.total, Math.max(0, b.total - b.quedan - toCome)),
       purchasedAt: bought ? new Date(wallClockToUtc(bought, '12:00', timeZone)).toISOString() : when[0] ?? s.readAt,
       expiresAt: organizateDate(b.caduca),
-      chargeRef: own?.first ?? mentioned.get(at) ?? null,
+      sharedWithRefs: sharedWith.get(bonoRef(r.id, b)) ?? [],
     }
   }))
 }

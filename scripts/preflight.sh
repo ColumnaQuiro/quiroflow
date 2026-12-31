@@ -85,9 +85,12 @@ run() { # name, command...
 # finished after an hour. `nuxi prepare` is light and stays outside the queue.
 # The queue's "[queue] waiting" lines land in the typecheck log, and the time
 # printed for the typecheck includes the wait.
+#
+# 10 GB of heap since 31 Dec 2026: the check needs about 8, and at a limit of
+# 8 it died out of memory without having found any type error.
 typecheck() {
   NODE_ENV=production nuxi prepare --logLevel silent &&
-    NODE_OPTIONS=--max-old-space-size=8192 scripts/heavy-queue.sh vue-tsc --noEmit "${tsc_args[@]}"
+    NODE_OPTIONS=--max-old-space-size=10240 scripts/heavy-queue.sh vue-tsc --noEmit "${tsc_args[@]}"
 }
 
 run lint eslint . "${lint_args[@]}" &

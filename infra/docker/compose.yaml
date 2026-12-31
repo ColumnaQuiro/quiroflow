@@ -168,6 +168,15 @@ services:
       GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: "Confirm your new email address"
       GOTRUE_MAILER_SUBJECTS_RECOVERY: "Reset your password"
       GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION: "{{ .Token }} is your verification code"
+      # The path of the link in those emails. GoTrue's default is /verify, and
+      # it resolves it against API_EXTERNAL_URL as an absolute path, which
+      # drops that URL's /auth/v1: every confirmation link sent from 19 to
+      # 31 Dec 2026 opened "no Route matched with those values". Magic links
+      # use the recovery path.
+      GOTRUE_MAILER_URLPATHS_CONFIRMATION: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_INVITE: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_RECOVERY: /auth/v1/verify
+      GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: /auth/v1/verify
       GOTRUE_API_HOST: 0.0.0.0
       GOTRUE_API_PORT: 9999
       API_EXTERNAL_URL: ${SUPABASE_PUBLIC_URL:-https://${API_HOST:-api.quiroflow.com}}/auth/v1

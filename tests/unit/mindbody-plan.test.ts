@@ -1,25 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { mindbodyImporter } from '../../utils/mindbodyImport'
 import type { MindbodySnapshot } from '../../utils/mindbodyRows'
+import { importFakeSupabase, type FakeWrite } from './support/importFakeSupabase'
 
 // The Mindbody steps finding what the reports-based import already wrote
-// (utils/mindbodyImport.ts). The database is a fake that answers every read
-// of a table with the rows given for it. Everything here is invented.
-
-function fakeSupabase(tables: Record<string, unknown[]>, writes: { table: string; op: string; values: unknown }[] = []): any {
-  const chain = (table: string, op = 'select', values?: unknown): any => new Proxy(function () {}, {
-    get(_t, prop) {
-      if (prop === 'then') {
-        if (op !== 'select') writes.push({ table, op, values })
-        return (ok: (v: unknown) => void) => ok({ data: op === 'select' ? tables[table] ?? [] : [], error: null, count: (tables[table] ?? []).length })
-      }
-      if (prop === 'update' || prop === 'insert') return (v: unknown) => chain(table, prop, v)
-      if (prop === 'single' || prop === 'maybeSingle') return () => Promise.resolve({ data: null, error: null })
-      return () => chain(table, op, values)
-    },
-  })
-  return { from: (table: string) => chain(table) }
-}
+// (utils/mindbodyImport.ts), and the bonos they write. Everything here is
+// invented.
 
 const site = { Id: -99, CurrencyIsoCode: 'USD', CountryCode: 'US', TimeZone: 'America/Los_Angeles' }
 const snapshot = (over: Partial<MindbodySnapshot>): MindbodySnapshot => ({
@@ -32,8 +18,8 @@ const stat = (plan: { stats: { label: string; value: unknown }[] }, label: strin
 
 describe('finding what the reports-based import wrote', () => {
   it('takes over an appointment with another id at the same time for the same patient', async () => {
-    const writes: { table: string; op: string; values: unknown }[] = []
-    const supabase = fakeSupabase({
+    const writes: FakeWrite[] = []
+    const supabase = importFakeSupabase({
       patients: [{ id: 'p1', external_reference: 'MB-100001' }],
       appointments: [{
         id: 'a1', external_reference: 'MB-appt-555-100001', patient_id: 'p1', status: 'booked',
@@ -56,8 +42,8 @@ describe('finding what the reports-based import wrote', () => {
   })
 
   it('takes over a bono whose activation day differs, by client and pricing option', async () => {
-    const writes: { table: string; op: string; values: unknown }[] = []
-    const supabase = fakeSupabase({
+    const writes: FakeWrite[] = []
+    const supabase = importFakeSupabase({
       patients: [{ id: 'p1', external_reference: 'MB-100001' }],
       package_purchases: [{ id: 'b1', external_reference: 'MB-bono-100001-20260302-10-visits', sessions_used: 5, is_closed: false }],
     }, writes)
@@ -69,5 +55,26 @@ describe('finding what the reports-based import wrote', () => {
     expect(stat(plan, 'Bonos')).toBe('0')
     await plan.apply(() => {}, () => false)
     expect(writes).toEqual([{ table: 'package_purchases', op: 'update', values: { sessions_used: 6, external_reference: 'MB-bono-100001-20260301-10-visits' } }])
+  })
+})
+
+describe('a bono bought in a sale that is here', () => {
+  it('comes in charged and owing nothing, without pointing at the sale', async () => {
+    const writes: FakeWrite[] = []
+    const supabase = importFakeSupabase({
+      patients: [{ id: 'p1', external_reference: 'MB-100001' }],
+      invoices: [{ id: 'inv1', external_reference: 'MB-sale-70' }],
+    }, writes)
+    const s = snapshot({
+      clients: [{ Id: '100001', FirstName: 'Ana' }],
+      sales: [{ Id: 70, SaleDateTime: '2026-03-01T10:00:00Z', ClientId: '100001', PurchasedItems: [{ Id: 1500, TotalAmount: 400 }] }],
+      clientInfo: [{ Id: '100001', services: [{ Id: 900, ProductId: 1500, Name: '10 visits', Count: 10, Remaining: 4, PaymentDate: '2026-03-01T00:00:00', ActiveDate: '2026-03-01T00:00:00', ExpirationDate: '2099-01-01T00:00:00' }], contracts: [] }],
+    })
+    const plan = await mindbodyImporter({ supabase, accountId: 'acc', clinicId: 'c1', t }).plan('bonos', s, { who: 'patients', quietUpcoming: true })
+    // Its sale was found: this is the bono that used to carry the sale's invoice.
+    expect(plan.warnings.join()).not.toContain('bought in a sale that is not here')
+    expect(await plan.apply(() => {}, () => false)).toEqual({ written: 1, errors: [] })
+    const [bono] = writes.find((w) => w.table === 'package_purchases')!.values as Record<string, unknown>[]
+    expect(bono).toMatchObject({ external_reference: 'MB-bono-100001-20260301-10-visits', price_cents: 40000, sessions_total: 10, sessions_used: 6, charged_at_purchase: true, owed_cents: 0 })
   })
 })

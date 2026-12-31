@@ -514,7 +514,7 @@ export function quirohiroImporter(ctx: QuirohiroImportContext) {
         let done = 0
         const invoiceId = new Map([...haveInvoices].map(([ref, i]) => [ref, i.id]))
         const bonoId = new Map(haveBonos)
-        // Invoices first, then the bonos sold on them, then the payments: each finds the one before it by reference.
+        // Invoices first, then the bonos sold on them, then the payments, which find both by reference.
         await inChunks(charges, async (chunk) => {
           const { data, error } = await supabase.from('invoices').insert(chunk.map((c) => ({
             account_id: accountId, patient_id: patients.get(c.patientRef)!, invoice_number: c.number, total_cents: c.totalCents, status: c.status, created_at: c.createdAt, external_reference: c.ref,
@@ -529,7 +529,8 @@ export function quirohiroImporter(ctx: QuirohiroImportContext) {
             const sessionsUsed = Math.min(used.get(b.ref) ?? 0, b.sessionsTotal)
             return {
               account_id: accountId, patient_id: patients.get(b.patientRef)!, package_name: b.name, price_cents: b.priceCents, sessions_total: b.sessionsTotal, sessions_used: sessionsUsed,
-              purchased_at: b.purchasedAt, invoice_id: invoiceId.get(b.chargeRef)!, charged_at_purchase: true, owed_cents: 0, is_closed: sessionsUsed >= b.sessionsTotal, external_reference: b.ref,
+              // No invoice_id: a bono never points at one (package_purchases_no_sale_invoice).
+              purchased_at: b.purchasedAt, charged_at_purchase: true, owed_cents: 0, is_closed: sessionsUsed >= b.sessionsTotal, external_reference: b.ref,
             }
           })).select('id, external_reference')
           if (error) { errors.push(error.message); return }

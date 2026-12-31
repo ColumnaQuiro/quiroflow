@@ -274,6 +274,7 @@ const statusTone: Record<string, 'success' | 'danger' | 'warning' | 'neutral'> =
 // Only the ledger and the documents swap; bonos and memberships stay above
 // both, so the ledger has the full width without demoting what staff use daily.
 const subTab = ref<'ledger' | 'documents'>('ledger')
+const movementTools = ref<HTMLElement | null>(null)
 
 const H3 = 'text-[15px] font-medium text-ink-900'
 </script>
@@ -562,9 +563,11 @@ const H3 = 'text-[15px] font-medium text-ink-900'
     </div>
 
     <section aria-labelledby="money-movements">
+    <!-- One header for every state of the section: drawn again when the ledger
+         finishes loading, it lost a click made on a tab at that moment. -->
+    <PatientsMovementsHeader v-model="subTab"><div ref="movementTools" class="flex items-center gap-1" /></PatientsMovementsHeader>
     <template v-if="subTab === 'ledger'">
     <div v-if="ledgerLoading">
-      <PatientsMovementsHeader v-model="subTab" />
       <div class="space-y-3 border-t border-line-divider pt-4">
         <div v-for="i in 4" :key="i" class="flex items-center justify-between gap-4">
           <UiSkeleton class="h-3.5 w-16 rounded" />
@@ -577,7 +580,6 @@ const H3 = 'text-[15px] font-medium text-ink-900'
          fetchLedger(). Retry rather than a reload, because the rest of the tab
          is fine and loadAll() is what has to run again. -->
     <div v-else-if="ledgerError">
-      <PatientsMovementsHeader v-model="subTab" />
       <div class="border-t border-line-divider pt-4">
         <p class="text-[13px] text-danger-text">{{ t("This patient's account didn't load. Nothing has been lost.", 'La cuenta de este paciente no se ha cargado. No se ha perdido nada.') }}</p>
         <p class="mt-1 tabular-nums text-[12px] text-ink-muted2">{{ ledgerError }}</p>
@@ -586,7 +588,7 @@ const H3 = 'text-[15px] font-medium text-ink-900'
     </div>
     <PatientsAccountLedger
       v-else
-      v-model:tab="subTab"
+      :tools-to="movementTools"
       :lifetime-cents="lifetimeCents"
       :patient-id="patientId"
       :invoices="invoices"
@@ -627,7 +629,6 @@ const H3 = 'text-[15px] font-medium text-ink-900'
     <!-- Facturas: what the patient has been given, as opposed to what they
     have been charged. -->
     <div v-show="subTab === 'documents'">
-      <PatientsMovementsHeader v-model="subTab" />
       <!-- The rule behind a missing button. A factura carries no delete and no
       edit anywhere in this app, and an absence explains nothing on its own --
       so it is said once, next to the documents it governs. Enforced in the

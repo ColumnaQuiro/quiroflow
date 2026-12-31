@@ -22,6 +22,8 @@ type SharedBonoDraw = LedgerSharedBonoDraw
 
 const props = defineProps<{
   patientId: string
+  /** Where the filter and the menu go: the right end of the section's header. */
+  toolsTo?: HTMLElement | null
   /** Under age or "do not contact": the statement is not emailed to them. */
   contactBlocked?: boolean
   invoices: InvoiceRow[]
@@ -87,7 +89,6 @@ const emit = defineEmits<{
   creditsChanged: []
 }>()
 
-const tab = defineModel<'ledger' | 'documents'>('tab', { default: 'ledger' })
 
 const t = useT()
 const store = useAccountStore()
@@ -268,7 +269,7 @@ async function downloadStatement() {
 
 <template>
   <section :aria-label="t('Account ledger', 'Libro de cuenta')">
-    <PatientsMovementsHeader v-model="tab">
+    <Teleport v-if="toolsTo" :to="toolsTo">
       <span v-if="statementMessage" class="mr-2 text-[13px] text-ink-muted2">{{ statementMessage }}</span>
       <div v-if="rows.length > 0" ref="filterRoot" class="relative">
         <UiIconBtn icon="filter" :active="filter !== 'all'" :label="filter === 'all' ? t('Filter', 'Filtrar') : `${t('Filter', 'Filtrar')}: ${filters.find((f) => f.key === filter)!.label}`" aria-haspopup="menu" :aria-expanded="filterOpen" data-cy="ledger-filter" @click="filterOpen = !filterOpen" />
@@ -289,7 +290,7 @@ async function downloadStatement() {
         </div>
       </div>
       <UiMenu :label="t('Account ledger actions', 'Acciones del libro de cuenta')" :items="menu" cy="ledger-menu" />
-    </PatientsMovementsHeader>
+    </Teleport>
 
     <p v-if="rows.length === 0" class="border-t border-line-divider pt-3 text-[13px] text-ink-muted2">{{ t('Nothing on this account yet.', 'Aún no hay movimientos en esta cuenta.') }}</p>
     <template v-else>

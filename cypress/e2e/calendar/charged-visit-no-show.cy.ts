@@ -64,7 +64,7 @@ describe('No-show on a visit already paid', () => {
       })
       cy.visit(`/patients/${patient.id}?tab=money`)
       // Paid ahead of any charge: the next visit is charged from it (spendableCreditOf).
-      cy.contains('dt', 'Paid ahead').parent().should('contain', '45,00 €')
+      cy.contains('[data-cy=money-paid-ahead]', '45,00 €').should('be.visible')
     })
   })
 })

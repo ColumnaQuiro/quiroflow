@@ -9,8 +9,8 @@
 // the native attribute's unit. `bare` drops the kit's look, for a field drawn
 // inside another box.
 import { UI_FIELD_KEY } from './Field.vue'
-import { isWholeTypedTime, parseTypedTime, shiftTime } from '~/utils/timeField'
-import { clockLabel, uses12HourClock } from '~/utils/uiLanguage'
+import { isWholeTypedTime, parseTypedTime, shiftTime } from '../../utils/timeField'
+import { clockLabel, uses12HourClock } from '../../utils/uiLanguage'
 
 defineOptions({ inheritAttrs: false })
 const props = withDefaults(defineProps<{ invalid?: boolean; size?: 'sm' | 'md'; step?: number | string; bare?: boolean }>(), { invalid: false, size: 'md', step: 900, bare: false })

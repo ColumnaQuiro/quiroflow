@@ -6,7 +6,7 @@
 // clinic copying its colours from the program it had. A free colour can
 // read as red or vanish into one theme's surface, so the picker says so
 // underneath -- it warns, it does not refuse.
-import { CALENDAR_PALETTE, CALENDAR_PALETTE_ROWS, calendarBlockColors, calendarColorWarnings, isPaletteColor, normalizeCalendarColor } from '~/utils/calendarPalette'
+import { CALENDAR_PALETTE, CALENDAR_PALETTE_ROWS, calendarBlockColors } from '~/utils/calendarPalette'
 
 const props = defineProps<{
   modelValue: string
@@ -21,90 +21,10 @@ const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const t = useT()
 
 const current = computed(() => (props.modelValue ?? '').toLowerCase())
-const isCustom = computed(() => !!current.value && !isPaletteColor(current.value))
-// The last free colour, kept while a preset is tried, so going back to it
-// does not mean finding it again in the system picker.
-const lastCustom = ref(isCustom.value ? current.value : '')
-watch(current, (v) => {
-  if (v && !isPaletteColor(v)) lastCustom.value = v
+const { isCustom, lastCustom, pickerValue, input, openPicker, onPick, code, codeErrorId, codeError, onCodeInput, onCodeLeave, pickPreset, warnings, rainbow } = useColorCode(current, {
+  presets: () => CALENDAR_PALETTE.map((c) => c.hex),
+  set: (hex) => emit('update:modelValue', hex),
 })
-const pickerValue = computed(() => normalizeCalendarColor(lastCustom.value) ?? normalizeCalendarColor(current.value) ?? CALENDAR_PALETTE[0]!.hex)
-
-const input = ref<HTMLInputElement | null>(null)
-function openPicker() {
-  if (!isCustom.value && lastCustom.value) emit('update:modelValue', lastCustom.value)
-  const el = input.value
-  if (!el) return
-  try {
-    el.showPicker()
-  } catch {
-    el.click()
-  }
-}
-function onPick(e: Event) {
-  const v = normalizeCalendarColor((e.target as HTMLInputElement).value)
-  if (v) emit('update:modelValue', v)
-}
-
-// The code as typed: a finished one is applied at once, a half-written one
-// leaves the colour as it was and only complains once the field is left.
-const codeText = (hex: string) => (normalizeCalendarColor(hex) ?? '').slice(1).toUpperCase()
-const code = ref(codeText(current.value))
-const codeLeft = ref(false)
-const codeErrorId = useId()
-function resetCode() {
-  code.value = codeText(current.value)
-  codeLeft.value = false
-}
-watch(current, resetCode)
-function onCodeInput(e: Event) {
-  const el = e.target as HTMLInputElement
-  code.value = el.value.trim().replace(/^#/, '')
-  // A pasted code loses its leading # even when the ref does not change.
-  if (el.value !== code.value) el.value = code.value
-  codeLeft.value = false
-  // Three characters are a colour too, but also the first half of six: those
-  // wait until the field is left.
-  if (code.value.length === 6) applyCode()
-}
-function applyCode() {
-  const hex = normalizeCalendarColor(code.value)
-  if (!hex) return
-  code.value = codeText(hex)
-  if (hex !== current.value) emit('update:modelValue', hex)
-}
-function onCodeLeave() {
-  if (!code.value) return resetCode()
-  applyCode()
-  codeLeft.value = true
-}
-// Going back to the colour already chosen changes nothing for the watcher, so
-// a half-written code is cleared here.
-function pickPreset(hex: string) {
-  resetCode()
-  emit('update:modelValue', hex)
-}
-const codeError = computed(() => {
-  if (/[^0-9a-f]/i.test(code.value)) return t('Only numbers and letters from A to F, like 24B357.', 'Solo números y letras de la A a la F, como 24B357.')
-  if (code.value.length > 6 || (codeLeft.value && !normalizeCalendarColor(code.value))) return t('The code has 6 characters, like 24B357.', 'El código tiene 6 caracteres, como 24B357.')
-  return ''
-})
-
-const warnings = computed(() =>
-  calendarColorWarnings(current.value).map((w) =>
-    w === 'red'
-      ? t('Reads as red: on the calendar, red means money owed.', 'Parece rojo: en el calendario el rojo significa dinero pendiente.')
-      : w === 'faint-light'
-        ? t('Very light: it will barely show in light mode.', 'Muy claro: apenas se verá en el modo claro.')
-        : t('Very dark: it will barely show in dark mode.', 'Muy oscuro: apenas se verá en el modo oscuro.'),
-  ),
-)
-
-// The "any colour" wheel, drawn from the presets themselves: they are data,
-// not styling, and the wheel only has to say "more than these".
-const WHEEL = ['Orange', 'Yellow', 'Lime', 'Teal', 'Sky', 'Blue', 'Violet', 'Fuchsia', 'Pink']
-const wheelStops = WHEEL.map((en) => CALENDAR_PALETTE.find((c) => c.en === en)!.hex)
-const rainbow = `conic-gradient(${[...wheelStops, wheelStops[0]].join(', ')})`
 
 // The sample block, painted exactly as AppointmentBlock paints a live visit.
 const block = computed(() => calendarBlockColors(current.value))

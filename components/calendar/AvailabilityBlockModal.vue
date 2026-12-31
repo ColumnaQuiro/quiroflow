@@ -156,6 +156,10 @@ const note = ref(props.block?.note ?? '')
 // '' is no colour: the grey stripes every block had before colours.
 const color = ref(props.block?.color ?? '')
 const chosenColor = computed(() => BLOCK_COLORS.find((c) => c.hex === color.value) ?? null)
+const { isCustom, pickerValue, input: colorInput, onPick, code, codeErrorId, codeError, onCodeInput, onCodeLeave, pickPreset, warnings: colorWarnings, rainbow } = useColorCode(color, {
+  presets: () => BLOCK_COLORS.map((c) => c.hex),
+  set: (hex) => (color.value = hex),
+})
 
 // -- Repeat (PracticeHub's "Repeat Rules") ----------------------------------
 // One select whose labels are read off the chosen day ("Cada semana, el
@@ -237,15 +241,38 @@ const repeatSummary = computed(() => {
   return span + capped + noEnd
 })
 
-// -- An existing series: this block or all of them --------------------------
+// -- An existing series: this block, all of them, or a stretch of them -------
+// "Entre dos fechas" is a campaign: four weeks with other hours or another
+// colour. Only the ones inside it change, so after it the rest are as they were.
 const seriesId = props.block?.series_id ?? null
-const seriesScope = ref<'one' | 'all'>('one')
-const seriesCount = ref(0)
+const seriesScope = ref<'one' | 'all' | 'between'>('one')
+const seriesDays = ref<string[]>([])
+const seriesCount = computed(() => seriesDays.value.length)
+const rangeFrom = ref(startDate.value)
+const rangeTo = ref(blockAddDays(startDate.value, 28))
+watch(rangeFrom, (d) => {
+  if (d && rangeTo.value < d) rangeTo.value = d
+})
 if (seriesId) {
   from(originalTable)
-    .select('id', { count: 'exact', head: true })
+    .select('starts_at')
     .eq('series_id', seriesId)
-    .then(({ count }) => (seriesCount.value = count ?? 0))
+    .then(({ data }) => (seriesDays.value = (data ?? []).map((r) => toDateInput(r.starts_at))))
+}
+const scopeCount = computed(() => {
+  if (seriesScope.value === 'one') return 1
+  return seriesScope.value === 'all' ? seriesCount.value : seriesDays.value.filter((d) => d >= rangeFrom.value && d <= rangeTo.value).length
+})
+/** Narrows a read or a delete of the series to the ones chosen. */
+function inScope<Q extends { gte: (column: 'starts_at', value: string) => Q; lt: (column: 'starts_at', value: string) => Q }>(query: Q): Q {
+  if (seriesScope.value !== 'between') return query
+  return query.gte('starts_at', new Date(`${rangeFrom.value}T00:00`).toISOString()).lt('starts_at', new Date(`${blockAddDays(rangeTo.value, 1)}T00:00`).toISOString())
+}
+function scopeProblem() {
+  if (!inSeries.value || seriesScope.value !== 'between') return ''
+  if (!rangeFrom.value || !rangeTo.value) return t('Choose both dates.', 'Elige las dos fechas.')
+  if (rangeTo.value < rangeFrom.value) return t('The second date must be on or after the first.', 'La segunda fecha tiene que ser la primera o posterior.')
+  return scopeCount.value ? '' : t('None in this series falls between those dates.', 'No hay ninguno de esta serie entre esas fechas.')
 }
 const inSeries = computed(() => !!seriesId && seriesCount.value > 1)
 const error = ref('')
@@ -279,6 +306,11 @@ async function save() {
     error.value = t('The repeat must end on or after the first day.', 'La repetición debe terminar el primer día o después.')
     return
   }
+  error.value = scopeProblem()
+  if (error.value) return
+  // A code left half-written would save the colour before it.
+  onCodeLeave()
+  if (codeError.value) return
   saving.value = true
 
   const fields = {
@@ -304,16 +336,16 @@ async function save() {
 
   let result: { error: { message: string } | null }
   const moved = !!props.block && table.value !== originalTable
-  if (props.block && seriesId && inSeries.value && seriesScope.value === 'all') {
-    // Every one in the series takes the new details and times, each on its
+  if (props.block && seriesId && inSeries.value && seriesScope.value !== 'one') {
+    // Every one chosen takes the new details and times, each on its
     // own day -- moved by as many days as this one's date was moved.
-    const { data: rows, error: readError } = await from(originalTable).select('id, starts_at').eq('series_id', seriesId)
+    const { data: rows, error: readError } = await inScope(from(originalTable).select('id, starts_at').eq('series_id', seriesId))
     if (readError || !rows) {
       result = { error: readError ?? { message: t('Could not read the series.', 'No se pudo leer la serie.') } }
     } else {
       const shift = blockDayDiff(toDateInput(props.block.starts_at), startDate.value)
       const next = rows.map((r) => ({ id: r.id, ...fields, series_id: seriesId, ...rangeOn(blockAddDays(toDateInput(r.starts_at), shift)) }))
-      result = moved ? await moveRows(next, () => from(originalTable).delete().eq('series_id', seriesId)) : await from(table.value).upsert(next, { onConflict: 'id' })
+      result = moved ? await moveRows(next, () => inScope(from(originalTable).delete().eq('series_id', seriesId))) : await from(table.value).upsert(next, { onConflict: 'id' })
     }
   } else if (props.block) {
     const next = { ...fields, starts_at: startsAt.toISOString(), ends_at: endsAt.toISOString() }
@@ -349,8 +381,15 @@ async function moveRows(rows: Record<string, unknown>[], removeOld: () => Promis
 
 async function remove() {
   if (!props.block) return
-  const all = inSeries.value && seriesScope.value === 'all'
-  const question = all
+  error.value = scopeProblem()
+  if (error.value) return
+  const several = inSeries.value && seriesScope.value !== 'one'
+  const n = scopeCount.value
+  const question = several && seriesScope.value === 'between'
+    ? isBand.value
+      ? n === 1 ? t('Remove the 1 band between those dates?', '¿Eliminar la única franja entre esas fechas?') : t(`Remove the ${n} bands between those dates?`, `¿Eliminar las ${n} franjas entre esas fechas?`)
+      : n === 1 ? t('Remove the 1 block between those dates?', '¿Eliminar el único bloqueo entre esas fechas?') : t(`Remove the ${n} blocks between those dates?`, `¿Eliminar los ${n} bloqueos entre esas fechas?`)
+    : several
     ? isBand.value
       ? t(`Remove all ${seriesCount.value} bands in this series?`, `¿Eliminar las ${seriesCount.value} franjas de esta serie?`)
       : t(`Remove all ${seriesCount.value} blocks in this series?`, `¿Eliminar los ${seriesCount.value} bloqueos de esta serie?`)
@@ -359,8 +398,8 @@ async function remove() {
       : t('Remove this block?', '¿Eliminar este bloqueo?')
   if (!(await ask({ title: question, confirmLabel: t('Remove', 'Eliminar'), danger: true }))) return
   saving.value = true
-  const { error: deleteError } = all
-    ? await from(originalTable).delete().eq('series_id', seriesId!)
+  const { error: deleteError } = several
+    ? await inScope(from(originalTable).delete().eq('series_id', seriesId!))
     : await from(originalTable).delete().eq('id', props.block.id)
   saving.value = false
   if (deleteError) {
@@ -391,15 +430,26 @@ const fieldId = useId()
       <fieldset v-if="inSeries" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5" data-cy="block-series-scope">
         <legend class="sr-only">{{ t('Apply to', 'Aplicar a') }}</legend>
         <p class="text-[12.5px] text-ink-600">{{ isBand ? t(`This band repeats: it is one of ${seriesCount}.`, `Esta franja se repite: es una de ${seriesCount}.`) : t(`This block repeats: it is one of ${seriesCount}.`, `Este bloqueo se repite: es uno de ${seriesCount}.`) }}</p>
-        <div class="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
-          <label class="flex items-center gap-2 text-[13px] text-ink-700">
+        <div class="mt-1.5 flex flex-col">
+          <label class="flex min-h-[34px] items-center gap-2 text-[13px] text-ink-700">
             <input v-model="seriesScope" type="radio" value="one" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-one" />
             {{ t('Only this one', 'Solo este') }}
           </label>
-          <label class="flex items-center gap-2 text-[13px] text-ink-700">
+          <label class="flex min-h-[34px] items-center gap-2 text-[13px] text-ink-700">
             <input v-model="seriesScope" type="radio" value="all" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-all" />
             {{ t('The whole series', 'Toda la serie') }}
           </label>
+          <label class="flex min-h-[34px] items-center gap-2 text-[13px] text-ink-700">
+            <input v-model="seriesScope" type="radio" value="between" class="h-4 w-4 border-line-control text-brand focus:ring-brand" data-cy="block-scope-between" />
+            {{ t('Between two dates', 'Entre dos fechas') }}
+          </label>
+        </div>
+        <div v-if="seriesScope === 'between'" class="mt-1.5" data-cy="block-scope-dates">
+          <div class="flex gap-2.5">
+            <UiField class="min-w-0 flex-1" :label="t('From', 'Desde')"><UiDateInput v-model="rangeFrom" required data-cy="block-scope-from" /></UiField>
+            <UiField class="min-w-0 flex-1" :label="t('To', 'Hasta')"><UiDateInput v-model="rangeTo" required :min="rangeFrom" data-cy="block-scope-to" /></UiField>
+          </div>
+          <p class="mt-2.5 text-[13px] text-ink-600">{{ t('After that it goes back to how it was.', 'Después vuelve sola a como estaba.') }}</p>
         </div>
       </fieldset>
 
@@ -453,30 +503,23 @@ const fieldId = useId()
         </UiField>
       </div>
 
-      <!-- No red among them: on the agenda red means money owed. -->
+      <!-- No red among them: on the agenda red means money owed. One row, and
+           beside the code the system's own picker for any other. -->
       <div>
-        <span :id="`${fieldId}-color`" class="block text-[14px] text-ink-900">{{ t('Colour', 'Color') }}</span>
-        <div class="mt-1.5 flex items-center gap-3">
-          <span
-            class="h-9 w-9 shrink-0 rounded-[8px] border border-line"
-            :class="chosenColor ? '' : 'cal-block-swatch-none'"
-            :style="chosenColor ? { background: chosenColor.hex } : undefined"
-            :title="chosenColor ? t(chosenColor.en, chosenColor.es) : t('No colour', 'Sin color')"
-            data-cy="block-color-preview"
-            aria-hidden="true"
-          />
-          <div role="radiogroup" :aria-labelledby="`${fieldId}-color`" class="flex flex-wrap items-center gap-1">
+        <div role="radiogroup" :aria-labelledby="`${fieldId}-color`">
+          <div class="flex items-baseline justify-between">
+            <span :id="`${fieldId}-color`" class="text-[14px] text-ink-900">{{ t('Colour', 'Color') }}</span>
             <button
               type="button"
               role="radio"
               :aria-checked="color === ''"
-              :title="t('No colour', 'Sin color')"
-              :aria-label="t('No colour', 'Sin color')"
               data-cy="block-color-none"
-              class="cal-block-swatch-none h-6 w-6 rounded-full border border-line-control"
-              :class="color === '' ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
-              @click="color = ''"
-            />
+              class="rounded-ctlSm text-[13px] outline-none focus-visible:shadow-focus"
+              :class="color === '' ? 'text-ink-900' : 'text-ink-muted hover:text-ink-900 hover:underline'"
+              @click="pickPreset('')"
+            >{{ t('No colour', 'Sin color') }}</button>
+          </div>
+          <div class="mt-2 grid grid-cols-9 justify-items-start">
             <button
               v-for="c in BLOCK_COLORS"
               :key="c.hex"
@@ -487,13 +530,56 @@ const fieldId = useId()
               :aria-label="t(c.en, c.es)"
               data-cy="block-color"
               :data-color="c.hex"
-              class="h-6 w-6 rounded-full border border-line"
-              :class="color === c.hex ? 'ring-2 ring-brand ring-offset-1 ring-offset-surface' : ''"
-              :style="{ background: c.hex }"
-              @click="color = c.hex"
-            />
+              class="flex h-[34px] w-[34px] items-center justify-center rounded-full border-2 outline-none focus-visible:shadow-focus"
+              :class="color === c.hex ? 'border-ink-900' : 'border-transparent hover:border-line-controlHover'"
+              @click="pickPreset(c.hex)"
+            >
+              <span class="h-[26px] w-[26px] rounded-full" :style="{ background: c.hex }" />
+            </button>
           </div>
         </div>
+        <div class="mt-2.5 flex gap-2">
+          <label
+            class="relative flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-ctl focus-within:shadow-focus"
+            :class="isCustom ? 'border-2 border-ink-900' : 'border border-line-control hover:border-line-controlHover'"
+            :title="t('Choose any colour', 'Elige cualquier color')"
+          >
+            <span class="h-[26px] w-[26px] rounded-full" :style="{ background: rainbow }" aria-hidden="true" />
+            <input ref="colorInput" type="color" :value="pickerValue" :aria-label="t('Choose any colour', 'Elige cualquier color')" class="absolute inset-0 h-full w-full cursor-pointer opacity-0" data-cy="block-color-any" @input="onPick" />
+          </label>
+          <label
+            class="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-ctl border px-3 text-[13px] text-ink-muted focus-within:border-brand"
+            :class="codeError ? 'border-danger-text' : 'border-line-control hover:border-line-controlHover'"
+          >
+            {{ t('Code', 'Código') }}
+            <span aria-hidden="true">#</span>
+            <input
+              :value="code"
+              type="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              :aria-invalid="codeError ? true : undefined"
+              :aria-describedby="codeError ? codeErrorId : undefined"
+              class="w-0 min-w-0 flex-1 bg-transparent text-[14px] uppercase tabular-nums text-ink-900 outline-none touch:text-[16px]"
+              data-cy="block-color-code"
+              @input="onCodeInput"
+              @focus="($event.target as HTMLInputElement).select()"
+              @blur="onCodeLeave"
+              @keydown.enter.prevent="onCodeLeave"
+            />
+          </label>
+          <span
+            class="h-10 w-10 shrink-0 rounded-ctl"
+            :class="color ? '' : 'cal-block-swatch-none border border-line'"
+            :style="color ? { background: color } : undefined"
+            :title="chosenColor ? t(chosenColor.en, chosenColor.es) : color || t('No colour', 'Sin color')"
+            data-cy="block-color-preview"
+            aria-hidden="true"
+          />
+        </div>
+        <p v-if="codeError" :id="codeErrorId" role="alert" class="mt-1.5 text-[12.5px] text-danger-text" data-cy="block-color-error">{{ codeError }}</p>
+        <p v-for="w in colorWarnings" :key="w" class="mt-1.5 text-[12.5px] text-warning-text">{{ w }}</p>
       </div>
 
       <!-- -my-2: the row's own padding is sized for a settings page, not a dialog. -->
@@ -559,7 +645,7 @@ const fieldId = useId()
       <p v-if="error" role="alert" class="text-[13px] text-danger-text">{{ error }}</p>
     </form>
     <template #footer>
-      <UiBtn v-if="block" variant="link" tone="danger" class="mr-auto" :disabled="saving" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : isBand ? t('Remove band', 'Eliminar franja') : t('Remove block', 'Eliminar bloqueo') }}</UiBtn>
+      <UiBtn v-if="block" variant="link" tone="danger" class="mr-auto" :disabled="saving" data-cy="block-remove" @click="remove">{{ inSeries && seriesScope === 'all' ? t('Remove series', 'Eliminar serie') : inSeries && seriesScope === 'between' ? t('Remove between dates', 'Eliminar entre fechas') : isBand ? t('Remove band', 'Eliminar franja') : t('Remove block', 'Eliminar bloqueo') }}</UiBtn>
       <UiBtn variant="secondary" :disabled="saving" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
       <UiBtn type="submit" :form="formId" variant="primary" :loading="saving" data-cy="block-save">{{ saving ? t('Saving…', 'Guardando…') : clashCount && !isBand ? t('Block anyway', 'Bloquear igualmente') : t('Save', 'Guardar') }}</UiBtn>
     </template>

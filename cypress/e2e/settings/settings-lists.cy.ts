@@ -77,6 +77,21 @@ describe('Settings list pages', () => {
       }
       savedOrder(['Paciente', 'Folleto', 'Cartel del barrio', 'Radio local'])
 
+      // Dragged by the handle instead: the row lifts, and lands past its neighbour.
+      const folleto = '[data-cy="source-row"][data-name="Folleto"]'
+      cy.get(`${folleto} [data-cy="source-drag-handle"]`).then(($handle) => {
+        const box = $handle[0]!.getBoundingClientRect()
+        const at = (dy: number) => ({ button: 0, pointerId: 1, clientX: box.x + box.width / 2, clientY: box.y + box.height / 2 + dy, force: true })
+        cy.wrap($handle).trigger('pointerdown', at(0)).trigger('pointermove', at(10)).trigger('pointermove', at(50))
+        cy.get(folleto).should('have.attr', 'data-lifted', 'up')
+        cy.wrap($handle).trigger('pointerup', at(50))
+      })
+      expectOrder(['Paciente:active', 'Cartel del barrio:active', 'Folleto:active', 'Radio local:active'])
+      cy.get(folleto).should('not.have.attr', 'data-lifted')
+      cy.get(`${folleto} [data-cy="source-drag-handle"]`).trigger('keydown', { key: 'ArrowUp' })
+      expectOrder(['Paciente:active', 'Folleto:active', 'Cartel del barrio:active', 'Radio local:active'])
+      savedOrder(['Paciente', 'Folleto', 'Cartel del barrio', 'Radio local'])
+
       // Renaming takes the patients who have it along.
       cy.get('button[aria-label="Rename Cartel del barrio"]').click()
       cy.get('[data-cy="source-rename"]').clear().type('Cartel{enter}')

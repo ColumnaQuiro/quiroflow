@@ -324,6 +324,7 @@ Movement confirms, connects or focuses; it never decorates. It is short (130 to 
 - **The more often it is done, the less it moves.** From the keyboard, menus and tabs change at once, and the command palette never animates.
 - **Confirm:** the success toast draws its tick and lets out one ring. Something the patient ticks off fills like a liquid (`UiLiquid`).
 - **Connect:** a dialog grows out of what was pressed (`UiModal`), a menu out of its button, a player out of its thumbnail (`expandFrom`). The selected mark of tabs and segments slides (`v-glide`). A skeleton fades over the content that replaces it. An upload button becomes its own progress bar (`UiUploadBtn`).
+- **Lift:** a row dragged by its handle comes off the list and follows the pointer, its neighbours move aside, and it settles where it is let go (`useDragReorder`). With ↑ and ↓ it moves at once.
 - **Two icons for two states** cross with scale and blur (`UiIconSwap`, `UiCopyIcon`).
 - **Focus:** behind a dialog the page dims and blurs by 3px, from tablet up.
 - **Touch:** a switch's knob stretches while pressed; a sheet pulled past its place gives like rubber; a slider's value leans with its speed (`UiRange`).

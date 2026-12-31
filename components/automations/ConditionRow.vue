@@ -135,11 +135,11 @@ const fieldLabel = computed(() => (def.value ? say(t, def.value.label) : props.m
           <span>{{ t('and', 'y') }}</span>
           <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="pairValue[1]" :aria-label="t(`To: ${fieldLabel}`, `Hasta: ${fieldLabel}`)" data-test="cond-value-to" @update:model-value="setPair(1, Number($event) || 0)" />
         </template>
-        <UiDateInput v-else-if="op.value === 'date'" :model-value="boxValue" :aria-label="fieldLabel" data-test="cond-value" @update:model-value="set({ value: $event ?? '' })" />
+        <UiDateInput v-else-if="op.value === 'date'" :model-value="String(boxValue ?? '')" :aria-label="fieldLabel" data-test="cond-value" @update:model-value="set({ value: $event ?? '' })" />
         <template v-else-if="op.value === 'date_range'">
-          <UiDateInput :model-value="pairValue[0]" :aria-label="t(`From: ${fieldLabel}`, `Desde: ${fieldLabel}`)" data-test="cond-value" @update:model-value="setPair(0, $event ?? '')" />
+          <UiDateInput :model-value="String(pairValue[0] ?? '')" :aria-label="t(`From: ${fieldLabel}`, `Desde: ${fieldLabel}`)" data-test="cond-value" @update:model-value="setPair(0, $event ?? '')" />
           <span>{{ t('and', 'y') }}</span>
-          <UiDateInput :model-value="pairValue[1]" :aria-label="t(`To: ${fieldLabel}`, `Hasta: ${fieldLabel}`)" data-test="cond-value-to" @update:model-value="setPair(1, $event ?? '')" />
+          <UiDateInput :model-value="String(pairValue[1] ?? '')" :aria-label="t(`To: ${fieldLabel}`, `Hasta: ${fieldLabel}`)" data-test="cond-value-to" @update:model-value="setPair(1, $event ?? '')" />
         </template>
         <template v-else-if="op.value === 'count_days'">
           <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="countDays.count" :aria-label="t(`How many: ${fieldLabel}`, `Cuántas: ${fieldLabel}`)" data-test="cond-value" @update:model-value="set({ value: { ...countDays, count: asNumber($event, 1) } })" />

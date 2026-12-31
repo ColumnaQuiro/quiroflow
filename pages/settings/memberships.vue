@@ -45,13 +45,16 @@ async function applyOrder(next: PlanRow[]) {
   const before = plans.value
   plans.value = next
   reordering.value = true
+  saveState.value = 'saving'
   const { error } = await supabase.rpc('reorder_memberships', { p_ids: next.map((p) => p.id) })
   reordering.value = false
   if (error) {
     plans.value = before
+    saveState.value = 'error'
     showToast(t(`The new order was not saved: ${error.message}`, `No se ha guardado el nuevo orden: ${error.message}`), 'error', 8000)
     return
   }
+  saveState.value = 'saved'
   useBillingTemplates().invalidate()
 }
 const canReorder = computed(() => plans.value.length > 1)

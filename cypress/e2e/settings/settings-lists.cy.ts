@@ -170,16 +170,10 @@ describe('Settings list pages', () => {
 
   it('puts memberships in the order the clinic drags them to, and keeps it', () => {
     cy.seedStaffAccount().then((account) => {
+      for (const name of ['Alfa', 'Beta', 'Gamma']) cy.task('db:createMembershipTemplate', { accountId: account.accountId, name })
       cy.login(account.email, account.password)
       cy.visit('/settings/memberships')
       cy.get('[data-cy="settings-list"][data-ready="true"]')
-      for (const name of ['Alfa', 'Beta', 'Gamma']) {
-        cy.clickUntil('[data-cy="membership-add"]', '[data-cy="membership-form"]')
-        cy.get('[data-cy="membership-name-input"]').type(name)
-        cy.get('[data-cy="membership-price-input"]').type('50,00')
-        cy.get('[data-cy="membership-save"]').click()
-        cy.contains('[data-cy="membership-row"]', name).should('exist')
-      }
       const order = (names: string[]) =>
         cy.get('[data-cy="membership-row"]').should(($r) => expect([...$r].map((r) => names.find((n) => r.textContent!.includes(n)))).to.deep.eq(names))
       order(['Alfa', 'Beta', 'Gamma'])
@@ -187,9 +181,11 @@ describe('Settings list pages', () => {
       // Twice in a row with the arrows: the focus follows the row.
       cy.get('[data-cy="membership-drag-handle"]').last().focus().trigger('keydown', { key: 'ArrowUp' })
       order(['Alfa', 'Gamma', 'Beta'])
+      // One order is saved before the next is taken.
+      cy.get('[data-cy="settings-saved"][data-state="saved"]').should('exist')
       cy.focused().should('have.attr', 'data-cy', 'membership-drag-handle').trigger('keydown', { key: 'ArrowUp' })
       order(['Gamma', 'Alfa', 'Beta'])
-      cy.get('[data-cy="settings-saved"]').should('exist')
+      cy.get('[data-cy="settings-saved"][data-state="saved"]').should('exist')
       cy.reload()
       order(['Gamma', 'Alfa', 'Beta'])
     })

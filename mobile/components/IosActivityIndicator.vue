@@ -29,6 +29,7 @@ function opacity(i: number) {
     class="text-ink-muted"
     :class="{ 'qf-ios-spin': spinning }"
     aria-hidden="true"
+    data-own-stroke
   >
     <line
       v-for="i in SPOKES"

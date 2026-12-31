@@ -39,7 +39,7 @@ const t = useT()
         :aria-current="isActive(tab.to) ? 'page' : undefined"
       >
         <span class="relative flex">
-          <svg width="23" height="23" viewBox="0 0 16 16" fill="none" stroke="currentColor" :stroke-width="isActive(tab.to) ? 1.6 : 1.3" aria-hidden="true">
+          <svg width="23" height="23" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
             <path :d="tab.icon" />
           </svg>
           <!-- The unread count: a brand pill over the icon's corner, not a red

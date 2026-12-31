@@ -4,7 +4,7 @@
 // as PracticeHub does (approved 5 Dec 2026, canvas WpY2444XemkX7Rz3JaokXj):
 // the row it sits in shows hover (grey) and "you are here" (the brand tint,
 // AppSidebar's activeRowClass), and on the page you are on the icon itself
-// turns brand and a touch bolder. It used to sit in a solid brand tile there,
+// turns brand (its stroke stays the app's 1.5px, theme.css). It used to sit in a solid brand tile there,
 // which with the grey row made two marks for one thing. Every icon keeps the
 // same 23px box so the labels line up.
 //
@@ -28,7 +28,7 @@ defineProps<{ path: string; active?: boolean }>()
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      :stroke-width="active ? 1.75 : 1.5"
+      stroke-width="1.5"
       stroke-linecap="round"
       stroke-linejoin="round"
     ><path :d="path" /></svg>

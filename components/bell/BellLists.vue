@@ -159,7 +159,7 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
 
           <ul>
             <li v-for="a in absences" :key="a.id" class="flex gap-3 border-b border-line-row" :class="pad" data-cy="bell-absence">
-              <BellIcon name="absence" :size="18" :stroke="1.6" class="mt-px text-ink-muted" />
+              <BellIcon name="absence" :size="18" class="mt-px text-ink-muted" />
               <div class="min-w-0 flex-1">
                 <p class="text-ink-900" :class="titleSize">{{ absenceTitle(a, clock.locale, t) }}</p>
                 <p class="mt-0.5 text-ink-muted" :class="metaSize">{{ kindLabel('absence', t) }}</p>
@@ -173,7 +173,7 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
             </li>
 
             <li v-for="c in corrections" :key="c.id" class="flex gap-3 border-b border-line-row" :class="pad" data-cy="bell-correction">
-              <BellIcon name="clocking" :size="18" :stroke="1.6" class="mt-px text-ink-muted" />
+              <BellIcon name="clocking" :size="18" class="mt-px text-ink-muted" />
               <div class="min-w-0 flex-1">
                 <button type="button" class="block w-full text-left" @click="emit('go', { type: 'jornada' })">
                   <span class="block break-words text-ink-900" :class="titleSize">{{ correctionTitle(c, t) }}</span>
@@ -188,7 +188,7 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
             </li>
 
             <li v-for="c in claims" :key="c.id" class="flex gap-3 border-b border-line-row" :class="pad" data-cy="bell-own-claim">
-              <BellIcon name="own" :size="18" :stroke="1.6" class="mt-px text-ink-muted" />
+              <BellIcon name="own" :size="18" class="mt-px text-ink-muted" />
               <div class="min-w-0 flex-1">
                 <button type="button" class="block w-full text-left" data-cy="bell-own-open" @click="emit('go', { type: 'patient', id: c.patientId })">
                   <span class="pii block break-words text-ink-900" :class="[titleSize, privacy ? 'select-none blur-sm' : '']">{{ c.title }}</span>
@@ -201,7 +201,7 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
 
             <li v-if="recalls" class="border-b border-line-row" data-cy="bell-recalls">
               <button type="button" class="flex w-full gap-3 text-left hover:bg-surface-subtle" :class="pad" @click="emit('go', { type: 'recalls' })">
-                <BellIcon name="recalls" :size="18" :stroke="1.6" class="mt-px text-ink-muted" />
+                <BellIcon name="recalls" :size="18" class="mt-px text-ink-muted" />
                 <span class="min-w-0 flex-1">
                   <span class="block text-ink-900" :class="titleSize">{{ recalls === 1 ? t('A patient was assigned to you to bring back', 'Te han asignado un paciente para recuperar') : t(`${recalls} patients were assigned to you to bring back`, `Te han asignado ${recalls} pacientes para recuperar`) }}</span>
                   <span class="mt-0.5 block text-ink-muted" :class="metaSize">{{ kindLabel('recalls', t) }}</span>
@@ -284,7 +284,7 @@ const small = computed(() => ['shrink-0 rounded-ctl px-2 text-ink-700 hover:bg-s
           <p v-if="!noticeRows.length && !failed" class="px-5 py-16 text-center text-ink-muted" :class="titleSize" data-cy="bell-no-notices">{{ t('No notices', 'No hay avisos') }}</p>
           <ul>
             <li v-for="n in noticeRows" :key="n.id" class="group/row flex gap-3 border-b border-line-row" :class="pad" data-cy="bell-notice" :data-unread="!n.read_at || undefined">
-              <BellIcon :name="n.icon" :size="18" :stroke="1.6" class="mt-px text-ink-muted" />
+              <BellIcon :name="n.icon" :size="18" class="mt-px text-ink-muted" />
               <button type="button" class="min-w-0 flex-1 text-left" @click="openNotice(n)">
                 <span class="pii block break-words text-ink-900" :class="[titleSize, privacy ? 'select-none blur-sm' : '', n.read_at ? '' : 'font-medium']">{{ n.title }}<span v-if="!n.read_at" class="ml-2 inline-block h-1.5 w-1.5 rounded-full bg-brand align-middle"><span class="sr-only">{{ t('unread', 'sin leer') }}</span></span></span>
                 <span v-if="n.detail" class="mt-0.5 block break-words text-ink-muted" :class="metaSize">{{ n.detail }}</span>

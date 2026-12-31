@@ -109,7 +109,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         :aria-current="isActive(item.to, item.exact) ? 'page' : undefined"
       >
         <span class="relative flex">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="isActive(item.to, item.exact) ? 1.9 : 1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="item.icon" /></svg>
           <!-- Pinned by its left edge inside the icon's corner, so "99+"
                grows away from the icon instead of over it (9 Dec 2026). -->
           <span
@@ -132,7 +132,7 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown))
         @click="open = !open"
       >
         <span class="relative flex">
-          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" :stroke-width="open || !tabActive ? 1.9 : 1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" /></svg>
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM15 4h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM5 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1zM15 14h4a1 1 0 0 1 1 1v4a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1z" /></svg>
           <span v-if="moreUnread" class="absolute -right-1 -top-0.5 h-[9px] w-[9px] rounded-full border-2 border-surface bg-brand" data-cy="bottom-nav-more-dot" />
         </span>
         <span>{{ t('More', 'Más') }}</span>

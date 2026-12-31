@@ -195,7 +195,7 @@ function fakeSupabase(tables: Record<string, Row[]>): any {
     let range: [number, number] | null = null
     const run = () => {
       if (op === 'insert') {
-        const added = [values].flat().map((v: Row, i: number) => ({ id: `${table}-${rows().length + i + 1}`, ...DEFAULTS[table], ...v }))
+        const added: Row[] = [values].flat().map((v: Row, i: number) => ({ id: `${table}-${rows().length + i + 1}`, ...DEFAULTS[table], ...v }))
         // What production refuses, this refuses.
         if (table === 'package_purchases' && added.some((r) => r.invoice_id)) return { data: null, error: { message: 'package_purchases_no_sale_invoice' } }
         const refs = [...rows(), ...added].map((r) => r.external_reference).filter(Boolean)

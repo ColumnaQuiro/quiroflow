@@ -21,6 +21,7 @@ const DIRS = ['pages', 'components', 'layouts', 'composables', 'utils']
 const CAPITALS = {
   'components/automations/email/EmailBuilder.vue': 1, // a hex colour
   'components/calendar/AvailabilityBlockModal.vue': 1, // the letter of a weekday
+  'components/calendar/BlockColorField.vue': 1, // a hex colour
   'components/calendar/ColorPicker.vue': 1, // a hex colour
   'components/patients/CommunicationsTab.vue': 2, // a channel's and a template's language code
   'components/patients/RedeemGiftVoucher.vue': 1, // a voucher code

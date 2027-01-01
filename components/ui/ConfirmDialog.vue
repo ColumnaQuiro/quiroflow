@@ -24,7 +24,7 @@ const props = withDefaults(
     title: string
     confirmLabel: string
     cancelLabel: string
-    tone?: 'danger' | 'neutral'
+    tone?: 'danger' | 'neutral' | 'brand'
     confirmWord?: string | null
     busy?: boolean
     disabled?: boolean
@@ -91,7 +91,7 @@ function confirm() {
           data-cy="confirm-dialog-confirm"
           :disabled="locked || busy"
           class="h-9 touch:h-11 rounded-ctl px-4 text-[14px] font-semibold disabled:cursor-not-allowed disabled:bg-chip-bg disabled:text-ink-faint"
-          :class="tone === 'danger' ? 'bg-danger-text text-surface' : 'bg-ink-900 text-surface'"
+          :class="tone === 'danger' ? 'bg-danger-text text-surface' : tone === 'brand' ? 'bg-brand text-white hover:bg-brand-hover' : 'bg-ink-900 text-surface'"
           @click="confirm"
         >
           {{ confirmLabel }}

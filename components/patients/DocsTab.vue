@@ -110,8 +110,10 @@ function docLink(doc: Doc) {
 function openLink(doc: Doc) {
   window.open(docLink(doc), '_blank')
 }
+const recordSend = useDocSends()
 async function copyLink(doc: Doc) {
   await navigator.clipboard.writeText(docLink(doc))
+  if (!doc.completed_at && !doc.cancelled_at) recordSend(doc.id, 'link')
   copiedId.value = doc.id
   setTimeout(() => {
     if (copiedId.value === doc.id) copiedId.value = null
@@ -192,7 +194,7 @@ async function newFromTemplate(template: Template) {
   // Sent before and not filled in: that copy goes out again, with whatever
   // they have answered, rather than leaving two pending.
   const open = openCopyToReuse(
-    docs.value.filter((d) => d.template_id === template.id && !d.completed_at),
+    docs.value.filter((d) => d.template_id === template.id && !d.completed_at && !d.cancelled_at),
     { updatedAt: template.updated_at, language: sent.language },
   )
   if (open) return askToSend(open)
@@ -279,7 +281,8 @@ async function removeDoc() {
   recordRefresh.changed()
 }
 
-function statusFor(doc: Doc): { label: string; tone: 'success' | 'warning' } {
+function statusFor(doc: Doc): { label: string; tone: 'success' | 'warning' | 'neutral' } {
+  if (doc.cancelled_at) return { label: t('Cancelled', 'Cancelado'), tone: 'neutral' as const }
   return doc.completed_at
     ? { label: t('Completed', 'Completado'), tone: 'success' as const }
     : { label: t('Awaiting patient', 'Pendiente del paciente'), tone: 'warning' as const }
@@ -381,7 +384,7 @@ function metaFor(doc: Doc) {
             <!-- The patient's own link, on screen. It is the thing staff read
                  out on the phone, and a Copy button for a link you cannot see
                  gives you no way to check you are sending the right one. -->
-            <p class="mt-1 flex items-center gap-1.5">
+            <p v-if="!doc.cancelled_at" class="mt-1 flex items-center gap-1.5">
               <span class="min-w-0 truncate rounded-ctlSm bg-surface-subtle2 px-1.5 py-0.5 tabular-nums text-[11px] text-ink-muted2">{{ docLink(doc) }}</span>
               <UiBtn variant="link" size="sm" class="shrink-0" @click="copyLink(doc)">
                 {{ copiedId === doc.id ? t('Copied!', '¡Copiado!') : t('Copy', 'Copiar') }}
@@ -403,14 +406,14 @@ function metaFor(doc: Doc) {
               {{ t('View answers', 'Ver respuestas') }}
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-3 w-3 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 19.5l15-15m0 0H8.25m11.25 0v11.25" /></svg>
             </a>
-            <UiBtn v-else variant="link" size="sm" class="touch:min-h-11" :title="t('Open patient link in a new tab', 'Abrir el enlace del paciente en una pestaña nueva')" @click="openLink(doc)">
+            <UiBtn v-else-if="!doc.cancelled_at" variant="link" size="sm" class="touch:min-h-11" :title="t('Open patient link in a new tab', 'Abrir el enlace del paciente en una pestaña nueva')" @click="openLink(doc)">
               {{ t('Open', 'Abrir') }}
             </UiBtn>
-            <UiBtn variant="link" size="sm" class="touch:min-h-11" :title="t('Copy patient link', 'Copiar el enlace del paciente')" @click="copyLink(doc)">
+            <UiBtn v-if="!doc.cancelled_at" variant="link" size="sm" class="touch:min-h-11" :title="t('Copy patient link', 'Copiar el enlace del paciente')" @click="copyLink(doc)">
               {{ copiedId === doc.id ? t('Copied!', '¡Copiado!') : t('Copy link', 'Copiar enlace') }}
             </UiBtn>
             <UiBtn
-              v-if="!doc.completed_at"
+              v-if="!doc.completed_at && !doc.cancelled_at"
               variant="link" size="sm"
               class="touch:min-h-11"
               :title="t('Send the patient their link by email or WhatsApp', 'Enviar al paciente su enlace por email o WhatsApp')"
@@ -430,7 +433,7 @@ function metaFor(doc: Doc) {
       <div class="flex items-center justify-between border-b border-line-divider px-4 py-3">
         <UiBtn variant="link" tone="muted" class="-ml-1 h-8 pl-0.5 pr-1.5 touch:h-11" @click="backToList"><UiChevron />{{ t('Documents', 'Documentos') }}</UiBtn>
         <div class="flex items-center gap-3">
-          <UiBtn size="sm" :aria-pressed="!!activeDoc?.completed_at" :class="activeDoc?.completed_at ? '!border-success-border !bg-success-bg !text-success-text' : ''" @click="toggleComplete">
+          <UiBtn v-if="!activeDoc?.cancelled_at" size="sm" :aria-pressed="!!activeDoc?.completed_at" :class="activeDoc?.completed_at ? '!border-success-border !bg-success-bg !text-success-text' : ''" @click="toggleComplete">
             <svg v-if="activeDoc?.completed_at" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true" class="h-3.5 w-3.5 shrink-0"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
             {{ activeDoc?.completed_at ? t('Completed', 'Completado') : t('Mark as completed', 'Marcar como completado') }}
           </UiBtn>

@@ -24,7 +24,7 @@ function seesOwnMonth(s: Store) {
   return !s.isOwner && !!s.collaborators?.enabled && s.collaborators.seeSummary && !!s.teamMember?.is_practitioner
 }
 
-export const CLINIC_WIDE_REPORTS = ['/reports/communications', '/reports/scheduled-reminders', '/reports/debtors', '/reports/memberships', '/reports/data-exports', '/reports/recalls', '/reports/facturas', '/reports/bonos', '/reports/stock', '/reports/clinical-content']
+export const CLINIC_WIDE_REPORTS = ['/reports/communications', '/reports/scheduled-reminders', '/reports/debtors', '/reports/memberships', '/reports/data-exports', '/reports/recalls', '/reports/facturas', '/reports/bonos', '/reports/stock', '/reports/clinical-content', '/reports/sent-forms']
 
 interface Rule {
   test: (path: string) => boolean

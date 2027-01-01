@@ -446,6 +446,35 @@ describe('Automation engine', () => {
     })
   })
 
+  it('records the form a message carried, so Reports › Sent forms shows it', () => {
+    cy.task('db:setAutomaticMessages', { accountId: account.accountId, confirmation: false })
+    cy.task('db:startMetaGraphStub', { templates: [{ name: 'revision_form', language: 'es', status: 'APPROVED', body: 'Hola {{1}}, rellena {{2}}' }] })
+    cy.task<{ id: string }>('db:createDocTemplate', { accountId: account.accountId, title: 'Primera visita' }).then((form) => {
+      const steps = [{ type: 'whatsapp_template', config: { template_name: 'revision_form', template_language: 'es', doc_template_ids: [form.id] } }]
+      const sends = () =>
+        cy.task<{ channel: string; automatic: boolean; sent_by: string | null; rule_id: string | null }[]>('db:selectRows', {
+          table: 'patient_doc_sends',
+          columns: 'channel, automatic, sent_by, rule_id',
+          match: { account_id: account.accountId },
+        })
+      flow({ triggerEvent: 'appointment.no_show', dryRun: false, steps }).then((rule) => {
+        patient().then((p) => {
+          fire({ triggerEvent: 'appointment.no_show', patientId: p.id })
+          sends().should('deep.eq', [{ channel: 'whatsapp', automatic: true, sent_by: null, rule_id: rule.id }])
+        })
+      })
+      // In test mode nothing goes out, so nothing is recorded.
+      flow({ triggerEvent: 'appointment.completed', dryRun: true, steps }).then(() => {
+        patient().then((p) => {
+          fire({ triggerEvent: 'appointment.completed', patientId: p.id })
+          templates(p.id).should('deep.eq', ['revision_form'])
+          sends().should('have.length', 1)
+        })
+      })
+    })
+    cy.task('db:stopMetaGraphStub')
+  })
+
   it('notifies the chosen team member', () => {
     flow({
       triggerEvent: 'appointment.no_show',

@@ -71,6 +71,7 @@ const allGroups = computed(() => [
       { to: '/reports/communications', label: t('Communications', 'Comunicaciones'), description: t('Every message sent to patients and leads', 'Todos los mensajes enviados a pacientes y leads'), icon: ICONS.bell },
       { to: '/reports/leads', label: t('Leads', 'Leads'), description: t('How many came in, from where, what they cost and how many became patients', 'Cuántos entran, de dónde, cuánto cuestan y cuántos acaban siendo pacientes'), icon: ICONS.trendingUp },
       { to: '/reports/recalls', label: t('Recalls', 'Recuperaciones'), description: t('What the recall automations brought back', 'Lo que han recuperado las automatizaciones'), icon: ICONS.trendingUp },
+      { to: '/reports/sent-forms', label: t('Sent forms', 'Formularios enviados'), description: t('Who was sent each form, and whether they have filled it in', 'A quién se ha enviado cada formulario y si lo ha rellenado'), icon: ICONS.page },
       { to: '/reports/clinical-content', label: t('Documents and readings', 'Documentos y lecturas'), description: t('How many patients each form and each reading reached', 'A cuántos pacientes ha llegado cada formulario y cada lectura'), icon: ICONS.page },
     ],
   },

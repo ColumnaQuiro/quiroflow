@@ -7686,19 +7686,95 @@ export type Database = {
           },
         ]
       }
+      patient_doc_sends: {
+        Row: {
+          account_id: string
+          automatic: boolean
+          channel: string
+          doc_id: string
+          id: string
+          recipient: string | null
+          rule_id: string | null
+          sent_at: string
+          sent_by: string | null
+        }
+        Insert: {
+          account_id: string
+          automatic?: boolean
+          channel: string
+          doc_id: string
+          id?: string
+          recipient?: string | null
+          rule_id?: string | null
+          sent_at?: string
+          sent_by?: string | null
+        }
+        Update: {
+          account_id?: string
+          automatic?: boolean
+          channel?: string
+          doc_id?: string
+          id?: string
+          recipient?: string | null
+          rule_id?: string | null
+          sent_at?: string
+          sent_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_doc_sends_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_doc_sends_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "patient_docs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_doc_sends_doc_id_fkey"
+            columns: ["doc_id"]
+            isOneToOne: false
+            referencedRelation: "sent_forms"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_doc_sends_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "automation_rules"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_doc_sends_sent_by_fkey"
+            columns: ["sent_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       patient_docs: {
         Row: {
           account_id: string
+          cancelled_at: string | null
+          cancelled_by: string | null
           completed_at: string | null
           completed_ip: unknown
           created_at: string
           created_by: string | null
           external_reference: string | null
           fields: Json
+          first_opened_at: string | null
           id: string
           language: string | null
           patient_id: string
           public_token: string
+          started_at: string | null
           template_id: string | null
           title: string
           updated_at: string
@@ -7706,16 +7782,20 @@ export type Database = {
         }
         Insert: {
           account_id: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           completed_at?: string | null
           completed_ip?: unknown
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
           fields?: Json
+          first_opened_at?: string | null
           id?: string
           language?: string | null
           patient_id: string
           public_token?: string
+          started_at?: string | null
           template_id?: string | null
           title?: string
           updated_at?: string
@@ -7723,16 +7803,20 @@ export type Database = {
         }
         Update: {
           account_id?: string
+          cancelled_at?: string | null
+          cancelled_by?: string | null
           completed_at?: string | null
           completed_ip?: unknown
           created_at?: string
           created_by?: string | null
           external_reference?: string | null
           fields?: Json
+          first_opened_at?: string | null
           id?: string
           language?: string | null
           patient_id?: string
           public_token?: string
+          started_at?: string | null
           template_id?: string | null
           title?: string
           updated_at?: string
@@ -7744,6 +7828,13 @@ export type Database = {
             columns: ["account_id"]
             isOneToOne: false
             referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_docs_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "team_members"
             referencedColumns: ["id"]
           },
           {
@@ -13237,6 +13328,59 @@ export type Database = {
         }
         Relationships: []
       }
+      sent_forms: {
+        Row: {
+          account_id: string | null
+          channel: string | null
+          id: string | null
+          language: string | null
+          patient_id: string | null
+          patient_name: string | null
+          public_token: string | null
+          recipient: string | null
+          sent_at: string | null
+          status: string | null
+          template_id: string | null
+          title: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "patient_docs_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_docs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "exercise_adherence_alerts"
+            referencedColumns: ["patient_id"]
+          },
+          {
+            foreignKeyName: "patient_docs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patient_live_balances"
+            referencedColumns: ["patient_id"]
+          },
+          {
+            foreignKeyName: "patient_docs_patient_id_fkey"
+            columns: ["patient_id"]
+            isOneToOne: false
+            referencedRelation: "patients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "patient_docs_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "doc_templates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shared_bono_draws: {
         Row: {
           account_id: string | null
@@ -13257,6 +13401,10 @@ export type Database = {
       get_patient_change_allowance: {
         Args: { p_patient_id: string }
         Returns: Json
+      }
+      mark_public_patient_doc_opened: {
+        Args: { p_token: string }
+        Returns: undefined
       }
       my_assigned_recalls: { Args: { p_account_id: string }; Returns: number }
       my_bell: { Args: { p_account_id: string }; Returns: Json }
@@ -13325,6 +13473,18 @@ export type Database = {
       mark_staff_document_viewed: {
         Args: { p_document_id: string }
         Returns: undefined
+      }
+      sent_forms_counts: {
+        Args: {
+          p_from: string
+          p_search?: string
+          p_template_id?: string
+          p_to: string
+        }
+        Returns: {
+          status: string
+          total: number
+        }[]
       }
       storage_orphan_report: {
         Args: { p_account_id: string }

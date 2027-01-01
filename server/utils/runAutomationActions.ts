@@ -971,6 +971,7 @@ export async function patientFormCopy(
     .eq('patient_id', patient.id)
     .eq('template_id', docTemplateId)
     .is('completed_at', null)
+    .is('cancelled_at', null)
     .order('updated_at', { ascending: false })
     .limit(20)
   const reuse = openCopyToReuse((open ?? []) as (OpenFormCopy & { public_token: string })[], template)
@@ -1163,8 +1164,13 @@ async function runWhatsAppAction(
   // patient" (Sentry JAVASCRIPT-NUXT-2P/2Q/2V), and one that went in would
   // sit on the wrong record. A test checks the form still exists and sends
   // the example link instead, as an email step's test does (emailFormLink).
+  const formTokens: string[] = []
   const docLink = async (docTemplateId: string): Promise<string | null> => {
-    if (!context?.samples) return generateDocLink(supabase, accountId, recipient.patient, docTemplateId)
+    if (!context?.samples) {
+      const token = await generateDocLink(supabase, accountId, recipient.patient, docTemplateId)
+      if (token) formTokens.push(token)
+      return token
+    }
     return (await docTemplateForLanguage(supabase, docTemplateId, recipient.preferredLanguage)) ? SAMPLE_DOC_TOKEN : null
   }
 
@@ -1468,6 +1474,7 @@ async function runWhatsAppAction(
   // whether or not anyone upstream is listening. Before this, a refusal from
   // Meta ended here as a normal return and a drip counted it as delivered.
   if (!wamid) throw new WhatsAppRefused(`Meta refused the WhatsApp message: ${errorMessage ?? 'no message id returned'}`)
+  await recordDocSends(serviceSupabase() ?? supabase, { accountId, tokens: formTokens, channel: 'whatsapp', to, ruleId: attributionColumns(attribution).rule_id })
   return 'sent'
 }
 
@@ -1650,9 +1657,13 @@ async function runEmailAction(
   // channel is set up is the order a clinic actually does things in.
   if (!dryRun && !runtimeConfig.resendApiKey && !runtimeConfig.brevoApiKey) throw new Error('Email sending is not configured (no Resend API key on this deployment).')
 
+  let formToken: string | null = null
   if (formLink) {
     const formUrl = await formLink()
-    if (formUrl) context = { ...context, formUrl }
+    if (formUrl) {
+      context = { ...context, formUrl }
+      formToken = formUrl.slice(formUrl.lastIndexOf('/') + 1)
+    }
   }
 
   // A tutor is told whose message this is: the body was written for the
@@ -1725,6 +1736,10 @@ async function runEmailAction(
       ...emailSenderFor(config, context ?? {}),
       ...(unsubscribe ? { headers: unsubscribeHeaders(unsubscribe) } : {}),
     })
+
+    if (record && formToken) {
+      await recordDocSends(record.supabase, { accountId: record.accountId, tokens: [formToken], channel: 'email', to, ruleId: attributionColumns(record).rule_id })
+    }
 
     // Best-effort, and deliberately after the send rather than around it: the
     // email has already gone by this point, and failing the action over a

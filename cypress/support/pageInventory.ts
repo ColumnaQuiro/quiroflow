@@ -113,6 +113,7 @@ export const APP_PAGES = [
   '/reports/gestoria',
   '/reports/scheduled-reminders',
   '/reports/statistics',
+  '/reports/sent-forms',
   '/reports/stock',
   '/reports/upcoming-visits',
 ]

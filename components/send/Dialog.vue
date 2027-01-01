@@ -35,7 +35,8 @@ const props = withDefaults(
     /** The `whatsapp` slot's own say on whether it is ready. */
     ready?: boolean
     purpose?: SendPurpose
-    send: (channel: SendChannel) => Promise<unknown>
+    /** `to` is where it goes, as the row shows it. */
+    send: (channel: SendChannel, to: string | null) => Promise<unknown>
     cy?: string
   }>(),
   { only: () => ['sms', 'whatsapp', 'email'], needs: undefined, messages: undefined, editable: false, link: null, blocked: undefined, ready: true, purpose: 'person', cy: 'send-dialog' },
@@ -97,7 +98,7 @@ async function submit() {
   busy.value = true
   error.value = ''
   try {
-    await props.send(chosen)
+    await props.send(chosen, sendable.value?.routes.find((r) => r.channel === chosen)?.to ?? null)
     emit('sent', chosen)
   } catch (err: any) {
     error.value = err?.sendMessage ?? withServerDetail(t('The message was not sent.', 'El mensaje no se ha enviado.'), err, t('Detail:', 'Detalle:'))

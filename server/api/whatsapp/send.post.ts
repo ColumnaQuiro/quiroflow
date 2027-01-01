@@ -283,6 +283,8 @@ export default defineEventHandler(async (event) => {
     })
   }
 
+  if (formToken) await recordDocSends(admin, { accountId: teamMember.account_id, tokens: [formToken], channel: 'whatsapp', to, sentBy: teamMember.id })
+
   const purpose =
     body.templateName === account.whatsapp_confirmation_template_name
       ? 'confirmation'

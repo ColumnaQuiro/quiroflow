@@ -39,16 +39,16 @@ export interface ReceptionistActivity {
  */
 export function receptionistEventKind(body: string): ReceptionistEvent['kind'] {
   const text = body.trim().toLowerCase()
-  if (text.startsWith('he reservado')) return 'booked'
-  if (text.startsWith('he movido')) return 'moved'
-  if (text.startsWith('he cancelado')) return 'cancelled'
-  if (text.startsWith('he apuntado')) return 'waitlisted'
-  if (text.startsWith('he pasado esta conversación')) return 'handover'
+  if (text.startsWith('he reservado') || text.startsWith('i booked')) return 'booked'
+  if (text.startsWith('he movido') || text.startsWith('i moved')) return 'moved'
+  if (text.startsWith('he cancelado') || text.startsWith('i cancelled')) return 'cancelled'
+  if (text.startsWith('he apuntado') || text.startsWith('i added them')) return 'waitlisted'
+  if (text.startsWith('he pasado esta conversación') || text.startsWith('i passed this conversation')) return 'handover'
   return 'note'
 }
 
 /** The reason a handover note gives, without the fixed opening. */
 export function handoverReason(body: string): string {
-  const match = /motivo:\s*(.+)$/is.exec(body)
+  const match = /(?:motivo|reason):\s*(.+)$/is.exec(body)
   return (match?.[1] ?? body).trim()
 }

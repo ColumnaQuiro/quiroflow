@@ -59,8 +59,10 @@ export async function leadForWhatsAppSender(
   profileName: string | null,
   /** The ad they wrote from (adFromReferral), if they did. */
   fromAd: string | null = null,
+  /** A text message (SMS) rather than a WhatsApp. */
+  channel: 'whatsapp' | 'sms' = 'whatsapp',
 ): Promise<string | null> {
-  const name = (profileName ?? '').trim() || placeholderName(fromNumber)
+  const name = (profileName ?? '').trim() || (channel === 'sms' ? `Text message ${fromNumber.slice(-4)}` : placeholderName(fromNumber))
 
   // Meta sends the sender as full international digits with no "+", which is
   // also the shape this column already holds -- toE164Loose returns
@@ -78,17 +80,17 @@ export async function leadForWhatsAppSender(
   const insert = {
     full_name: name,
     phone,
-    channel: 'whatsapp' as const,
+    channel,
     // Spelled so the dashboard's channelOf() reads it as its own channel: it
     // splits a source on '·' and takes the head, which is how "Meta Ads ·
     // <campaign>" becomes the "Meta Ads" row.
     // Someone who wrote from an ad is counted as the ad's; the form that
     // may follow names the campaign, and replaces this.
-    source: fromAd ? 'Meta Ads · WhatsApp' : 'WhatsApp',
+    source: channel === 'sms' ? 'SMS' : fromAd ? 'Meta Ads · WhatsApp' : 'WhatsApp',
     // The same pair the lead-ad ingest and the Instagram path dedupe on,
     // uniquely indexed per account. Two messages arriving together cannot
     // become two leads.
-    external_source: 'whatsapp',
+    external_source: channel,
     external_id: fromNumber,
     // 'contacted' rather than 'new': they wrote first. 'new' means an enquiry
     // nobody has spoken to, and the funnel counts it that way.
@@ -109,7 +111,7 @@ export async function leadForWhatsAppSender(
       .from('leads')
       .select('id')
       .eq('account_id', accountId)
-      .eq('external_source', 'whatsapp')
+      .eq('external_source', channel)
       .eq('external_id', fromNumber)
       .is('deleted_at', null)
       .maybeSingle()
@@ -123,7 +125,7 @@ export async function leadForWhatsAppSender(
     account_id: accountId,
     lead_id: lead.id,
     kind: 'conversation',
-    title: 'Messaged on WhatsApp',
+    title: channel === 'sms' ? 'Sent a text message' : 'Messaged on WhatsApp',
   })
 
   await adoptEarlierMessages(supabase, accountId, fromNumber, lead.id)

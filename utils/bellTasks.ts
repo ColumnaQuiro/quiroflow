@@ -140,8 +140,8 @@ export function taskTitle(task: BellTask, t: BellT, memberName: (id: string) => 
   if (task.receptionist_handover) {
     // "Responder a Ana (cita mañana a las 10:00): pide hablar con alguien"
     // (handoverTaskTitle). The reason is in the chat; the visit so close is not.
-    const soon = task.title.match(/\(cita (hoy|mañana) a las (\d{1,2}:\d{2})\):/)
-    const visit = soon ? ` (${soon[1] === 'hoy' ? t(`visit today at ${soon[2]}`, `cita hoy a las ${soon[2]}`) : t(`visit tomorrow at ${soon[2]}`, `cita mañana a las ${soon[2]}`)})` : ''
+    const soon = task.title.match(/\((?:cita|visit) (hoy|mañana|today|tomorrow) (?:a las|at) (\d{1,2}:\d{2}(?: [AP]M)?)\):/)
+    const visit = soon ? ` (${soon[1] === 'hoy' || soon[1] === 'today' ? t(`visit today at ${soon[2]}`, `cita hoy a las ${soon[2]}`) : t(`visit tomorrow at ${soon[2]}`, `cita mañana a las ${soon[2]}`)})` : ''
     if (who) return `${t(`Answer ${who}`, `Contestar a ${who}`)}${visit}`
     return task.title.split(': ')[0]!
   }

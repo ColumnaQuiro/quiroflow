@@ -1,3 +1,5 @@
+import { accountRegionOf } from '~/server/utils/accountMoney'
+import { fromUsClock } from '~/utils/receptionistUsClinic'
 import type { H3Event } from 'h3'
 import { announceHandover, noteInConversation, sendAsReceptionist, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
@@ -57,7 +59,7 @@ const MAX_PER_TICK = 50
 
 type OfferRow = { id: string; account_id: string; conversation_key: string; slots: StoredOfferSlot[] | null; move_visit_on: string | null; created_at: string }
 
-type Message = { inbound: boolean; text: string; at: string; byPerson: boolean; app: boolean }
+type Message = { inbound: boolean; text: string; at: string; byPerson: boolean; app: boolean; sms: boolean }
 
 export async function cancelUnchosenMoves(event: H3Event, supabase: any, now = new Date()): Promise<{ key: string; outcome: string }[]> {
   const { data, error } = await supabase
@@ -107,16 +109,18 @@ async function checkOne(event: H3Event, supabase: any, row: OfferRow, now: Date)
   // reminder or an automation is neither them nor a person.
   const from = new Date(new Date(row.created_at).getTime() - UNCHOSEN_MOVE_REQUEST_WINDOW_HOURS * 3600_000).toISOString()
   const [{ data: wa }, { data: app }] = await Promise.all([
-    supabase.from('whatsapp_messages').select('direction, body_preview, sent_by_ai, template_name, rule_id, automation_action_id, origin, created_at').eq('account_id', row.account_id).eq('patient_id', patientId).gte('created_at', from).order('created_at').limit(200),
+    supabase.from('whatsapp_messages').select('direction, body_preview, sent_by_ai, template_name, rule_id, automation_action_id, origin, channel, created_at').eq('account_id', row.account_id).eq('patient_id', patientId).gte('created_at', from).order('created_at').limit(200),
     supabase.from('patient_app_messages').select('direction, body, sent_by_ai, created_at').eq('account_id', row.account_id).eq('patient_id', patientId).gte('created_at', from).order('created_at').limit(200),
   ])
+  const us = (await accountRegionOf(supabase, row.account_id)) === 'us'
   const messages: Message[] = [
-    ...((wa ?? []) as { direction: string; body_preview: string | null; sent_by_ai: boolean | null; template_name: string | null; rule_id: string | null; automation_action_id: string | null; origin: string | null; created_at: string }[]).map((m) => ({
+    ...((wa ?? []) as { direction: string; body_preview: string | null; sent_by_ai: boolean | null; template_name: string | null; rule_id: string | null; automation_action_id: string | null; origin: string | null; channel: string | null; created_at: string }[]).map((m) => ({
       inbound: m.direction === 'inbound',
-      text: m.body_preview ?? '',
+      text: us ? fromUsClock(m.body_preview ?? '') : m.body_preview ?? '',
       at: m.created_at,
       byPerson: m.direction === 'outbound' && m.sent_by_ai !== true && !m.template_name && !m.rule_id && !m.automation_action_id && m.origin !== AWAY_ORIGIN,
       app: false,
+      sms: m.channel === 'sms',
     })),
     ...((app ?? []) as { direction: string; body: string | null; sent_by_ai: boolean | null; created_at: string }[]).map((m) => ({
       inbound: m.direction === 'inbound',
@@ -124,6 +128,7 @@ async function checkOne(event: H3Event, supabase: any, row: OfferRow, now: Date)
       at: m.created_at,
       byPerson: m.direction === 'outbound' && m.sent_by_ai !== true,
       app: true,
+      sms: false,
     })),
   ].sort((a, b) => a.at.localeCompare(b.at))
 
@@ -175,7 +180,8 @@ async function checkOne(event: H3Event, supabase: any, row: OfferRow, now: Date)
   // They are told, or nothing is cancelled.
   const lastInbound = [...messages].reverse().find((m) => m.inbound)
   const onApp = lastInbound?.app === true
-  if (!onApp && !isWithin24hWindow(lastInbound?.at ?? null)) return null
+  const bySms = lastInbound?.sms === true
+  if (!onApp && !bySms && !isWithin24hWindow(lastInbound?.at ?? null)) return null
 
   // Cancelled as cancel_appointment cancels: only while still booked, so a
   // second tick, or a colleague a moment earlier, changes nothing twice.
@@ -194,8 +200,8 @@ async function checkOne(event: H3Event, supabase: any, row: OfferRow, now: Date)
   console.info(`[receptionist] cancelled appointment ${visit.id} (account ${row.account_id}): asked to change it, chose no new time`)
 
   const ourLast = [...messages].reverse().find((m) => !m.inbound && !m.byPerson)?.text ?? null
-  const language = followUpLanguage(messages.filter((m) => m.inbound).map((m) => m.text), ourLast, patient.preferred_language)
-  const target: ReceptionistTarget = { kind: 'patient', patientId, channel: onApp ? 'app' : 'whatsapp' }
+  const language = followUpLanguage(messages.filter((m) => m.inbound).map((m) => m.text), ourLast, us ? 'en' : patient.preferred_language)
+  const target: ReceptionistTarget = { kind: 'patient', patientId, channel: onApp ? 'app' : bySms ? 'sms' : 'whatsapp' }
   let told = false
   try {
     await sendAsReceptionist(event, supabase, row.account_id, target, unchosenMoveCancelledText(patient.first_name, unchosenMoveVisitInWords(visit.starts_at, timeZone, language), language))

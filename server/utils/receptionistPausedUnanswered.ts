@@ -120,7 +120,7 @@ async function handOver(supabase: any, targets: Target[], reason: string, now: D
       await announceHandover(
         supabase,
         target.accountId,
-        target.leadId ? { kind: 'lead', leadId: target.leadId, channel } : { kind: 'patient', patientId: target.patientId!, channel: 'whatsapp' },
+        target.leadId ? { kind: 'lead', leadId: target.leadId, channel } : { kind: 'patient', patientId: target.patientId!, channel: channel === 'sms' ? 'sms' : 'whatsapp' },
         name,
         reason,
       )

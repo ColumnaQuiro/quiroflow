@@ -124,3 +124,27 @@ export function smsKeyword(text: string | null | undefined): 'stop' | 'start' | 
 export function isUsNumber(digits: string): boolean {
   return /^1[2-9]\d{2}[2-9]\d{6}$/.test(digits)
 }
+
+/**
+ * A reply written for a chat, as a text: no emojis, bold or bullets (one of
+ * them makes the network count the whole text as Unicode, at more than twice
+ * the price). `choices` are the titles of what WhatsApp would show to tap: the
+ * times among them are added as lines when the words name none of them.
+ */
+export function replyAsSms(text: string, choices: string[] = []): string {
+  const plain = (words: string) =>
+    plainSmsText(words)
+      .replace(/(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|\p{Emoji_Modifier}|\uFE0F|\u200D|\u20E3)+/gu, '')
+      .replace(/\*([^*\n]+)\*/g, '$1')
+      .replace(/^[ \t]*\u2022[ \t]*/gm, '- ')
+      .replace(/[ \t]*[\u00B7\u2022][ \t]*/g, ' - ')
+      .replace(/[ \t]{2,}/g, ' ')
+      .replace(/ +([.,;!?])/g, '$1')
+      .replace(/[ \t]+$/gm, '')
+      .trim()
+  const body = plain(text)
+  const clock = (words: string) => words.match(/\d{1,2}:\d{2}/)?.[0]
+  const times = choices.filter((title) => clock(title))
+  if (!times.length || times.some((title) => body.includes(clock(title)!))) return body
+  return `${body}\n${times.map((title) => plain(title.replace(/\s*\u00B7\s*/, ' at '))).join('\n')}`
+}

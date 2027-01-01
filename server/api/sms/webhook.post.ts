@@ -4,6 +4,8 @@ import { notifyInboxTeamMembers } from '~/server/utils/pushNotifications'
 import { recordOptOut, sendSms } from '~/server/utils/smsSend'
 import { downloadTwilioMedia, readTwilioRequest, smsConnectionByNumber } from '~/server/utils/twilioSms'
 import { findLeadIdByPhone, findPatientIdsByPhone, pickInboundPatientId } from '~/server/utils/whatsappOwner'
+import { receptionistDraftsFor } from '~/server/utils/receptionist'
+import { leadForWhatsAppSender } from '~/server/utils/whatsappLeads'
 import { extensionForMimeType } from '~/server/utils/whatsappSend'
 import { helpSms, smsKeyword, smsSegments } from '~/utils/smsText'
 
@@ -38,7 +40,11 @@ export default defineEventHandler(async (event) => {
   }
 
   const patientId = await pickInboundPatientId(supabase, accountId, from, await findPatientIdsByPhone(supabase, accountId, from))
-  const leadId = patientId ? null : await findLeadIdByPhone(supabase, accountId, from)
+  let leadId = patientId ? null : await findLeadIdByPhone(supabase, accountId, from, 'US')
+  const answers = await receptionistDraftsFor(supabase, accountId)
+  // A stranger the receptionist will answer becomes a lead, as on WhatsApp: it
+  // answers per lead. STOP, START and HELP are not an enquiry.
+  if (!patientId && !leadId && !keyword && answers) leadId = await leadForWhatsAppSender(supabase, accountId, from, null, null, 'sms')
 
   const row = {
     account_id: accountId,
@@ -76,8 +82,8 @@ export default defineEventHandler(async (event) => {
     const { data: lead } = await supabase.from('leads').select('full_name').eq('id', leadId).maybeSingle()
     if (lead?.full_name) senderName = lead.full_name
     await supabase.from('lead_events').insert({ account_id: accountId, lead_id: leadId, kind: 'conversation', title: 'Replied', detail: text.slice(0, 500) || null })
-    // The receptionist does not answer texts: a lead it was handling is a person's now.
-    await supabase.from('leads').update({ ai_state: 'needs_human' }).eq('id', leadId).eq('ai_state', 'handling')
+    // Nobody is going to draft an answer: a lead it was handling is a person's now.
+    if (!answers) await supabase.from('leads').update({ ai_state: 'needs_human' }).eq('id', leadId).eq('ai_state', 'handling')
   }
   await notifyInboxTeamMembers(supabase, accountId, senderName, text || 'SMS', {
     // What the app opens the Inbox for; the released versions know this one.

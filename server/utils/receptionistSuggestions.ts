@@ -1,3 +1,4 @@
+import { HANDOVER_NOTE_PREFIX_EN } from '~/utils/receptionistStaffNotesEn'
 import type Anthropic from '@anthropic-ai/sdk'
 import { createAnthropicClient } from '~/server/utils/anthropicClient'
 import { receptionistHandlesNewLeads } from '~/server/utils/receptionist'
@@ -88,7 +89,7 @@ async function weekEpisodes(service: Db, accountId: string, now: Date): Promise<
     .select('conversation_key, body, created_at')
     .eq('account_id', accountId)
     .is('author_id', null)
-    .like('body', `${HANDOVER_NOTE_PREFIX}%`)
+    .or(`body.like."${HANDOVER_NOTE_PREFIX}%",body.like."${HANDOVER_NOTE_PREFIX_EN}%"`)
     .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(100)

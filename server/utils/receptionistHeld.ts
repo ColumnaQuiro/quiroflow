@@ -216,10 +216,10 @@ async function resumeOne(
     if (!patient && !patientError) return (await settle('patient_gone')) ? 'patient_gone' : null
     name = patient?.first_name ?? name
     const [{ data: wa }, { data: app }] = await Promise.all([
-      supabase.from('whatsapp_messages').select('created_at').eq('patient_id', patientId).eq('direction', 'inbound').neq('channel', 'sms').order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      supabase.from('whatsapp_messages').select('created_at, channel').eq('patient_id', patientId).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1).maybeSingle(),
       supabase.from('patient_app_messages').select('created_at').eq('patient_id', patientId).eq('direction', 'inbound').order('created_at', { ascending: false }).limit(1).maybeSingle(),
     ])
-    channel = app?.created_at && (!wa?.created_at || app.created_at > wa.created_at) ? 'app' : 'whatsapp'
+    channel = app?.created_at && (!wa?.created_at || app.created_at > wa.created_at) ? 'app' : wa?.channel === 'sms' ? 'sms' : 'whatsapp'
   }
 
   const unsentDraft = (UNSENT_DRAFT_OUTCOMES as readonly string[]).includes(row.outcome ?? '')
@@ -269,7 +269,7 @@ async function resumeOne(
 
   // Not answering now: a person is told, with the draft there for them.
   if (!(await settle('handed_over'))) return null
-  const target: ReceptionistTarget = leadId ? { kind: 'lead', leadId, channel } : { kind: 'patient', patientId: patientId!, channel: channel === 'app' ? 'app' : 'whatsapp' }
+  const target: ReceptionistTarget = leadId ? { kind: 'lead', leadId, channel } : { kind: 'patient', patientId: patientId!, channel: channel === 'app' || channel === 'sms' ? channel : 'whatsapp' }
   await announceHandover(supabase, row.account_id, target, name, unsentDraft ? UNSENT_DRAFT_REASON : undrafted ? UNANSWERED_NO_DRAFT_REASON : UNANSWERED_AFTER_HOLD_REASON)
   return 'handed_over'
 }

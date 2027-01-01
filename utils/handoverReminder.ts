@@ -4,6 +4,7 @@
 //
 // A plain module (no Nuxt auto-imports), so the unit tests pin it.
 
+import { toUsWords } from './receptionistUsClinic'
 import { clinicDateOf, wallClock } from './clinicClock'
 
 export interface HandoverTask {
@@ -78,14 +79,18 @@ const clockAt = (iso: string, timeZone: string) => {
  * visit of the 22nd, and the task read like any other: at midday of the 22nd
  * nobody had opened it and the visit was still booked (21 Dec 2026).
  */
-export function handoverTaskTitle(personName: string, reason: string, visitAt: string | null, timeZone: string, now = new Date()): string {
+export function handoverTaskTitle(personName: string, reason: string, visitAt: string | null, timeZone: string, now = new Date(), english = false): string {
+  if (english) {
+    const today = visitAt && clinicDateOf(new Date(visitAt), timeZone) === clinicDateOf(now, timeZone)
+    return `Answer ${personName}${visitAt ? ` (visit ${today ? 'today' : 'tomorrow'} at ${toUsWords(clockAt(visitAt, timeZone))})` : ''}: ${reason}`.slice(0, 300)
+  }
   const visit = visitAt ? ` (cita ${clinicDateOf(new Date(visitAt), timeZone) === clinicDateOf(now, timeZone) ? 'hoy' : 'mañana'} a las ${clockAt(visitAt, timeZone)})` : ''
   return `Responder a ${personName}${visit}: ${reason}`.slice(0, 300)
 }
 
 /** Whether a task's title says their visit is within the day (handoverTaskTitle). */
 export function isVisitSoonHandover(title: string): boolean {
-  return /\(cita (?:hoy|mañana) a las \d{1,2}:\d{2}\):/.test(title)
+  return /\((?:cita (?:hoy|mañana) a las|visit (?:today|tomorrow) at) \d{1,2}:\d{2}(?: [AP]M)?\):/.test(title)
 }
 
 /** Whether a push may go out with the clinic closed for something that is not an alarm: by day only. */

@@ -15,6 +15,11 @@ import { sendWebchatText } from '~/server/utils/webchat'
 import { sendMessengerToLead } from '~/server/utils/messengerSend'
 import { sendInstagramToLead } from '~/server/utils/instagramSend'
 import { HANDOVER_NOTE_PREFIX } from '~/utils/receptionistSuggestions'
+import { accountRegionOf } from '~/server/utils/accountMoney'
+import { sendReceptionistSms } from '~/server/utils/smsSend'
+import { toUsWords } from '~/utils/receptionistUsClinic'
+import { staffNoteInEnglish } from '~/utils/receptionistStaffNotesEn'
+import { replyAsSms } from '~/utils/smsText'
 
 // The AI receptionist sending a reply on its own, and passing a conversation
 // to a person -- what receptionist-draft-cron does instead of leaving a draft
@@ -57,14 +62,23 @@ export function replyChoices(
 export type ReceptionistTarget =
   /** `channel`: the one they last wrote on, which the reply goes back on. WhatsApp when unsaid. */
   | { kind: 'lead'; leadId: string; channel?: string }
-  | { kind: 'patient'; patientId: string; channel: 'whatsapp' | 'app' }
+  | { kind: 'patient'; patientId: string; channel: 'whatsapp' | 'app' | 'sms' }
 
 /**
  * Sends `text` as the receptionist. Throws when it cannot be sent (e.g.
  * outside WhatsApp's window). `choices` go as a list to tap on WhatsApp, and
  * as lines under the text anywhere that has no such thing.
  */
-export async function sendAsReceptionist(event: H3Event, service: any, accountId: string, target: ReceptionistTarget, message: string, choices?: WhatsAppChoices | null) {
+export async function sendAsReceptionist(event: H3Event, service: any, accountId: string, target: ReceptionistTarget, written: string, offered?: WhatsAppChoices | null) {
+  // Written on a 24-hour clock everywhere before this; a US clinic's patients
+  // read "3:30 PM" (utils/receptionistUsClinic.ts).
+  const us = (await accountRegionOf(service, accountId)) === 'us'
+  const message = us ? toUsWords(written) : written
+  const choices = us && offered ? { ...offered, rows: offered.rows.map((row) => ({ ...row, title: toUsWords(row.title) })) } : offered
+  if (target.channel === 'sms') {
+    await sendReceptionistSms(service, accountId, target.kind === 'lead' ? { leadId: target.leadId } : { patientId: target.patientId }, replyAsSms(message, choices?.rows.map((row) => row.title) ?? []))
+    return
+  }
   const onWhatsApp = target.kind === 'lead' ? !target.channel || target.channel === 'whatsapp' : target.channel === 'whatsapp'
   const text = choices?.rows.length && !onWhatsApp ? withChoiceLines(message, choices) : message
   if (target.kind === 'patient' && target.channel === 'app') {
@@ -248,7 +262,8 @@ export function conversationKeyFor(target: ReceptionistTarget): string {
  * a note with no author) -- seen by the team, never sent. What it did that a
  * person may need to check or undo: a handover, a visit it booked or moved.
  */
-export async function noteInConversation(service: any, accountId: string, target: ReceptionistTarget, body: string) {
+export async function noteInConversation(service: any, accountId: string, target: ReceptionistTarget, written: string) {
+  const body = (await accountRegionOf(service, accountId)) === 'us' ? staffNoteInEnglish(written) : written
   const { error } = await service.from('inbox_notes').insert({ account_id: accountId, conversation_key: conversationKeyFor(target), author_id: null, body: body.slice(0, 2000), mentions: [] })
   if (error) console.error('[receptionist] could not leave a note in the conversation:', error.message)
 }
@@ -261,14 +276,16 @@ export async function noteInConversation(service: any, accountId: string, target
  */
 export async function announceHandover(service: any, accountId: string, target: ReceptionistTarget, personName: string, givenReason: string) {
   const { timeZone, patientId } = await whoAndWhere(service, accountId, target)
-  const reason = withOwnCancellation(givenReason, await ownCancellation(service, accountId, patientId, givenReason), timeZone)
+  const us = (await accountRegionOf(service, accountId)) === 'us'
+  const told = withOwnCancellation(givenReason, await ownCancellation(service, accountId, patientId, givenReason), timeZone)
+  const reason = us ? staffNoteInEnglish(told) : told
   // Mejoras sugeridas finds the week's handovers by this note (receptionistSuggestions.ts).
   await noteInConversation(service, accountId, target, `${HANDOVER_NOTE_PREFIX}${reason}`)
-  await notifyInboxTeamMembers(service, accountId, `${personName} · necesita a una persona`, reason, {
+  await notifyInboxTeamMembers(service, accountId, us ? `${personName} · needs a person` : `${personName} · necesita a una persona`, reason, {
     type: target.kind === 'patient' && target.channel === 'app' ? 'patient_app_message' : 'whatsapp_message',
     key: conversationKeyFor(target),
   })
-  await handoverTask(service, accountId, target, personName, reason, { timeZone, patientId })
+  await handoverTask(service, accountId, target, personName, reason, { timeZone, patientId, us })
 }
 
 /** The patient behind the conversation (a lead's, once it has one) and the clinic's zone. */
@@ -333,7 +350,7 @@ async function visitSoon(service: any, accountId: string, patientId: string | nu
  * earns one more push (handover-reminder-cron). Best-effort -- the note and
  * the push have already gone out.
  */
-async function handoverTask(service: any, accountId: string, target: ReceptionistTarget, personName: string, reason: string, who: { timeZone: string; patientId: string | null }) {
+async function handoverTask(service: any, accountId: string, target: ReceptionistTarget, personName: string, reason: string, who: { timeZone: string; patientId: string | null; us: boolean }) {
   try {
     const { data: roleId } = await service.rpc('inbox_task_role_id', { p_account_id: accountId })
     if (!roleId) return
@@ -342,7 +359,7 @@ async function handoverTask(service: any, accountId: string, target: Receptionis
       role_id: roleId,
       patient_id: target.kind === 'patient' ? target.patientId : null,
       lead_id: target.kind === 'lead' ? target.leadId : null,
-      title: handoverTaskTitle(personName, reason, await visitSoon(service, accountId, who.patientId), who.timeZone),
+      title: handoverTaskTitle(personName, reason, await visitSoon(service, accountId, who.patientId), who.timeZone, new Date(), who.us),
       due_at: new Date(Date.now() + 2 * 3600_000).toISOString(),
       // What handover-reminder-cron looks for: still open and overdue, with
       // nobody having written since, it pushes the team once more.

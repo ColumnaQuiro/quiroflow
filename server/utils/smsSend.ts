@@ -66,6 +66,8 @@ export interface OutgoingSms {
   leadId?: string | null
   appointmentId?: string | null
   purpose?: string | null
+  /** Written and sent by the AI receptionist. */
+  sentByAi?: boolean
 }
 
 /**
@@ -91,6 +93,7 @@ export async function sendSms(supabase: Client, sms: OutgoingSms): Promise<{ sen
       direction: 'outbound',
       wamid: result.sid,
       purpose: sms.purpose ?? null,
+      ...(sms.sentByAi ? { sent_by_ai: true } : {}),
       body_preview: body,
       status: sent ? 'sent' : 'failed',
       error_code: result.errorCode,
@@ -103,4 +106,31 @@ export async function sendSms(supabase: Client, sms: OutgoingSms): Promise<{ sen
   // from the conversation and from the month's count.
   if (error) console.error(`[sms] could not store message ${result.sid ?? '(not sent)'} of account ${sms.accountId}: ${error.message}`)
   return { sent, optedOut, messageId: data?.id ?? null }
+}
+
+/**
+ * The receptionist's answer, to the number they texted from. Held to what a
+ * person's text is (api/sms/send.post.ts), except that nobody is texted who
+ * has not texted first. Throws when it does not go out: the caller keeps the
+ * draft and tells a person.
+ */
+export async function sendReceptionistSms(supabase: Client, accountId: string, who: { patientId: string } | { leadId: string }, text: string): Promise<void> {
+  const patientId = 'patientId' in who ? who.patientId : null
+  const leadId = 'leadId' in who ? who.leadId : null
+  if (patientId) {
+    const { data: patient } = await supabase.from('patients').select('is_minor, do_not_contact').eq('id', patientId).eq('account_id', accountId).maybeSingle()
+    if (!patient) throw new Error('patient not found')
+    if (patient.do_not_contact) throw new Error('this patient is marked "do not contact"')
+    if (patient.is_minor) throw new Error('this patient is under age: write to their guardian')
+  }
+  const theirs = supabase.from('whatsapp_messages').select('phone_number').eq('account_id', accountId).eq('channel', 'sms').eq('direction', 'inbound')
+  const { data: wrote } = await (patientId ? theirs.eq('patient_id', patientId) : theirs.eq('lead_id', leadId!)).order('created_at', { ascending: false }).limit(1).maybeSingle()
+  const to = wrote?.phone_number
+  if (!to || !isUsNumber(to)) throw new Error('there is no US mobile number to text')
+  if (await hasOptedOut(supabase, accountId, to)) throw new Error('this person replied STOP')
+  const from = await activeSmsNumber(supabase, accountId)
+  if (!from) throw new Error('text messages are not switched on for this clinic')
+  const result = await sendSms(supabase, { accountId, from, to, text, patientId, leadId, sentByAi: true })
+  if (result.optedOut) throw new Error('this person replied STOP')
+  if (!result.sent) throw new Error('the text could not be sent')
 }

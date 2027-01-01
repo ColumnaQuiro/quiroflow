@@ -26,18 +26,15 @@ describe('Exercise video upload', () => {
         cy.login(account.email, account.password)
         cy.visit('/settings/exercises')
         cy.get('[data-cy="settings-list"][data-ready="true"]')
-        cy.contains('[data-cy="library-row"]', 'Sentadilla').find('[data-cy="library-edit"]').click()
+        cy.contains('[data-cy="library-row"]', 'Sentadilla').find('[data-cy="library-open"]').click()
         cy.get('[data-cy="exercise-media-input"]').selectFile(fakeVideo('sentadilla.mp4'), { force: true })
-        cy.get('[data-cy="exercise-media-attached"]').should('contain', 'Video attached')
-        cy.get('[data-cy="library-save"]').click()
-        cy.contains('[data-cy="library-row"]', 'Sentadilla').find('[data-cy="library-row-media"]').should('contain', 'Video')
-        // Staff play it in the row, not in a new tab (an iPhone .mov sent to a
-        // tab was a blank page and a download). These bytes are no video, so
+        cy.contains('[data-cy="library-form"]', 'Saved')
+        // Staff play it in the panel, not in a new tab (an iPhone .mov sent to
+        // a tab was a blank page and a download). These bytes are no video, so
         // the player says so and offers the file instead of a black box.
-        cy.window().then((win) => cy.stub(win, 'open').as('windowOpen'))
-        cy.contains('[data-cy="library-row"]', 'Sentadilla').find('[data-cy="library-row-media"]').click()
-        cy.contains('[data-cy="library-row"]', 'Sentadilla').find('[data-cy="exercise-media-unplayable"] a').should('have.attr', 'href').and('match', /\/object\/sign\/exercise-media\//)
-        cy.get('@windowOpen').should('not.have.been.called')
+        cy.get('[data-cy="library-form"] [data-cy="exercise-media-unplayable"] a').should('have.attr', 'href').and('match', /\/object\/sign\/exercise-media\//)
+        cy.get('[data-cy="side-panel-close"]').click()
+        cy.get('[data-cy="library-form"]').should('not.exist')
 
         cy.task<{ media_path: string }[]>('db:selectRows', { table: 'exercises', columns: 'media_path', match: { id: exercise.id } }).then(([row]) => {
           const path = row.media_path
@@ -56,8 +53,8 @@ describe('Exercise video upload', () => {
           cy.clearAllLocalStorage()
           cy.login(mine.email, mine.password)
           cy.visit('/portal/exercises')
-          cy.get('[data-cy="exercise-upload-toggle"]').should('contain', 'Watch the video').click()
-          cy.get('[data-cy="exercise-upload-player"] video').should('have.attr', 'src').and('match', /\/object\/sign\/exercise-media\//)
+          cy.get('[data-cy="exercise-open"]').click()
+          cy.get('[data-cy="exercise-sheet"] [data-cy="exercise-media-unplayable"] a').should('have.attr', 'href').and('match', /\/object\/sign\/exercise-media\//)
           cy.clearAllCookies()
           cy.clearAllLocalStorage()
 
@@ -65,12 +62,15 @@ describe('Exercise video upload', () => {
           cy.login(account.email, account.password)
           cy.visit('/settings/exercises')
           cy.get('[data-cy="settings-list"][data-ready="true"]')
-          cy.contains('[data-cy="library-row"]', 'Sentadilla').find('[data-cy="library-edit"]').click()
-          cy.get('[data-cy="exercise-media-remove"]').click()
+          cy.contains('[data-cy="library-row"]', 'Sentadilla').find('[data-cy="library-open"]').click()
+          cy.get('[data-cy="library-media-drop"]').click()
           cy.get('[data-cy="exercise-media-input"]').selectFile(fakeVideo('otra.mp4'), { force: true })
-          cy.get('[data-cy="exercise-media-attached"]').should('exist')
-          cy.get('[data-cy="library-save"]').click()
+          cy.get('[data-cy="library-form-player"]').should('exist')
+          cy.contains('[data-cy="library-form"]', 'Saved')
+          cy.intercept('DELETE', '**/storage/v1/object/exercise-media').as('oldFileRemoved')
+          cy.get('[data-cy="side-panel-close"]').click()
           cy.get('[data-cy="library-form"]').should('not.exist')
+          cy.wait('@oldFileRemoved')
           cy.task('db:storageObjectExists', { bucket: 'exercise-media', path }).should('eq', false)
         })
       })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { exerciseDoseLabel } from '../../../utils/exerciseDose'
 import { dayState, isoWeekday, thisWeek } from '../../../utils/careStreak'
 import { habitLabel, remindersOn } from '../../../utils/habits'
 
@@ -104,23 +105,29 @@ async function tickHabit(h: (typeof habits.value)[number]) {
       </NuxtLink>
 
       <h2 class="mt-2 text-[16px] font-semibold text-ink-900">{{ t('Today', 'Hoy') }}</h2>
-      <article v-for="e in exercises" :key="e.id" class="flex items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 shadow-card" data-cy="care-exercise">
-        <NuxtLink to="/exercises" class="min-w-0 flex-1">
-          <span class="block text-[14.5px] font-normal text-ink-900">{{ e.exercises?.name }}</span>
-          <span class="block text-[12.5px] text-ink-muted">{{ [e.sets && e.reps ? `${e.sets} × ${e.reps}` : e.reps, e.frequency].filter(Boolean).join(' · ') }}</span>
-        </NuxtLink>
-        <button
-          type="button"
-          class="min-h-9 shrink-0 rounded-ctl px-3 text-[12.5px] font-normal"
-          :class="exerciseDone(e) ? 'bg-success-bg text-success-text' : 'bg-brand text-brand-on'"
-          :aria-pressed="exerciseDone(e)"
-          :disabled="busyId === e.id"
-          data-cy="care-exercise-done"
-          @click="toggleExercise(e)"
-        >
-          {{ t('Done today', 'Hecho hoy') }}
-        </button>
-      </article>
+      <ul v-if="exercises.length">
+        <li v-for="e in exercises" :key="e.id" class="flex items-center gap-3 border-b border-line-row py-2.5" data-cy="care-exercise">
+          <NuxtLink to="/exercises" class="flex min-w-0 flex-1 items-center gap-3">
+            <ExercisesThumb :exercise="e.exercises" class="h-[38px] w-[68px]" />
+            <span class="min-w-0 flex-1">
+              <span class="block text-[15px] leading-snug text-ink-900">{{ e.exercises?.name }}</span>
+              <span class="block text-[13px] text-ink-muted">{{ exerciseDoseLabel(e, t) }}</span>
+            </span>
+          </NuxtLink>
+          <button
+            type="button"
+            class="qf-hit flex h-9 w-9 shrink-0 items-center justify-center rounded-full border"
+            :class="exerciseDone(e) ? 'border-ink-900 bg-ink-900 text-surface' : 'border-line-control bg-surface'"
+            :aria-pressed="exerciseDone(e)"
+            :aria-label="t(`${e.exercises?.name ?? ''}: done today`, `${e.exercises?.name ?? ''}: hecho hoy`)"
+            :disabled="busyId === e.id"
+            data-cy="care-exercise-done"
+            @click="toggleExercise(e)"
+          >
+            <svg v-if="exerciseDone(e)" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5L20 7" /></svg>
+          </button>
+        </li>
+      </ul>
 
       <section v-if="features.own_habits" class="rounded-card border border-line bg-surface px-4 py-1 shadow-card" data-cy="care-habits">
         <div v-for="h in todaysHabits" :key="h.id" class="flex items-center gap-3 border-b border-line-row py-2.5" data-cy="care-habit">

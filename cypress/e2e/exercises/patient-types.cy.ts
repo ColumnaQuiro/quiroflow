@@ -80,10 +80,13 @@ describe('Patient types', () => {
         cy.visit(`/patients/${martaId}?tab=clinical`)
         cy.get('[data-cy="patient-types"]').should('contain', 'Mayor de 65').and('contain', 'mayores')
         cy.get('[data-cy="exercise-row"]').should('have.length', 2)
-        cy.contains('[data-cy="exercise-row"]', 'Sentarse y levantarse').should('contain', '3 × 10').find('[data-cy="exercise-row-origin"]').should('contain', 'From the type Mayor de 65')
+        cy.contains('[data-cy="exercise-row"]', 'Sentarse y levantarse').should('contain', '3 × 10')
+        // The same for both, so it is said once under them.
+        cy.get('[data-cy="exercise-row-origin"]').should('have.length', 1).and('contain', 'From the type Mayor de 65')
 
         // Removed by hand: stays removed when the type is updated.
-        cy.contains('[data-cy="exercise-row"]', 'Equilibrio a una pierna').find('[data-cy^="exercise-end-"]').click()
+        cy.contains('[data-cy="exercise-row"]', 'Equilibrio a una pierna').find('[data-cy="exercise-row-menu"]').click()
+        cy.get('[data-cy^="exercise-end-"]').click()
         cy.get('[data-cy="exercise-row"]').should('have.length', 1)
 
         cy.get<{ program: { id: string }; neck: { id: string } }>('@seed').then(({ program, neck }) => {

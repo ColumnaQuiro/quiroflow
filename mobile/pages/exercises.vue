@@ -14,8 +14,8 @@ const { features } = usePatientAppExtras()
 </script>
 
 <template>
-  <PatientScreen :title="t('Exercises', 'Ejercicios')" back="/care" :back-label="t('Self-care', 'Cuidarme')">
+  <PatientScreen :title="t('Exercises', 'Ejercicios')" :lead="t('Tick them off the days you do them.', 'Márcalos los días que los hagas.')" back="/care" :back-label="t('Self-care', 'Cuidarme')">
     <PatientExercises v-if="patientId" :patient-id="patientId" />
-    <ExerciseReminderSetting v-if="patientId && features.exercise_reminder" class="mt-3" :patient-id="patientId" />
+    <ExerciseReminderSetting v-if="patientId && features.exercise_reminder" class="border-b border-line-row" :patient-id="patientId" />
   </PatientScreen>
 </template>

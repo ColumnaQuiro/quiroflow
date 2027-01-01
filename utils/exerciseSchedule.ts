@@ -213,5 +213,5 @@ export function fromDraftSteps(drafts: DraftScheduleStep[]): ScheduleStep[] {
 /** A new step a few visits after the last one, or at visit 1. */
 export function nextDraftStep(drafts: DraftScheduleStep[]): DraftScheduleStep {
   const last = Math.max(0, ...drafts.map((d) => Number(d.from_visit) || 0))
-  return { id: newScheduleStepId(), from_visit: String(last ? last + 4 : 1), label: '', keep_previous: false, items: [blankScheduleItem()], applied_at: null }
+  return { id: newScheduleStepId(), from_visit: String(last ? last + 4 : 1), label: '', keep_previous: false, items: [], applied_at: null }
 }

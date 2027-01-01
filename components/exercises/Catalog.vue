@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { EXERCISE_CATALOG, EXERCISE_CATALOG_PROGRAMS, EXERCISE_CATALOG_REGIONS, exerciseCatalogItem, type CatalogRegion } from '../../utils/exerciseCatalog'
+import { EXERCISE_CATALOG, EXERCISE_CATALOG_PROGRAMS, EXERCISE_CATALOG_REGIONS, exerciseCatalogItem, type CatalogExercise } from '../../utils/exerciseCatalog'
+import { normalizeSearchTerm } from '../../utils/searchText'
 
-// Settings > Exercise Library: QuiroFlow's starter catalogue, to browse with
-// its demonstrations and add to the clinic's library one at a time, or as a
-// starter programme (useExerciseCatalog). An exercise already in the
-// library says so; one the clinic archived can be added again, which
-// restores it.
+// The library's "QuiroFlow catalogue": our starter exercises, to watch and
+// add to the clinic's library one at a time, or as a starter programme
+// (useExerciseCatalog). An exercise already in the library says so; one the
+// clinic archived can be added again, which restores it.
 const props = defineProps<{ accountId: string; teamMemberId: string | null; inLibrary: string[] }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -17,18 +17,34 @@ const programs = useExercisePrograms({ accountId: () => props.accountId })
 onMounted(programs.load)
 defineExpose({ reload: programs.load })
 
-const region = ref<CatalogRegion | 'programs'>('programs')
-const playing = ref<string | null>(null)
+const show = ref<'exercises' | 'programs'>('exercises')
+const query = ref('')
+const region = ref('')
+const added = ref('')
+const watching = ref<CatalogExercise | null>(null)
 const busy = ref<string | null>(null)
 const have = computed(() => new Set(props.inLibrary))
 const haveProgram = computed(() => new Set(programs.programs.value.map((p) => p.name.trim().toLowerCase())))
-const shown = computed(() => (region.value === 'programs' ? [] : EXERCISE_CATALOG.filter((e) => e.region === region.value)))
 
-function doseLabel(slug: string) {
-  const item = exerciseCatalogItem(slug)
-  if (!item) return ''
+const matches = (...words: string[]) => normalizeSearchTerm(words.join(' ')).includes(normalizeSearchTerm(query.value.trim()))
+const byAdded = (has: boolean) => !added.value || (added.value === 'yes') === has
+const exercises = computed(() => EXERCISE_CATALOG.filter((e) => (!region.value || e.region === region.value) && byAdded(have.value.has(e.slug)) && matches(e.name.en, e.name.es, e.instructions.en, e.instructions.es)))
+const starterPrograms = computed(() =>
+  EXERCISE_CATALOG_PROGRAMS.map((p) => ({ ...p, title: t(p.name.en, p.name.es), exercises: p.items.map(exerciseCatalogItem).filter((i): i is CatalogExercise => !!i) })).filter(
+    (p) => (!region.value || p.exercises.some((i) => i.region === region.value)) && byAdded(haveProgram.value.has(p.title.toLowerCase())) && matches(p.name.en, p.name.es, p.description.en, p.description.es),
+  ),
+)
+const shownCount = computed(() => (show.value === 'programs' ? starterPrograms.value.length : exercises.value.length))
+const regionOf = (e: CatalogExercise) => {
+  const r = EXERCISE_CATALOG_REGIONS.find((x) => x.key === e.region)
+  return r ? t(r.label.en, r.label.es) : ''
+}
+function doseLabel(item: CatalogExercise) {
   const d = catalog.dose(item)
   return [d.sets && d.reps ? `${d.sets} × ${d.reps}` : d.reps, d.frequency].filter(Boolean).join(' · ')
+}
+function clear() {
+  region.value = added.value = ''
 }
 
 async function add(slug: string) {
@@ -53,59 +69,54 @@ async function addProgram(slug: string) {
   await programs.load()
   emit('changed')
 }
-
-const chip = 'h-8 touch:h-10 shrink-0 rounded-ctl border px-3 text-[13px] font-normal'
 </script>
 
 <template>
-  <section aria-labelledby="h-catalog" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="exercise-catalog">
-    <div class="px-[18px] pb-3 pt-4">
-      <h2 id="h-catalog" class="text-[16px] font-semibold text-ink-900">{{ t('QuiroFlow catalogue', 'Catálogo de QuiroFlow') }}</h2>
-      <p class="mt-1 text-[13px] text-ink-muted">
-        {{ t('Ready-made exercises with a demonstration video. Adding one puts a copy in your library, which you can then edit like any other.', 'Ejercicios ya preparados, con vídeo de demostración. Al añadir uno se guarda una copia en tu biblioteca, que puedes editar como cualquier otro.') }}
-      </p>
-    </div>
-    <div class="flex gap-2 overflow-x-auto px-[18px] pb-3" v-glide role="tablist">
-      <button type="button" role="tab" :aria-selected="region === 'programs'" :class="[chip, region === 'programs' ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700']" data-cy="catalog-region-programs" @click="region = 'programs'">
-        {{ t('Programmes', 'Programas') }}
-      </button>
-      <button v-for="r in EXERCISE_CATALOG_REGIONS" :key="r.key" type="button" role="tab" :aria-selected="region === r.key" :class="[chip, region === r.key ? 'border-brand bg-brand-tint text-brand-text' : 'border-line-control text-ink-700']" :data-cy="`catalog-region-${r.key}`" @click="region = r.key">
-        {{ t(r.label.en, r.label.es) }}
-      </button>
+  <div data-cy="exercise-catalog">
+    <div class="flex flex-wrap items-center gap-2 border-b border-line pb-2">
+      <ExercisesListSearch v-model="query" :placeholder="t('Search the catalogue', 'Buscar en el catálogo')" data-cy="catalog-search" />
+      <UiFilterPanel :label="t('Filter the catalogue', 'Filtrar el catálogo')" :count="[region, added].filter(Boolean).length" :match-line="t(`${shownCount} in the catalogue`, `${shownCount} en el catálogo`)" cy="catalog-filters" @clear="clear">
+        <UiFilterRow :label="t('Zone', 'Zona')">
+          <UiFilterOptions v-model="region" :label="t('Zone', 'Zona')" :options="[{ value: '', label: t('Any', 'Cualquiera') }, ...EXERCISE_CATALOG_REGIONS.map((r) => ({ value: r.key, label: t(r.label.en, r.label.es), cy: `catalog-region-${r.key}` }))]" />
+        </UiFilterRow>
+        <UiFilterRow :label="t('In your library', 'En tu biblioteca')">
+          <UiFilterOptions v-model="added" :label="t('In your library', 'En tu biblioteca')" cy="catalog-filter-added" :options="[{ value: '', label: t('Any', 'Cualquiera') }, { value: 'yes', label: t('Yes', 'Sí') }, { value: 'no', label: t('Not yet', 'Todavía no') }]" />
+        </UiFilterRow>
+      </UiFilterPanel>
+      <UiFilterOptions v-model="show" :label="t('What to show', 'Qué mostrar')" :options="[{ value: 'exercises', label: t('Exercises', 'Ejercicios'), cy: 'catalog-show-exercises' }, { value: 'programs', label: t('Programmes', 'Programas'), cy: 'catalog-region-programs' }]" class="sm:ml-2" />
+      <p class="flex items-center gap-1.5 text-[13px] text-ink-muted sm:ml-auto">{{ t('With video, in English and Spanish. Adding one makes a copy you can edit.', 'Con vídeo, en español e inglés. Al añadirlo se copia y lo puedes editar.') }}</p>
     </div>
 
-    <ul v-if="region === 'programs'" class="divide-y divide-line-row border-t border-line-row">
-      <li v-for="p in EXERCISE_CATALOG_PROGRAMS" :key="p.slug" class="flex items-start gap-3 px-[18px] py-3" data-cy="catalog-program">
+    <ul v-if="show === 'programs'">
+      <li v-for="p in starterPrograms" :key="p.slug" class="flex min-h-16 items-center gap-4 border-b border-line-row py-2" data-cy="catalog-program">
+        <ExercisesThumbStrip :exercises="p.exercises.map((e) => ({ starter_key: e.slug }))" class="hidden sm:flex" />
         <div class="min-w-0 flex-1">
-          <strong class="text-[15px] text-ink-900">{{ t(p.name.en, p.name.es) }}</strong>
-          <p class="text-[13px] text-ink-muted">{{ t(p.description.en, p.description.es) }}</p>
-          <p class="mt-1 text-[12.5px] text-ink-500">{{ p.items.map((s) => { const i = exerciseCatalogItem(s); return i ? t(i.name.en, i.name.es) : s }).join(' · ') }}</p>
+          <p class="truncate text-[13.5px] text-ink-900">{{ p.title }}<span class="text-ink-muted"> · {{ t(`${p.exercises.length} exercises`, `${p.exercises.length} ejercicios`) }}</span></p>
+          <p class="text-[12.5px] text-ink-muted">{{ t(p.description.en, p.description.es) }}</p>
         </div>
-        <span v-if="haveProgram.has(t(p.name.en, p.name.es).toLowerCase())" class="shrink-0 pt-1 text-[13px] text-success-text" data-cy="catalog-program-added">{{ t('✓ Added', '✓ Añadido') }}</span>
-        <UiBtn v-else :disabled="busy !== null" data-cy="catalog-program-add" @click="addProgram(p.slug)">{{ busy === `program:${p.slug}` ? t('Adding…', 'Añadiendo…') : t('Add programme', 'Añadir programa') }}</UiBtn>
+        <span v-if="haveProgram.has(p.title.toLowerCase())" class="shrink-0 text-[13px] text-ink-muted" data-cy="catalog-program-added">✓ {{ t('In your library', 'En tu biblioteca') }}</span>
+        <UiBtn v-else variant="ghost" size="sm" :loading="busy === `program:${p.slug}`" :disabled="busy !== null" data-cy="catalog-program-add" @click="addProgram(p.slug)">{{ t('Add', 'Añadir') }}</UiBtn>
       </li>
     </ul>
-
-    <div v-else class="grid gap-3 border-t border-line-row p-[18px] sm:grid-cols-2">
-      <article v-for="e in shown" :key="e.slug" class="flex flex-col gap-2 rounded-ctl border border-line p-2.5" data-cy="catalog-exercise">
-        <ExercisesCatalogVideo v-if="playing === e.slug" :slug="e.slug" :label="t(e.name.en, e.name.es)" autoplay />
-        <button v-else type="button" class="relative block overflow-hidden rounded-ctl" :aria-label="t(`Play ${e.name.en}`, `Ver ${e.name.es}`)" data-cy="catalog-play" @click="playing = e.slug">
-          <img v-reveal :src="catalog.media(e.slug).poster" alt="" loading="lazy" class="aspect-video w-full bg-surface-subtle object-contain" />
-          <span class="absolute inset-0 flex items-center justify-center">
-            <span class="flex h-10 w-10 items-center justify-center rounded-full bg-brand text-brand-on">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-            </span>
+    <ul v-else>
+      <li v-for="e in exercises" :key="e.slug" class="relative flex h-14 items-center gap-4 border-b border-line-row hover:bg-surface-subtle" data-cy="catalog-exercise">
+        <button type="button" class="flex h-full min-w-0 flex-1 items-center gap-4 text-left outline-none after:absolute after:inset-0 focus-visible:after:shadow-focus" :aria-label="t(`Play ${e.name.en}`, `Ver ${e.name.es}`)" data-cy="catalog-play" @click="watching = e">
+          <ExercisesThumb :exercise="{ starter_key: e.slug }" class="h-9 w-16" />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-[13.5px] text-ink-900" data-cy="catalog-exercise-name">{{ t(e.name.en, e.name.es) }}</span>
+            <span class="block truncate text-[12.5px] text-ink-muted">{{ regionOf(e) }} · {{ doseLabel(e) }}</span>
           </span>
         </button>
-        <div class="flex items-start gap-2">
-          <div class="min-w-0 flex-1">
-            <strong class="block text-[14px] text-ink-900" data-cy="catalog-exercise-name">{{ t(e.name.en, e.name.es) }}</strong>
-            <span class="text-[12.5px] text-ink-muted">{{ doseLabel(e.slug) }}</span>
-          </div>
-          <span v-if="have.has(e.slug)" class="shrink-0 pt-1 text-[13px] text-success-text" data-cy="catalog-exercise-added">{{ t('✓ In library', '✓ En la biblioteca') }}</span>
-          <UiBtn v-else :disabled="busy !== null" data-cy="catalog-exercise-add" @click="add(e.slug)">{{ busy === e.slug ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir') }}</UiBtn>
-        </div>
-      </article>
-    </div>
-  </section>
+        <span v-if="have.has(e.slug)" class="shrink-0 text-[13px] text-ink-muted" data-cy="catalog-exercise-added">✓ {{ t('In your library', 'En tu biblioteca') }}</span>
+        <UiBtn v-else variant="ghost" size="sm" class="z-[1]" :loading="busy === e.slug" :disabled="busy !== null" data-cy="catalog-exercise-add" @click="add(e.slug)">{{ t('Add', 'Añadir') }}</UiBtn>
+      </li>
+    </ul>
+    <p v-if="!shownCount" class="px-4 py-10 text-center text-[13px] text-ink-muted">{{ t('Nothing in the catalogue matches.', 'Nada del catálogo coincide.') }}</p>
+
+    <UiModal v-if="watching" size="md" :title="t(watching.name.en, watching.name.es)" cy="catalog-preview" @close="watching = null">
+      <ExercisesCatalogVideo :slug="watching.slug" :label="t(watching.name.en, watching.name.es)" autoplay />
+      <p class="mt-3 text-[13px] text-ink-muted">{{ doseLabel(watching) }}</p>
+      <p class="mt-2 whitespace-pre-line text-[13.5px] leading-relaxed text-ink-800">{{ t(watching.instructions.en, watching.instructions.es) }}</p>
+    </UiModal>
+  </div>
 </template>

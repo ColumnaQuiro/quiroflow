@@ -78,17 +78,3 @@ export function growFromPress(panel: HTMLElement | null) {
   const box = panel.offsetParent?.getBoundingClientRect()
   panel.style.transformOrigin = `${lastPress.x - (box?.left ?? 0) - panel.offsetLeft}px ${lastPress.y - (box?.top ?? 0) - panel.offsetTop}px`
 }
-
-/** `target` opens out of the place and size `from` had: one thing growing, not two swapping. */
-export function expandFrom(from: Box | null | undefined, target: HTMLElement | null | undefined) {
-  if (!from || !target || !motionAllowed()) return
-  const to = target.getBoundingClientRect()
-  if (!from.width || !from.height || !to.width || !to.height) return
-  target.animate(
-    [
-      { transformOrigin: '0 0', transform: flipTransform(from, to) },
-      { transformOrigin: '0 0', transform: 'none' },
-    ],
-    { duration: 260, easing: EASE_OUT },
-  )
-}

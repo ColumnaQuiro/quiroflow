@@ -102,7 +102,7 @@ const clinicInitials = computed(() =>
   <div class="min-h-screen bg-surface-page lg:flex">
     <aside class="hidden w-[240px] shrink-0 flex-col border-r border-line bg-surface-sidebar lg:flex">
       <div class="flex items-center gap-2.5 px-4 pb-4 pt-5">
-        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-brand-tint text-[11px] font-semibold text-brand">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-ctl bg-chip-bg text-[11px] font-semibold text-ink-900">
           <template v-if="clinicInitials">{{ clinicInitials }}</template>
           <img v-else src="/logo/quiroflow-mark.svg" alt="" class="h-4 w-4" />
         </span>
@@ -115,7 +115,7 @@ const clinicInitials = computed(() =>
           :key="item.to"
           :to="item.to"
           class="flex h-9 items-center gap-2.5 rounded-ctlSm px-[9px] text-[13.5px]"
-          :class="isActive(item.to) ? 'bg-brand-tint font-semibold text-brand-text' : 'text-ink-600 hover:bg-surface-sidebarHover'"
+          :class="isActive(item.to) ? 'bg-chip-bg font-medium text-ink-900' : 'text-ink-600 hover:bg-surface-sidebarHover'"
         >
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path :d="item.icon" /></svg>
           <span>{{ item.label }}</span>
@@ -161,7 +161,7 @@ const clinicInitials = computed(() =>
          thumb-reachable bar at the bottom. -->
     <header class="flex h-14 items-center justify-between border-b border-line bg-surface px-4 lg:hidden">
       <span class="flex items-center gap-2">
-        <span class="flex h-7 w-7 items-center justify-center rounded-ctlSm bg-brand-tint text-[11px] font-semibold text-brand">
+        <span class="flex h-7 w-7 items-center justify-center rounded-ctlSm bg-chip-bg text-[11px] font-semibold text-ink-900">
           <template v-if="clinicInitials">{{ clinicInitials }}</template>
           <img v-else src="/logo/quiroflow-mark.svg" alt="" class="h-3.5 w-3.5" />
         </span>
@@ -205,7 +205,7 @@ const clinicInitials = computed(() =>
         :key="item.to"
         :to="item.to"
         class="flex flex-1 flex-col items-center gap-1 py-2.5 text-[11px]"
-        :class="isActive(item.to) ? 'font-semibold text-brand-text' : 'text-ink-muted'"
+        :class="isActive(item.to) ? 'font-semibold text-ink-900' : 'text-ink-muted'"
       >
         <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round"><path :d="item.icon" /></svg>
         {{ item.label }}

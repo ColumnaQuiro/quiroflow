@@ -3,6 +3,12 @@
 // from what a patient has via "Save as programme". A programme is a template:
 // assigning copies its items, so deleting it leaves the patient's exercises.
 
+/** What is in a row's ⋯, which shows on hover. */
+const rowMenu = (row: string, name: string, item: string) => {
+  cy.contains(`[data-cy="${row}-row"]`, name).find(`[data-cy="${row}-row-menu"]`).click({ force: true })
+  cy.get(`[data-cy="${item}"]`).click({ force: true })
+}
+
 describe('Exercise programmes', () => {
   it('is built in Settings, assigned whole on the record, and deleting it keeps what patients have', () => {
     cy.seedStaffAccount().then((account) => {
@@ -26,30 +32,40 @@ describe('Exercise programmes', () => {
           cy.location('search').should('contain', 'tab=programs')
           cy.get('[data-cy="program-new"]').click()
           cy.get('[data-cy="program-name"]').type('Lumbalgia básica')
+          cy.get('[data-cy="program-item-add"]').click()
+          cy.contains('[data-cy="program-item-option"]', 'Puente de glúteo').click()
+          cy.contains('[data-cy="program-item-option"]', 'Gato-camello').click()
           cy.get('[data-cy="program-item"]').eq(0).within(() => {
-            cy.get('[data-cy="program-item-exercise"]').select('Puente de glúteo')
             cy.get('[data-cy="program-item-sets"]').type('3')
             cy.get('[data-cy="program-item-reps"]').type('12')
           })
-          cy.get('[data-cy="program-item-add"]').click()
-          cy.get('[data-cy="program-item"]').eq(1).within(() => {
-            cy.get('[data-cy="program-item-exercise"]').select('Gato-camello')
-            cy.get('[data-cy="program-item-reps"]').type('10')
-            cy.get('[data-cy="program-item-frequency"]').type('2 veces al día')
-            // Progressive: no fixed number, so the reps typed go.
-            cy.get('[data-cy="program-item-progressive"]').check()
-            cy.get('[data-cy="program-item-reps"]').should('not.exist')
-          })
+          cy.get('[data-cy="program-item"]').eq(1).find('[data-cy="program-item-reps"]').type('10')
+          cy.get('[data-cy="program-item"]').eq(1).find('[data-cy="program-item-frequency"]').type('2 veces al día')
+          // Progressive: no fixed number, so the reps typed go.
+          cy.get('[data-cy="program-item"]').eq(1).find('[data-cy="program-item-menu"]').click()
+          cy.get('[data-cy="program-item-progressive"]').click()
+          cy.get('[data-cy="program-item"]').eq(1).find('[data-cy="program-item-reps"]').should('not.exist')
           cy.get('[data-cy="program-save"]').click()
-          cy.contains('[data-cy="program-row"]', 'Lumbalgia básica').should('contain', '2 exercises').and('contain', '3 × 12').and('contain', 'Progressive · 2 veces al día')
+          cy.get('[data-cy="program-form"]').should('not.exist')
+          cy.contains('[data-cy="program-row"]', 'Lumbalgia básica').should('contain', '2 exercises').and('contain', 'Gato-camello')
 
           // In a programme, so the library will not offer to delete it even archived.
           cy.get('[data-cy="exercises-tab-exercises"]').click()
-          cy.contains('[data-cy="library-row"]', 'Gato-camello').find('[data-cy="library-archive"]').click()
-          cy.contains('[data-cy="library-archived-row"]', 'Gato-camello').find('[data-cy="library-delete"]').should('not.exist')
-          cy.contains('[data-cy="program-row"]', 'Lumbalgia básica').should('contain', 'archived')
-          cy.get('[data-cy="exercises-tab-archived"]').click()
-          cy.contains('[data-cy="library-archived-row"]', 'Gato-camello').find('[data-cy="library-restore"]').click()
+          rowMenu('library', 'Gato-camello', 'library-archive')
+          cy.get('[data-cy="library-row"]').should('have.length', 2)
+          cy.get('[data-cy="exercises-tab-programs"]').click()
+          cy.contains('[data-cy="program-row"]', 'Lumbalgia básica').find('[data-cy="program-open"]').click()
+          cy.contains('[data-cy="program-item"]', 'Gato-camello').should('contain', 'archived').and('contain', 'Progressive')
+          cy.contains('[data-cy="program-item"]', 'Puente de glúteo').find('[data-cy="program-item-reps"]').should('have.value', '12')
+          cy.get('[data-cy="side-panel-close"]').click()
+          cy.get('[data-cy="exercises-tab-exercises"]').click()
+          cy.get('[data-cy="library-filters-toggle"]').click()
+          cy.get('[data-cy="library-state-archived"]').click()
+          cy.get('[data-cy="library-filters-toggle"]').click()
+          cy.contains('[data-cy="library-archived-row"]', 'Gato-camello').find('[data-cy="library-row-menu"]').click({ force: true })
+          cy.get('[data-cy="library-delete"]').should('not.exist')
+          cy.get('[data-cy="library-restore"]').click({ force: true })
+          cy.get('[data-cy="library-archived-row"]').should('not.exist')
 
           // On the record: one is new, the other they already have.
           cy.visit(`/patients/${patient.id}?tab=clinical`)
@@ -57,10 +73,10 @@ describe('Exercise programmes', () => {
           cy.get('[data-cy="exercises-assign-open"]').click()
           // The programme ticks only the one they lack, with its dose to adjust.
           cy.contains('[data-cy="exercise-option"]', 'Puente de glúteo').should('contain', 'Already has it').find('input').should('be.disabled')
-          cy.contains('[data-cy="exercise-group"]', 'Lumbalgia básica (2)').find('input').check()
+          cy.contains('[data-cy="exercise-group"]', 'Lumbalgia básica · 2').find('[data-cy="exercise-group-pick"]').should('contain', 'Choose 1').click()
           cy.get('[data-cy="exercise-chosen"]').should('have.length', 1).and('contain', 'Gato-camello')
-          cy.get('[data-cy="exercise-chosen"] [data-cy="exercise-frequency"]').should('have.value', '2 veces al día')
-          cy.get('[data-cy="exercise-chosen"] [data-cy="exercise-progressive"]').should('be.checked')
+          cy.get('[data-cy="exercise-chosen-frequency"]').should('have.value', '2 veces al día')
+          cy.get('[data-cy="exercise-chosen"]').should('contain', 'Progressive')
           cy.get('[data-cy="exercise-save"]').should('contain', 'Assign 1').click()
           cy.get('[data-cy="exercise-row"]').should('have.length', 2)
           // The existing one keeps its own dose; the new one takes the programme's.
@@ -69,7 +85,7 @@ describe('Exercise programmes', () => {
 
           // Deleting the programme leaves the patient's exercises alone.
           cy.visit('/settings/exercises?tab=programs')
-          cy.contains('[data-cy="program-row"]', 'Lumbalgia básica').find('[data-cy="program-delete"]').click()
+          rowMenu('program', 'Lumbalgia básica', 'program-delete')
           cy.get('[data-cy="confirm-dialog"]').contains('button', 'Delete programme').click()
           cy.get('[data-cy="program-row"]').should('not.exist')
           cy.visit(`/patients/${patient.id}?tab=clinical`)
@@ -99,15 +115,20 @@ describe('Exercise programmes', () => {
           cy.login(account.email, account.password)
           cy.visit(`/patients/${patient.id}?tab=clinical`)
           cy.get('[data-cy="exercise-row"]').should('have.length', 2)
+          cy.get('[data-cy="exercises-menu"]').click()
           cy.get('[data-cy="exercises-save-as-program"]').click()
           cy.get('[data-cy="exercises-program-save"]').click()
-          cy.get('[data-cy="staff-exercises"]').should('contain', 'Give the programme a name.')
+          cy.get('[data-cy="exercises-program-form"]').should('contain', 'Give the programme a name.')
           cy.get('[data-cy="exercises-program-name"]').type('Dorsal')
           cy.get('[data-cy="exercises-program-save"]').click()
           cy.get('[data-cy="exercises-notice"]').should('contain', 'Saved as “Dorsal”.')
 
           cy.visit('/settings/exercises')
-          cy.contains('[data-cy="program-row"]', 'Dorsal').should('contain', '2 exercises').and('contain', '2 × 10').and('contain', '30 s · diario')
+          cy.contains('[data-cy="program-row"]', 'Dorsal').should('contain', '2 exercises')
+          cy.get('[data-cy="exercises-tab-programs"]').click()
+          cy.contains('[data-cy="program-row"]', 'Dorsal').find('[data-cy="program-open"]').click()
+          cy.contains('[data-cy="program-item"]', 'Rotación torácica').find('[data-cy="program-item-sets"]').should('have.value', '2')
+          cy.contains('[data-cy="program-item"]', 'Bird-dog').find('[data-cy="program-item-frequency"]').should('have.value', 'diario')
         })
       })
     })

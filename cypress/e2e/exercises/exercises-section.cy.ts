@@ -35,10 +35,10 @@ describe('Exercises section', () => {
       cy.get('[data-cy="exercises-overview"][data-ready="true"]', { timeout: 20000 })
       cy.get('[data-cy="overview-row"]').should('have.length', 3)
       cy.get('[data-cy="overview-stat-with"]').should('have.text', '1')
-      cy.get('[data-cy="overview-stat-without"]').should('have.text', '2')
 
       // Only those without exercises: under the funnel.
-      cy.get('[data-cy="overview-more-filters"]').click()
+      cy.get('[data-cy="overview-filters-toggle"]').click()
+      cy.get('[data-cy="overview-stat-without"]').should('have.text', '2')
       cy.get('[data-cy="overview-exercises-no"]').click()
       cy.get('[data-cy="overview-row"]').should('have.length', 2).and('not.contain', 'Marta')
       cy.get('[data-cy="overview-exercises-any"]').click()
@@ -49,8 +49,8 @@ describe('Exercises section', () => {
       cy.get('[data-cy="overview-selection-count"]').should('contain', '3 selected')
       cy.get('[data-cy="overview-bulk-assign"]').click()
       cy.get('[data-cy="bulk-assign-program"]').select('Movilidad suave')
-      cy.get('[data-cy="bulk-assign-preview"]').should('contain', '1 already have some of these')
-      cy.get('[data-cy="confirm-dialog"]').contains('button', 'Assign to 3 patients').click()
+      cy.get('[data-cy="bulk-assign-preview"]').should('contain', '1 already has some of these')
+      cy.get('[data-cy="bulk-assign-confirm"]').should('contain', 'Assign to 3').click()
       cy.contains('5 exercises assigned to 3 patients')
       cy.get('[data-cy="overview-stat-with"]').should('have.text', '3')
       cy.contains('[data-cy="overview-row"]', 'Rosa').find('[data-cy="overview-row-exercises"]').should('contain', 'Sentarse y levantarse').and('contain', 'Equilibrio a una pierna')
@@ -58,7 +58,7 @@ describe('Exercises section', () => {
       // The existing one kept its own dose.
       cy.contains('[data-cy="overview-row"]', 'Marta').find('[data-cy="overview-row-name"]').click()
       cy.contains('[data-cy="exercise-row"]', 'Sentarse y levantarse').should('contain', '2 × 8')
-      cy.contains('[data-cy="exercise-row"]', 'Equilibrio a una pierna').find('[data-cy="exercise-row-origin"]').should('contain', 'Added by')
+      cy.contains('[data-cy="exercise-row"]', 'Equilibrio a una pierna').find('[data-cy="exercise-row-origin"]').should('contain', 'Assigned by')
 
       // Ending them for everyone keeps nothing on.
       cy.visit('/exercises')

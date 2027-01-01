@@ -1,186 +1,75 @@
 <script setup lang="ts">
-import type { ProgramItem } from '../../composables/useExercisePrograms'
-import { exerciseDoseLabel } from '../../utils/exerciseDose'
+import type { ExerciseProgram } from '../../composables/useExercisePrograms'
+import type { PickableExercise } from '../../utils/exerciseLibrary'
 
-// Settings > Exercise Library's programmes: a named set of the library's
-// exercises with their usual dose, picked on a patient's record to assign
-// them all at once. A programme is a template -- assigning copies it -- so
-// editing or deleting one changes nothing a patient already has, which is
-// why delete needs no archive step.
-const props = defineProps<{ accountId: string; exercises: { id: string; name: string }[] }>()
+// The library's programmes: a named set of its exercises with their usual
+// dose, picked on a patient's record to assign them all at once. A programme
+// is a template -- assigning copies it -- so editing or deleting one changes
+// nothing a patient already has, which is why delete needs no archive step.
+const props = defineProps<{ accountId: string; /** The whole library, archived ones too. */ exercises: PickableExercise[] }>()
 const emit = defineEmits<{ changed: [] }>()
 
 const t = useT()
+const { showToast } = useToast()
 const { programs, loading, load, save, remove } = useExercisePrograms({ accountId: () => props.accountId })
 onMounted(load)
 
-interface DraftItem { exercise_id: string; sets: string; reps: string; frequency: string; notes: string | null; progressive: boolean }
-const editing = ref<{ id: string | null; name: string; description: string; items: DraftItem[] } | null>(null)
-const saving = ref(false)
-const formError = ref('')
-const deleting = ref<{ id: string; name: string } | null>(null)
-const deletingBusy = ref(false)
-
-const blankItem = (): DraftItem => ({ exercise_id: '', sets: '', reps: '', frequency: '', notes: null, progressive: false })
-function openNew() {
-  editing.value = { id: null, name: '', description: '', items: [blankItem()] }
-  formError.value = ''
-}
-function openEdit(p: (typeof programs.value)[number]) {
-  editing.value = {
-    id: p.id,
-    name: p.name,
-    description: p.description ?? '',
-    items: p.exercise_program_items.map((i) => ({ exercise_id: i.exercise_id, sets: i.sets ? String(i.sets) : '', reps: i.reps ?? '', frequency: i.frequency ?? '', notes: i.notes, progressive: !!i.progressive })),
-  }
-  formError.value = ''
-}
-
-// The picker offers the library's current exercises, plus whatever an
-// existing programme already holds (an archived one stays selectable there,
-// labelled, rather than vanishing from the row).
-function optionsFor(item: DraftItem) {
-  const list = [...props.exercises]
-  if (item.exercise_id && !list.some((e) => e.id === item.exercise_id)) {
-    const held = programs.value.flatMap((p) => p.exercise_program_items).find((i) => i.exercise_id === item.exercise_id)
-    list.push({ id: item.exercise_id, name: `${held?.exercises?.name ?? '?'} (${t('archived', 'archivado')})` })
-  }
-  return list
-}
-
-async function submit() {
-  const d = editing.value
-  if (!d) return
-  formError.value = ''
-  if (!d.name.trim()) {
-    formError.value = t('Give the programme a name.', 'Pon un nombre al programa.')
-    return
-  }
-  const rows = d.items.filter((i) => i.exercise_id)
-  if (!rows.length) {
-    formError.value = t('Add at least one exercise.', 'Añade al menos un ejercicio.')
-    return
-  }
-  if (new Set(rows.map((i) => i.exercise_id)).size !== rows.length) {
-    formError.value = t('An exercise is in it twice.', 'Hay un ejercicio repetido.')
-    return
-  }
-  const items: ProgramItem[] = []
-  for (const i of rows) {
-    // Progressive has no numbers; any typed before it was ticked are dropped.
-    const n = !i.progressive && i.sets.trim() ? Number(i.sets) : null
-    if (n !== null && (!Number.isInteger(n) || n < 1)) {
-      formError.value = t('Sets must be a whole number.', 'Las series deben ser un número entero.')
-      return
-    }
-    items.push({ exercise_id: i.exercise_id, sets: n, reps: i.progressive ? null : i.reps.trim() || null, frequency: i.frequency.trim() || null, notes: i.notes, progressive: i.progressive })
-  }
-  saving.value = true
-  const result = await save({ id: d.id, name: d.name, description: d.description.trim() || null, items })
-  saving.value = false
-  if ('error' in result) {
-    formError.value = result.error
-    return
-  }
+const editing = ref<ExerciseProgram | 'new' | null>(null)
+function close(changed: boolean) {
   editing.value = null
-  emit('changed')
+  if (changed) emit('changed')
 }
-
+const deleting = ref<ExerciseProgram | null>(null)
+const deletingBusy = ref(false)
 async function confirmDelete() {
   if (!deleting.value) return
   deletingBusy.value = true
-  await remove(deleting.value.id)
+  const ok = await remove(deleting.value.id)
   deletingBusy.value = false
   deleting.value = null
-  emit('changed')
+  if (!ok) {
+    showToast(t("Couldn't delete it. Try again.", 'No se ha podido eliminar. Inténtalo de nuevo.'), 'error')
+    return
+  }
+  close(true)
 }
-
-const dose = (i: ProgramItem) => exerciseDoseLabel(i, t)
+const menuOf = (p: ExerciseProgram, inPanel = false) => [
+  ...(inPanel ? [] : [{ label: t('Edit', 'Editar'), action: () => void (editing.value = p), cy: 'program-edit' }]),
+  { label: t('Delete', 'Eliminar'), action: () => void (deleting.value = p), danger: true, divider: !inPanel, cy: 'program-delete' },
+]
+const namesOf = (p: ExerciseProgram) => p.exercise_program_items.map((i) => (i.exercises?.archived_at ? `${i.exercises.name} (${t('archived', 'archivado')})` : i.exercises?.name)).filter(Boolean).join(' · ')
 
 // The count is for the page's tab label.
-defineExpose({ reload: load, count: computed(() => programs.value.length) })
-
+defineExpose({ reload: load, openNew: () => void (editing.value = 'new'), count: computed(() => programs.value.length) })
 </script>
 
 <template>
-  <section aria-labelledby="h-programs" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="programs">
-    <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-      <div class="flex-1">
-        <h2 id="h-programs" class="text-[16px] font-semibold text-ink-900">{{ t(`Programmes · ${programs.length}`, `Programas · ${programs.length}`) }}</h2>
-        <p class="mt-1 text-[13px] text-ink-muted">{{ t('A set of exercises with their dose, assigned in one go from the record. Editing one does not change what patients already have.', 'Un conjunto de ejercicios con su dosis, que se asigna de una vez desde la ficha. Editarlo no cambia lo que ya tienen los pacientes.') }}</p>
-      </div>
-      <UiBtn v-if="!editing" data-cy="program-new" :disabled="!exercises.length" @click="openNew">{{ t('New programme', 'Nuevo programa') }}</UiBtn>
+  <div data-cy="programs">
+    <div v-if="loading" class="border-t border-line">
+      <div v-for="i in 2" :key="i" class="flex h-16 items-center border-b border-line-row"><UiSkeleton class="h-4 w-60 rounded-ctlSm" /></div>
     </div>
-
-    <form v-if="editing" class="flex flex-col gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-4" data-cy="program-form" @submit.prevent="submit">
-      <label class="block text-[12.5px] font-normal text-ink-700">
-        {{ t('Name', 'Nombre') }}
-        <UiInput v-model="editing.name" type="text" class="w-full mt-1" :placeholder="t('e.g. Low back basics', 'p. ej. Lumbalgia básica')" data-cy="program-name" />
-      </label>
-      <label class="block text-[12.5px] font-normal text-ink-700">
-        {{ t('For (optional, only staff see it)', 'Para qué (opcional, solo lo ve el equipo)') }}
-        <UiInput v-model="editing.description" type="text" class="w-full mt-1" data-cy="program-description" />
-      </label>
-      <div class="space-y-2">
-        <p class="text-[12.5px] font-normal text-ink-700">{{ t('Exercises', 'Ejercicios') }}</p>
-        <div v-for="(item, idx) in editing.items" :key="idx" class="grid grid-cols-[1fr_auto] gap-2 border-b border-line-row pb-2 sm:border-0 sm:pb-0 sm:grid-cols-[minmax(0,2fr)_4rem_minmax(0,1fr)_minmax(0,1.3fr)_auto]" data-cy="program-item">
-          <UiSelect v-model="item.exercise_id" class="w-full" :aria-label="t('Exercise', 'Ejercicio')" data-cy="program-item-exercise">
-            <option value="" disabled>{{ t('Choose…', 'Elige…') }}</option>
-            <option v-for="ex in optionsFor(item)" :key="ex.id" :value="ex.id">{{ ex.name }}</option>
-          </UiSelect>
-          <UiIconBtn icon="close" size="md" class="sm:order-last" :label="t('Remove from the programme', 'Quitar del programa')" data-cy="program-item-remove" @click="editing.items.splice(idx, 1)" />
-          <div class="col-span-2 grid grid-cols-3 gap-2 sm:col-span-3 sm:grid-cols-[4rem_minmax(0,1fr)_minmax(0,1.3fr)]">
-            <template v-if="!item.progressive">
-              <UiInput v-model="item.sets" inputmode="numeric" class="w-full" :placeholder="t('Sets', 'Series')" data-cy="program-item-sets" />
-              <UiInput v-model="item.reps" class="w-full" :placeholder="t('Reps or time', 'Reps o tiempo')" data-cy="program-item-reps" />
-            </template>
-            <span v-else class="col-span-2 flex items-center text-[13px] text-ink-muted sm:col-span-2">{{ t('Progressive: no fixed number', 'Progresivo: sin número fijo') }}</span>
-            <UiInput v-model="item.frequency" class="w-full" :placeholder="t('How often', 'Frecuencia')" data-cy="program-item-frequency" />
-            <label class="col-span-full flex items-center gap-2 text-[12.5px] text-ink-700">
-              <input v-model="item.progressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="program-item-progressive" />
-              {{ t('Progressive: the patient builds up as they can', 'Progresivo: el paciente va aumentando según pueda') }}
-            </label>
-          </div>
-        </div>
-        <UiBtn variant="link" data-cy="program-item-add" @click="editing.items.push(blankItem())">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
-      </div>
-      <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
-      <div class="flex gap-2">
-        <UiBtn type="submit" variant="primary" :disabled="saving" data-cy="program-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-        <UiBtn type="button" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-      </div>
-    </form>
-
-    <template v-if="loading">
-      <div v-for="i in 2" :key="i" class="flex items-center gap-4 border-t border-line-row px-[18px] py-4">
-        <UiSkeleton class="h-4 w-40 rounded-ctlSm" />
-      </div>
-    </template>
-    <p v-else-if="!programs.length && !editing" class="border-t border-line-row px-[18px] py-6 text-center text-[14px] text-ink-muted">
+    <p v-else-if="!programs.length" class="border-t border-line px-4 py-10 text-center text-[13px] text-ink-muted">
       {{ exercises.length ? t("No programmes yet. Make one here, or save a patient's exercises as one from their record.", 'Aún no hay programas. Crea uno aquí, o guarda los ejercicios de un paciente como programa desde su ficha.') : t('Add exercises to the library first.', 'Primero añade ejercicios a la biblioteca.') }}
     </p>
-    <div v-for="p in programs" :key="p.id" class="flex items-start gap-3 border-t border-line-row py-3 pl-[18px] pr-3" data-cy="program-row">
-      <div class="min-w-0 flex-1">
-        <p class="flex flex-wrap items-baseline gap-x-2 text-[15px] font-normal text-ink-900">
-          <span data-cy="program-row-name">{{ p.name }}</span>
-          <span class="text-[12.5px] font-normal text-ink-muted">{{ p.exercise_program_items.length === 1 ? t('1 exercise', '1 ejercicio') : t(`${p.exercise_program_items.length} exercises`, `${p.exercise_program_items.length} ejercicios`) }}</span>
-        </p>
-        <p v-if="p.description" class="text-[13px] text-ink-muted">{{ p.description }}</p>
-        <ul class="mt-1 space-y-0.5 text-[13px] text-ink-700">
-          <li v-for="i in p.exercise_program_items" :key="i.exercise_id">
-            {{ i.exercises?.name }}<span v-if="i.exercises?.archived_at" class="text-ink-faint"> ({{ t('archived', 'archivado') }})</span><span v-if="dose(i)" class="text-ink-muted"> · {{ dose(i) }}</span>
-          </li>
-        </ul>
-      </div>
-      <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${p.name}`, `Editar ${p.name}`)" data-cy="program-edit" @click="openEdit(p)" />
-      <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${p.name}`, `Eliminar ${p.name}`)" data-cy="program-delete" @click="deleting = { id: p.id, name: p.name }" />
-    </div>
+    <ul v-else class="border-t border-line">
+      <li v-for="p in programs" :key="p.id" class="group relative flex h-16 items-center gap-4 border-b border-line-row hover:bg-surface-subtle" data-cy="program-row">
+        <button type="button" class="flex h-full min-w-0 flex-1 items-center gap-4 text-left outline-none after:absolute after:inset-0 focus-visible:after:shadow-focus" data-cy="program-open" @click="editing = p">
+          <ExercisesThumbStrip :exercises="p.exercise_program_items.map((i) => i.exercises)" class="hidden sm:flex" />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-[13.5px] text-ink-900"><span data-cy="program-row-name">{{ p.name }}</span><span class="text-ink-muted"> · {{ p.exercise_program_items.length === 1 ? t('1 exercise', '1 ejercicio') : t(`${p.exercise_program_items.length} exercises`, `${p.exercise_program_items.length} ejercicios`) }}</span></span>
+            <span class="block truncate text-[12.5px] text-ink-muted"><template v-if="p.description">{{ p.description }} — </template>{{ namesOf(p) }}</span>
+          </span>
+        </button>
+        <UiMenu :name="p.name" :items="menuOf(p)" cy="program-row-menu" class="z-[1] shrink-0 focus-within:z-10 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0" />
+      </li>
+    </ul>
 
+    <ExercisesProgramPanel v-if="editing" :program="editing === 'new' ? null : editing" :exercises="exercises" :menu="editing === 'new' ? [] : menuOf(editing, true)" :save="save" @close="close" />
     <UiConfirmDialog
       v-if="deleting"
       tone="danger"
       :title="t(`Delete ${deleting.name}?`, `¿Eliminar ${deleting.name}?`)"
-      :confirm-label="deletingBusy ? t('Deleting…', 'Eliminando…') : t('Delete programme', 'Eliminar programa')"
+      :confirm-label="t('Delete programme', 'Eliminar programa')"
       :cancel-label="t('Cancel', 'Cancelar')"
       :busy="deletingBusy"
       @confirm="confirmDelete"
@@ -188,5 +77,5 @@ defineExpose({ reload: load, count: computed(() => programs.value.length) })
     >
       {{ t('Patients who were given it keep their exercises; only the programme goes.', 'Los pacientes a los que se asignó conservan sus ejercicios; solo se elimina el programa.') }}
     </UiConfirmDialog>
-  </section>
+  </div>
 </template>

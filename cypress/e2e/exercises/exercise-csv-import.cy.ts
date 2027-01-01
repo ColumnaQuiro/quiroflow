@@ -20,7 +20,7 @@ describe('Exercise library CSV import', () => {
       cy.get('[data-cy="exercise-import-file"]').selectFile('cypress/fixtures/exercises-import.csv', { force: true })
 
       cy.get('[data-cy="exercise-import-row"]').should('have.length', 7)
-      cy.get('[data-cy="exercise-import-valid"]').should('contain', '3 ready to import')
+      cy.get('[data-cy="exercise-import-valid"]').should('contain', '3 ready')
       cy.get('[data-cy="exercise-import-flagged"]').should('contain', '4 will be skipped')
       cy.get('[data-cy="exercise-import-row"][data-problem="missing_name"]').should('have.length', 1)
       cy.get('[data-cy="exercise-import-row"][data-problem="bad_video"]').should('contain', 'Plancha')
@@ -29,14 +29,10 @@ describe('Exercise library CSV import', () => {
       // Every way of writing the link becomes the same watch address.
       cy.contains('[data-cy="exercise-import-row"]', 'Gato-camello').find('[data-cy="exercise-import-row-video"]').should('have.attr', 'href', 'https://www.youtube.com/watch?v=ccccccccccc')
 
-      cy.get('[data-cy="exercise-import-confirm"]').should('contain', 'Import 3 exercises').click()
-      cy.get('[data-cy="exercise-import-created"]').should('contain', '3 exercises created')
-      cy.get('[data-cy="exercise-import-skipped"]').should('contain', '4 rows skipped')
-      cy.get('[data-cy="exercise-import-done"]').click()
+      cy.get('[data-cy="exercise-import-confirm"]').should('contain', 'Import 3').click()
+      cy.contains('3 exercises imported')
       cy.get('[data-cy="exercise-import"]').should('not.exist')
-
       cy.get('[data-cy="library-row"]').should('have.length', 4)
-      cy.contains('[data-cy="library-row"]', 'Puente de glúteo').find('[data-cy="library-row-link"]').should('have.attr', 'href', 'https://www.youtube.com/watch?v=bbbbbbbbbbb')
 
       cy.task<{ name: string; instructions: string | null; media_url: string | null; created_by: string | null }[]>('db:selectRows', {
         table: 'exercises',
@@ -48,6 +44,7 @@ describe('Exercise library CSV import', () => {
         expect(byName['Rotación torácica'].media_url).to.equal('https://www.youtube.com/watch?v=aaaaaaaaaaa')
         expect(byName['Rotación torácica'].instructions).to.equal('A cuatro patas; gira el tronco.\n10 por lado.')
         expect(byName['Gato-camello'].instructions).to.equal(null)
+        expect(byName['Puente de glúteo'].media_url).to.equal('https://www.youtube.com/watch?v=bbbbbbbbbbb')
         expect(byName['Puente de glúteo'].created_by).to.be.a('string')
       })
     })

@@ -634,7 +634,7 @@ onMounted(() => {
           <StaffPatientFields v-if="!contextLoading" :patient-id="patientId" section="clinical" />
 
           <!-- Home exercises given to this patient, and how their week has gone -->
-          <ExercisesStaff v-if="context && patient && clinicType.on('exercises')" :account-id="context.accountId" :patient-id="patient.id" :team-member-id="context.teamMemberId" />
+          <ExercisesStaff class="rounded-card border border-line bg-surface p-4" v-if="context && patient && clinicType.on('exercises')" :account-id="context.accountId" :patient-id="patient.id" :team-member-id="context.teamMemberId" />
           <LearnStaffSend v-if="context && patient" :account-id="context.accountId" :patient-id="patient.id" :complaint="patient.chief_complaint" :diagnosis="patient.diagnosis" />
         </template>
 

@@ -1,0 +1,72 @@
+<script setup lang="ts">
+// Which columns a list shows, behind an icon (canvas «Lista de pacientes ·
+// lujo y simplicidad», 20 Dec 2026). The first column is always there; the
+// rest are ticked on and off here, and the page remembers them.
+const props = defineProps<{
+  /** The column that cannot be hidden. */
+  fixed: string
+  options: { key: string; label: string }[]
+  defaults: readonly string[]
+}>()
+const columns = defineModel<string[]>({ required: true })
+const t = useT()
+
+const open = ref(false)
+const root = ref<HTMLElement | null>(null)
+function onDocPointer(e: PointerEvent) {
+  if (open.value && root.value && !root.value.contains(e.target as Node)) open.value = false
+}
+onMounted(() => document.addEventListener('pointerdown', onDocPointer))
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onDocPointer))
+
+function toggle(key: string) {
+  const on = new Set(columns.value)
+  if (on.has(key)) on.delete(key)
+  else on.add(key)
+  // Kept in the table's order, whatever order they were ticked in.
+  columns.value = props.options.map((o) => o.key).filter((k) => on.has(k))
+}
+</script>
+
+<template>
+  <div ref="root" class="relative" @keydown.esc="open = false">
+    <UiIconBtn
+      size="md"
+      :label="t('Columns', 'Columnas')"
+      data-cy="columns-toggle"
+      :aria-expanded="open"
+      aria-haspopup="menu"
+      :data-tip="t('Columns', 'Columnas')"
+      @click="open = !open"
+    >
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2" /><path d="M9.5 4.5v15M14.5 4.5v15" /></svg>
+    </UiIconBtn>
+
+    <div
+      v-if="open"
+      role="menu"
+      data-cy="columns-menu"
+      class="absolute right-0 top-[calc(100%+6px)] z-40 w-[250px] rounded-card border border-line bg-surface p-1.5 text-[13px] text-ink-800 shadow-popover"
+    >
+      <p class="flex h-[34px] items-center gap-2.5 px-2.5 text-ink-muted">
+        <svg viewBox="0 0 16 16" aria-hidden="true" class="h-4 w-4 shrink-0"><rect x="1.5" y="1.5" width="13" height="13" rx="3" fill="currentColor" opacity=".35" /><path d="m4.5 8 2.3 2.2L11.5 5.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+        {{ fixed }}
+      </p>
+      <label
+        v-for="c in options"
+        :key="c.key"
+        role="menuitemcheckbox"
+        :aria-checked="columns.includes(c.key)"
+        class="flex h-[34px] cursor-pointer items-center gap-2.5 rounded-ctl px-2.5 hover:bg-surface-subtle touch:h-11"
+      >
+        <input type="checkbox" :data-cy="`column-${c.key}`" class="h-4 w-4 cursor-pointer accent-ink-900" :checked="columns.includes(c.key)" @change="toggle(c.key)" />
+        {{ c.label }}
+      </label>
+      <div class="mt-1 border-t border-line-divider px-2.5 pb-1 pt-2">
+        <UiBtn variant="link" tone="muted" data-cy="columns-reset" @click="columns = [...defaults]">
+          {{ t('Reset', 'Reiniciar') }}
+        </UiBtn>
+      </div>
+    </div>
+  </div>
+</template>

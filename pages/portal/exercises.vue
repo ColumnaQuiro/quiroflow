@@ -15,10 +15,10 @@ watchEffect(() => {
 </script>
 
 <template>
-  <div>
+  <div class="mx-auto max-w-[640px]">
     <PatientPageHead
       :title="t('Exercises', 'Ejercicios')"
-      :lead="t('What your clinic asked you to do at home. Tick each one off the days you do it.', 'Lo que tu clínica te ha pedido hacer en casa. Márcalos los días que los hagas.')"
+      :lead="t('Tick them off the days you do them.', 'Márcalos los días que los hagas.')"
     />
     <PatientExercises v-if="patientId" :patient-id="patientId" />
     <PatientLearnLibrary class="mt-8" :link-to="(id) => `/portal/learn/${id}`" />

@@ -127,6 +127,8 @@ describe('voice notes and refused sends', () => {
   // 6 Nov 2026: refused for "do not contact", the reply sat as a draft nobody was told about.
   it('says why a reply did not go out', () => {
     expect(sendFailedReason(new Error('This patient cannot be contacted'))).toBe('No he podido enviar mi respuesta (This patient cannot be contacted). Te la he dejado como borrador: revísala y envíasela tú.')
+    // A text cannot be sent by the team either once they have replied STOP.
+    expect(sendFailedReason(new Error('this person replied STOP'))).toMatch(/respondió STOP.*Llámala\.$/)
     expect(sendFailedReason(null)).toBe('No he podido enviar mi respuesta. Te la he dejado como borrador: revísala y envíasela tú.')
   })
 })

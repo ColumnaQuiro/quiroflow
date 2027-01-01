@@ -37,6 +37,7 @@ const SENTENCES: [RegExp, string][] = [
   [/Ha enviado una imagen o un documento de su cuerpo o de una prueba médica\..+?antes de contestarle\./, 'They sent a picture or document of their body or of a medical test. I did not comment on it: add it to their record and have the chiropractor review it before answering.'],
   [/La recepcionista no ha podido responder a su último mensaje\. Le he dicho que mi compañera le contestará\./, 'I could not answer their last message. I told them my colleague will.'],
   [/La recepcionista no ha podido responder a su último mensaje\./, 'I could not answer their last message.'],
+  [/No he contestado porque esta persona respondió STOP y no se le pueden enviar SMS\. Llámala\./, 'I did not reply: this person replied STOP, so they cannot be texted. Call them.'],
   [/No he podido enviar mi respuesta( \(.+?\))?\. Te la he dejado como borrador: revísala y envíasela tú\./, 'I could not send my reply$1. It is there as a draft: check it and send it yourself.'],
   [/No ha dicho por qué: lee su último mensaje y contéstale\./, 'No reason was given: read their last message and answer them.'],
   [/Le he dicho: «(.+?)»\. Encárgate tú\./, 'I told them: "$1" Please take care of it.'],

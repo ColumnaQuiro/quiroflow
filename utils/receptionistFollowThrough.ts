@@ -74,6 +74,8 @@ export const VOICE_NOTE_REASON = 'Ha enviado una nota de voz: escúchala y cont�
 export function sendFailedReason(err: unknown): string {
   const raw = (err as { message?: unknown } | null)?.message ?? err
   const message = typeof raw === 'string' ? raw.replace(/\s+/g, ' ').trim().slice(0, 140) : ''
+  // Nobody can text them until they text START, the team included.
+  if (message === 'this person replied STOP') return 'No he contestado porque esta persona respondió STOP y no se le pueden enviar SMS. Llámala.'
   return `No he podido enviar mi respuesta${message ? ` (${message})` : ''}. Te la he dejado como borrador: revísala y envíasela tú.`
 }
 

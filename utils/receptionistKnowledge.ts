@@ -91,10 +91,12 @@ export const KNOWLEDGE_PAYMENT_METHODS: Record<string, { en: string; es: string 
   direct_debit: { en: 'Direct debit', es: 'Domiciliación' },
 }
 
-const TEXT_MAX = 1200
-const LINE_MAX = 300
-const TITLE_MAX = 120
-const LIST_MAX = 30
+/**
+ * How much fits. The form stops at the same numbers and says so: they were
+ * once applied only here, so a longer text was cut off on saving unseen.
+ */
+export const KNOWLEDGE_LIMITS = { text: 4000, line: 600, title: 120, lines: 60, point: 600, points: 12, cards: 40 } as const
+const { text: TEXT_MAX, line: LINE_MAX, title: TITLE_MAX, lines: LIST_MAX } = KNOWLEDGE_LIMITS
 
 /**
  * The two days of a first visit, by key. Written out of an object so the
@@ -125,7 +127,7 @@ export function emptySheet(): KnowledgeSheet {
 // here, so a hand-made request cannot store a shape the page cannot open.
 
 function text(value: unknown, max = TEXT_MAX): string {
-  return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max) : ''
+  return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max).trim() : ''
 }
 
 function lines(value: unknown, max = LIST_MAX): string[] {
@@ -153,9 +155,9 @@ function points(value: unknown): KnowledgePoint[] {
   const out: KnowledgePoint[] = []
   for (const p of value) {
     const title = text((p as KnowledgePoint | null)?.title, TITLE_MAX).replace(/\s*\n\s*/g, ' ')
-    const body = text((p as KnowledgePoint | null)?.text, LINE_MAX * 2)
+    const body = text((p as KnowledgePoint | null)?.text, KNOWLEDGE_LIMITS.point)
     if (title || body) out.push({ title, text: body })
-    if (out.length >= 12) break
+    if (out.length >= KNOWLEDGE_LIMITS.points) break
   }
   return out
 }
@@ -192,11 +194,13 @@ export function cleanSheet(value: unknown): KnowledgeSheet {
     if (!title && !cardLines.length) continue
     const id = typeof c.id === 'string' && c.id.trim() ? c.id.trim().slice(0, 64) : randomId()
     if (cards.some((x) => x.id === id)) continue
-    cards.push({ id, title: title || cardLines[0]!.slice(0, 60), lines: cardLines })
-    if (cards.length >= 40) break
+    cards.push({ id, title: title || cardLines[0]!.slice(0, 60).trim(), lines: cardLines })
+    if (cards.length >= KNOWLEDGE_LIMITS.cards) break
   }
   const aliases: Record<string, string> = {}
-  for (const [k, target] of Object.entries(obj(v.aliases))) {
+  // Sorted: jsonb gives keys back in its own order, and two equal sheets must
+  // compare equal, or an auto-saved one never looks saved.
+  for (const [k, target] of Object.entries(obj(v.aliases)).sort(([a], [b]) => (a < b ? -1 : 1))) {
     if (typeof target === 'string' && (KNOWLEDGE_FACT_SECTIONS as readonly string[]).includes(target)) aliases[k.slice(0, 64)] = target
   }
   const days = fv.days === 1 || fv.days === 2 ? fv.days : null

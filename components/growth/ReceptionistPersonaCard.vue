@@ -89,8 +89,9 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
       <textarea
         :value="config.neverSays"
         rows="3"
+        maxlength="2000"
         :placeholder="t('e.g. Never quote a discount. Never say we treat children.', 'p. ej. Nunca ofrece descuentos. Nunca dice que tratamos a niños.')"
-        :class="[UI_TEXTAREA_CLASS, 'w-full resize-y']"
+        :class="[UI_TEXTAREA_CLASS, 'min-h-[88px] w-full resize-y [field-sizing:content]']"
         data-test="never-says"
         @change="save({ neverSays: ($event.target as HTMLTextAreaElement).value })"
       />

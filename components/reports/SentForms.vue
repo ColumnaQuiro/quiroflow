@@ -107,6 +107,12 @@ const locale = computed(() => regionalLocale(t('en-GB', 'es-ES')))
 const day = (iso: string) => new Date(iso).toLocaleDateString(locale.value, { day: 'numeric', month: 'short' })
 const when = (iso: string) => new Date(iso).toLocaleString(locale.value, { day: 'numeric', month: 'short', ...clockHourOptions(), minute: '2-digit' })
 
+/** The panel closes first: in the app the answers open in a sheet, which would sit behind it. */
+function showAnswers(docId: string) {
+  selected.value = null
+  emit('answers', docId)
+}
+
 // One action per row: what there is left to do with it.
 function actionLabel(r: Row) {
   if (r.status === 'completed') return t('View answers', 'Ver respuestas')
@@ -311,7 +317,7 @@ async function cancelSend() {
         </li>
       </ul>
       <template v-if="selected.status !== 'cancelled'" #footer>
-        <UiBtn v-if="selected.status === 'completed'" variant="primary" class="mr-auto" data-cy="sent-form-answers" @click="emit('answers', selected.id)">{{ t('View answers', 'Ver respuestas') }}</UiBtn>
+        <UiBtn v-if="selected.status === 'completed'" variant="primary" class="mr-auto" data-cy="sent-form-answers" @click="showAnswers(selected.id)">{{ t('View answers', 'Ver respuestas') }}</UiBtn>
         <template v-else>
           <UiBtn v-if="canSend" variant="primary" data-cy="sent-form-resend" @click="startSend(selected)">{{ t('Send again', 'Reenviar') }}</UiBtn>
           <UiBtn data-cy="sent-form-copy" @click="copyLink">{{ copied ? t('Copied', 'Copiado') : t('Copy link', 'Copiar enlace') }}</UiBtn>

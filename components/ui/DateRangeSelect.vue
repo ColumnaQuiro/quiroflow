@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computePresetRange, STANDARD_PRESETS, type DateRange, type DateRangePreset } from '~/composables/useDateRangePresets'
+import { computePresetRange, STANDARD_PRESETS, type DateRange, type DateRangePreset } from '../../composables/useDateRangePresets'
 
 const props = withDefaults(defineProps<{ modelValue: DateRange; presets?: DateRangePreset[] }>(), {
   presets: () => STANDARD_PRESETS,

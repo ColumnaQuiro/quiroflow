@@ -11,7 +11,7 @@ const any = computed(() => ({ value: '', label: t('Any', 'Cualquiera') }))
 const facet = (options: { key: string; label: [string, string] }[]) => [any.value, ...options.map((o) => ({ value: o.key, label: t(o.label[0], o.label[1]) }))]
 // In the viewer's own language: «Falta inglés», not «Falta English».
 const { preference } = useLang()
-const nameOf = (code: string) => exerciseLanguageIn(code, uiLocaleTag(preference.value))
+const inWords = (code: string) => exerciseLanguageIn(code, uiLocaleTag(preference.value))
 const matchLine = computed(() => (props.matchCount === 1 ? t('1 exercise', '1 ejercicio') : t(`${props.matchCount} exercises`, `${props.matchCount} ejercicios`)))
 </script>
 
@@ -21,7 +21,7 @@ const matchLine = computed(() => (props.matchCount === 1 ? t('1 exercise', '1 ej
     <UiFilterRow :label="t('Equipment', 'Material')"><UiFilterOptions v-model="form.equipment" :label="t('Equipment', 'Material')" :options="facet(EXERCISE_EQUIPMENT_OPTIONS)" cy="library-filter-equipment" /></UiFilterRow>
     <UiFilterRow :label="t('Level', 'Nivel')"><UiFilterOptions v-model="form.level" :label="t('Level', 'Nivel')" :options="facet(EXERCISE_LEVEL_OPTIONS)" cy="library-filter-level" /></UiFilterRow>
     <UiFilterRow v-if="languages.length > 1" :label="t('Language', 'Idioma')">
-      <UiFilterOptions v-model="form.missing" :label="t('Language', 'Idioma')" cy="library-filter-language" :options="[any, ...languages.map((c) => ({ value: c, label: t(`Missing ${nameOf(c)}`, `Falta ${nameOf(c)}`) }))]" />
+      <UiFilterOptions v-model="form.missing" :label="t('Language', 'Idioma')" cy="library-filter-language" :options="[any, ...languages.map((c) => ({ value: c, label: t(`Missing ${inWords(c)}`, `Falta ${inWords(c)}`) }))]" />
     </UiFilterRow>
     <UiFilterRow :label="t('Video', 'Vídeo')">
       <UiFilterOptions v-model="form.video" :label="t('Video', 'Vídeo')" cy="library-filter-video" :options="[any, { value: 'with', label: t('With video', 'Con vídeo') }, { value: 'without', label: t('Without video', 'Sin vídeo') }]" />

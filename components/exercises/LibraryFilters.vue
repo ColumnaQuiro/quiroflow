@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The library's funnel (canvas «Ejercicios», 1 Jan 2027). The archive is a
 // filter here rather than a tab of its own.
-import { EXERCISE_EQUIPMENT_OPTIONS, EXERCISE_LEVEL_OPTIONS, EXERCISE_REGION_OPTIONS, exerciseLanguageLabel } from '~/utils/exerciseTranslations'
+import { EXERCISE_EQUIPMENT_OPTIONS, EXERCISE_LEVEL_OPTIONS, EXERCISE_REGION_OPTIONS, exerciseLanguageIn } from '~/utils/exerciseTranslations'
 import { emptyLibraryFilters, libraryFilterCount, type LibraryFilters } from '~/utils/exerciseLibrary'
 
 const props = defineProps<{ form: LibraryFilters; matchCount: number; archivedCount: number; /** Every language anything in the library is written in. */ languages: string[] }>()
@@ -11,7 +11,7 @@ const any = computed(() => ({ value: '', label: t('Any', 'Cualquiera') }))
 const facet = (options: { key: string; label: [string, string] }[]) => [any.value, ...options.map((o) => ({ value: o.key, label: t(o.label[0], o.label[1]) }))]
 // In the viewer's own language: «Falta inglés», not «Falta English».
 const { preference } = useLang()
-const nameOf = (code: string) => new Intl.DisplayNames(uiLocaleTag(preference.value), { type: 'language' }).of(code) ?? exerciseLanguageLabel(code)
+const nameOf = (code: string) => exerciseLanguageIn(code, uiLocaleTag(preference.value))
 const matchLine = computed(() => (props.matchCount === 1 ? t('1 exercise', '1 ejercicio') : t(`${props.matchCount} exercises`, `${props.matchCount} ejercicios`)))
 </script>
 

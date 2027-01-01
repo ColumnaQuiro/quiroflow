@@ -50,6 +50,11 @@ export const EXERCISE_LEVEL_OPTIONS: { key: ExerciseLevel; label: [string, strin
   { key: 'hard', label: ['Advanced', 'Avanzado'] },
 ]
 
+/** The language as the viewer calls it: «inglés» for 'en' in Spanish. */
+export function exerciseLanguageIn(code: string, locale: string): string {
+  return new Intl.DisplayNames(locale, { type: 'language' }).of(code) ?? exerciseLanguageLabel(code)
+}
+
 export function exerciseLanguageLabel(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.label ?? code.toUpperCase()
 }

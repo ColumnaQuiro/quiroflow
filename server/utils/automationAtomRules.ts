@@ -279,7 +279,7 @@ export const CREATED_MOMENTS: CreatedMoment[] = [
     patient: 'patient_id',
     columns: 'template_id',
     // Filled in there and then is not "sent to fill in".
-    narrow: (q) => q.is('external_reference', null).is('completed_at', null),
+    narrow: (q) => q.is('external_reference', null).is('completed_at', null).is('cancelled_at', null),
     takes: (rule, row) => {
       const ids = Array.isArray(rule.atom.options.trigger_doc_template_ids) ? (rule.atom.options.trigger_doc_template_ids as string[]) : []
       return ids.length === 0 || ids.includes(row.template_id)

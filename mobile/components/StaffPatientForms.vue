@@ -14,14 +14,14 @@ const supabase = useSupabaseClient()
 const t = useT()
 
 const receptionOpen = ref(false)
-interface Doc { id: string; title: string; completed_at: string | null; public_token: string | null; language: string | null }
+interface Doc { id: string; title: string; completed_at: string | null; cancelled_at: string | null; public_token: string | null; language: string | null }
 const docs = ref<Doc[]>([])
 const docsLoading = ref(true)
 // Tapping a form opens what was answered and signed (DocViewSheet).
 const viewDocId = ref<string | null>(null)
 const docsError = ref('')
 async function loadDocs() {
-  const { data, error } = await supabase.from('patient_docs').select('id, title, completed_at, public_token, language').eq('patient_id', props.patientId).order('created_at', { ascending: false })
+  const { data, error } = await supabase.from('patient_docs').select('id, title, completed_at, cancelled_at, public_token, language').eq('patient_id', props.patientId).order('created_at', { ascending: false })
   if (error) docsError.value = t('Could not load the forms.', 'No se han podido cargar los formularios.')
   docs.value = (data as unknown as Doc[]) ?? []
   docsLoading.value = false
@@ -45,6 +45,7 @@ const clinicName = computed(() => context.value?.accountName ?? '')
       <li v-for="d in docs" :key="d.id" class="flex items-center gap-3 border-t border-line-divider first:border-t-0">
         <button type="button" class="min-h-11 min-w-0 flex-1 truncate text-left text-[14px] text-ink-900 active:opacity-60" data-cy="patient-form-open" @click="viewDocId = d.id">{{ d.title }}</button>
         <span v-if="d.completed_at" class="shrink-0 text-[13px] text-ink-muted">{{ t('Signed', 'Firmado') }}</span>
+        <span v-else-if="d.cancelled_at" class="shrink-0 text-[13px] text-ink-muted">{{ t('Cancelled', 'Cancelado') }}</span>
         <button v-else-if="d.public_token" type="button" class="flex min-h-11 shrink-0 items-center text-[13px] text-ink-900 underline decoration-line-control underline-offset-4" data-cy="patient-form-send" @click="sending = d">
           {{ t('Not signed · Send', 'Sin firmar · Enviar') }}
         </button>

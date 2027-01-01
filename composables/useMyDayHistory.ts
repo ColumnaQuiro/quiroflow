@@ -68,7 +68,7 @@ export function useMyDayHistory(opts: { patientId: () => string; /** Today's vis
         .from('visit_notes')
         .select('id, appointment_id, body, fields, template_name, created_at, appointments!inner(starts_at, patient_id, appointment_types(name), team_members(full_name), practitioner_name)')
         .eq('appointments.patient_id', patientId),
-      supabase.from('patient_docs').select('id, title, created_at, completed_at, fields').eq('patient_id', patientId),
+      supabase.from('patient_docs').select('id, title, created_at, completed_at, cancelled_at, fields').eq('patient_id', patientId),
       supabase.from('patient_files').select('id, file_name, created_at, is_xray').eq('patient_id', patientId),
       supabase.from('patient_exercises').select('id, created_at, exercises(name)').eq('patient_id', patientId),
       supabase.from('posture_assessments').select('id, taken_at').eq('patient_id', patientId).eq('kind', 'posture'),
@@ -87,13 +87,13 @@ export function useMyDayHistory(opts: { patientId: () => string; /** Today's vis
         lines: noteLines(n),
       })
     }
-    for (const d of (docs.data as { id: string; title: string; created_at: string; completed_at: string | null; fields: unknown }[] | null) ?? []) {
+    for (const d of (docs.data as { id: string; title: string; created_at: string; completed_at: string | null; cancelled_at: string | null; fields: unknown }[] | null) ?? []) {
       out.push({
         key: `form:${d.id}`,
         kind: 'form',
         at: d.completed_at ?? d.created_at,
         title: d.title,
-        meta: d.completed_at ? t('completed', 'completado') : t('not completed', 'sin completar'),
+        meta: d.completed_at ? t('completed', 'completado') : d.cancelled_at ? t('cancelled', 'cancelado') : t('not completed', 'sin completar'),
         lines: d.completed_at ? formAnswers(d.fields, t).map((x) => ({ k: x.label, v: x.text })) : [],
       })
     }

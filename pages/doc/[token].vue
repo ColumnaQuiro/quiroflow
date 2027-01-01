@@ -48,6 +48,9 @@ onMounted(async () => {
   accountName.value = parsed.account_name
   savedAnswers = answersOf(fields.value)
   phase.value = parsed.completed_at ? 'done' : 'fill'
+  // "Seen", for the clinic. From here and not from the read above, which a
+  // link preview could make; the patient needs nothing from its answer.
+  if (phase.value === 'fill') supabase.rpc('mark_public_patient_doc_opened', { p_token: token }).then(() => {})
 })
 
 // Saved as it is written, so closing the page or a submit that did not go
@@ -85,6 +88,9 @@ async function saveDraft() {
     } else if (rpcError.message.includes('already been completed')) {
       // Sent from another tab or phone meanwhile.
       phase.value = 'done'
+    } else if (rpcError.message.includes('has been cancelled')) {
+      // Withdrawn by the clinic while it was open here.
+      phase.value = 'not_found'
     } else {
       draft.value = 'failed'
       scheduleDraft(10_000)
@@ -139,6 +145,10 @@ async function submit() {
     p_complete: true,
   })
   saving.value = false
+  if (rpcError?.message.includes('has been cancelled')) {
+    phase.value = 'not_found'
+    return
+  }
   if (rpcError) {
     error.value = t('The form has not been sent. Check your connection and press Submit again.', 'El formulario no se ha enviado. Comprueba la conexión y pulsa Enviar otra vez.')
     scheduleDraft()

@@ -55,7 +55,7 @@ const starting = ref(false)
 async function load() {
   if (!context.value) return
   const [d, tp, p, a, c] = await Promise.all([
-    supabase.from('patient_docs').select('id, title, public_token').eq('patient_id', props.patientId).is('completed_at', null).order('created_at'),
+    supabase.from('patient_docs').select('id, title, public_token').eq('patient_id', props.patientId).is('completed_at', null).is('cancelled_at', null).order('created_at'),
     // A translation made the old way, as a template of its own, is folded
     // into its form's translations (20261116144215); not a form to pick.
     supabase.from('doc_templates').select('id, title, fields, translations').is('translation_of', null).order('title'),

@@ -23,7 +23,8 @@ const link = computed(() => `${site}/doc/${props.doc.public_token}`)
 const message = computed(() => formToFillMessage(props.doc, props.firstName ?? null, link.value))
 const messages = computed(() => ({ sms: formToFillSms(props.clinicName, link.value), whatsapp: message.value.text, email: message.value.text }))
 
-async function send(channel: SendChannel) {
+const recordSend = useDocSends()
+async function send(channel: SendChannel, to: string | null) {
   try {
     // By WhatsApp, as a message in their chat when they wrote in the last 24
     // hours and in QuiroFlow's form template when not: free text is refused
@@ -36,6 +37,7 @@ async function send(channel: SendChannel) {
     if (why) err.sendMessage = why
     throw err
   }
+  await recordSend(props.doc.id, channel, to)
 }
 // The first form sent past the 24-hour window submits QuiroFlow's form
 // template to WhatsApp, which reviews it before it can be used: those two
@@ -72,6 +74,7 @@ function done(channel: SendChannel) {
     :send="send"
     cy="doc-send-dialog"
     @sent="done"
+    @copied="recordSend(doc.id, 'link')"
     @close="emit('close')"
   >
     <template v-if="slots.after" #after><slot name="after" /></template>

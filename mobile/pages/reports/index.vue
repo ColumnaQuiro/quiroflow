@@ -50,6 +50,7 @@ const allGroups = computed<{ label: string; items: Item[] }[]>(() => [
       { to: '/reports/birthdays', label: t('Birthdays', 'Cumpleaños'), description: t('Whose birthday is coming up', 'A quién le toca cumplir años') },
       { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('Time in the clinic and punctuality', 'Tiempo en la clínica y puntualidad') },
       { to: '/reports/appointment-distribution', label: t('Appointment Distribution', 'Distribución de citas'), description: t('Which shift and time of day performs best.', 'Qué turno y hora del día rinde mejor.') },
+      { to: '/reports/sent-forms', label: t('Sent forms', 'Formularios enviados'), description: t('Who was sent each form, and whether they have filled it in', 'A quién se ha enviado cada formulario y si lo ha rellenado') },
       { to: '/reports/clinical-content', label: t('Documents and readings', 'Documentos y lecturas'), description: t('How many patients each form and each reading reached', 'A cuántos pacientes ha llegado cada formulario y cada lectura') },
     ],
   },

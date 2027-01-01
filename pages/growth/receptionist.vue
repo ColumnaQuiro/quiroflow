@@ -23,7 +23,7 @@ import { sheetIsEmpty, type KnowledgeSheet } from '~/utils/receptionistKnowledge
 const t = useT()
 const { can } = usePermission()
 const { hasReceptionist, resolved } = useGrowthTier()
-const { config, clinics, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, reload, liveChannelCount } = useGrowthReceptionist()
+const { config, clinics, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, saveSheet, refresh, reload, liveChannelCount } = useGrowthReceptionist()
 const route = useRoute()
 const router = useRouter()
 
@@ -176,33 +176,37 @@ const includedLabel = computed(() => (includedBy.value ? t(INCLUDED[includedBy.v
 
         <!-- What it knows: the sheet across the whole width, with its own
         preview where the test panel would be (canvas EG4StKzRvWMjR34mVGNXQX). -->
-        <div v-if="tab === 'knowledge'">
-          <GrowthReceptionistKnowledgeInterview
-            v-if="showInterview"
-            :persona-name="config.personaName"
+        <GrowthReceptionistKnowledgeInterview
+          v-if="tab === 'knowledge' && showInterview"
+          :persona-name="config.personaName"
+          :offered-types="offeredTypes"
+          :start="config.knowledgeSheet"
+          @done="interviewDone"
+        />
+        <!-- Kept while another tab is open, so text whose save failed is
+        still there on coming back. One at most: a new draft from the
+        interview replaces the one before it. -->
+        <KeepAlive :max="1">
+          <GrowthReceptionistKnowledgeSheet
+            v-if="tab === 'knowledge' && !showInterview"
+            :key="sheetRun"
+            :config="config"
             :offered-types="offeredTypes"
-            :start="config.knowledgeSheet"
-            @done="interviewDone"
-          />
-          <KeepAlive v-else>
-            <GrowthReceptionistKnowledgeSheet
-              :key="sheetRun"
-              :config="config"
-              :offered-types="offeredTypes"
-              :saving="saving"
-              :save="save"
-              :available="testModelAvailable"
-              :initial-draft="interviewDraft"
-              @interview="knowledgeView = 'interview'"
-            >
-              <template #top>
-                <GrowthReceptionistSuggestions class="mb-8" :s="suggestions" :cards="config.knowledge" :persona-name="config.personaName" />
-              </template>
-            </GrowthReceptionistKnowledgeSheet>
-          </KeepAlive>
-        </div>
+            :saving="saving"
+            :save="save"
+            :save-sheet="saveSheet"
+            :refresh="refresh"
+            :available="testModelAvailable"
+            :initial-draft="interviewDraft"
+            @interview="knowledgeView = 'interview'"
+          >
+            <template #top>
+              <GrowthReceptionistSuggestions class="mb-8" :s="suggestions" :cards="config.knowledge" :persona-name="config.personaName" />
+            </template>
+          </GrowthReceptionistKnowledgeSheet>
+        </KeepAlive>
 
-        <div v-else class="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+        <div v-if="tab !== 'knowledge'" class="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
         <div class="flex min-w-0 max-w-[720px] flex-col gap-[30px]">
 
           <!-- Overview: what it is doing now, what is left to set up, what

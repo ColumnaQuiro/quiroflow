@@ -1,11 +1,12 @@
 <script setup lang="ts">
+import type { AutoSaveOutcome } from '~/composables/useAutoSave'
 import type { ReceptionistConfig, ReceptionistType } from '~/composables/useGrowthReceptionist'
 import {
+  KNOWLEDGE_LIMITS,
   KNOWLEDGE_PAYMENT_METHODS,
   KNOWLEDGE_SECTIONS,
   KNOWLEDGE_SECTION_NAMES,
   VISIT_DAY_KEYS,
-  cleanSheet,
   emptyVisitDay,
   sectionState,
   type FactSection,
@@ -20,14 +21,16 @@ import { formatMoney } from '~/utils/money'
 // middle the open one's form, on the right how the receptionist would tell
 // it (ReceptionistKnowledgePreview).
 //
-// The whole sheet is one draft and one Save: moving between sections keeps
-// what was typed, and nothing reaches a patient until it is saved. "Idiomas
-// y tono" is the persona, whose columns save as they change, as before.
+// The whole sheet is one draft that saves on its own (useKnowledgeSheetDraft);
+// only what the interview found waits for the button. "Idiomas y tono" is the
+// persona, whose columns save as they change, as before.
 const props = defineProps<{
   config: ReceptionistConfig
   offeredTypes: ReceptionistType[]
   saving: boolean
   save: (patch: Partial<ReceptionistConfig>) => Promise<boolean>
+  saveSheet: (sheet: KnowledgeSheet) => Promise<AutoSaveOutcome>
+  refresh: () => Promise<boolean>
   available: boolean
   /** A sheet the interview (C) filled in and nobody has saved yet. */
   initialDraft?: KnowledgeSheet | null
@@ -35,25 +38,21 @@ const props = defineProps<{
 const emit = defineEmits<{ interview: [] }>()
 
 const t = useT()
+const { ask } = useConfirm()
 const store = useAccountStore()
 const name = computed(() => props.config.personaName || 'Alba')
 
-function clone(sheet: KnowledgeSheet): KnowledgeSheet {
-  return JSON.parse(JSON.stringify(sheet))
-}
-const draft = ref<KnowledgeSheet>(clone(props.initialDraft ?? props.config.knowledgeSheet))
-const savedKey = computed(() => JSON.stringify(cleanSheet(props.config.knowledgeSheet)))
-const dirty = computed(() => JSON.stringify(cleanSheet(draft.value)) !== savedKey.value)
+const { draft, dirty, needsReview, touched, state: saveState, message: saveMessage, acting, flush, retry, confirm, loadLatest, keepMine } = useKnowledgeSheetDraft({
+  config: () => props.config,
+  initialDraft: () => props.initialDraft,
+  save: (sheet) => props.saveSheet(sheet),
+  reload: () => props.refresh(),
+  // An interview that filled this in is over once it is saved.
+  onSaved: () => { try { localStorage.removeItem(interviewStorageKey(store.accountId)) } catch { /* nothing kept */ } },
+})
 // Until a clinic saves, its sheet is read from its old cards: worth saving
 // even unchanged, so it is kept as sections from then on.
 const fromOldCards = computed(() => !props.config.knowledgeSheetSaved && props.config.knowledge.length > 0)
-
-// The saved sheet changes under the page when a suggestion is applied; a
-// draft nobody has touched follows it. Untouched means equal to the sheet as
-// it was saved BEFORE the change: against the new one every draft differs.
-watch(savedKey, (_now, before) => {
-  if (JSON.stringify(cleanSheet(draft.value)) === before) draft.value = clone(props.config.knowledgeSheet)
-})
 
 // ---------------------------------------------------------------------------
 // The list on the left.
@@ -96,29 +95,29 @@ const INTRO = computed<Record<SheetSection, string>>(() => ({
 // ---------------------------------------------------------------------------
 // The plain text sections, as fields.
 
-interface Field { key: string; label: string; placeholder: string; rows?: number }
+interface Field { key: string; label: string; placeholder: string }
 const FIELDS = computed<Partial<Record<FactSection, Field[]>>>(() => ({
   clinic: [
-    { key: 'about', label: t('About the clinic', 'Sobre la clínica'), placeholder: t('A chiropractic clinic in the town centre, open since 2015…', 'Clínica de quiropráctica en el centro, abierta desde 2015…'), rows: 3 },
-    { key: 'team', label: t('The team', 'El equipo'), placeholder: t('Marta and Iván, chiropractors; Sara at the front desk.', 'Marta e Iván, quiroprácticos; Sara en recepción.'), rows: 2 },
+    { key: 'about', label: t('About the clinic', 'Sobre la clínica'), placeholder: t('A chiropractic clinic in the town centre, open since 2015…', 'Clínica de quiropráctica en el centro, abierta desde 2015…') },
+    { key: 'team', label: t('The team', 'El equipo'), placeholder: t('Marta and Iván, chiropractors; Sara at the front desk.', 'Marta e Iván, quiroprácticos; Sara en recepción.') },
   ],
   treat: [
-    { key: 'conditions', label: t('What you treat', 'Lo que tratáis'), placeholder: t('Back and neck pain, sciatica, headaches…', 'Dolor de espalda y cuello, ciática, dolores de cabeza…'), rows: 3 },
-    { key: 'techniques', label: t('How you work', 'Cómo trabajáis'), placeholder: t('Manual adjustments, gentle and controlled.', 'Ajustes manuales, suaves y controlados.'), rows: 2 },
-    { key: 'notDone', label: t('What you do not do (optional)', 'Lo que no hacéis (opcional)'), placeholder: t('No massages or physiotherapy.', 'No hacemos masajes ni fisioterapia.'), rows: 2 },
+    { key: 'conditions', label: t('What you treat', 'Lo que tratáis'), placeholder: t('Back and neck pain, sciatica, headaches…', 'Dolor de espalda y cuello, ciática, dolores de cabeza…') },
+    { key: 'techniques', label: t('How you work', 'Cómo trabajáis'), placeholder: t('Manual adjustments, gentle and controlled.', 'Ajustes manuales, suaves y controlados.') },
+    { key: 'notDone', label: t('What you do not do (optional)', 'Lo que no hacéis (opcional)'), placeholder: t('No massages or physiotherapy.', 'No hacemos masajes ni fisioterapia.') },
   ],
   followUp: [
-    { key: 'sessions', label: t('Follow-up sessions', 'Las sesiones de seguimiento'), placeholder: t('About 15 minutes: an adjustment and a check on how you are.', 'Unos 15 minutos: ajuste y revisión de cómo vas.'), rows: 2 },
-    { key: 'plans', label: t('Plans and bonos', 'Planes y bonos'), placeholder: t('After the first visit we suggest a plan; bonos work out cheaper.', 'Tras la primera visita proponemos un plan; los bonos salen más baratos.'), rows: 2 },
+    { key: 'sessions', label: t('Follow-up sessions', 'Las sesiones de seguimiento'), placeholder: t('About 15 minutes: an adjustment and a check on how you are.', 'Unos 15 minutos: ajuste y revisión de cómo vas.') },
+    { key: 'plans', label: t('Plans and bonos', 'Planes y bonos'), placeholder: t('After the first visit we suggest a plan; bonos work out cheaper.', 'Tras la primera visita proponemos un plan; los bonos salen más baratos.') },
   ],
   payments: [
-    { key: 'insurers', label: t('Insurers', 'Mutuas y seguros'), placeholder: t('We do not work with insurers; we give an invoice for yours.', 'No trabajamos con mutuas; damos factura para presentar a la tuya.'), rows: 2 },
-    { key: 'invoice', label: t('Invoices (optional)', 'Facturas (opcional)'), placeholder: t('Ask at the desk and we send it by email.', 'Se pide en recepción y la enviamos por email.'), rows: 2 },
+    { key: 'insurers', label: t('Insurers', 'Mutuas y seguros'), placeholder: t('We do not work with insurers; we give an invoice for yours.', 'No trabajamos con mutuas; damos factura para presentar a la tuya.') },
+    { key: 'invoice', label: t('Invoices (optional)', 'Facturas (opcional)'), placeholder: t('Ask at the desk and we send it by email.', 'Se pide en recepción y la enviamos por email.') },
   ],
   gettingThere: [
-    { key: 'directions', label: t('How to get here', 'Cómo llegar'), placeholder: t('Two minutes from the metro, line 3.', 'A dos minutos del metro, línea 3.'), rows: 2 },
-    { key: 'parking', label: t('Parking', 'Aparcamiento'), placeholder: t('Pay-and-display on the street and a car park 100 m away.', 'Zona azul en la calle y un parking público a 100 m.'), rows: 2 },
-    { key: 'access', label: t('Access (optional)', 'Accesibilidad (opcional)'), placeholder: t('Ground floor, no steps.', 'Planta baja, sin escalones.'), rows: 2 },
+    { key: 'directions', label: t('How to get here', 'Cómo llegar'), placeholder: t('Two minutes from the metro, line 3.', 'A dos minutos del metro, línea 3.') },
+    { key: 'parking', label: t('Parking', 'Aparcamiento'), placeholder: t('Pay-and-display on the street and a car park 100 m away.', 'Zona azul en la calle y un parking público a 100 m.') },
+    { key: 'access', label: t('Access (optional)', 'Accesibilidad (opcional)'), placeholder: t('Ground floor, no steps.', 'Planta baja, sin escalones.') },
   ],
 }))
 
@@ -194,28 +193,53 @@ function removeCard(id: string) {
 
 // ---------------------------------------------------------------------------
 
-async function submit() {
-  const ok = await props.save({ knowledgeSheet: cleanSheet(draft.value) })
-  if (!ok) return
-  draft.value = clone(props.config.knowledgeSheet)
-  // An interview that filled this in is over once it is saved.
-  try { localStorage.removeItem(interviewStorageKey(store.accountId)) } catch { /* nothing kept */ }
+/** A field left behind is written at once, not after the pause. */
+function onFocusOut() { void flush() }
+
+async function openInterview() {
+  await flush()
+  // Not written (its status says why): the interview would start without it.
+  if (dirty.value && !needsReview.value) return
+  emit('interview')
 }
 
-// Leaving the page with the sheet half-written asks first.
+// On the way out, write what is pending; closing the browser with something
+// still unwritten asks first, and so does a page change whose save failed.
 function beforeUnload(e: BeforeUnloadEvent) {
   if (!dirty.value) return
+  void flush()
   e.preventDefault()
   e.returnValue = ''
 }
-onMounted(() => window.addEventListener('beforeunload', beforeUnload))
-onBeforeUnmount(() => window.removeEventListener('beforeunload', beforeUnload))
+function onVisibility() {
+  if (document.visibilityState === 'hidden') void flush()
+}
+onMounted(() => {
+  window.addEventListener('beforeunload', beforeUnload)
+  document.addEventListener('visibilitychange', onVisibility)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', beforeUnload)
+  document.removeEventListener('visibilitychange', onVisibility)
+})
+onDeactivated(() => { void flush() })
+onBeforeRouteLeave(async () => {
+  if (!dirty.value) return true
+  await flush()
+  if (!dirty.value) return true
+  return ask({
+    title: t('Leave without saving?', '¿Salir sin guardar?'),
+    body: t('What you changed in “What it knows” is not saved.', 'Lo que has cambiado en «Lo que sabe» no está guardado.'),
+    confirmLabel: t('Leave', 'Salir'),
+    danger: true,
+  })
+})
 
 const label = 'mb-2 block text-[13px] text-ink-muted'
 </script>
 
 <template>
-  <div class="grid gap-x-10 gap-y-8 text-[14px] text-ink-900 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_320px]" data-test="knowledge-sheet">
+  <div class="grid gap-x-10 gap-y-8 text-[14px] text-ink-900 lg:grid-cols-[220px_minmax(0,1fr)] xl:grid-cols-[220px_minmax(0,1fr)_320px]" data-test="knowledge-sheet" @focusout="onFocusOut">
     <!-- The sections. -->
     <nav class="min-w-0" :aria-label="t('Sections', 'Apartados')">
       <div class="mb-2 text-[13px] text-ink-muted" data-test="knowledge-progress">
@@ -237,7 +261,7 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
         <span>{{ s.name }}</span>
         <span class="shrink-0 text-[13px] font-normal text-ink-muted" :data-test="`knowledge-status-${s.section}`">{{ s.label }}</span>
       </button>
-      <button type="button" class="mt-4 text-left text-[13px] text-ink-muted hover:text-ink-900 hover:underline" data-test="knowledge-open-interview" @click="emit('interview')">
+      <button type="button" class="mt-4 text-left text-[13px] text-ink-muted hover:text-ink-900 hover:underline" data-test="knowledge-open-interview" @click="openInterview">
         {{ t(`Fill it in by talking to ${name}`, `Rellenarla hablando con ${name}`) }}
       </button>
     </nav>
@@ -299,7 +323,7 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
               </div>
               <UiIconBtn icon="close" size="md" :label="t('Remove this point', 'Quitar este punto')" @click="removePoint(key, i)" />
             </div>
-            <UiBtn variant="link" tone="ink" inline class="mt-2.5" :data-test="`knowledge-${key}-add-point`" @click="addPoint(key)">+ {{ t('Add a point', 'Añadir punto') }}</UiBtn>
+            <UiBtn v-if="draft.firstVisit[key].points.length < KNOWLEDGE_LIMITS.points" variant="link" tone="ink" inline class="mt-2.5" :data-test="`knowledge-${key}-add-point`" @click="addPoint(key)">+ {{ t('Add a point', 'Añadir punto') }}</UiBtn>
           </div>
 
           <div class="flex flex-col gap-3.5 border-t border-line pt-[18px]">
@@ -320,7 +344,7 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
             </div>
             <label class="block">
               <span :class="label">{{ t('What to bring and how to come', 'Qué traer y cómo venir') }}</span>
-              <UiTextarea v-model="draft.firstVisit.bring" rows="2" class="w-full resize-y" :placeholder="t('Comfortable clothes. Bring any recent reports or scans.', 'Ropa cómoda. Si tienes informes o pruebas recientes, tráelos.')" data-test="knowledge-bring" />
+              <GrowthReceptionistKnowledgeText v-model="draft.firstVisit.bring" :placeholder="t('Comfortable clothes. Bring any recent reports or scans.', 'Ropa cómoda. Si tienes informes o pruebas recientes, tráelos.')" data-test="knowledge-bring" />
             </label>
             <div class="flex items-center justify-between gap-3">
               <span>
@@ -338,14 +362,14 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
               <span>{{ t('Do you see children?', '¿Atendéis a niños?') }}</span>
               <GrowthReceptionistKnowledgeChoice v-model="draft.kidsPregnancy.children" :options="YES_NO" clearable test="knowledge-children" :label="t('Do you see children?', '¿Atendéis a niños?')" />
             </div>
-            <UiTextarea v-model="draft.kidsPregnancy.childrenNote" rows="2" class="w-full resize-y" :placeholder="t('e.g. From age 3, always with an adult.', 'p. ej. A partir de 3 años, siempre con un adulto.')" data-test="knowledge-children-note" />
+            <GrowthReceptionistKnowledgeText v-model="draft.kidsPregnancy.childrenNote" :placeholder="t('e.g. From age 3, always with an adult.', 'p. ej. A partir de 3 años, siempre con un adulto.')" data-test="knowledge-children-note" />
           </div>
           <div class="flex flex-col gap-3 border-t border-line pt-[18px]">
             <div class="flex items-center justify-between gap-3">
               <span>{{ t('Do you see pregnant women?', '¿Atendéis a embarazadas?') }}</span>
               <GrowthReceptionistKnowledgeChoice v-model="draft.kidsPregnancy.pregnancy" :options="YES_NO" clearable test="knowledge-pregnancy" :label="t('Do you see pregnant women?', '¿Atendéis a embarazadas?')" />
             </div>
-            <UiTextarea v-model="draft.kidsPregnancy.pregnancyNote" rows="2" class="w-full resize-y" :placeholder="t('e.g. In any trimester, with adapted techniques.', 'p. ej. En cualquier trimestre, con técnicas adaptadas.')" data-test="knowledge-pregnancy-note" />
+            <GrowthReceptionistKnowledgeText v-model="draft.kidsPregnancy.pregnancyNote" :placeholder="t('e.g. In any trimester, with adapted techniques.', 'p. ej. En cualquier trimestre, con técnicas adaptadas.')" data-test="knowledge-pregnancy-note" />
           </div>
         </template>
 
@@ -365,7 +389,7 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
             <GrowthReceptionistKnowledgeLines v-model="card.lines" class="mt-1" :add-label="t('Add a line', 'Añadir línea')" :placeholder="t('What it answers', 'Lo que contesta')" test="card" />
           </div>
           <p v-if="!draft.other.cards.length" class="text-ink-muted" data-test="knowledge-empty">{{ t('No questions of your own yet.', 'Todavía no hay preguntas vuestras.') }}</p>
-          <UiBtn variant="link" tone="ink" inline class="self-start" data-test="add-card" @click="addCard">+ {{ t('Add a question', 'Añadir pregunta') }}</UiBtn>
+          <UiBtn v-if="draft.other.cards.length < KNOWLEDGE_LIMITS.cards" variant="link" tone="ink" inline class="self-start" data-test="add-card" @click="addCard">+ {{ t('Add a question', 'Añadir pregunta') }}</UiBtn>
         </template>
 
         <template v-else>
@@ -386,13 +410,11 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
           </div>
           <label v-for="f in fields" :key="`${open}-${f.key}`" class="block">
             <span :class="label">{{ f.label }}</span>
-            <UiTextarea
+            <GrowthReceptionistKnowledgeText
               :model-value="fieldValue(f.key)"
-              :rows="f.rows ?? 2"
-              class="w-full resize-y"
               :placeholder="f.placeholder"
               :data-test="`knowledge-field-${f.key}`"
-              @update:model-value="setField(f.key, $event ?? '')"
+              @update:model-value="setField(f.key, $event)"
             />
           </label>
         </template>
@@ -402,15 +424,24 @@ const label = 'mb-2 block text-[13px] text-ink-muted'
           <GrowthReceptionistKnowledgeLines v-model="extra" :add-label="t('Add a line', 'Añadir dato')" test="knowledge-extra" />
         </div>
 
-        <div class="flex flex-wrap items-center gap-4">
-          <UiBtn
-            v-if="open !== 'voice'"
-            variant="primary"
-            :disabled="saving || (!dirty && !fromOldCards)"
-            data-test="knowledge-save"
-            @click="submit"
-          >{{ t('Save', 'Guardar') }}</UiBtn>
-          <span v-if="dirty" class="text-[13px] text-ink-muted" data-test="knowledge-unsaved">{{ t('Unsaved changes', 'Cambios sin guardar') }}</span>
+        <!-- Always in sight, so a save that failed is seen while writing. -->
+        <div class="sticky bottom-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line bg-surface py-3">
+          <template v-if="open !== 'voice'">
+            <UiBtn v-if="needsReview || fromOldCards" variant="primary" :disabled="acting" data-test="knowledge-save" @click="confirm">{{ t('Save', 'Guardar') }}</UiBtn>
+            <span v-if="needsReview" class="text-[13px] text-ink-muted" data-test="knowledge-unsaved">{{ t('Check it and save', 'Revísalo y guarda') }}</span>
+            <UiAutoSaveStatus
+              v-if="!needsReview || saveState !== 'saved'"
+              :state="saveState"
+              :message="saveMessage"
+              :saved-label="touched ? undefined : t('Saves on its own', 'Se guarda solo')"
+              @retry="retry"
+            >
+              <template v-if="saveState === 'conflict'">
+                <UiBtn size="sm" class="shrink-0" data-test="conflict-reload" @click="loadLatest">{{ t('Load the latest', 'Cargar la última') }}</UiBtn>
+                <UiBtn size="sm" class="shrink-0" data-test="conflict-keep" @click="keepMine">{{ t('Keep mine', 'Quedarme con la mía') }}</UiBtn>
+              </template>
+            </UiAutoSaveStatus>
+          </template>
           <UiBtn v-if="next" variant="link" tone="muted" data-test="knowledge-next" @click="go(next.section)">
             {{ t('Next', 'Siguiente') }}: {{ next.name }}
           </UiBtn>

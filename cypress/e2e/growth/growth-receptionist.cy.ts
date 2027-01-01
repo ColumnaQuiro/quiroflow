@@ -122,9 +122,7 @@ describe('Growth AI receptionist', () => {
     cy.get('[data-test="receptionist-tab-knowledge"]').should('have.attr', 'aria-selected', 'true')
     openSheetSection('gettingThere')
     cy.get('[data-test="knowledge-field-parking"]').type('Hay zona azul en la calle.')
-    cy.get('[data-test="knowledge-save"]').click()
-    cy.contains('Saved.').should('be.visible')
-
+    // Nothing to press: leaving for another tab writes what was typed.
     cy.get('[data-test="receptionist-tab-overview"]').click()
     cy.get('[data-test="checklist-knowledge"]').should('have.attr', 'data-done', 'true')
     cy.get('[data-test="receptionist-checklist"]').should('contain', '3 of 5')
@@ -468,9 +466,7 @@ describe('Growth AI receptionist', () => {
       cy.get('[data-test="knowledge-together-yes"]').click()
       // Day 2 says how long, not what happens.
       cy.get('[data-test="knowledge-status-firstVisit"]').should('have.text', '1 missing')
-      cy.get('[data-test="knowledge-unsaved"]').should('be.visible')
-      cy.get('[data-test="knowledge-save"]').click()
-      cy.contains('Saved.').should('be.visible')
+      cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'saved').and('contain', 'Saved')
 
       // Saved, so the sheet now opens straight away -- no interview.
       cy.reload()
@@ -500,7 +496,7 @@ describe('Growth AI receptionist', () => {
       cy.get('[data-test="card-title"]').should('have.value', 'Cancelaciones')
       // Saving unchanged keeps it as sections from then on.
       cy.get('[data-test="knowledge-save"]').should('not.be.disabled').click()
-      cy.get('[data-test="knowledge-save"]').should('be.disabled')
+      cy.get('[data-test="knowledge-save"]').should('not.exist')
       apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.knowledgeSheetSaved').should('eq', true)
     })
 
@@ -513,9 +509,7 @@ describe('Growth AI receptionist', () => {
       cy.get('[data-test="card-add"]').click()
       cy.get('[data-test="card-add"]').click()
       cy.get('[data-test="card-line"]').last().type('Volvemos el 1 de septiembre.')
-      cy.get('[data-test="knowledge-save"]').click()
-      cy.contains('Saved.').should('be.visible')
-      cy.get('[data-test="knowledge-save"]').should('be.disabled')
+      cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'saved').and('contain', 'Saved')
       apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.knowledge').should((knowledge: { title: string; lines: string[] }[]) => {
         expect(knowledge).to.have.length(1)
         expect(knowledge[0]!.title).to.eq('¿Abrís en agosto?')
@@ -529,15 +523,34 @@ describe('Growth AI receptionist', () => {
       cy.get('[data-test="add-card"]').click()
       cy.get('[data-test="card-title"]').type('¿Dais factura?')
       cy.get('[data-test="card-line"]').type('Sí, con vuestros datos.')
-      cy.get('[data-test="knowledge-save"]').click()
-      cy.contains('Saved.').should('be.visible')
+      cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'saved').and('contain', 'Saved')
       cy.get('[data-test="knowledge-card"]').should('have.length', 1)
 
+      // The request itself: "Saving…" can be over before anyone looks.
+      cy.intercept('PUT', '/api/growth/receptionist/config').as('removed')
       cy.get('[data-test="remove-card"]').click()
       cy.get('[data-test="knowledge-empty"]').should('be.visible')
-      cy.get('[data-test="knowledge-save"]').click()
-      cy.get('[data-test="knowledge-save"]').should('be.disabled')
+      cy.wait('@removed').its('request.body.knowledgeSheet.other.cards').should('have.length', 0)
+      cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'saved')
       apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.knowledge').should('have.length', 0)
+    })
+
+    it('keeps a long text whole, and says when a box is full', () => {
+      cy.visit('/growth/receptionist?growth=1&tab=knowledge')
+      openSheetSection('treat')
+      const long = 'Dolor de espalda. '.repeat(150).trim()
+      cy.get('[data-test="knowledge-field-conditions"]').invoke('val', long).trigger('input')
+      cy.get('[data-test="save-status"]').should('contain', 'Saved')
+      cy.get('[data-test="knowledge-text-left"]').should('not.exist')
+      cy.reload()
+      openSheetSection('treat')
+      cy.get('[data-test="knowledge-field-conditions"]').should('have.value', long)
+      // The whole of it is on screen: the box has nothing to scroll.
+      cy.get('[data-test="knowledge-field-conditions"]').should(($el) => {
+        expect($el[0]!.scrollHeight).to.be.at.most($el[0]!.clientHeight + 2)
+      })
+      cy.get('[data-test="knowledge-field-conditions"]').invoke('val', 'a'.repeat(4000)).trigger('input')
+      cy.get('[data-test="knowledge-text-left"]').should('contain', 'This box is full')
     })
 
     it('takes qualification questions in the order they will be asked, and reorders them', () => {

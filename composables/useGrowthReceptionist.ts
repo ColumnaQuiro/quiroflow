@@ -1,5 +1,6 @@
 import type { ReceptionistActivity } from '~/utils/receptionistActivity'
-import type { KnowledgeSheet } from '~/utils/receptionistKnowledge'
+import type { AutoSaveOutcome } from '~/composables/useAutoSave'
+import { cleanSheet, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
 
 // The AI receptionist's configuration, read from the database, and what it
 // has done this month (utils/receptionistActivity.ts), which the same
@@ -184,7 +185,59 @@ export function useGrowthReceptionist() {
     }
   }
 
+  function apply(data: { config: ReceptionistConfig } & TypeChoices) {
+    config.value = data.config
+    appointmentTypes.value = data.appointmentTypes
+    offeredTypes.value = data.offeredTypes
+  }
+
+  /** The settings as they are stored now, without the page's loading state. */
+  async function refresh(): Promise<boolean> {
+    try {
+      apply(await useStaffFetch<ConfigResponse>('/api/growth/receptionist/config'))
+      return true
+    } catch {
+      showToast(t('Could not load the receptionist settings.', 'No se ha podido cargar la configuración de la recepcionista.'), 'error')
+      return false
+    }
+  }
+
+  // "Lo que sabe", saved as it is written: in the same queue as the rest, but
+  // it says how it went to the sheet's own status instead of a toast for
+  // every pause in the typing.
+  function saveSheet(sheet: KnowledgeSheet): Promise<AutoSaveOutcome> {
+    const next = queue.then(() => saveSheetNow(sheet, true))
+    queue = next
+    return next
+  }
+
+  async function saveSheetNow(sheet: KnowledgeSheet, again: boolean): Promise<AutoSaveOutcome> {
+    try {
+      const body = { knowledgeSheet: sheet, ifUpdatedAt: config.value?.updatedAt ?? null }
+      apply(await useStaffFetch<{ config: ReceptionistConfig } & TypeChoices>('/api/growth/receptionist/config', { method: 'PUT', body }))
+      return { ok: true }
+    } catch (e) {
+      const err = e as { statusCode?: number; status?: number; statusMessage?: string } | null
+      const status = err?.statusCode ?? err?.status
+      if (status === 409) {
+        // The version is the whole row's, so a switch somebody flicked is
+        // enough to refuse this. Only a change to the sheet itself is a
+        // conflict the person has to settle.
+        const fresh = await useStaffFetch<ConfigResponse>('/api/growth/receptionist/config').catch(() => null)
+        const key = (c: ReceptionistConfig | null) => (c ? JSON.stringify(cleanSheet(c.knowledgeSheet)) : '')
+        if (again && fresh && key(fresh.config) === key(config.value)) {
+          apply(fresh)
+          return saveSheetNow(sheet, false)
+        }
+        return { ok: false, state: 'conflict', message: t('Not saved: this was changed in another tab or by someone else', 'Sin guardar: esto se ha cambiado en otra pestaña o por otra persona') }
+      }
+      // No status is a dropped connection. A refusal would be refused again.
+      const retry = !status || status >= 500
+      return { ok: false, state: 'error', message: retry ? t('check your connection', 'revisa tu conexión') : (err?.statusMessage ?? ''), retry }
+    }
+  }
+
   const liveChannelCount = computed(() => channels.value.filter((c) => c.status === 'connected').length)
 
-  return { config, clinics, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, reload: load, liveChannelCount }
+  return { config, clinics, channels, appointmentTypes, offeredTypes, testModelAvailable, repliesThisMonth, trialAllowance, includedBy, activity, loading, saving, error, notIncluded, save, saveSheet, refresh, reload: load, liveChannelCount }
 }

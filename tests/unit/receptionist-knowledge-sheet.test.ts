@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  KNOWLEDGE_LIMITS,
   cleanSheet,
   effectiveSheet,
   emptySheet,
@@ -47,6 +48,23 @@ describe('cleanSheet', () => {
     const sheet = cleanSheet({ treat: { extra: ['', '  ', 'Ciática'] }, other: { cards: [{ id: 'a', title: '', lines: [''] }, { id: 'b', title: '¿Abrís en agosto?', lines: ['No.', ''] }] } })
     expect(sheet.treat.extra).toEqual(['Ciática'])
     expect(sheet.other.cards).toEqual([{ id: 'b', title: '¿Abrís en agosto?', lines: ['No.'] }])
+  })
+
+  it('keeps a text up to the limit the form stops at', () => {
+    const about = 'a'.repeat(KNOWLEDGE_LIMITS.text)
+    const extra = Array.from({ length: KNOWLEDGE_LIMITS.lines }, (_, i) => `${i} `.padEnd(KNOWLEDGE_LIMITS.line, 'x'))
+    const sheet = cleanSheet({ clinic: { about, extra } })
+    expect(sheet.clinic.about).toBe(about)
+    expect(sheet.clinic.extra).toEqual(extra)
+  })
+
+  // The sheet saves on its own while the draft differs from what is stored:
+  // a stored sheet that cleaned into something else would be saved for ever.
+  it('cleans to the same thing twice, whatever order the database gives the keys in', () => {
+    const cut = `${'a'.repeat(KNOWLEDGE_LIMITS.text - 1)} b`
+    const once = cleanSheet({ clinic: { about: cut }, other: { cards: [{ id: 'a', title: '', lines: [`${'b'.repeat(59)} c`] }] }, aliases: { zz: 'treat', b: 'clinic' } })
+    expect(JSON.stringify(cleanSheet(once))).toBe(JSON.stringify(once))
+    expect(JSON.stringify(cleanSheet({ ...once, aliases: { b: 'clinic', zz: 'treat' } }))).toBe(JSON.stringify(once))
   })
 })
 

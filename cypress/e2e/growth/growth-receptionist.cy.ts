@@ -526,9 +526,11 @@ describe('Growth AI receptionist', () => {
       cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'saved').and('contain', 'Saved')
       cy.get('[data-test="knowledge-card"]').should('have.length', 1)
 
+      // The request itself: "Saving…" can be over before anyone looks.
+      cy.intercept('PUT', '/api/growth/receptionist/config').as('removed')
       cy.get('[data-test="remove-card"]').click()
       cy.get('[data-test="knowledge-empty"]').should('be.visible')
-      cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'pending')
+      cy.wait('@removed').its('request.body.knowledgeSheet.other.cards').should('have.length', 0)
       cy.get('[data-test="save-status"]').should('have.attr', 'data-state', 'saved')
       apiRequest({ url: '/api/growth/receptionist/config' }).its('body.config.knowledge').should('have.length', 0)
     })

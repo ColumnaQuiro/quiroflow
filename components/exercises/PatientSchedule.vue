@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { cleanSteps, copySteps, fromDraftSteps, nextDraftStep, scheduleProgress, scheduleStepTitle, sortSteps, stepsProblemMessage, toDraftSteps, type DraftScheduleStep, type ScheduleStep } from '../../utils/exerciseSchedule'
-import type { ExerciseProgram } from '../../composables/useExercisePrograms'
+import type { ExerciseRow } from '../../composables/useStaffExercises'
 
 // A patient's exercises by visit, under "Ejercicios en casa" on their record
 // (web and staff app): a clinic schedule copied for them and adjusted, whose
@@ -14,8 +14,7 @@ const props = defineProps<{
   patientId: string
   teamMemberId: string | null
   /** The library's current exercises, to pick from. */
-  library: { id: string; name: string }[]
-  programs: ExerciseProgram[]
+  library: ExerciseRow[]
 }>()
 const emit = defineEmits<{ changed: [] }>()
 
@@ -24,7 +23,8 @@ const { formatShortDate } = useDates()
 const today = useClinicToday()
 const supabase = useSupabaseClient()
 const authedFetch = useAuthedFetch()
-const { schedule, attended, loading, load, save, end } = usePatientExerciseSchedule({ accountId: () => props.accountId, patientId: () => props.patientId })
+const { schedule, attended, loading, save, end } = usePatientExerciseSchedule({ accountId: () => props.accountId, patientId: () => props.patientId })
+const { programs, load: loadPrograms } = useExercisePrograms({ accountId: () => props.accountId })
 const { templates, load: loadTemplates } = useExerciseSchedules({ accountId: () => props.accountId, teamMemberId: () => props.teamMemberId })
 
 // Names for every exercise a step holds, archived ones too.
@@ -60,13 +60,15 @@ async function planStart(): Promise<string> {
 async function openNew() {
   formError.value = notice.value = ''
   templateId.value = ''
-  loadTemplates()
+  void loadTemplates()
+  void loadPrograms()
   editing.value = { id: null, scheduleId: null, name: '', countsFrom: await planStart(), steps: [nextDraftStep([])] }
 }
 function openEdit() {
   const s = schedule.value
   if (!s) return
   formError.value = notice.value = ''
+  void loadPrograms()
   editing.value = { id: s.id, scheduleId: s.schedule_id, name: s.name, countsFrom: s.counts_from, steps: toDraftSteps(s.steps) }
 }
 watch(templateId, (id) => pickTemplate(id))
@@ -123,79 +125,71 @@ async function stop() {
   if (await end()) emit('changed')
 }
 
+const visitsLine = computed(() => {
+  const s = schedule.value
+  if (!s || attended.value === null) return ''
+  const day = formatShortDate(s.counts_from.slice(0, 10))
+  return attended.value === 1 ? t(`1 visit since ${day}`, `1 visita desde el ${day}`) : t(`${attended.value} visits since ${day}`, `${attended.value} visitas desde el ${day}`)
+})
 const fieldId = useId()
+// Started from the ⋯ of «Ejercicios en casa», which hides that while there is one.
+defineExpose({ openNew, has: computed(() => !!schedule.value) })
 </script>
 
 <template>
-  <div class="mt-3 border-t border-line-row pt-3" data-cy="patient-schedule">
-    <template v-if="!loading && !editing">
-      <div v-if="!schedule" class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-[12.5px] text-ink-muted">{{ t('Plan which exercises they get at each visit of their care.', 'Planifica qué ejercicios recibe en cada visita de su tratamiento.') }}</p>
-        <UiBtn size="sm" data-cy="patient-schedule-new" @click="openNew">{{ t('Schedule by visit', 'Programar por visitas') }}</UiBtn>
+  <div data-cy="patient-schedule">
+    <div v-if="!loading && schedule" class="mt-5">
+      <div class="flex items-center gap-1">
+        <p class="min-w-0 flex-1 text-[13px] text-ink-900">
+          {{ t('By visit', 'Por visitas') }}: <span data-cy="patient-schedule-name">{{ schedule.name }}</span>
+          <span class="text-ink-muted" data-cy="patient-schedule-visits">
+            <template v-if="visitsLine"> · {{ visitsLine }}</template>
+            <template v-if="progress?.next">
+              <template v-if="progress.visitsToNext === 0"> · {{ t('next step is being given', 'el siguiente paso se está asignando') }}</template>
+              <template v-else-if="progress.visitsToNext !== null"> · {{ t(`next step at visit ${progress.next.from_visit}`, `siguiente paso en la visita ${progress.next.from_visit}`) }}</template>
+            </template>
+            <template v-else> · {{ t('every step given', 'todos los pasos asignados') }}</template>
+          </span>
+        </p>
+        <UiMenu :name="schedule.name" :items="[{ label: t('Edit', 'Editar'), action: openEdit, cy: 'patient-schedule-edit' }, { label: t('Stop', 'Detener'), action: () => void (confirmEnd = true), danger: true, cy: 'patient-schedule-end' }]" cy="patient-schedule-menu" />
       </div>
+      <ol>
+        <li v-for="s in steps" :key="s.id" class="flex gap-2 border-b border-line-row py-2 text-[13px]" data-cy="patient-schedule-step">
+          <span class="w-3.5 shrink-0 text-ink-900" aria-hidden="true">{{ s.applied_at ? '✓' : '' }}</span>
+          <span class="min-w-0">
+            <span :class="s.applied_at ? 'text-ink-muted' : 'text-ink-900'">{{ scheduleStepTitle(s, t) }}</span>
+            <span v-if="s.applied_at" class="sr-only">{{ t('(given)', '(asignado)') }}</span>
+            <span class="text-ink-muted">: {{ s.keep_previous ? t('adds ', 'añade ') : '' }}{{ s.items.map((i) => nameOf(i.exercise_id)).join(' · ') }}</span>
+          </span>
+        </li>
+      </ol>
+    </div>
+    <p v-if="notice" role="status" class="mt-2 text-[13px] text-ink-900" data-cy="patient-schedule-notice">{{ notice }}</p>
 
-      <template v-else>
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div class="min-w-0">
-            <p class="text-[13px] font-semibold text-ink-700">
-              {{ t('By visit', 'Por visitas') }}: <span class="text-ink-900" data-cy="patient-schedule-name">{{ schedule.name }}</span>
-            </p>
-            <p class="text-[12.5px] text-ink-muted" data-cy="patient-schedule-visits">
-              <template v-if="attended !== null">{{ attended === 1 ? t(`1 visit since ${formatShortDate(schedule.counts_from.slice(0, 10))}`, `1 visita desde el ${formatShortDate(schedule.counts_from.slice(0, 10))}`) : t(`${attended} visits since ${formatShortDate(schedule.counts_from.slice(0, 10))}`, `${attended} visitas desde el ${formatShortDate(schedule.counts_from.slice(0, 10))}`) }}</template>
-              <template v-if="progress?.next">
-                ·
-                <template v-if="progress.visitsToNext === 0">{{ t('next step is being given', 'el siguiente paso se está asignando') }}</template>
-                <template v-else-if="progress.visitsToNext !== null">{{ t(`next step at visit ${progress.next.from_visit}`, `siguiente paso en la visita ${progress.next.from_visit}`) }}</template>
-              </template>
-              <template v-else> · {{ t('every step given', 'todos los pasos asignados') }}</template>
-            </p>
-          </div>
-          <div class="flex shrink-0 gap-3">
-            <UiBtn variant="link" size="sm" data-cy="patient-schedule-edit" @click="openEdit">{{ t('Edit', 'Editar') }}</UiBtn>
-            <UiBtn variant="link" tone="muted" size="sm" data-cy="patient-schedule-end" @click="confirmEnd = true">{{ t('Stop', 'Detener') }}</UiBtn>
-          </div>
-        </div>
-        <ol class="mt-2 space-y-1">
-          <li v-for="s in steps" :key="s.id" class="flex gap-2 text-[12.5px]" data-cy="patient-schedule-step">
-            <span class="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold" :class="s.applied_at ? 'bg-success-accent text-success-on' : s.id === progress?.next?.id ? 'border border-brand text-brand-text' : 'border border-line-control'" aria-hidden="true">{{ s.applied_at ? '✓' : '' }}</span>
-            <span class="min-w-0">
-              <span class="font-normal" :class="s.applied_at ? 'text-ink-muted' : 'text-ink-900'">{{ scheduleStepTitle(s, t) }}</span>
-              <span v-if="s.applied_at" class="sr-only">{{ t('(given)', '(asignado)') }}</span>
-              <span class="text-ink-muted">: {{ s.keep_previous ? t('adds ', 'añade ') : '' }}{{ s.items.map((i) => nameOf(i.exercise_id)).join(' · ') }}</span>
-            </span>
-          </li>
-        </ol>
-      </template>
-      <p v-if="notice" class="mt-1.5 text-[12.5px] text-success-text" data-cy="patient-schedule-notice">{{ notice }}</p>
-    </template>
-
-    <form v-if="editing" class="space-y-3" data-cy="patient-schedule-form" @submit.prevent="submit">
-      <p class="text-[13px] font-normal text-ink-700">{{ editing.id ? t('Edit the schedule', 'Editar la pauta') : t('Schedule by visit', 'Programar por visitas') }}</p>
-      <label v-if="!editing.id && templates.length" class="block text-[12.5px] font-normal text-ink-700">
-        {{ t('Start from', 'Partir de') }}
-        <UiSelect v-model="templateId" class="w-full mt-1" data-cy="patient-schedule-template">
-          <option value="">{{ t('Blank', 'En blanco') }}</option>
-          <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }}</option>
-        </UiSelect>
-      </label>
-      <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
-        <label :for="`${fieldId}-name`" class="block text-[12.5px] font-normal text-ink-700">
-          {{ t('Name', 'Nombre') }}
-          <UiInput :id="`${fieldId}-name`" v-model="editing.name" class="w-full mt-1" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="patient-schedule-name-input" />
-        </label>
-        <label :for="`${fieldId}-from`" class="block text-[12.5px] font-normal text-ink-700">
-          {{ t('Count visits from', 'Contar visitas desde') }}
-          <UiDateInput :id="`${fieldId}-from`" v-model="editing.countsFrom" class="w-full mt-1" data-cy="patient-schedule-from" />
-        </label>
+    <UiSheet v-if="editing" width="lg" :title="editing.id ? t('Edit the schedule', 'Editar la pauta') : t('Schedule by visit', 'Programar por visitas')" :busy="saving" keep-on-backdrop cy="patient-schedule-form" @close="editing = null">
+      <div class="grid grid-cols-[130px_minmax(0,1fr)] items-center gap-y-2 border-b border-line pb-3 text-[13px]">
+        <template v-if="!editing.id && templates.length">
+          <label :for="`${fieldId}-tpl`" class="text-ink-muted">{{ t('Start from', 'Partir de') }}</label>
+          <UiSelect :id="`${fieldId}-tpl`" v-model="templateId" class="w-full max-w-[360px]" data-cy="patient-schedule-template">
+            <option value="">{{ t('Blank', 'En blanco') }}</option>
+            <option v-for="tpl in templates" :key="tpl.id" :value="tpl.id">{{ tpl.name }}</option>
+          </UiSelect>
+        </template>
+        <label :for="`${fieldId}-name`" class="text-ink-muted">{{ t('Name', 'Nombre') }}</label>
+        <UiInput :id="`${fieldId}-name`" v-model="editing.name" size="sm" class="w-full max-w-[360px]" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="patient-schedule-name-input" />
+        <span class="flex items-center gap-1 text-ink-muted">
+          <label :for="`${fieldId}-from`">{{ t('Visits since', 'Visitas desde') }}</label>
+          <UiInfoTip :text="t('Visits they attend (completed or checked in) from that day count. A step reaches them once they attend its visit; one already reached is given when you save.', 'Cuentan las visitas a las que acude (completadas o con llegada registrada) desde ese día. Cada paso le llega cuando acude a su visita; si ya la ha pasado, se asigna al guardar.')" />
+        </span>
+        <UiDateInput :id="`${fieldId}-from`" v-model="editing.countsFrom" class="w-full max-w-[170px]" data-cy="patient-schedule-from" />
       </div>
-      <p class="text-[12px] text-ink-muted">{{ t('Visits they attend (completed or checked in) from that day count. A step reaches them once they attend its visit; one already reached is given when you save.', 'Cuentan las visitas a las que acude (completadas o con llegada registrada) desde ese día. Cada paso le llega cuando acude a su visita; si ya la ha pasado, se asigna al guardar.') }}</p>
       <ExercisesScheduleSteps v-model="editing.steps" :exercises="library" :names="names" :programs="programs" />
-      <p v-if="formError" role="alert" class="text-[12.5px] text-danger-text">{{ formError }}</p>
-      <div class="flex gap-2">
-        <UiBtn type="submit" variant="primary" :disabled="saving" data-cy="patient-schedule-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-        <UiBtn type="button" variant="secondary" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-      </div>
-    </form>
+      <template #footer>
+        <p v-if="formError" role="alert" class="w-full text-[13px] text-danger-text">{{ formError }}</p>
+        <UiBtn variant="ghost" :disabled="saving" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+        <UiBtn variant="primary" :loading="saving" data-cy="patient-schedule-save" @click="submit">{{ t('Save', 'Guardar') }}</UiBtn>
+      </template>
+    </UiSheet>
 
     <UiConfirmDialog
       v-if="confirmEnd"

@@ -3,8 +3,8 @@ import type { ExerciseInstructionsDraft } from '../../utils/exerciseInstructions
 
 // The note and the dose of an exercise a patient already has, to change
 // after it was given ("hazlo de pie, no a cuatro patas"). Only the fields:
-// the record's list (ExercisesStaff) puts Save and Cancel under them, Mi
-// Día's chips (PractitionerVisitExercises) put them in a dialog. Saving
+// the record's list (ExercisesStaff) and Mi Día's note
+// (PractitionerVisitExercises) put them in a dialog. Saving
 // keeps the week's ticks and tells the patient (useStaffExercises.update).
 const draft = defineModel<ExerciseInstructionsDraft>({ required: true })
 const t = useT()
@@ -29,7 +29,7 @@ const t = useT()
       <UiInput v-model="draft.frequency" class="w-full" :placeholder="t('How often', 'Frecuencia')" :aria-label="t('How often', 'Frecuencia')" data-cy="exercise-edit-frequency" />
     </div>
     <label class="flex items-center gap-2 text-[12.5px] text-ink-700">
-      <input v-model="draft.progressive" type="checkbox" class="rounded border-line-control text-brand-text focus:ring-brand" data-cy="exercise-edit-progressive" />
+      <input v-model="draft.progressive" type="checkbox" class="h-4 w-4 accent-ink-900" data-cy="exercise-edit-progressive" />
       {{ t('Progressive: they build up as they can', 'Progresivo: va aumentando según pueda') }}
     </label>
     <p class="text-[12px] text-ink-muted">{{ t('The days they have ticked stay. If they have the app, they get a notification that it changed.', 'Se mantienen los días que ha marcado. Si tiene la app, le llega un aviso del cambio.') }}</p>

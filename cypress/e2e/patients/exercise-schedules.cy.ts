@@ -24,18 +24,21 @@ describe('Exercise schedules by visit', () => {
         cy.get('[data-cy="schedule-name"]').type('Lumbalgia por fases')
         cy.get('[data-cy="schedule-step"]').eq(0).within(() => {
           cy.get('[data-cy="schedule-step-label"]').type('Semana 1')
-          cy.get('[data-cy="schedule-item-exercise"]').select('Gato-camello')
+          cy.get('[data-cy="schedule-item-add"]').click()
+          cy.contains('[data-cy="schedule-item-option"]', 'Gato-camello').click()
         })
         cy.get('[data-cy="schedule-step-add"]').click()
         cy.get('[data-cy="schedule-step"]').eq(1).within(() => {
           cy.get('[data-cy="schedule-step-visit"]').clear().type('3')
-          cy.get('[data-cy="schedule-item-exercise"]').select('Puente de glúteo')
+          cy.get('[data-cy="schedule-item-add"]').click()
+          cy.contains('[data-cy="schedule-item-option"]', 'Puente de glúteo').click()
         })
         cy.get('[data-cy="schedule-save"]').click()
-        cy.get('[data-cy="schedule-row"]').should('have.length', 1).and('contain.text', 'Lumbalgia por fases').and('contain.text', 'From visit 3')
+        cy.get('[data-cy="schedule-row"]').should('have.length', 1).and('contain.text', 'Lumbalgia por fases').and('contain.text', '2 steps · visits 1 and 3')
 
         // On the record: visit 1 is already behind them, so its step is given now.
         cy.visit(`/patients/${patient.id}?tab=clinical`)
+        cy.get('[data-cy="exercises-menu"]').click()
         cy.get('[data-cy="patient-schedule-new"]').click()
         cy.get('[data-cy="patient-schedule-template"]').select('Lumbalgia por fases')
         cy.get('[data-cy="patient-schedule-save"]').click()

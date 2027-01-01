@@ -5,10 +5,10 @@ import { exerciseImportDelimiter, exerciseImportTemplateCsv, planExerciseImport,
 // "Import CSV" on the exercise library (components/exercises/Library.vue):
 // many exercises at once from a spreadsheet, usually one YouTube link each.
 //
-// Three steps in one dialog: pick a file (or download the template), look at
-// what will be created -- every row that cannot be, and why, is shown and left
-// out -- and a summary of what was created and skipped. Nothing is written
-// before the second step's button.
+// Two steps in one dialog: pick a file (or download the template), then look
+// at what will be created -- every row that cannot be, and why, is shown and
+// left out. Nothing is written before the second step's button, which closes
+// the dialog and says how many went in.
 //
 // The rows are inserted exactly as the "New exercise" form inserts one, from
 // the browser under the person's own session, so the library's RLS, the
@@ -18,8 +18,9 @@ const props = defineProps<{ accountId: string; teamMemberId: string | null; exis
 const emit = defineEmits<{ close: []; imported: [count: number] }>()
 const t = useT()
 const supabase = useSupabaseClient()
+const { showToast } = useToast()
 
-const stage = ref<'pick' | 'preview' | 'done'>('pick')
+const stage = ref<'pick' | 'preview'>('pick')
 const fileName = ref('')
 const fileError = ref('')
 const dragOver = ref(false)
@@ -28,7 +29,6 @@ const plan = ref<ExerciseImportPlan | null>(null)
 const leftOut = ref(new Set<number>())
 const saving = ref(false)
 const saveError = ref('')
-const result = ref<{ created: number; skipped: number } | null>(null)
 
 const rows = computed(() => plan.value?.rows ?? [])
 const valid = computed(() => rows.value.filter((r) => !r.problem))
@@ -40,7 +40,7 @@ function problemLabel(p: ExerciseImportProblem) {
     case 'missing_name':
       return t('No name', 'Sin nombre')
     case 'bad_video':
-      return t('Not a YouTube or Vimeo video', 'No es un vídeo de YouTube o Vimeo')
+      return t('The video is not on YouTube or Vimeo', 'El vídeo no es de YouTube ni Vimeo')
     case 'exists':
       return t('Already in the library', 'Ya está en la biblioteca')
     case 'repeated':
@@ -125,6 +125,12 @@ function toggle(r: ExerciseImportRow) {
   leftOut.value = next
 }
 
+/** Where the video is, in a word. */
+function videoLabel(r: ExerciseImportRow) {
+  if (r.mediaUrl) return /vimeo/i.test(r.mediaUrl) ? 'Vimeo' : 'YouTube'
+  return r.video ? '—' : t('No video', 'Sin vídeo')
+}
+
 function startOver() {
   stage.value = 'pick'
   plan.value = null
@@ -159,137 +165,77 @@ async function importRows() {
   }
   saving.value = false
   if (created > 0) emit('imported', created)
-  if (saveError.value && created === 0) return
-  result.value = { created, skipped: rows.value.length - created }
-  stage.value = 'done'
+  if (saveError.value) {
+    // What went in is in the library now, so it is not offered again.
+    if (created > 0) {
+      const line = todo[created - 1]!.line
+      plan.value = { ...plan.value!, rows: rows.value.filter((r) => r.line > line || r.problem) }
+      saveError.value = t(`${created} were imported and then it stopped: ${saveError.value}`, `Se importaron ${created} y luego se detuvo: ${saveError.value}`)
+    }
+    return
+  }
+  const skipped = rows.value.length - created
+  const done = created === 1 ? t('1 exercise imported', '1 ejercicio importado') : t(`${created} exercises imported`, `${created} ejercicios importados`)
+  showToast(skipped ? `${done} · ${skipped === 1 ? t('1 skipped', '1 omitido') : t(`${skipped} skipped`, `${skipped} omitidos`)}` : done)
+  emit('close')
 }
-
-const th = 'px-3 py-2 text-left text-[12px] font-normal text-ink-muted'
 </script>
 
 <template>
-  <UiModal
-    size="xl"
-    flush
-    :title="t('Import exercises from a CSV', 'Importar ejercicios desde un CSV')"
-    :busy="saving"
-    :keep-on-backdrop="stage === 'preview'"
-    cy="exercise-import"
-    @close="emit('close')"
-  >
+  <UiModal size="lg" :title="t('Import exercises', 'Importar ejercicios')" :busy="saving" :keep-on-backdrop="stage === 'preview'" cy="exercise-import" @close="emit('close')">
     <!-- 1. The file -->
-    <div v-if="stage === 'pick'" class="flex flex-col gap-4 px-6">
-      <p class="text-[13.5px] leading-snug text-ink-700">
-        {{ t('One exercise per row. Columns:', 'Un ejercicio por fila. Columnas:') }}
-      </p>
-      <ul class="-mt-2 flex flex-col gap-1 text-[13px] text-ink-700">
-        <li><code class="rounded-ctlSm bg-surface-subtle px-1.5 py-0.5 font-mono text-[12px]">nombre</code> — {{ t('required', 'obligatorio') }}</li>
-        <li>
-          <code class="rounded-ctlSm bg-surface-subtle px-1.5 py-0.5 font-mono text-[12px]">video_youtube</code> —
-          {{ t('a YouTube link in any form (youtube.com/watch, youtu.be, Shorts) or Vimeo; optional', 'un enlace de YouTube en cualquier forma (youtube.com/watch, youtu.be, Shorts) o de Vimeo; opcional') }}
-        </li>
-        <li><code class="rounded-ctlSm bg-surface-subtle px-1.5 py-0.5 font-mono text-[12px]">instrucciones</code> — {{ t('how to do it; optional', 'cómo hacerlo; opcional') }}</li>
-      </ul>
-      <p class="text-[12.5px] text-ink-muted">
-        {{ t('Separated by commas or semicolons, as Excel saves it. Sets and repetitions are chosen when assigning, not here.', 'Separadas por comas o punto y coma, como lo guarda Excel. Las series y repeticiones se eligen al asignar, no aquí.') }}
-      </p>
-      <div>
-        <UiBtn data-cy="exercise-import-template" @click="downloadTemplate">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 21h16" /></svg>
-          {{ t('Download the template', 'Descargar la plantilla') }}
-        </UiBtn>
-      </div>
+    <div v-if="stage === 'pick'" class="flex flex-col gap-3">
       <label
-        class="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed px-6 py-10 text-center"
-        :class="dragOver ? 'border-brand bg-brand-tint' : 'border-line-control hover:bg-surface-subtle'"
+        class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-card border border-dashed px-6 py-12 text-center focus-within:shadow-focus"
+        :class="dragOver ? 'border-ink-900 bg-surface-subtle' : 'border-line-control hover:bg-surface-subtle'"
         @dragover.prevent="dragOver = true"
         @dragleave.prevent="dragOver = false"
         @drop.prevent="onDrop"
       >
-        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="text-ink-faint" aria-hidden="true"><path d="M12 15V3m0 0-4 4m4-4 4 4M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4" /></svg>
-        <span class="text-[14px] font-normal text-ink-900">{{ t('Choose a CSV or Excel file', 'Elige un archivo CSV o Excel') }}</span>
-        <span class="text-[12.5px] text-ink-muted">{{ t('or drop it here', 'o suéltalo aquí') }}</span>
+        <span class="text-[14px] text-ink-900">{{ t('Choose a CSV or Excel file', 'Elige un archivo CSV o Excel') }}</span>
+        <span class="text-[13px] text-ink-muted">{{ t('or drop it here', 'o suéltalo aquí') }}</span>
         <input type="file" accept=".csv,.txt,.xlsx,text/csv" class="sr-only" data-cy="exercise-import-file" @change="onFileInput" />
       </label>
-      <p v-if="fileError" role="alert" class="text-[13px] font-normal text-danger-text" data-cy="exercise-import-file-error">{{ fileError }}</p>
+      <p v-if="fileError" role="alert" class="text-[13px] text-danger-text" data-cy="exercise-import-file-error">{{ fileError }}</p>
+      <p class="flex items-center gap-1.5 text-[13px]">
+        <UiBtn variant="link" tone="ink" inline data-cy="exercise-import-template" @click="downloadTemplate">{{ t('Download template', 'Descargar plantilla') }}</UiBtn>
+        <UiInfoTip
+          :text="
+            t(
+              'One exercise per row, with the columns nombre (required), video_youtube (YouTube or Vimeo) and instrucciones. Sets and repetitions are chosen when assigning.',
+              'Un ejercicio por fila, con las columnas nombre (obligatoria), video_youtube (YouTube o Vimeo) e instrucciones. Las series y repeticiones se eligen al asignar.',
+            )
+          "
+        />
+      </p>
     </div>
 
     <!-- 2. What will be created -->
-    <template v-else-if="stage === 'preview'">
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 pb-3 text-[13.5px]" data-cy="exercise-import-counts">
-        <span class="truncate text-ink-muted">{{ fileName }}</span>
-        <span class="font-normal text-ink-900" data-cy="exercise-import-valid">{{ t(`${valid.length} ready to import`, `${valid.length} listos para importar`) }}</span>
-        <span v-if="flagged.length" class="font-normal text-warning-text" data-cy="exercise-import-flagged">{{ t(`${flagged.length} will be skipped`, `${flagged.length} se omitirán`) }}</span>
+    <template v-else>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line pb-3 text-[13px]">
+        <span class="min-w-0 flex-1 truncate text-ink-900">{{ fileName }}</span>
+        <UiBtn variant="link" tone="ink" inline :disabled="saving" data-cy="exercise-import-restart" @click="startOver">{{ t('Choose another', 'Elegir otro') }}</UiBtn>
+        <UiBtn variant="link" tone="ink" inline @click="downloadTemplate">{{ t('Download template', 'Descargar plantilla') }}</UiBtn>
       </div>
-      <p v-if="flagged.length" class="-mt-1.5 px-6 pb-3 text-[12.5px] text-ink-muted">{{ t('Rows with a problem are left out; fix them in the file and import it again.', 'Las filas con algún problema se omiten; corrígelas en el archivo y vuelve a importarlo.') }}</p>
-      <div class="border-y border-line">
-        <table class="w-full border-collapse text-[13px]">
-          <!-- -top-3: over the padding the dialog scrolls under its title. -->
-          <thead class="sticky -top-3 bg-surface-subtle">
-            <tr>
-              <th :class="[th, 'w-10']"><span class="sr-only">{{ t('Import', 'Importar') }}</span></th>
-              <th :class="[th, 'w-12']">{{ t('Row', 'Fila') }}</th>
-              <th :class="th">{{ t('Name', 'Nombre') }}</th>
-              <th :class="th">{{ t('Video', 'Vídeo') }}</th>
-              <th :class="[th, 'hidden sm:table-cell']">{{ t('Instructions', 'Instrucciones') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="r in rows" :key="r.line" class="border-t border-line-row align-top" :class="r.problem ? 'bg-warning-bg/40' : ''" data-cy="exercise-import-row" :data-problem="r.problem ?? undefined">
-              <td class="px-3 py-2">
-                <input
-                  v-if="!r.problem"
-                  type="checkbox"
-                  class="h-4 w-4 accent-brand"
-                  :checked="!leftOut.has(r.line)"
-                  :aria-label="t(`Import ${r.name}`, `Importar ${r.name}`)"
-                  data-cy="exercise-import-row-check"
-                  @change="toggle(r)"
-                />
-              </td>
-              <td class="px-3 py-2 tabular-nums text-[12px] text-ink-muted">{{ r.line }}</td>
-              <td class="px-3 py-2">
-                <span class="block font-normal text-ink-900" :class="r.name ? '' : 'italic text-ink-faint'">{{ r.name || t('(empty)', '(vacío)') }}</span>
-                <span v-if="r.problem" class="mt-0.5 block text-[12px] font-normal text-warning-text" data-cy="exercise-import-row-problem">{{ problemLabel(r.problem) }}</span>
-              </td>
-              <td class="max-w-[130px] px-3 py-2 sm:max-w-[220px]">
-                <a v-if="r.mediaUrl" :href="r.mediaUrl" target="_blank" rel="noopener" class="block truncate text-brand-text hover:underline" :title="r.mediaUrl" data-cy="exercise-import-row-video">{{ r.mediaUrl.replace(/^https:\/\/(www\.)?/, '') }}</a>
-                <span v-else-if="r.video" class="block truncate text-danger-text" :title="r.video">{{ r.video }}</span>
-                <span v-else class="text-ink-faint">—</span>
-              </td>
-              <td class="hidden max-w-[260px] px-3 py-2 text-ink-700 sm:table-cell"><span class="line-clamp-2">{{ r.instructions || '—' }}</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p v-if="saveError" role="alert" class="px-6 pt-3 text-[13px] font-normal text-danger-text" data-cy="exercise-import-error">{{ saveError }}</p>
-    </template>
-
-    <!-- 3. What happened -->
-    <div v-else-if="result" class="flex flex-col gap-3 px-6" data-cy="exercise-import-result">
-      <p class="text-[16px] font-semibold text-ink-900" data-cy="exercise-import-created">
-        {{ result.created === 1 ? t('1 exercise created', '1 ejercicio creado') : t(`${result.created} exercises created`, `${result.created} ejercicios creados`) }}
+      <p class="pb-1 pt-3 text-[13px] text-ink-muted" data-cy="exercise-import-counts">
+        <span data-cy="exercise-import-valid">{{ valid.length === 1 ? t('1 ready', '1 listo') : t(`${valid.length} ready`, `${valid.length} listos`) }}</span><span v-if="flagged.length" data-cy="exercise-import-flagged"> · {{ flagged.length === 1 ? t('1 will be skipped', '1 se omite') : t(`${flagged.length} will be skipped`, `${flagged.length} se omiten`) }}</span>
       </p>
-      <p v-if="result.skipped > 0" class="text-[13.5px] text-ink-700" data-cy="exercise-import-skipped">
-        {{ result.skipped === 1 ? t('1 row skipped.', '1 fila omitida.') : t(`${result.skipped} rows skipped.`, `${result.skipped} filas omitidas.`) }}
-      </p>
-      <p v-if="saveError" role="alert" class="text-[13px] font-semibold text-danger-text">{{ t(`The import stopped: ${saveError}`, `La importación se detuvo: ${saveError}`) }}</p>
-      <ul v-if="flagged.length" class="max-h-[200px] divide-y divide-line-divider overflow-y-auto rounded-ctl border border-line text-[13px]">
-        <li v-for="r in flagged" :key="r.line" class="flex gap-3 px-3 py-1.5">
-          <span class="w-12 shrink-0 tabular-nums text-[12px] text-ink-muted">{{ t(`Row ${r.line}`, `Fila ${r.line}`) }}</span>
-          <span class="min-w-0 flex-1 truncate text-ink-700">{{ r.name || t('(empty)', '(vacío)') }}</span>
-          <span class="shrink-0 text-warning-text">{{ r.problem ? problemLabel(r.problem) : '' }}</span>
+      <ul>
+        <li v-for="r in rows" :key="r.line" class="border-b border-line-row" data-cy="exercise-import-row" :data-problem="r.problem ?? undefined">
+          <label class="grid min-h-11 grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-x-3 py-1.5 text-[13px] sm:grid-cols-[16px_minmax(0,1fr)_130px_170px]" :class="r.problem ? 'text-ink-muted' : 'text-ink-900'">
+            <input type="checkbox" class="h-[15px] w-[15px] accent-ink-900" :disabled="!!r.problem" :checked="!r.problem && !leftOut.has(r.line)" :aria-label="t(`Import ${r.name}`, `Importar ${r.name}`)" data-cy="exercise-import-row-check" @change="toggle(r)" />
+            <span class="truncate" :data-tip="r.instructions || undefined">{{ r.name || t(`Row ${r.line}, no name`, `Fila ${r.line}, sin nombre`) }}</span>
+            <a v-if="r.mediaUrl" :href="r.mediaUrl" target="_blank" rel="noopener" class="text-ink-muted hover:underline" data-cy="exercise-import-row-video">{{ videoLabel(r) }}</a>
+            <span v-else class="text-ink-muted">{{ videoLabel(r) }}</span>
+            <span v-if="r.problem" class="col-span-2 col-start-2 sm:col-span-1 sm:col-start-auto" data-cy="exercise-import-row-problem">{{ problemLabel(r.problem) }}</span>
+          </label>
         </li>
       </ul>
-    </div>
-    <template v-if="stage !== 'pick'" #footer>
-      <template v-if="stage === 'preview'">
-        <UiBtn :disabled="saving" data-cy="exercise-import-restart" @click="startOver">{{ t('Choose another file', 'Elegir otro archivo') }}</UiBtn>
-        <UiBtn variant="primary" :loading="saving" :disabled="chosen.length === 0" data-cy="exercise-import-confirm" @click="importRows">
-          {{ saving ? t('Importing…', 'Importando…') : chosen.length === 1 ? t('Import 1 exercise', 'Importar 1 ejercicio') : t(`Import ${chosen.length} exercises`, `Importar ${chosen.length} ejercicios`) }}
-        </UiBtn>
-      </template>
-      <UiBtn v-else variant="primary" data-cy="exercise-import-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
+      <p v-if="saveError" role="alert" class="pt-3 text-[13px] text-danger-text" data-cy="exercise-import-error">{{ saveError }}</p>
+    </template>
+    <template v-if="stage === 'preview'" #footer>
+      <UiBtn variant="ghost" :disabled="saving" @click="emit('close')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" :loading="saving" :disabled="chosen.length === 0" data-cy="exercise-import-confirm" @click="importRows">{{ t(`Import ${chosen.length}`, `Importar ${chosen.length}`) }}</UiBtn>
     </template>
   </UiModal>
 </template>

@@ -133,27 +133,6 @@ html[data-input='keyboard'] [role='menu'] {
   clip-path: inset(0 0 0 0 round 10px);
 }
 
-/* Liquid fill (UiLiquid): the colour rises with a wave on top. */
-@keyframes qf-wave {
-  from {
-    translate: -50% 0;
-  }
-}
-.qf-liquid-enter-active,
-.qf-liquid-leave-active {
-  transition: transform 700ms cubic-bezier(0.3, 0.7, 0.3, 1);
-}
-.qf-liquid-enter-active svg {
-  animation: qf-wave 700ms ease-out;
-}
-.qf-liquid-leave-active {
-  transition-duration: 220ms;
-}
-.qf-liquid-enter-from,
-.qf-liquid-leave-to {
-  transform: translateY(135%);
-}
-
 /* The grey blocks a loading screen leaves behind for 200 ms
    (utils/skeletonHandoff.ts). */
 .qf-skeleton-ghosts {

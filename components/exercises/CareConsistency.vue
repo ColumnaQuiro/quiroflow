@@ -30,8 +30,8 @@ const month = computed(() => {
 })
 const line = computed(() =>
   [
-    streak.value.current ? t(`${streak.value.current}-day streak`, `racha de ${streak.value.current} días`) : null,
-    t(`${month.value.done} of ${month.value.of} days this month`, `${month.value.done} de ${month.value.of} días este mes`),
+    streak.value.current ? t(`${streak.value.current}-day streak`, `Racha de ${streak.value.current} días`) : null,
+    month.value.of === 1 ? t(`${month.value.done} of 1 day this month`, `${month.value.done} de 1 día este mes`) : t(`${month.value.done} of ${month.value.of} days this month`, `${month.value.done} de ${month.value.of} días este mes`),
     habitsThisWeek.value ? t(`${habitsThisWeek.value} habits ticked this week`, `${habitsThisWeek.value} hábitos marcados esta semana`) : null,
   ]
     .filter(Boolean)
@@ -40,7 +40,5 @@ const line = computed(() =>
 </script>
 
 <template>
-  <p v-if="active.size" class="mt-0.5 text-[12.5px] text-ink-muted" data-cy="care-consistency">
-    <span class="font-normal text-ink-700">{{ t('At home', 'En casa') }}:</span> {{ line }}
-  </p>
+  <span v-if="active.size" data-cy="care-consistency">{{ line }} ·</span>
 </template>

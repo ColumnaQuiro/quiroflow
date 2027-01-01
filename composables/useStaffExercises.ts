@@ -14,6 +14,7 @@ export interface ExerciseRow {
   /** Copied from QuiroFlow's catalogue: its demonstration video plays (useExerciseCatalog). */
   starter_key?: string | null
   /** The language name and instructions are in; translations holds others (utils/exerciseTranslations.ts). */
+  region?: string | null
   language?: string | null
   translations?: unknown
 }
@@ -39,6 +40,9 @@ export interface AssignedExercise {
   exercises: ExerciseRow | null
   patient_exercise_logs: { done_on: string }[]
 }
+
+/** One that ended, and on how many days it was ticked. */
+export type PastExercise = Pick<AssignedExercise, 'id' | 'sets' | 'reps' | 'frequency' | 'progressive' | 'created_at' | 'exercises'> & { ended_at: string; days: number }
 
 export interface NewAssignment {
   exerciseId: string | null
@@ -74,7 +78,7 @@ export function useStaffExercises(opts: { accountId: () => string | null | undef
         .is('ended_at', null)
         .gte('patient_exercise_logs.done_on', weekAgo)
         .order('created_at'),
-      supabase.from('exercises').select('id, name, instructions, media_url, media_path, starter_key').is('archived_at', null).order('name'),
+      supabase.from('exercises').select('id, name, instructions, media_url, media_path, starter_key, region').is('archived_at', null).order('name'),
     ])
     loading.value = false
     loadError.value = !!readError
@@ -168,6 +172,34 @@ export function useStaffExercises(opts: { accountId: () => string | null | undef
     assigned.value = assigned.value.filter((x) => x.id !== id)
   }
 
+  /** Stops everything they have on. */
+  async function endAll(): Promise<boolean> {
+    saving.value = true
+    error.value = ''
+    const ids = assigned.value.map((x) => x.id)
+    const { error: e } = await supabase.from('patient_exercises').update({ ended_at: new Date().toISOString() } as never).eq('patient_id', opts.patientId()).in('id', ids)
+    saving.value = false
+    if (e) {
+      error.value = t("Couldn't end them. Try again.", 'No se han podido finalizar. Inténtalo de nuevo.')
+      return false
+    }
+    assigned.value = []
+    return true
+  }
+
+  /** What they did before: the ones that ended, the latest first. Null if it could not be read. */
+  async function loadPast(): Promise<PastExercise[] | null> {
+    const { data, error: e } = await supabase
+      .from('patient_exercises')
+      .select('id, sets, reps, frequency, progressive, created_at, ended_at, exercises(id, name, instructions, media_url, media_path, starter_key), patient_exercise_logs(count)')
+      .eq('patient_id', opts.patientId())
+      .not('ended_at', 'is', null)
+      .order('ended_at', { ascending: false })
+      .limit(100)
+    if (e) return null
+    return ((data ?? []) as unknown as (Omit<PastExercise, 'days'> & { patient_exercise_logs: { count: number }[] })[]).map(({ patient_exercise_logs, ...x }) => ({ ...x, days: patient_exercise_logs[0]?.count ?? 0 }))
+  }
+
   /**
    * Changes the note or the dose of an exercise already given, keeping its
    * ticks (removing and assigning again would lose them: the logs hang off
@@ -208,5 +240,5 @@ export function useStaffExercises(opts: { accountId: () => string | null | undef
   // brings or ends exercises; the list here catches up.
   const bump = useState<number>('patientExercisesBump', () => 0)
   watch(bump, () => opts.patientId() && load())
-  return { assigned, library, loading, loadError, saving, error, load, assign, assignProgram, end, update }
+  return { assigned, library, loading, loadError, saving, error, load, assign, assignProgram, end, endAll, loadPast, update }
 }

@@ -1,135 +1,77 @@
 <script setup lang="ts">
-import { cleanSteps, fromDraftSteps, nextDraftStep, scheduleStepTitle, stepsProblemMessage, toDraftSteps, type DraftScheduleStep } from '../../utils/exerciseSchedule'
+import type { ExerciseScheduleTemplate } from '../../composables/useExerciseSchedules'
+import type { PickableExercise } from '../../utils/exerciseLibrary'
 
-// Settings > Exercise Library's schedules ("pautas por visitas"): a
-// clinic's plan of which exercises a patient gets at each visit of their
-// care -- "from visit 1 these, from visit 6 these, maintenance these". Picked
-// on a patient's record, where it is copied and adjusted for them, so
-// editing or deleting one here changes nothing a patient already has.
-const props = defineProps<{
-  accountId: string
-  teamMemberId: string | null
-  /** The library's current exercises, to pick from. */
-  exercises: { id: string; name: string }[]
-  /** Every exercise's name, archived ones too, for what a schedule already holds. */
-  names: Record<string, string>
-}>()
+// The library's schedules ("pautas"): a clinic's plan of which exercises a
+// patient gets at each visit of their care -- "from visit 1 these, from visit
+// 6 these". Picked on a patient's record, where it is copied and adjusted for
+// them, so editing or deleting one here changes nothing a patient already has.
+const props = defineProps<{ accountId: string; teamMemberId: string | null; /** The whole library, archived ones too. */ exercises: PickableExercise[] }>()
 
 const t = useT()
+const { showToast } = useToast()
 const { templates, loading, load, save, remove } = useExerciseSchedules({ accountId: () => props.accountId, teamMemberId: () => props.teamMemberId })
 const exercisePrograms = useExercisePrograms({ accountId: () => props.accountId })
-onMounted(() => Promise.all([load(), exercisePrograms.load()]))
+const reload = async () => void (await Promise.all([load(), exercisePrograms.load()]))
+onMounted(reload)
 
-const editing = ref<{ id: string | null; name: string; description: string; steps: DraftScheduleStep[] } | null>(null)
-const saving = ref(false)
-const formError = ref('')
-const deleting = ref<{ id: string; name: string } | null>(null)
+const editing = ref<ExerciseScheduleTemplate | 'new' | null>(null)
+const deleting = ref<ExerciseScheduleTemplate | null>(null)
 const deletingBusy = ref(false)
-
-const nameOf = (id: string) => props.names[id] ?? '?'
-
-function openNew() {
-  editing.value = { id: null, name: '', description: '', steps: [nextDraftStep([])] }
-  formError.value = ''
-}
-function openEdit(s: (typeof templates.value)[number]) {
-  editing.value = { id: s.id, name: s.name, description: s.description ?? '', steps: toDraftSteps(s.steps) }
-  formError.value = ''
-}
-
-async function submit() {
-  const d = editing.value
-  if (!d) return
-  formError.value = ''
-  if (!d.name.trim()) {
-    formError.value = t('Give the schedule a name.', 'Pon un nombre a la pauta.')
-    return
-  }
-  const cleaned = cleanSteps(fromDraftSteps(d.steps))
-  if ('problem' in cleaned) {
-    formError.value = stepsProblemMessage(cleaned.problem, t)
-    return
-  }
-  saving.value = true
-  const result = await save({ id: d.id, name: d.name, description: d.description, steps: cleaned.steps })
-  saving.value = false
-  if ('error' in result) {
-    formError.value = result.error
-    return
-  }
-  editing.value = null
-}
-
 async function confirmDelete() {
   if (!deleting.value) return
   deletingBusy.value = true
-  await remove(deleting.value.id)
+  const ok = await remove(deleting.value.id)
   deletingBusy.value = false
   deleting.value = null
+  if (ok) editing.value = null
+  else showToast(t("Couldn't delete it. Try again.", 'No se ha podido eliminar. Inténtalo de nuevo.'), 'error')
+}
+const menuOf = (s: ExerciseScheduleTemplate, inPanel = false) => [
+  ...(inPanel ? [] : [{ label: t('Edit', 'Editar'), action: () => void (editing.value = s), cy: 'schedule-edit' }]),
+  { label: t('Delete', 'Eliminar'), action: () => void (deleting.value = s), danger: true, divider: !inPanel, cy: 'schedule-delete' },
+]
+const byId = computed(() => new Map(props.exercises.map((e) => [e.id, e])))
+const picturesOf = (s: ExerciseScheduleTemplate) => [...new Set(s.steps.flatMap((st) => st.items.map((i) => i.exercise_id)))].map((id) => byId.value.get(id))
+/** "3 steps · visits 1, 4 and 8". */
+function stepsLabel(s: ExerciseScheduleTemplate) {
+  const visits = s.steps.map((st) => String(st.from_visit))
+  if (visits.length === 1) return t(`1 step · visit ${visits[0]}`, `1 paso · visita ${visits[0]}`)
+  const list = new Intl.ListFormat(t('en-GB', 'es-ES'), { type: 'conjunction' }).format(visits)
+  return t(`${visits.length} steps · visits ${list}`, `${visits.length} pasos · visitas ${list}`)
 }
 
 // The count is for the page's tab label.
-defineExpose({ reload: load, count: computed(() => templates.value.length) })
-
+defineExpose({ reload, openNew: () => void (editing.value = 'new'), count: computed(() => templates.value.length) })
 </script>
 
 <template>
-  <section aria-labelledby="h-schedules" class="overflow-hidden rounded-card border border-line bg-surface" data-cy="schedules">
-    <div class="flex items-baseline gap-3 px-[18px] pb-3 pt-4">
-      <div class="flex-1">
-        <h2 id="h-schedules" class="text-[16px] font-semibold text-ink-900">{{ t(`Schedules by visit · ${templates.length}`, `Pautas por visitas · ${templates.length}`) }}</h2>
-        <p class="mt-1 text-[13px] text-ink-muted">{{ t("Which exercises a patient gets at each visit of their care. Chosen on the patient's record, where you can adjust it for them; each step reaches them when they attend that visit.", 'Qué ejercicios recibe el paciente en cada visita de su tratamiento. Se elige en la ficha del paciente, donde puedes ajustarla; cada paso le llega cuando acude a esa visita.') }}</p>
-      </div>
-      <UiBtn v-if="!editing" data-cy="schedule-new" :disabled="!exercises.length" @click="openNew">{{ t('New schedule', 'Nueva pauta') }}</UiBtn>
+  <div data-cy="schedules">
+    <div v-if="loading" class="border-t border-line">
+      <div v-for="i in 2" :key="i" class="flex h-16 items-center border-b border-line-row"><UiSkeleton class="h-4 w-60 rounded-ctlSm" /></div>
     </div>
-
-    <form v-if="editing" class="flex flex-col gap-3 border-t border-line-row bg-surface-subtle px-[18px] py-4" data-cy="schedule-form" @submit.prevent="submit">
-      <label class="block text-[12.5px] font-normal text-ink-700">
-        {{ t('Name', 'Nombre') }}
-        <UiInput v-model="editing.name" type="text" class="w-full mt-1" :placeholder="t('e.g. Low back pain by visit', 'p. ej. Lumbalgia por fases')" data-cy="schedule-name" />
-      </label>
-      <label class="block text-[12.5px] font-normal text-ink-700">
-        {{ t('For (optional, only staff see it)', 'Para qué (opcional, solo lo ve el equipo)') }}
-        <UiInput v-model="editing.description" type="text" class="w-full mt-1" data-cy="schedule-description" />
-      </label>
-      <ExercisesScheduleSteps v-model="editing.steps" :exercises="exercises" :names="names" :programs="exercisePrograms.programs.value" />
-      <p v-if="formError" role="alert" class="text-[12.5px] font-normal text-danger-text">{{ formError }}</p>
-      <div class="flex gap-2">
-        <UiBtn type="submit" variant="primary" :disabled="saving" data-cy="schedule-save">{{ saving ? t('Saving…', 'Guardando…') : t('Save', 'Guardar') }}</UiBtn>
-        <UiBtn type="button" @click="editing = null">{{ t('Cancel', 'Cancelar') }}</UiBtn>
-      </div>
-    </form>
-
-    <template v-if="loading">
-      <div v-for="i in 2" :key="i" class="flex items-center gap-4 border-t border-line-row px-[18px] py-4">
-        <UiSkeleton class="h-4 w-40 rounded-ctlSm" />
-      </div>
-    </template>
-    <p v-else-if="!templates.length && !editing" class="border-t border-line-row px-[18px] py-6 text-center text-[14px] text-ink-muted">
-      {{ exercises.length ? t('No schedules yet.', 'Aún no hay pautas.') : t('Add exercises to the library first.', 'Primero añade ejercicios a la biblioteca.') }}
+    <p v-else-if="!templates.length" class="border-t border-line px-4 py-10 text-center text-[13px] text-ink-muted">
+      {{ exercises.length ? t('No schedules yet. One says which exercises a patient gets at each visit.', 'Aún no hay pautas. Una pauta dice qué ejercicios recibe el paciente en cada visita.') : t('Add exercises to the library first.', 'Primero añade ejercicios a la biblioteca.') }}
     </p>
-    <div v-for="s in templates" :key="s.id" class="flex items-start gap-3 border-t border-line-row py-3 pl-[18px] pr-3" data-cy="schedule-row">
-      <div class="min-w-0 flex-1">
-        <p class="flex flex-wrap items-baseline gap-x-2 text-[15px] font-normal text-ink-900">
-          <span data-cy="schedule-row-name">{{ s.name }}</span>
-          <span class="text-[12.5px] font-normal text-ink-muted">{{ s.steps.length === 1 ? t('1 step', '1 paso') : t(`${s.steps.length} steps`, `${s.steps.length} pasos`) }}</span>
-        </p>
-        <p v-if="s.description" class="text-[13px] text-ink-muted">{{ s.description }}</p>
-        <ul class="mt-1 space-y-0.5 text-[13px] text-ink-700">
-          <li v-for="step in s.steps" :key="step.id">
-            <span class="font-normal">{{ scheduleStepTitle(step, t) }}</span><span v-if="step.keep_previous" class="text-ink-muted"> ({{ t('adds', 'añade') }})</span><span class="text-ink-muted">: {{ step.items.map((i) => nameOf(i.exercise_id)).join(' · ') }}</span>
-          </li>
-        </ul>
-      </div>
-      <UiIconBtn icon="pencil" size="md" :label="t(`Edit ${s.name}`, `Editar ${s.name}`)" data-cy="schedule-edit" @click="openEdit(s)" />
-      <UiIconBtn icon="trash" size="md" tone="danger" :label="t(`Delete ${s.name}`, `Eliminar ${s.name}`)" data-cy="schedule-delete" @click="deleting = { id: s.id, name: s.name }" />
-    </div>
+    <ul v-else class="border-t border-line">
+      <li v-for="s in templates" :key="s.id" class="group relative flex h-16 items-center gap-4 border-b border-line-row hover:bg-surface-subtle" data-cy="schedule-row">
+        <button type="button" class="flex h-full min-w-0 flex-1 items-center gap-4 text-left outline-none after:absolute after:inset-0 focus-visible:after:shadow-focus" data-cy="schedule-open" @click="editing = s">
+          <ExercisesThumbStrip :exercises="picturesOf(s)" class="hidden sm:flex" />
+          <span class="min-w-0 flex-1">
+            <span class="block truncate text-[13.5px] text-ink-900" data-cy="schedule-row-name">{{ s.name }}</span>
+            <span class="block truncate text-[12.5px] text-ink-muted">{{ stepsLabel(s) }}<template v-if="s.description"> — {{ s.description }}</template></span>
+          </span>
+        </button>
+        <UiMenu :name="s.name" :items="menuOf(s)" cy="schedule-row-menu" class="z-[1] shrink-0 focus-within:z-10 focus-within:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0" />
+      </li>
+    </ul>
 
+    <ExercisesSchedulePanel v-if="editing" :schedule="editing === 'new' ? null : editing" :exercises="exercises" :programs="exercisePrograms.programs.value" :menu="editing === 'new' ? [] : menuOf(editing, true)" :save="save" @close="editing = null" />
     <UiConfirmDialog
       v-if="deleting"
       tone="danger"
       :title="t(`Delete ${deleting.name}?`, `¿Eliminar ${deleting.name}?`)"
-      :confirm-label="deletingBusy ? t('Deleting…', 'Eliminando…') : t('Delete schedule', 'Eliminar pauta')"
+      :confirm-label="t('Delete schedule', 'Eliminar pauta')"
       :cancel-label="t('Cancel', 'Cancelar')"
       :busy="deletingBusy"
       @confirm="confirmDelete"
@@ -137,5 +79,5 @@ defineExpose({ reload: load, count: computed(() => templates.value.length) })
     >
       {{ t('Patients who were given it keep their own copy; only the template goes.', 'Los pacientes que la tienen conservan su copia; solo se elimina la plantilla.') }}
     </UiConfirmDialog>
-  </section>
+  </div>
 </template>

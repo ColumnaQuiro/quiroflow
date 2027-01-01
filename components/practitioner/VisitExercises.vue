@@ -1,22 +1,20 @@
 <script setup lang="ts">
 import { exerciseDoseLabel } from '../../utils/exerciseDose'
-import { normalizeSearchTerm } from '../../utils/searchText'
 import type { AssignedExercise } from '../../composables/useStaffExercises'
 import { exerciseInstructionsDraft, exerciseInstructionsFromDraft, type ExerciseInstructionsDraft } from '../../utils/exerciseInstructions'
 
-// "Ejercicios en su app" under Plan in Mi Día's note: what the patient has
-// on their app now, each with × to take it away, "+ Añadir ejercicio" (a
-// small window: the clinic's library, sets and reps) and "o una pauta",
-// which opens the history panel on Ejercicios where programmes and schedules
-// by visit live (ExercisesStaff). Tapping an exercise's name changes its note
-// or dose ("hazlo de pie"), keeping its ticks and telling the patient. Same
-// reads and writes as the record's exercises (useStaffExercises), so both
-// stay in step.
+// "Ejercicios en su app" under Plan in Mi Día's note: what the patient has on
+// their app now, a line each. Tapping one changes its note or dose ("hazlo de
+// pie"), keeping its ticks and telling the patient; the × takes it away.
+// "+ Ejercicio" opens the record's own panel (ExercisesAssignPanel) and
+// "Pauta por visitas" the history panel on Ejercicios, where schedules live
+// (ExercisesStaff). Same reads and writes as the record's exercises
+// (useStaffExercises), so both stay in step.
 const props = defineProps<{ accountId: string; patientId: string; teamMemberId: string | null; editable: boolean }>()
 const emit = defineEmits<{ plan: [] }>()
 const t = useT()
 
-const { assigned, library, loading, saving, error, assign, end, update } = useStaffExercises({
+const { assigned, library, loading, saving, error, assign, assignProgram, end, update } = useStaffExercises({
   accountId: () => props.accountId,
   patientId: () => props.patientId,
   teamMemberId: () => props.teamMemberId,
@@ -26,29 +24,16 @@ const { assigned, library, loading, saving, error, assign, end, update } = useSt
 const fromType = computed(() => [...new Set(assigned.value.map((a) => a.patient_types?.name).filter((x): x is string => !!x))].join(', '))
 
 const adding = ref(false)
-const query = ref('')
-const pickedId = ref<string | null>(null)
-const sets = ref('')
-const reps = ref('')
-const had = computed(() => new Set(assigned.value.map((a) => a.exercises?.id).filter(Boolean)))
-const matches = computed(() => {
-  const q = normalizeSearchTerm(query.value.trim())
-  return library.value.filter((e) => !had.value.has(e.id) && (!q || normalizeSearchTerm(e.name).includes(q))).slice(0, 8)
-})
+const notice = ref('')
+const had = computed(() => assigned.value.map((a) => a.exercises?.id).filter((id): id is string => !!id))
 function openAdd() {
-  query.value = ''
-  pickedId.value = null
-  sets.value = ''
-  reps.value = ''
+  error.value = notice.value = ''
   adding.value = true
 }
-async function confirmAdd() {
-  if (!pickedId.value) return
-  const n = Number.parseInt(sets.value, 10)
-  const ok = await assign({ exerciseId: pickedId.value, sets: Number.isFinite(n) && n > 0 ? n : null, reps: reps.value.trim() || null, frequency: null, notes: null })
-  if (ok) adding.value = false
+function closeAdd(text: string) {
+  adding.value = false
+  notice.value = text
 }
-const searchId = useId()
 
 const editing = ref<AssignedExercise | null>(null)
 const editDraft = ref<ExerciseInstructionsDraft>({ notes: '', sets: '', reps: '', frequency: '', progressive: false })
@@ -64,92 +49,30 @@ async function confirmEdit() {
 </script>
 
 <template>
-  <div class="mt-0.5 flex flex-wrap items-center gap-1.5" data-cy="visit-exercises">
-    <span class="mr-1 text-[12.5px] text-ink-muted2">
-      {{ t('Exercises on their app', 'Ejercicios en su app') }}<template v-if="fromType"> <span class="text-ink-faint">{{ t(`(from their type, ${fromType})`, `(de su tipo, ${fromType})`) }}</span></template>:
-    </span>
-    <span v-if="loading" class="text-[12.5px] text-ink-faint">…</span>
-    <template v-else>
-      <span v-if="!assigned.length" class="text-[12.5px] text-ink-faint">{{ t('none', 'ninguno') }}</span>
-      <span
-        v-for="a in assigned"
-        :key="a.id"
-        class="inline-flex h-[30px] min-w-0 max-w-full items-center gap-1 rounded-pill bg-surface-subtle pl-3 pr-1 text-[12.5px] text-ink-800"
-        data-cy="visit-exercise"
-      >
-        <button
-          v-if="editable"
-          type="button"
-          class="min-w-0 truncate text-left hover:text-ink-900 hover:underline hover:decoration-line-control hover:underline-offset-[3px]"
-          :title="t('Edit the note or the dose', 'Editar la nota o la dosis')"
-          :aria-label="t(`Edit ${a.exercises?.name ?? ''}`, `Editar ${a.exercises?.name ?? ''}`)"
-          data-cy="visit-exercise-edit"
-          @click="openEdit(a)"
-        >{{ a.exercises?.name }}<template v-if="exerciseDoseLabel(a, t)"> · {{ exerciseDoseLabel(a, t) }}</template></button>
-        <span v-else class="min-w-0 truncate">{{ a.exercises?.name }}<template v-if="exerciseDoseLabel(a, t)"> · {{ exerciseDoseLabel(a, t) }}</template></span>
-        <button
-          v-if="editable"
-          type="button"
-          class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-ink-700 hover:bg-surface-subtle2 hover:text-ink-900"
-          :title="t('Take it off their app', 'Quitarlo de su app')"
-          :aria-label="t(`Take ${a.exercises?.name ?? ''} off their app`, `Quitar ${a.exercises?.name ?? ''} de su app`)"
-          data-cy="visit-exercise-remove"
-          @click="end(a.id)"
-        >
-          <svg class="h-3 w-3" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" stroke-linecap="round" /></svg>
+  <div class="mt-1" data-cy="visit-exercises">
+    <p class="flex items-center gap-1 text-[13px] text-ink-muted">
+      {{ t('Exercises on their app', 'Ejercicios en su app') }}<template v-if="assigned.length"> · {{ assigned.length }}</template>
+      <UiInfoTip :text="fromType ? t(`They came with their type, ${fromType}. What you change here reaches their app at once.`, `Le llegaron con su tipo, ${fromType}. Lo que cambies aquí le llega a la app al momento.`) : t('What you change here reaches their app at once.', 'Lo que cambies aquí le llega a la app al momento.')" />
+    </p>
+    <UiSkeleton v-if="loading" class="mt-2 h-4 w-48 rounded-ctlSm" />
+    <ul v-else-if="assigned.length">
+      <li v-for="a in assigned" :key="a.id" class="group flex min-h-10 items-center gap-2 border-b border-line-row text-[13px] touch:min-h-11" data-cy="visit-exercise">
+        <button v-if="editable" type="button" class="min-w-0 flex-1 rounded-ctl py-2 text-left outline-none focus-visible:shadow-focus" :title="t('Edit the note or the dose', 'Editar la nota o la dosis')" :aria-label="t(`Edit ${a.exercises?.name ?? ''}`, `Editar ${a.exercises?.name ?? ''}`)" data-cy="visit-exercise-edit" @click="openEdit(a)">
+          <span class="text-ink-900">{{ a.exercises?.name }}</span><span v-if="exerciseDoseLabel(a, t)" class="text-ink-muted"> · {{ exerciseDoseLabel(a, t) }}</span>
         </button>
-      </span>
-    </template>
-    <template v-if="editable">
-      <UiBtn variant="link" tone="ink" size="sm" class="ml-1" data-cy="visit-exercise-add" @click="openAdd">{{ t('+ Add exercise', '+ Añadir ejercicio') }}</UiBtn>
-      <UiBtn variant="link" tone="ink" size="sm" data-cy="visit-exercise-plan" @click="emit('plan')">{{ t('or a programme', 'o una pauta') }}</UiBtn>
-    </template>
-    <p v-if="error && !adding && !editing" role="alert" class="w-full text-[12.5px] text-ink-900">{{ error }}</p>
+        <span v-else class="min-w-0 flex-1 py-2"><span class="text-ink-900">{{ a.exercises?.name }}</span><span v-if="exerciseDoseLabel(a, t)" class="text-ink-muted"> · {{ exerciseDoseLabel(a, t) }}</span></span>
+        <UiIconBtn v-if="editable" icon="close" class="shrink-0 focus-visible:opacity-100 group-hover:opacity-100 [@media(hover:hover)]:opacity-0" :label="t(`Take ${a.exercises?.name ?? ''} off their app`, `Quitar ${a.exercises?.name ?? ''} de su app`)" data-cy="visit-exercise-remove" @click="end(a.id)" />
+      </li>
+    </ul>
+    <div v-if="editable" class="flex items-center gap-2.5 pt-2.5">
+      <UiBtn variant="link" tone="ink" class="!no-underline" data-cy="visit-exercise-add" @click="openAdd"><span aria-hidden="true">+</span> {{ t('Exercise', 'Ejercicio') }}</UiBtn>
+      <span class="h-3 w-px bg-line" aria-hidden="true" />
+      <UiBtn variant="link" tone="ink" class="!no-underline" data-cy="visit-exercise-plan" @click="emit('plan')">{{ t('Schedule by visit', 'Pauta por visitas') }}</UiBtn>
+    </div>
+    <p v-if="error && !adding && !editing" role="alert" class="pt-2 text-[13px] text-danger-text">{{ error }}</p>
+    <p v-if="notice" role="status" class="pt-2 text-[13px] text-ink-900">{{ notice }}</p>
 
-    <UiConfirmDialog
-      v-if="adding"
-      :title="t('Add an exercise', 'Añadir un ejercicio')"
-      :confirm-label="saving ? t('Adding…', 'Añadiendo…') : t('Add', 'Añadir')"
-      :cancel-label="t('Cancel', 'Cancelar')"
-      :busy="saving"
-      :disabled="!pickedId"
-      @confirm="confirmAdd"
-      @cancel="adding = false"
-    >
-      <label :for="searchId" class="sr-only">{{ t('Search the library', 'Buscar en la biblioteca') }}</label>
-      <UiInput
-        :id="searchId"
-        v-model="query"
-        type="search"
-        :placeholder="t('Search the library', 'Buscar en la biblioteca')"
-        class="w-full"
-        data-cy="visit-exercise-search"
-      />
-      <ul class="flex max-h-[240px] flex-col overflow-y-auto">
-        <li v-for="e in matches" :key="e.id">
-          <button
-            type="button"
-            class="flex w-full items-center rounded-ctlSm px-2.5 py-2 text-left text-[13.5px]"
-            :class="pickedId === e.id ? 'bg-brand-tint text-brand-text' : 'text-ink-800 hover:bg-surface-subtle'"
-            :aria-pressed="pickedId === e.id"
-            data-cy="visit-exercise-option"
-            @click="pickedId = e.id"
-          >{{ e.name }}</button>
-        </li>
-        <li v-if="!matches.length" class="px-2.5 py-2 text-[13px] text-ink-muted2">{{ t('Nothing in the library matches.', 'Nada de la biblioteca coincide.') }}</li>
-      </ul>
-      <div class="flex gap-3">
-        <label class="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-ink-700">
-          {{ t('Sets', 'Series') }}
-          <UiInput v-model="sets" inputmode="numeric" data-cy="visit-exercise-sets" />
-        </label>
-        <label class="flex min-w-0 flex-1 flex-col gap-1 text-[12.5px] text-ink-700">
-          {{ t('Reps', 'Repeticiones') }}
-          <UiInput v-model="reps" data-cy="visit-exercise-reps" />
-        </label>
-      </div>
-      <p v-if="error" role="alert" class="text-[12.5px] text-ink-900">{{ error }}</p>
-    </UiConfirmDialog>
+    <ExercisesAssignPanel v-if="adding" :account-id="accountId" :team-member-id="teamMemberId" :library="library" :had="had" :saving="saving" :error="error" :assign="assign" :assign-program="assignProgram" @close="closeAdd" />
 
     <UiConfirmDialog
       v-if="editing"

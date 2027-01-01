@@ -32,6 +32,8 @@ const REQUIRED = {
     'phone_search',
     // 20261207090000: who is still coming (utils/patientActivity.ts).
     "f->>'activity'",
+    // 20270101182000: how the home exercises go (Ejercicios › Pacientes).
+    "f->>'exerciseDone'",
   ],
   anonymize_patient: [
     // 20261127110640: the name someone goes by.

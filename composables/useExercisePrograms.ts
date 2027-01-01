@@ -14,7 +14,7 @@ export interface ProgramItem {
   notes: string | null
   progressive?: boolean
   position?: number
-  exercises?: { name: string; archived_at: string | null } | null
+  exercises?: { name: string; archived_at: string | null; media_path?: string | null; starter_key?: string | null; media_url?: string | null } | null
 }
 
 export interface ExerciseProgram {
@@ -32,7 +32,7 @@ export function useExercisePrograms(opts: { accountId: () => string | null | und
   async function load() {
     const { data } = await supabase
       .from('exercise_programs')
-      .select('id, name, description, exercise_program_items(exercise_id, sets, reps, frequency, notes, progressive, position, exercises(name, archived_at))')
+      .select('id, name, description, exercise_program_items(exercise_id, sets, reps, frequency, notes, progressive, position, exercises(name, archived_at, media_path, starter_key, media_url))')
       .order('name')
       .order('position', { referencedTable: 'exercise_program_items' })
     programs.value = (data as unknown as ExerciseProgram[] | null) ?? []

@@ -126,11 +126,11 @@ export function emptySheet(): KnowledgeSheet {
 // Cleaning: anything that reaches the database or the prompt goes through
 // here, so a hand-made request cannot store a shape the page cannot open.
 
-function text(value: unknown, max = TEXT_MAX): string {
+function text(value: unknown, max: number = TEXT_MAX): string {
   return typeof value === 'string' ? value.replace(/\r\n?/g, '\n').replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim().slice(0, max).trim() : ''
 }
 
-function lines(value: unknown, max = LIST_MAX): string[] {
+function lines(value: unknown, max: number = LIST_MAX): string[] {
   if (!Array.isArray(value)) return []
   const out: string[] = []
   for (const v of value) {

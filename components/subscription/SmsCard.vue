@@ -20,7 +20,7 @@ const monthName = computed(() => new Date(`${props.sms.month}T12:00:00Z`).toLoca
   <section class="flex flex-col gap-3 rounded-[16px] border border-line bg-surface px-6 py-[22px]" :aria-label="t('Text messages', 'SMS')" data-cy="subscription-sms">
     <div class="flex items-center gap-1">
       <h3 class="text-[16px] font-semibold text-ink-900">{{ t('Text messages', 'SMS') }}</h3>
-      <UiHelpIcon :text="t('A long text counts as 2 or more. The ones you receive are free.', 'Un mensaje largo cuenta como 2 o más SMS. Los que recibes son gratis.')" />
+      <UiHelpIcon :text="t('A long text counts as 2 or more.', 'Un mensaje largo cuenta como 2 o más SMS.')" />
       <p class="ml-auto text-[13px] tabular-nums text-ink-muted">{{ usPhoneDisplay(sms.phoneNumber) }}</p>
     </div>
     <div class="flex flex-wrap items-baseline gap-x-2 gap-y-1">

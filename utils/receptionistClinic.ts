@@ -144,6 +144,20 @@ function whereItArrangesVisits(clinics: PromptClinic[]): string {
   return `You arrange visits ${its.length ? `only at ${joinWords(its.map((clinic) => clinic.name))}` : 'at none of these clinics'}. At ${joinWords(others.map((clinic) => clinic.name))} your colleagues do: answer questions about ${others.length === 1 ? 'it' : 'them'} from what is written here, but if someone wants to book, move or cancel a visit there, do not offer times -- hand them over to a colleague, saying which clinic.`
 }
 
+const TITLE = /^(?:dr|dra|doctor|doctora)\.?$/i
+
+/** A name without the title in front of it: "Dr. Casey Morgan" is Casey. */
+export function givenName(fullName: string | null | undefined): string {
+  const words = (fullName ?? '').trim().split(/\s+/)
+  return (words.length > 1 && TITLE.test(words[0]!) ? words[1] : words[0]) ?? ''
+}
+
+/** What a practitioner is called to a patient: "Marta", or "Dr. Casey" where the clinic writes the title. */
+export function calledName(fullName: string | null | undefined): string {
+  const words = (fullName ?? '').trim().split(/\s+/)
+  return words.length > 1 && TITLE.test(words[0]!) ? `${words[0]} ${words[1]}` : words[0] ?? ''
+}
+
 /**
  * How the receptionist names each practitioner: the first name alone, or the
  * whole name when two share a first name. One conversation called the same
@@ -152,7 +166,7 @@ function whereItArrangesVisits(clinics: PromptClinic[]): string {
  */
 export function teamCallNames(fullNames: string[]): Map<string, string> {
   const names = [...new Set(fullNames.map((name) => name.replace(/\s+/g, ' ').trim()).filter(Boolean))]
-  const first = (name: string) => name.split(' ')[0]!
+  const first = calledName
   const count = new Map<string, number>()
   for (const name of names) count.set(first(name), (count.get(first(name)) ?? 0) + 1)
   return new Map(names.map((name) => [name, count.get(first(name))! > 1 ? name : first(name)]))

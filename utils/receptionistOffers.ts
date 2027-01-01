@@ -1,4 +1,5 @@
 import { slotTitle, type OfferedSlot, type SlotLanguage } from './receptionistConversion'
+import { calledName, givenName } from './receptionistClinic'
 import { isOnlyThanksOrSorry } from './receptionistAutoReply'
 import { chosenOfferedTime, NOT_A_CHOICE } from './receptionistFollowThrough'
 import { clockTimes } from './receptionistHistory'
@@ -169,7 +170,7 @@ function isUnshownMessage(message: string): boolean {
  * `slot` is with -- or name anyone at all, when the slot does not say who.
  */
 export function namesSomeoneElse(slot: StoredOfferSlot, messages: string[], teamNames: string[]): boolean {
-  const first = (name: string) => fold(name).split(' ')[0] ?? ''
+  const first = (name: string) => fold(givenName(name))
   const theirs = slot.practitionerName ? first(slot.practitionerName) : null
   const said = fold(messages.join(' '))
   return teamNames.map(first).filter((name) => name.length > 1).some((name) => name !== theirs && new RegExp(`(?<![a-z])${name}(?![a-z])`).test(said))
@@ -335,9 +336,7 @@ export function slotInWords(slot: OfferedSlot, language: SlotLanguage): string {
 }
 
 /** A practitioner as a reply names them: by first name. */
-function firstName(fullName: string | null | undefined): string {
-  return (fullName ?? '').trim().split(/\s+/)[0] ?? ''
-}
+const firstName = calledName
 
 /**
  * An offer in words, from its times: what goes out when the model called

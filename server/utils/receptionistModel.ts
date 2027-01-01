@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { findChiropractor, loadOneOffDays, loadReceptionistCalendar, type OfferedType, type ReceptionistConfig } from '~/server/utils/receptionist'
 import { QUESTIONS_FIRST_NOTE, givesBeforeAsking } from '~/utils/receptionistQuestionsFirst'
-import { oneOffDaysNote } from '~/utils/receptionistClinic'
+import { givenName, oneOffDaysNote } from '~/utils/receptionistClinic'
 import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFreeTimesInput, type ReceptionistAvailability } from '~/utils/receptionistSlots'
 import { clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
@@ -1367,7 +1367,7 @@ function replySlip(
 function houseWords(text: string, on: { language: SlotLanguage; gender: 'male' | 'female' | null; teamNames: string[]; bookedWith: string | null; theirWords: string }): string {
   const named = onlyTheirPractitioner(text, on.bookedWith, on.teamNames, on.theirWords)
   if (on.language !== 'es') return named
-  const only = on.teamNames.length === 1 ? (on.teamNames[0]!.trim().split(/\s+/)[0] ?? null) : null
+  const only = on.teamNames.length === 1 ? (givenName(on.teamNames[0]) || null) : null
   return oneColleague(withTeamGender(withoutClinicWord(named), on.gender, only))
 }
 

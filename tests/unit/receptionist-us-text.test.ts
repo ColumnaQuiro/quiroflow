@@ -7,7 +7,9 @@ import { handoverTaskTitle, isVisitSoonHandover } from '~/utils/handoverReminder
 import { latestHandoverReason } from '~/utils/inboxAiState'
 import { receptionistEventKind } from '~/utils/receptionistActivity'
 import { agreedDayOutsideWindow } from '~/utils/receptionistConversion'
-import { styleNote } from '~/utils/receptionistStyle'
+import { teamCallNames } from '~/utils/receptionistClinic'
+import { namesSomeoneElse, offerInWords } from '~/utils/receptionistOffers'
+import { fixStyle, styleNote } from '~/utils/receptionistStyle'
 import { replyAsSms, smsSegments } from '~/utils/smsText'
 
 describe('times at a US clinic', () => {
@@ -34,6 +36,22 @@ describe('times at a US clinic', () => {
   it('books in code only from words that can mean one thing', () => {
     expect(plainUsAnswer(['15:00 works'])).toEqual(['15:00 works'])
     for (const words of ["I can't do 15:00", 'after 15:00?', '3 works']) expect(plainUsAnswer([words])).toEqual([])
+  })
+})
+
+describe('a practitioner written with a title', () => {
+  const team = ['Dr. Casey Morgan', 'Dr. Riley Stone']
+  const slot = { date: '2027-01-04', time: '14:15', practitionerName: team[0]! } as never
+
+  it('is "Dr. Casey", never "Dr."', () => {
+    expect([...teamCallNames([...team, 'Marta Ríos']).values()]).toEqual(['Dr. Casey', 'Dr. Riley', 'Marta'])
+    expect(offerInWords([slot], 'en')).toContain('with Dr. Casey.')
+    expect(fixStyle('Booked with Dr. Casey Morgan at 14:15.', team)).toBe('Booked with Dr. Casey at 14:15.')
+  })
+
+  it('is told apart from a colleague with the same title', () => {
+    expect(namesSomeoneElse(slot, ['2:15 with Riley please'], team)).toBe(true)
+    expect(namesSomeoneElse(slot, ['2:15 with Dr. Casey please'], team)).toBe(false)
   })
 })
 

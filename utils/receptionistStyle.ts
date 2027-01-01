@@ -1,4 +1,4 @@
-import { teamCallNames } from './receptionistClinic'
+import { givenName, teamCallNames } from './receptionistClinic'
 import { asksWhetherToCancel } from './receptionistFollowThrough'
 import { clockTimes } from './receptionistHistory'
 
@@ -417,7 +417,7 @@ export function nameIsMale(name: string | null | undefined): boolean {
 /** The man the times are with, when a reply offering them speaks of "mi compañera, la quiropráctica". */
 function maleColleagueFor(text: string, teamNames: string[], context: StyleContext): string | null {
   if (!new RegExp(FEMALE_COLLEAGUE.source, 'iu').test(text) || !clockTimes(text).size) return null
-  const firstOf = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+  const firstOf = givenName
   const named = context.offeredWith?.length
     ? context.offeredWith.map(firstOf)
     : [...teamCallNames(teamNames).values()].map(firstOf).filter((name) => name.length > 1 && new RegExp(`(?<!\\p{L})${escape(name)}(?!\\p{L})`, 'u').test(text))

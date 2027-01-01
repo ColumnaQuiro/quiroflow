@@ -1,8 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { absenceInYear, clinicClosedDays, daysOfYear, leaveOverlaps, teamLeaveBalance, type TeamAbsence } from '../../utils/teamLeave'
+import { absenceInYear, clinicClosedDays, daysOfYear, leaveOverlaps, leaveYearOfWeek, teamLeaveBalance, type TeamAbsence } from '../../utils/teamLeave'
 
 // The team's leave across a year (utils/teamLeave.ts), behind Personal.
 const absence = (over: Partial<TeamAbsence>): TeamAbsence => ({ id: 'a', team_member_id: 'ana', kind: 'vacation', starts_on: '2026-08-03', ends_on: '2026-08-07', half_day: false, status: 'approved', ...over })
+
+describe('leaveYearOfWeek', () => {
+  const newYear = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03']
+
+  it("is today's year in the week of New Year", () => {
+    expect(leaveYearOfWeek(newYear, '2026-12-30')).toBe(2026)
+    expect(leaveYearOfWeek(newYear, '2027-01-01')).toBe(2027)
+  })
+
+  it("is the week's own when it is not this week", () => {
+    expect(leaveYearOfWeek(newYear, '2026-11-10')).toBe(2026)
+    expect(leaveYearOfWeek(['2027-01-04'], '2026-12-30')).toBe(2027)
+  })
+})
 
 describe('daysOfYear', () => {
   it('lists every day, leap years included', () => {

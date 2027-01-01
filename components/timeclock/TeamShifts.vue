@@ -4,7 +4,8 @@ import { clinicDateOf } from '../../utils/clinicClock'
 import { workdayWeekStart, workdaysOf, workdayClock, formatWorked, type WorkEntry } from '../../utils/workday'
 import { currentContract, hoursOverContract } from '../../utils/staffContracts'
 import { loadLeaveCarryIn, type LeaveCarry } from '../../composables/useLeaveCarryIn'
-import { DEFAULT_LEAVE_DAYS, absenceKindLabel, formatShift, leaveWorkingDays, parseShift, shiftForDay, shiftGaps, shiftMinutes, type ShiftRanges } from '../../utils/staffShifts'
+import { leaveYearOfWeek, teamLeaveBalance } from '../../utils/teamLeave'
+import { DEFAULT_LEAVE_DAYS, absenceKindLabel, formatShift, parseShift, shiftForDay, shiftGaps, shiftMinutes, type ShiftRanges } from '../../utils/staffShifts'
 
 // Registro de jornada > Turnos, for owners (web). Design: TurnosWeb on the
 // QuiroFlow canvas. The week by person: each day's shift (their weekly
@@ -39,6 +40,8 @@ const overrides = ref<Map<string, ShiftRanges>>(new Map())
 const exempt = ref<Set<string>>(new Set())
 const entries = ref<(WorkEntry & { team_member_id: string })[]>([])
 const absences = ref<Absence[]>([])
+// The year the holiday table counts.
+const leaveYear = ref(leaveYearOfWeek(days.value, today.value))
 const allowances = ref<Map<string, number>>(new Map())
 const closed = ref<Set<string>>(new Set())
 // Contracted hours a week, from each person's current contract (Personal).
@@ -50,14 +53,17 @@ const error = ref('')
 const loaded = ref(false)
 
 async function load() {
-  const year = weekStart.value.slice(0, 4)
+  const year = leaveYearOfWeek(days.value, today.value)
+  // The year's leave for the table, and the week's for its days, which at New Year can be in another year.
+  const from = [`${year}-01-01`, days.value[0]!].sort()[0]!
+  const to = [`${year}-12-31`, days.value[6]!].sort()[1]!
   const [{ data: ms }, { data: clinic }, { data: sd }, { data: ex }, { data: es }, { data: abs }, { data: allow }, { data: blocks }, { data: contracts }] = await Promise.all([
     supabase.from('team_members').select('id, full_name, business_hours, is_practitioner, role, team_member_clinics(business_hours)').is('deleted_at', null).order('full_name'),
     supabase.from('clinics').select('business_hours').is('archived_at', null).order('created_at').limit(1).maybeSingle(),
     supabase.from('shift_days').select('team_member_id, day, ranges').gte('day', days.value[0]!).lte('day', days.value[6]!),
     supabase.from('time_clock_exemptions').select('team_member_id'),
     supabase.from('time_entries').select('id, team_member_id, kind, at, work_date').is('superseded_by', null).gte('work_date', days.value[0]!).lte('work_date', days.value[6]!).order('at'),
-    supabase.from('staff_absences').select('id, team_member_id, kind, starts_on, ends_on, half_day').eq('account_id', props.accountId).eq('status', 'approved').lte('starts_on', `${year}-12-31`).gte('ends_on', `${year}-01-01`),
+    supabase.from('staff_absences').select('id, team_member_id, kind, starts_on, ends_on, half_day').eq('account_id', props.accountId).eq('status', 'approved').lte('starts_on', to).gte('ends_on', from),
     supabase.from('staff_leave_allowances').select('team_member_id, days_per_year').eq('account_id', props.accountId),
     supabase.from('availability_blocks').select('starts_at, ends_at').is('practitioner_id', null).is('room_id', null).gte('ends_at', `${year}-01-01`).lte('starts_at', `${year}-12-31T23:59:59`),
     supabase.from('staff_contracts').select('team_member_id, starts_on, created_at, weekly_hours').eq('account_id', props.accountId),
@@ -79,7 +85,8 @@ async function load() {
     for (let d = new Date(b.starts_at); d < new Date(b.ends_at); d.setUTCDate(d.getUTCDate() + 1)) shut.add(clinicDateOf(d, props.timeZone))
   }
   closed.value = shut
-  carry.value = await loadLeaveCarryIn(supabase, { accountId: props.accountId, year: Number(year), timeZone: props.timeZone })
+  carry.value = await loadLeaveCarryIn(supabase, { accountId: props.accountId, year, timeZone: props.timeZone })
+  leaveYear.value = year
   carryMax.value = String(carry.value.max)
   const byMember = new Map<string, { starts_on: string | null; created_at: string; weekly_hours: number | null }[]>()
   for (const c of (contracts as { team_member_id: string; starts_on: string | null; created_at: string; weekly_hours: number | null }[] | null) ?? []) byMember.set(c.team_member_id, [...(byMember.get(c.team_member_id) ?? []), c])
@@ -135,13 +142,11 @@ const gaps = computed(() => {
 // Holiday this year: allowance, taken (before today), approved still to
 // come, and what is left.
 function leaveOf(m: Member) {
-  const mine = absences.value.filter((a) => a.team_member_id === m.id && a.kind === 'vacation')
-  const taken = mine.filter((a) => a.ends_on < today.value).reduce((s, a) => s + leaveWorkingDays(a.starts_on, a.ends_on, a.half_day, closed.value), 0)
-  const coming = mine.filter((a) => a.ends_on >= today.value).reduce((s, a) => s + leaveWorkingDays(a.starts_on, a.ends_on, a.half_day, closed.value), 0)
   const base = allowances.value.get(m.id) ?? DEFAULT_LEAVE_DAYS
   const carried = carry.value.of(m.id)
   const allowance = base + carried
-  return { base, carried, allowance, taken, coming, left: allowance - taken - coming }
+  const mine = absences.value.filter((a) => a.team_member_id === m.id).map((a) => ({ ...a, status: 'approved' }))
+  return { base, carried, ...teamLeaveBalance(mine, allowance, leaveYear.value, today.value, closed.value) }
 }
 // v-model on a number input hands back a number, so either may arrive.
 async function setCarryMax(value: string | number) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { foldSnap, foldStops } from '../../mobile/composables/useFoldingHead'
-import { fullSwipeAt, swipeOutcome } from '../../mobile/composables/useRowSwipe'
+import { actionOffsets, fullSwipeAt, releaseVelocity, springStep, swipeOutcome } from '../../mobile/composables/useRowSwipe'
 import { isAutomaticSend, waitingAfter } from '../../utils/inboxActivity'
 
 // Views 46, search 50, tabs 44: the order they fold in.
@@ -37,6 +37,36 @@ describe('swiping a conversation', () => {
     expect(at(-300, 0, true)).toBe('full')
     expect(fullSwipeAt(390, 228)).toBeGreaterThan(228)
     expect(fullSwipeAt(320, 228)).toBeLessThan(320)
+  })
+})
+
+describe('letting go of a swiped conversation', () => {
+  const settle = (x: number, v: number, to: number, hz: number, s: number) => {
+    let at = { x, v }
+    for (let i = 0; i < Math.round(s * hz); i++) at = springStep(at.x, at.v, to, 1 / hz)
+    return at.x
+  }
+  it('goes on at the speed of the finger, and ends where it should', () => {
+    const next = springStep(-120, -900, -228, 1 / 1000)
+    expect((next.x + 120) * 1000).toBeCloseTo(-900, -2)
+    expect(settle(-120, -900, -228, 60, 0.7)).toBeCloseTo(-228, 0)
+  })
+  it('takes the same path whatever the frame rate', () => {
+    expect(settle(-120, -900, -228, 120, 0.2)).toBeCloseTo(settle(-120, -900, -228, 30, 0.2), 6)
+  })
+  it('does not swing back when it is let go still', () => {
+    for (let s = 0.05; s < 0.6; s += 0.05) expect(settle(-120, 0, -228, 60, s)).toBeGreaterThanOrEqual(-228)
+  })
+  it('reads the last of the movement, and none after a pause', () => {
+    const pts: [number, number][] = [[300, 0], [300, 200], [290, 216], [274, 232], [258, 248]]
+    expect(releaseVelocity(pts, 250)).toBeCloseTo(-42 / 48, 5)
+    expect(releaseVelocity(pts, 400)).toBe(0)
+    expect(releaseVelocity([[300, 0]], 5)).toBe(0)
+  })
+  it('fans the buttons out evenly, and the last one covers the rest', () => {
+    expect(actionOffsets(228, 3, 0)).toEqual([228, 152, 76])
+    expect(actionOffsets(114, 3, 0)).toEqual([114, 76, 38])
+    expect(actionOffsets(300, 3, 1)).toEqual([300, 200, 300])
   })
 })
 

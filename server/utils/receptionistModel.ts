@@ -1166,7 +1166,7 @@ async function runOnce(
         styleRewritten = true
         checks.push('style_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: unsent(styleNote(needsWords)) })
+        messages.push({ role: 'user', content: unsent(styleNote(needsWords, language)) })
         continue
       }
       const styled = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleNow) : text

@@ -7,6 +7,7 @@ import { handoverTaskTitle, isVisitSoonHandover } from '~/utils/handoverReminder
 import { latestHandoverReason } from '~/utils/inboxAiState'
 import { receptionistEventKind } from '~/utils/receptionistActivity'
 import { agreedDayOutsideWindow } from '~/utils/receptionistConversion'
+import { styleNote } from '~/utils/receptionistStyle'
 import { replyAsSms, smsSegments } from '~/utils/smsText'
 
 describe('times at a US clinic', () => {
@@ -33,6 +34,13 @@ describe('times at a US clinic', () => {
   it('books in code only from words that can mean one thing', () => {
     expect(plainUsAnswer(['15:00 works'])).toEqual(['15:00 works'])
     for (const words of ["I can't do 15:00", 'after 15:00?', '3 works']) expect(plainUsAnswer([words])).toEqual([])
+  })
+})
+
+describe('a reply sent back for its wording', () => {
+  it('is told to stay in English, where the note quotes Spanish', () => {
+    expect(styleNote(['two_questions'], 'en')).toContain('The whole reply stays in English')
+    expect(styleNote(['two_questions'])).not.toContain('English')
   })
 })
 

@@ -36,6 +36,15 @@ export function clinicClosedDays(blocks: { starts_at: string; ends_at: string }[
   return shut
 }
 
+/**
+ * The year whose holiday goes with a week on show: today's in the week of
+ * today, the week's own otherwise. The week of 1 January 2027 began on 28
+ * December, and "Holiday this year" showed 2026 until the Monday after.
+ */
+export function leaveYearOfWeek(weekDays: string[], today: string): number {
+  return Number((weekDays.includes(today) ? today : weekDays[0] ?? today).slice(0, 4))
+}
+
 /** The part of an absence inside `year`, or null when it has none. Open-ended ones end at the year's end. */
 export function absenceInYear(a: { starts_on: string; ends_on: string }, year: number): { from: string; to: string } | null {
   const first = `${year}-01-01`

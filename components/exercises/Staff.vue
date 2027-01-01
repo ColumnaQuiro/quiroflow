@@ -137,7 +137,7 @@ const daysDone = (pe: AssignedExercise) => week(pe).filter((d) => d.done).length
       <UiMenu :label="t('More about their exercises', 'Más sobre sus ejercicios')" :items="menu" cy="exercises-menu" />
     </div>
     <div class="flex flex-wrap items-center gap-x-1.5 text-[13px] text-ink-muted">
-      <ExercisesCareConsistency :patient-id="patientId" />
+      <ExercisesCareConsistency :patient-id="patientId" :followed="!!$slots.app" />
       <slot name="app" />
     </div>
 

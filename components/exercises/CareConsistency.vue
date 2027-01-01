@@ -7,7 +7,7 @@ import { readCareActivity } from '../../utils/careActivity'
 // the days this month, and habit ticks this week. Counted from home
 // exercises and habit check-ins alike; never the habits' times or places,
 // which stay on the patient's phone. Nothing at all until there is something.
-const props = defineProps<{ patientId: string }>()
+const props = defineProps<{ patientId: string; /** Something follows on the same line. */ followed?: boolean }>()
 
 const t = useT()
 const supabase = useSupabaseClient()
@@ -40,5 +40,5 @@ const line = computed(() =>
 </script>
 
 <template>
-  <span v-if="active.size" data-cy="care-consistency">{{ line }} ·</span>
+  <span v-if="active.size" data-cy="care-consistency">{{ line }}{{ followed ? ' ·' : '' }}</span>
 </template>

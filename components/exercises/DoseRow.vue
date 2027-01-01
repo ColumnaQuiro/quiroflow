@@ -62,9 +62,9 @@ const menu = computed<UiMenuItemDef[]>(() => [
         <template v-else>
           <UiInput v-model="item.sets" size="sm" inputmode="numeric" class="w-11 text-center" :aria-label="t(`Sets of ${name}`, `Series de ${name}`)" :data-cy="`${cy}-sets`" />
           <span class="text-[12px] text-ink-muted" aria-hidden="true">×</span>
-          <UiInput v-model="item.reps" size="sm" class="w-[86px] sm:w-[100px]" :aria-label="t(`Reps or time of ${name}`, `Repeticiones o tiempo de ${name}`)" :data-cy="`${cy}-reps`" />
+          <UiInput v-model="item.reps" size="sm" class="w-[104px]" :aria-label="t(`Reps or time of ${name}`, `Repeticiones o tiempo de ${name}`)" :data-cy="`${cy}-reps`" />
         </template>
-        <UiInput v-model="item.frequency" size="sm" :list="listId" class="min-w-0 flex-1 sm:w-[150px] sm:flex-none" :placeholder="t('How often', 'Frecuencia')" :aria-label="t(`How often ${name}`, `Frecuencia de ${name}`)" :data-cy="`${cy}-frequency`" />
+        <UiInput v-model="item.frequency" size="sm" :list="listId" class="min-w-0 flex-1 sm:w-[172px] sm:flex-none" :placeholder="t('How often', 'Frecuencia')" :aria-label="t(`How often ${name}`, `Frecuencia de ${name}`)" :data-cy="`${cy}-frequency`" />
         <datalist :id="listId"><option v-for="f in frequencies" :key="f" :value="f" /></datalist>
       </span>
       <UiMenu :name="name" :items="menu" :cy="`${cy}-menu`" />

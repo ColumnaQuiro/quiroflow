@@ -282,6 +282,37 @@ describe('Text messages', () => {
     })
   })
 
+  it('leaves patients and strangers who text to the receptionist, where the clinic has one', () => {
+    const number = `+1888555${digits(4)}`
+    const patientPhone = `+1817555${digits(4)}`
+    const strangerPhone = `+1682555${digits(4)}`
+    const quietPhone = `+1469555${digits(4)}`
+    const write = (From: string, Body: string) => twilio('/api/sms/webhook', { MessageSid: sid(), From, To: number, Body, NumMedia: '0', NumSegments: '1' })
+    const leads = (accountId: string) => cy.task<any[]>('db:selectRows', { table: 'leads', columns: 'id, phone, channel, source, ai_state', match: { account_id: accountId } })
+    cy.seedStaffAccount({ comped: true }).then((account: any) => {
+      cy.task('db:createPatient', { accountId: account.accountId, clinicId: account.clinicId, firstName: 'Paula', lastName: 'Prueba', phone: patientPhone.slice(2), phoneCountryCode: 'US' }).then((patient: any) => {
+        cy.task('db:setSmsClinic', { accountId: account.accountId, phoneNumber: number, patientId: patient.id, consent: true })
+        // Without it, a stranger's text is only kept.
+        write(quietPhone, 'Hi')
+        leads(account.accountId).should('have.length', 0)
+
+        cy.task('db:setReceptionistEnabled', { accountId: account.accountId, enabled: true })
+        write(patientPhone, 'Can I come at 3pm tomorrow?')
+        write(strangerPhone, 'How much is a first visit?')
+        write(strangerPhone, 'And are you open Friday?')
+        write(`+1972555${digits(4)}`, 'STOP')
+        leads(account.accountId).then((rows) => {
+          expect(rows, 'one lead for the stranger, none for the STOP').to.have.length(1)
+          expect(rows[0]).to.include({ phone: strangerPhone.slice(1), channel: 'sms', source: 'SMS', ai_state: 'handling' })
+          cy.request({ method: 'POST', url: '/api/automations/receptionist-draft-cron', headers: { 'x-cron-secret': Cypress.env('CRON_SECRET') ?? '' }, body: { typingPauseSeconds: 0 } }).then((res) => {
+            expect(res.body.consideredLeadIds).to.include(rows[0].id)
+            expect(res.body.consideredPatientIds).to.include(patient.id)
+          })
+        })
+      })
+    })
+  })
+
   it('counts the month for the clinic, and tells nobody else', () => {
     seed({}, (clinic) => {
       cy.login(clinic.account.email, clinic.account.password)

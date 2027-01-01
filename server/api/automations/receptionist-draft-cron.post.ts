@@ -139,8 +139,6 @@ export default defineEventHandler(async (event) => {
       .in('account_id', leadAccounts)
       .eq('direction', 'inbound')
       .not('lead_id', 'is', null)
-      // Texts are answered by a person (server/api/sms/webhook.post.ts).
-      .neq('channel', 'sms')
       // Not a chat imported from the WhatsApp Business app on connecting
       // (origin 'history'): the past, answered on the phone or not at all,
       // and nothing a reply should appear out of nowhere for.
@@ -275,7 +273,7 @@ async function patientsDue(supabase: any, accountIds: string[], since: string, p
       .not('patient_id', 'is', null)
       .gt('created_at', since)
     // Imported history is not waiting for an answer (see the lead query).
-    if (source === 'whatsapp_messages') query = query.is('lead_id', null).neq('channel', 'sms').or('origin.is.null,origin.neq.history')
+    if (source === 'whatsapp_messages') query = query.is('lead_id', null).or('origin.is.null,origin.neq.history')
     const { data, error } = await query.order('created_at', { ascending: false }).limit(500)
     if (error) {
       console.error(`[receptionist-draft-cron] could not read ${source}:`, error.message)

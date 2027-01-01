@@ -1,3 +1,5 @@
+import { accountRegionOf } from '~/server/utils/accountMoney'
+import { fromUsClock, plainUsAnswer } from '~/utils/receptionistUsClinic'
 import { bookingTool, type BookingContext, type OfferDraft } from '~/server/utils/receptionistBooking'
 import type { ReceptionistRun } from '~/server/utils/receptionistModel'
 import { announceHandover, type ReceptionistTarget } from '~/server/utils/receptionistSend'
@@ -175,12 +177,14 @@ export async function leadsWhoChoseThroughHandover(service: any, accountIds: str
     const lastOurs = turns.findIndex((m) => m.direction === 'outbound')
     if (lastOurs < 0) continue
     const ours = turns[lastOurs]!
+    const words = turns.slice(0, lastOurs).reverse().map((m) => m.body_preview ?? '')
+    const us = (await accountRegionOf(service, lead.account_id)) === 'us'
     const chosen = await choseAutoOfferedTime({
       service,
       accountId: lead.account_id,
       conversationKey: `lead:${lead.id}`,
       ours: { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: sentBySystem(ours) },
-      inbound: turns.slice(0, lastOurs).reverse().map((m) => m.body_preview ?? ''),
+      inbound: us ? plainUsAnswer(words.map(fromUsClock)) : words,
     })
     if (chosen) chose.push({ id: lead.id, accountId: lead.account_id, newestInboundAt: newest.created_at })
   }
@@ -404,7 +408,8 @@ async function checkOne(supabase: any, row: OfferRow, now: Date): Promise<string
     inbound.sort((a, b) => a.at.localeCompare(b.at))
   }
   if (!inbound.length) return null
-  const slot = matchAcceptedSlot(offer.slots, inbound.map((m) => m.text))
+  const us = (await accountRegionOf(supabase, row.account_id)) === 'us'
+  const slot = matchAcceptedSlot(offer.slots, inbound.map((m) => (us ? fromUsClock(m.text) : m.text)))
   if (!slot) return null
   const acceptedAt = inbound[inbound.length - 1]!.at
   // The tick that answers them has had its time.

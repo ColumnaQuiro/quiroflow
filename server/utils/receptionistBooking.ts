@@ -338,7 +338,7 @@ export interface BookingContext {
   /** Told what was booked or moved, in words, to note it in the conversation. */
   onBooked: (summary: string) => Promise<void>
   /** The Inbox's key for this conversation and the channel they write on: what a follow-up or a held time is filed under. */
-  conversation?: { key: string; channel: 'whatsapp' | 'app' | 'webchat' | 'messenger' | 'instagram' }
+  conversation?: { key: string; channel: 'whatsapp' | 'app' | 'webchat' | 'messenger' | 'instagram' | 'sms' }
   /** The clinic offers earlier times for first visits (accounts.earlier_first_visit_offers): stop_earlier_time_offers is on. */
   earlierTimeOffers?: boolean
   /**
@@ -876,7 +876,7 @@ export function bookingTool(ctx: BookingContext): (input: unknown) => Promise<Bo
     // told, so the WhatsApp that may follow is not a surprise.
     const earlier = !moving && (await earlierVisitEnrolled(ctx.service, appointmentId).catch(() => false))
     const earlierLine = earlier
-      ? `This first visit is two or more days away: if an earlier time frees up, the clinic will write to them on WhatsApp to offer it. Tell them so in one short sentence ("si se libera algo antes, te escribo").${ctx.earlierTimeOffers ? ' If they say they do not want that, call stop_earlier_time_offers.' : ''}`
+      ? `This first visit is two or more days away: if an earlier time frees up, the clinic will write to them${ctx.conversation?.channel === 'sms' ? '' : ' on WhatsApp'} to offer it. Tell them so in one short sentence ("si se libera algo antes, te escribo").${ctx.earlierTimeOffers ? ' If they say they do not want that, call stop_earlier_time_offers.' : ''}`
       : ''
     return {
       content: [

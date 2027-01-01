@@ -259,7 +259,8 @@ export const WHATSAPP_WINDOW_HOURS = 24
  * Instagram and Messenger have the same window; only the app's chat has none.
  */
 export function agreedDayOutsideWindow(due: Date, now: Date, channel: string | null | undefined): boolean {
-  if (channel === 'app') return false
+  // Nor does a text message (SMS).
+  if (channel === 'app' || channel === 'sms') return false
   return due.getTime() - now.getTime() > (WHATSAPP_WINDOW_HOURS - 1) * 3600_000
 }
 
@@ -268,7 +269,7 @@ export function agreedDayOutsideWindow(due: Date, now: Date, channel: string | n
  * whatsappLeads.ts, instagramLeads.ts): "Visitante web 4E2B", "WhatsApp 1234",
  * "Instagram user 5678".
  */
-const PROVISIONAL_NAME = /^(visitante web|web visitor|whatsapp|instagram user|messenger user|facebook user|usuario de instagram|lead|paciente|patient)\b/i
+const PROVISIONAL_NAME = /^(visitante web|web visitor|whatsapp|text message|instagram user|messenger user|facebook user|usuario de instagram|lead|paciente|patient)\b/i
 
 /**
  * The word a fixed message greets them by, or '' when the name on record

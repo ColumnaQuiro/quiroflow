@@ -1,3 +1,4 @@
+import { accountRegionOf } from '~/server/utils/accountMoney'
 import type { H3Event } from 'h3'
 import { announceHandover, sendAsReceptionist, type ReceptionistTarget } from '~/server/utils/receptionistSend'
 import { accountsAnsweringNow } from '~/server/utils/receptionistHeld'
@@ -33,11 +34,11 @@ import { isAiPaused } from '~/server/utils/receptionistPause'
 /** Looked at per tick. */
 const MAX_PER_TICK = 50
 
-export type FollowUpChannel = 'whatsapp' | 'app' | 'webchat' | 'messenger' | 'instagram'
+export type FollowUpChannel = 'whatsapp' | 'app' | 'webchat' | 'messenger' | 'instagram' | 'sms'
 
 /** The channel as a follow-up is filed, from the one they last wrote on. */
 export function followUpChannel(channel: string | null | undefined): FollowUpChannel {
-  return channel === 'app' || channel === 'webchat' || channel === 'messenger' || channel === 'instagram' ? channel : 'whatsapp'
+  return channel === 'app' || channel === 'webchat' || channel === 'messenger' || channel === 'instagram' || channel === 'sms' ? channel : 'whatsapp'
 }
 
 /**
@@ -188,8 +189,8 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
   }
 
   // WhatsApp, Messenger and Instagram let a business write freely for 24 hours after
-  // their last message; the clinic's own app does not mind.
-  let windowOpen = row.channel === 'app'
+  // their last message; the clinic's own app does not mind, and a text message has no window.
+  let windowOpen = row.channel === 'app' || row.channel === 'sms'
   if (!windowOpen) {
     const { data: last } = await scope(supabase.from('whatsapp_messages').select('created_at').eq('account_id', row.account_id).eq('direction', 'inbound').neq('channel', 'sms').order('created_at', { ascending: false }).limit(1))
     windowOpen = isWithin24hWindow(((last ?? []) as { created_at: string }[])[0]?.created_at ?? null)
@@ -211,13 +212,13 @@ async function runOne(event: H3Event, supabase: any, row: FollowUpRow, now: Date
 
   const target: ReceptionistTarget = leadId
     ? { kind: 'lead', leadId, channel: row.channel }
-    : { kind: 'patient', patientId: patientId!, channel: row.channel === 'app' ? 'app' : 'whatsapp' }
+    : { kind: 'patient', patientId: patientId!, channel: row.channel === 'app' || row.channel === 'sms' ? row.channel : 'whatsapp' }
   const person = name ?? (leadId ? 'Lead' : 'Paciente')
 
   if (decision === 'send') {
     // Claimed first: a tick that is cut off after sending must not send again.
     if (!(await finish(supabase, row.id, 'sent', now))) return 'taken'
-    const written = followUpLanguage(...(await conversationSoFar(supabase, row, leadId, patientId)), language)
+    const written = followUpLanguage(...(await conversationSoFar(supabase, row, leadId, patientId)), (await accountRegionOf(supabase, row.account_id)) === 'us' ? 'en' : language)
     const text = row.kind === 'agreed' ? agreedText(name, written) : nudgeText(name, written)
     try {
       await sendAsReceptionist(event, supabase, row.account_id, target, text)

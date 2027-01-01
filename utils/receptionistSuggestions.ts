@@ -8,6 +8,8 @@
 //
 // A plain module (no Nuxt auto-imports).
 
+import { HANDOVER_NOTE_PREFIX_EN } from './receptionistStaffNotesEn'
+
 export type SuggestionKind = 'new_card' | 'add_lines' | 'correct_line'
 export const SUGGESTION_KINDS: readonly SuggestionKind[] = ['new_card', 'add_lines', 'correct_line']
 
@@ -120,7 +122,8 @@ export function handoverEpisode(key: string, note: { body: string; at: string },
     if (after.length >= 5) break
   }
   if (!after.some((m) => !m.inbound && !m.byAi)) return null
-  const reason = note.body.startsWith(HANDOVER_NOTE_PREFIX) ? note.body.slice(HANDOVER_NOTE_PREFIX.length) : note.body
+  const prefix = [HANDOVER_NOTE_PREFIX, HANDOVER_NOTE_PREFIX_EN].find((p) => note.body.startsWith(p)) ?? ''
+  const reason = note.body.slice(prefix.length)
   return { key, kind: 'handover', reason: clip(reason, 300), messages: [...before, ...after].map(asEpisodeMessage) }
 }
 

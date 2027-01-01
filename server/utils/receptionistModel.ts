@@ -1,9 +1,10 @@
+import { fromUsClock } from '~/utils/receptionistUsClinic'
 import type Anthropic from '@anthropic-ai/sdk'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { findChiropractor, loadOneOffDays, loadReceptionistCalendar, type OfferedType, type ReceptionistConfig } from '~/server/utils/receptionist'
 import { QUESTIONS_FIRST_NOTE, givesBeforeAsking } from '~/utils/receptionistQuestionsFirst'
-import { oneOffDaysNote } from '~/utils/receptionistClinic'
+import { givenName, oneOffDaysNote } from '~/utils/receptionistClinic'
 import { availabilityLists, FREE_TIMES_MAX_DAYS, FREE_TIMES_MAX_TIMES, parseFreeTimesInput, type ReceptionistAvailability } from '~/utils/receptionistSlots'
 import { clinicDateOf, clinicStamp, startOfLocalDate } from '~/utils/clinicClock'
 import { briefingLeak } from '~/utils/receptionistGuard'
@@ -379,7 +380,7 @@ function textOf(content: Anthropic.ContentBlock[]): string {
 
 const OFFER_LEAD_NOTE = 'What you wrote beside this call is sent as it is, in front of your reply: do not greet them again or repeat it, write only what follows.'
 
-const EMPTY_REPLY_NOTE = 'Your reply had no text, so nothing would reach them. Write the message to send them now, in Spanish unless they write in another language: if you offered times with offer_times, name those same times in words and ask which they prefer. Do not call offer_times again for them.'
+const emptyReplyNote = (language: SlotLanguage) => `Your reply had no text, so nothing would reach them. Write the message to send them now, in ${language === 'en' ? 'English' : 'Spanish'} unless they write in another language: if you offered times with offer_times, name those same times in words and ask which they prefer. Do not call offer_times again for them.`
 
 /**
  * Sends a turn back with a note. A turn with nothing but thinking in it is
@@ -524,6 +525,8 @@ async function runOnce(
     offerTimes?: ((onOffered: (slots: OfferedSlot[], offer?: OfferDraft | null) => void) => (input: unknown, hints?: OfferHints) => Promise<{ content: string; isError: boolean }>) | null
     /** The language code-written words go out in: an offer or a confirmation the model left unsaid. Spanish when not given. */
     language?: SlotLanguage
+    /** A US clinic: a time it writes as "3:30 PM" is read as 15:30, as the checks compare them. */
+    usClock?: boolean
     /**
      * The time they chose from the last offer, held for them while what the
      * booking needs is asked for (acceptOfferedTime 'held'): offering other
@@ -622,6 +625,10 @@ async function runOnce(
   // Spanish, Spanish buttons under it; the language check sent it back, and
   // the code rewrote it in Spanish again (10 Dec 2026).
   const language: SlotLanguage = theirs ?? opts.language ?? 'es'
+  const ownWords = (content: Anthropic.ContentBlock[]): string => {
+    const words = cleanReply(textOf(content))
+    return opts.usClock ? fromUsClock(words) : words
+  }
   // A deposit is said in code, not left to the prompt (utils/depositRelease.ts):
   // the link of a visit just booked that asks for one, and, offering times of
   // a type that asks for one, that booking it means paying it.
@@ -771,7 +778,7 @@ async function runOnce(
 
     const uses = message.content.filter((block): block is Anthropic.ToolUseBlock => block.type === 'tool_use')
     if (message.stop_reason !== 'tool_use' || uses.length === 0 || tools.length === 0) {
-      let text = cleanReply(textOf(message.content))
+      let text = ownWords(message.content)
       const tidied = withoutRestartedParagraphs(text)
       if (tidied !== text) {
         text = tidied
@@ -819,7 +826,7 @@ async function runOnce(
       if (!text && !emptyRewritten) {
         emptyRewritten = true
         checks.push('empty_rewritten')
-        pushNote(messages, message.content, EMPTY_REPLY_NOTE)
+        pushNote(messages, message.content, emptyReplyNote(language))
         continue
       }
       // The words under which the buttons go have to offer those times: one
@@ -1159,7 +1166,7 @@ async function runOnce(
         styleRewritten = true
         checks.push('style_rewritten')
         messages.push({ role: 'assistant', content: message.content })
-        messages.push({ role: 'user', content: unsent(styleNote(needsWords)) })
+        messages.push({ role: 'user', content: unsent(styleNote(needsWords, language)) })
         continue
       }
       const styled = text && !isNoReply(text) ? fixStyle(text, opts.teamNames, styleNow) : text
@@ -1199,7 +1206,7 @@ async function runOnce(
     // What it wrote beside an offer: sent in front of the reply that follows
     // (withOfferLead), or as the reply should that come back empty. The last
     // offer's words only: an earlier offer's are not this one's.
-    if (uses.some((use) => use.name === 'offer_times')) offerWords = cleanReply(textOf(message.content))
+    if (uses.some((use) => use.name === 'offer_times')) offerWords = ownWords(message.content)
     // The whole turn goes back, thinking blocks included and unchanged, and
     // every result in one message.
     messages.push({ role: 'assistant', content: message.content })
@@ -1360,7 +1367,7 @@ function replySlip(
 function houseWords(text: string, on: { language: SlotLanguage; gender: 'male' | 'female' | null; teamNames: string[]; bookedWith: string | null; theirWords: string }): string {
   const named = onlyTheirPractitioner(text, on.bookedWith, on.teamNames, on.theirWords)
   if (on.language !== 'es') return named
-  const only = on.teamNames.length === 1 ? (on.teamNames[0]!.trim().split(/\s+/)[0] ?? null) : null
+  const only = on.teamNames.length === 1 ? (givenName(on.teamNames[0]) || null) : null
   return oneColleague(withTeamGender(withoutClinicWord(named), on.gender, only))
 }
 

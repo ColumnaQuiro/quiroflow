@@ -171,10 +171,10 @@ export function patientReplyDraftStore(supabase: any, patientId: string) {
  * opening. Null when no such note is in the thread.
  */
 export function latestHandoverReason(notes: { author_id: string | null; body: string; created_at: string }[]): string | null {
-  const handovers = notes.filter((n) => !n.author_id && /^he pasado esta conversación/i.test(n.body.trim()))
+  const handovers = notes.filter((n) => !n.author_id && /^(?:he pasado esta conversación|I passed this conversation)/i.test(n.body.trim()))
   const latest = handovers.sort((a, b) => b.created_at.localeCompare(a.created_at))[0]
   if (!latest) return null
-  const match = /motivo:\s*(.+)$/is.exec(latest.body)
+  const match = /(?:motivo|reason):\s*(.+)$/is.exec(latest.body)
   return (match?.[1] ?? latest.body).trim()
 }
 

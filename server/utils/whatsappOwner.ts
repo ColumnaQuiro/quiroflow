@@ -94,7 +94,7 @@ export async function pickInboundPatientId(
  * Newest lead wins where one person enquired twice, on the grounds that the
  * reply is far more likely to be about the enquiry they just made.
  */
-export async function findLeadIdByPhone(supabase: SupabaseClient<Database>, accountId: string, fromNumber: string): Promise<string | null> {
+export async function findLeadIdByPhone(supabase: SupabaseClient<Database>, accountId: string, fromNumber: string, country = 'ES'): Promise<string | null> {
   const { data } = await supabase
     .from('leads')
     .select('id, phone')
@@ -109,7 +109,7 @@ export async function findLeadIdByPhone(supabase: SupabaseClient<Database>, acco
     // The same tolerance patients get: a lead's number may have been typed
     // by hand at the desk, or arrived from Meta with no "+", and both should
     // still match the digits Meta sends on the way back.
-    if (lead.phone && phoneMatches(lead.phone, 'ES', incoming)) return lead.id
+    if (lead.phone && phoneMatches(lead.phone, country, incoming)) return lead.id
   }
   return null
 }

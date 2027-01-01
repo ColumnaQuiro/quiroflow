@@ -40,8 +40,9 @@ export default defineEventHandler(async (event) => {
   const activityRead = loadReceptionistActivity(service, accountId)
   // Where it can work, for the switches of an account with several clinics.
   const clinicsRead = readOpenClinics(supabase, accountId)
+  const smsRead = supabase.from('sms_connections').select('status').eq('account_id', accountId).maybeSingle().then(({ data }) => data)
   // The first failure is thrown, as it was; Promise.all handles the rest.
-  const [config, account, typeChoices, replies, trial, activity, clinics] = await Promise.all([configRead, accountRead, typesRead, repliesRead, trialRead, activityRead, clinicsRead])
+  const [config, account, typeChoices, replies, trial, activity, clinics, smsNumber] = await Promise.all([configRead, accountRead, typesRead, repliesRead, trialRead, activityRead, clinicsRead, smsRead])
 
   const whatsappReady = Boolean(account?.whatsapp_phone_number_id && account?.whatsapp_access_token)
   // Receiving needs only the account id -- the webhook is shared with
@@ -86,7 +87,9 @@ export default defineEventHandler(async (event) => {
         status: webchatReady ? 'connected' : 'not_set_up',
         statusLabel: webchatReady ? 'Connected' : 'Not set up',
       },
-      { key: 'sms', name: 'SMS', status: 'not_built', statusLabel: 'Not available yet' },
+      // US clinics only (sms_connections): a clinic without a number is not
+      // shown a channel it cannot have.
+      ...(smsNumber ? [{ key: 'sms', name: 'SMS', status: smsNumber.status === 'active' ? 'connected' : 'not_set_up', statusLabel: smsNumber.status === 'active' ? 'Connected' : 'Not set up' }] : []),
     ],
     testModelAvailable: Boolean(useRuntimeConfig().anthropicApiKey),
     // Why the clinic has it (Growth, the add-on, a trial), for the header.

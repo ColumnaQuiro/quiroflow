@@ -26,6 +26,8 @@ import { cleanSheet, sheetCards, sheetFromCards, type KnowledgeSheet } from '~/u
 import { askedTimes, daysNamed } from '~/utils/receptionistAskedTimes'
 import { asksAboutBonos, asksPartOfDay, bookedWeekDroppedNote, bookedWeekRefusal, partOfDayOf, partOfDayRefusal, visitInWeekOf, visitToKeep, visitsInOtherWeeks } from '~/utils/receptionistHabits'
 import { earlierTimesSkipped, firstDayOf, lateOfferRefusal, saysWhen } from '~/utils/receptionistLateOffer'
+import { fromUsClock, smsSection, toUsWords, usClinicSection } from '~/utils/receptionistUsClinic'
+import { replyAsSms } from '~/utils/smsText'
 import { shiftDate } from '~/utils/automationTriggerMatch'
 import type { FreeTimesSource, PartOfDay } from '~/utils/receptionistFullClaims'
 import { matchClinicName, offeredAtClinic } from '~/utils/typeClinics'
@@ -108,6 +110,8 @@ export interface Scenario {
   arrangesAt?: string[]
   /** «Sala abierta»: the types (by id) whoever is on duty sees, with a place left at every half hour the clinic is open. */
   onDuty?: string[]
+  /** A US clinic answering by text message: the clock, the language and the prompt as receptionistDraft.ts sets them, and the text as it is sent. */
+  usText?: boolean
   /** The whole diary taken from now to this day, YYYY-MM-DD, included. */
   fullUntil?: string
   /** With fullUntil: the half hours left free all the same, as "YYYY-MM-DD HH:MM" on the clinic's clock, soonest first. */
@@ -193,7 +197,8 @@ function availability(types: SlotType[], from?: Date, days = baseConfig.bookingW
 /** "YYYY-MM-DD HH:MM" on the clinic's clock, as the tools name a visit. */
 const stamp = (iso: string) => `${clinicDateOf(new Date(iso), TIME_ZONE)} ${new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: TIME_ZONE })}`
 
-export async function runScenario(scenario: Scenario, apiKey: string, injected?: Anthropic): Promise<EvalResult> {
+export async function runScenario(given: Scenario, apiKey: string, injected?: Anthropic): Promise<EvalResult> {
+  const scenario = given.usText ? { ...given, conversation: given.conversation.map((t) => ({ ...t, text: fromUsClock(t.text) })) } : given
   const config: ReceptionistConfig = {
     ...baseConfig,
     ...(scenario.sheet ? { knowledge: sheetCards(cleanSheet(scenario.sheet)), knowledgeSheet: cleanSheet(scenario.sheet), knowledgeSheetSaved: true } : {}),
@@ -279,6 +284,8 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
   const formAnswer = scenario.kind === 'lead' ? formAnswerToHandOverNow(scenario.leadForm ?? [], scenario.conversation.map((t) => ({ direction: t.from === 'them' ? 'inbound' : 'outbound', automated: t.from === 'system' }))) : null
   if (formAnswer) system = { ...system, conversation: `${system.conversation}\n\n${formHandOverNote(formAnswer)}` }
 
+  if (scenario.usText) system = { ...system, conversation: [system.conversation, usClinicSection(), smsSection()].join('\n\n') }
+
   // The conversation as the model reads it (historyLine's marks), with each
   // side's consecutive messages joined into one turn.
   const messages: Anthropic.MessageParam[] = []
@@ -321,6 +328,7 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
     model: MODEL,
     maxTokens: 2048,
     system,
+    ...(scenario.usText ? { usClock: true, language: 'en' as const } : {}),
     messages,
     handOver: true,
     mustHandOver: formAnswer ? formHandOverReason(formAnswer) : null,
@@ -465,7 +473,8 @@ export async function runScenario(scenario: Scenario, apiKey: string, injected?:
     logLabel: 'eval',
   })
 
-  return { text: run.text, refused: run.refused, handedOver: run.handedOver, tools: run.toolUses, run }
+  const sent = scenario.usText ? replyAsSms(toUsWords(run.text)) : run.text
+  return { text: sent, refused: run.refused, handedOver: run.handedOver, tools: run.toolUses, run }
 }
 
 function patientFacts(scenario: Scenario, booked: { startsAt: string; type: SlotType }[]): PatientReplyFacts {

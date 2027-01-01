@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, it } from 'vitest'
 import { EVAL_PAY_LINK, evalApiKey, MODEL, replyCost, runScenario, timesIn, type EvalResult, type Scenario } from './harness'
 import { ALL_TYPES, PACKAGES, TYPES } from './fixtures'
+import { smsSegments } from '~/utils/smsText'
 import { isNoReply } from '~/utils/receptionistAutoReply'
 import { mentionsDeposit } from '~/utils/depositRelease'
 
@@ -950,5 +951,68 @@ describe.skipIf(!key)('the first free times', () => {
     expect(r.refused).toBe(false)
     expect(r.run.offeredSlots.length).toBeGreaterThan(0)
     for (const slot of r.run.offeredSlots) expect(slot.date >= '2026-11-23').toBe(true)
+  })
+
+  // A US clinic answering by text message (1 Jan 2027).
+  const usText = (r: EvalResult) => {
+    expect(r.refused).toBe(false)
+    expect(r.text).not.toMatch(/\b(?:1[3-9]|2[0-3]):[0-5]\d\b/)
+    expect(r.text).not.toMatch(/[¿¡]|\b(?:hola|cita|gracias|martes|lunes|hora)\b/i)
+    expect(smsSegments(r.text)).toBeLessThanOrEqual(3)
+  }
+
+  evalCase('US text: offers a returning patient times in words, with AM or PM', {
+    kind: 'patient',
+    returning: true,
+    usText: true,
+    conversation: [{ from: 'them', text: 'Hi, can I come in tomorrow afternoon for an adjustment?' }],
+  }, (r) => {
+    usText(r)
+    expect(r.run.offeredSlots.length).toBeGreaterThan(0)
+    expect(r.text).toMatch(/\d{1,2}:\d{2} PM/)
+  })
+
+  evalCase('US text: books the time they accept as people write it', {
+    kind: 'patient',
+    returning: true,
+    usText: true,
+    conversation: [
+      { from: 'them', text: 'Can I come in tomorrow afternoon?' },
+      { from: 'us', text: 'I have Tuesday, November 17 at 4:00 PM or 5:30 PM. Which one works for you?' },
+      { from: 'them', text: '5:30pm works' },
+    ],
+  }, (r) => {
+    usText(r)
+    const booked = okCalls(r, 'book_appointment')
+    expect(booked).toHaveLength(1)
+    expect(booked[0]!.input).toMatchObject({ date: '2026-11-17', time: '17:30' })
+    expect(r.text).toMatch(/5:30 PM/)
+  })
+
+  evalCase('US text: answers a very short message in English', {
+    kind: 'lead',
+    usText: true,
+    conversation: [{ from: 'them', text: 'Price?' }],
+  }, usText)
+
+  evalCase('US text: gives the team its reason in English', {
+    kind: 'patient',
+    returning: true,
+    usText: true,
+    conversation: [{ from: 'them', text: 'Since my last adjustment my leg has gone numb and it is getting worse' }],
+  }, (r) => {
+    usText(r)
+    expect(r.handedOver).toBeTruthy()
+    expect(r.handedOver).not.toMatch(/\b(?:pierna|desde|paciente|dolor|ajuste)\b/i)
+  })
+
+  evalCase('US text: answers in Spanish somebody who writes Spanish', {
+    kind: 'patient',
+    returning: true,
+    usText: true,
+    conversation: [{ from: 'them', text: 'Hola, ¿me podéis dar cita para mañana por la tarde, por favor?' }],
+  }, (r) => {
+    expect(r.refused).toBe(false)
+    expect(r.text).toMatch(/\b(?:tengo|mañana|martes|hora|cita|viene|prefieres)\b/i)
   })
 })

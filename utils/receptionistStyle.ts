@@ -1,4 +1,4 @@
-import { teamCallNames } from './receptionistClinic'
+import { givenName, teamCallNames } from './receptionistClinic'
 import { asksWhetherToCancel } from './receptionistFollowThrough'
 import { clockTimes } from './receptionistHistory'
 
@@ -166,7 +166,7 @@ export function styleProblems(text: string, teamNames: string[] = [], context: S
 export const FIXED_IN_CODE: StyleProblem[] = ['emoji', 'opener', 'surname', 'affection', 'self_gender', 'offer_order', 'markdown', 'colleague_gender', 'other_type']
 
 /** The note the model gets back when a reply has to be reworded. */
-export function styleNote(problems: StyleProblem[]): string {
+export function styleNote(problems: StyleProblem[], language: 'es' | 'en' | 'fr' = 'es'): string {
   const lines: Record<StyleProblem, string> = {
     emoji: 'It uses an emoji: write it without any.',
     opener: 'It opens with an exclamation or filler ("¡Perfecto!", "¡Claro!", "¡Hola, María!"): start with the substance.',
@@ -187,7 +187,7 @@ export function styleNote(problems: StyleProblem[]): string {
     other_type: 'It calls their visit by another type than the one it is: call it "tu cita", or by its own type.',
     price_reason: 'It explains a price ("precio estándar", "precio normal", "como no es paciente") or says whether someone is a patient of the clinic: give the price alone ("La primera visita son 70 €"), with no label and no reason, and never say whether anyone is or is not a patient.',
   }
-  return `Rewrite your reply. ${problems.map((p) => lines[p]).join(' ')} Keep everything else exactly as it was, and do not call any tool again.`
+  return `Rewrite your reply. ${problems.map((p) => lines[p]).join(' ')} Keep everything else exactly as it was, and do not call any tool again.${language === 'es' ? '' : ` The whole reply stays in ${language === 'en' ? 'English' : 'French'}: the Spanish words quoted here only show what is meant, so say them in that language.`}`
 }
 
 /**
@@ -417,7 +417,7 @@ export function nameIsMale(name: string | null | undefined): boolean {
 /** The man the times are with, when a reply offering them speaks of "mi compañera, la quiropráctica". */
 function maleColleagueFor(text: string, teamNames: string[], context: StyleContext): string | null {
   if (!new RegExp(FEMALE_COLLEAGUE.source, 'iu').test(text) || !clockTimes(text).size) return null
-  const firstOf = (name: string) => name.trim().split(/\s+/)[0] ?? ''
+  const firstOf = givenName
   const named = context.offeredWith?.length
     ? context.offeredWith.map(firstOf)
     : [...teamCallNames(teamNames).values()].map(firstOf).filter((name) => name.length > 1 && new RegExp(`(?<!\\p{L})${escape(name)}(?!\\p{L})`, 'u').test(text))

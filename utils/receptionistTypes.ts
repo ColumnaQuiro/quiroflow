@@ -957,7 +957,7 @@ export function repeatChangeSection(changes: number, opts: { canBook?: boolean; 
  * a patient record, and a website chat carries none at all.
  */
 export function leadNameIsTheirs(channel: string | null | undefined): boolean {
-  return Boolean(channel) && !['whatsapp', 'instagram', 'messenger', 'webchat'].includes(channel!)
+  return Boolean(channel) && !['whatsapp', 'sms', 'instagram', 'messenger', 'webchat'].includes(channel!)
 }
 
 /**

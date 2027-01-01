@@ -1,3 +1,6 @@
+import { accountRegionOf } from '~/server/utils/accountMoney'
+import { fromUsClock, plainUsAnswer, smsSection, toUsWords, usClinicSection } from '~/utils/receptionistUsClinic'
+import { smsKeyword } from '~/utils/smsText'
 import { withTeamBackOn } from '~/utils/receptionistHandover'
 import { bookedPriceCheck } from '~/utils/receptionistBookedPrice'
 import type { H3Event } from 'h3'
@@ -77,7 +80,7 @@ const HISTORY_TURNS = 24
  * used to stay a draft for a person, and two leads who asked for a visit had
  * a correct draft each that nobody sent all day.
  */
-const AUTO_SEND_CHANNELS = ['whatsapp', 'webchat', 'messenger', 'instagram']
+const AUTO_SEND_CHANNELS = ['whatsapp', 'webchat', 'messenger', 'instagram', 'sms']
 
 /**
  * Channels a lead writes on without the clinic learning their number. An
@@ -175,6 +178,16 @@ export async function draftLeadReply(
   // still read as "[Voice note]". The service role writes the transcript, as
   // it reads the images below.
   await transcribeVoiceNotes(calendarClient, ordered, useRuntimeConfig().mistralApiKey)
+  // A US clinic: every time read on a 24-hour clock, as all the code below
+  // does, and told back in theirs when it is sent (utils/receptionistUsClinic.ts).
+  const us = (await accountRegionOf(supabase, accountId)) === 'us'
+  if (us) {
+    for (const m of ordered as { body_preview: string | null; transcript?: string | null }[]) {
+      if (m.body_preview) m.body_preview = fromUsClock(m.body_preview)
+      if (m.transcript) m.transcript = fromUsClock(m.transcript)
+    }
+  }
+  const shown = (text: string) => (us ? toUsWords(text) : text)
   // As the model reads each one: reminders marked as the system's, a voice
   // note or a photo as what it is rather than dropped (historyLine).
   const lineOf = (m: { direction: string; body_preview: string | null; sent_by_ai?: boolean | null; template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null; media_type?: string | null; media_filename?: string | null; transcript?: string | null }) =>
@@ -211,6 +224,9 @@ export async function draftLeadReply(
   const lastOutbound = ordered.map((m: { direction: string }) => m.direction).lastIndexOf('outbound')
   const sinceOurs = ordered.slice(lastOutbound + 1).map(lineOf)
   const ours = lastOutbound >= 0 ? ordered[lastOutbound] : null
+  // STOP, START and HELP are dealt with as they arrive (api/sms/webhook.post.ts).
+  const newest = ordered[ordered.length - 1] as { channel?: string | null; body_preview: string | null }
+  if (newest.channel === 'sms' && smsKeyword(newest.body_preview)) return leaveAlone()
   const ourLast = ours ? { body: ours.body_preview ?? '', automated: sentBySystem(ours) } : null
   if (isNoReplyMessage(sinceOurs, config.noReplyPhrases, ourLast)) return leaveAlone()
   // Somebody selling to the clinic (vendorPitch): the owner's, and no draft
@@ -327,6 +343,11 @@ export async function draftLeadReply(
   // receptionist sent last, booked in code through the handover, as for a
   // patient (leadsWhoChoseThroughHandover). Anything else is the colleague's,
   // and stays unread for when they hand it back.
+  // What the code may book a time from, with no model asked (plainUsAnswer).
+  const sinceTheirs = () => {
+    const words = ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? '')
+    return us ? plainUsAnswer(words) : words
+  }
   const handedOverAlready = Boolean(opts.fromTick) && lead.ai_state === 'needs_human'
   if (handedOverAlready) {
     const tapped = sends && await choseAutoOfferedTime({
@@ -334,7 +355,7 @@ export async function draftLeadReply(
       accountId,
       conversationKey: `lead:${leadId}`,
       ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ourLast?.automated) } : null,
-      inbound: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
+      inbound: sinceTheirs(),
       teamNames: team,
     })
     if (!tapped) return { status: 'nothing_to_answer' }
@@ -365,7 +386,8 @@ export async function draftLeadReply(
   // model, which reads what it said.
   // The language they write in, for the fixed words below (theirLanguage):
   // Spanish unless their own messages are clearly English.
-  const theirs = theirLanguage(ordered.filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''))
+  // At a US clinic, English unless they are clearly Spanish.
+  const theirs = theirLanguage(ordered.filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? '')) ?? (us ? 'en' as const : null)
   if (ordered.slice(lastOutbound + 1).some((m: { direction: string; media_type?: string | null; transcript?: string | null; body_preview?: string | null }) => m.direction === 'inbound' && isUnheardVoiceNote(m.media_type, m.transcript, m.body_preview))) {
     const voiceNoteText = voiceNoteReply(theirs)
     // A draft already waiting is a person's to finish and stays as it is; the
@@ -489,7 +511,13 @@ export async function draftLeadReply(
   const offeredBy = ours?.sent_by_ai === true ? 'you' as const : 'colleague' as const
   const answered = ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? '')
   // Not one they tapped and then took back (takenBackTap).
-  const chosen = offer && !takenBackTap(answered) ? chosenOfferedTime(offer, answered.join(' ')) : null
+  const chosen = offer && !takenBackTap(answered) ? chosenOfferedTime(offer, (us ? plainUsAnswer(answered) : answered).join(' ')) : null
+  // Last in the prompt, after everything the clinics share: a US clinic's
+  // language and clock, and what a text message can hold.
+  const withPlace = <P extends { conversation: string }>(prompt: P): P => {
+    const extra = [us ? usClinicSection() : '', replyChannel === 'sms' ? smsSection() : ''].filter(Boolean)
+    return extra.length ? { ...prompt, conversation: [prompt.conversation, ...extra].join('\n\n') } : prompt
+  }
   const withFormHandOver = <P extends { conversation: string }>(prompt: P): P => (formAnswer ? { ...prompt, conversation: `${prompt.conversation}\n\n${formHandOverNote(formAnswer)}` } : prompt)
   const withChosenTime = <P extends { conversation: string }>(prompt: P): P => (chosen ? { ...prompt, conversation: `${prompt.conversation}\n\n${chosenTimeNote(chosen, Boolean(book), ours ? { sentOn: clinicDateOf(new Date(ours.created_at), calendar.timeZone), today: clinicDateOf(new Date(), calendar.timeZone) } : undefined, offeredBy)}` } : prompt)
 
@@ -513,7 +541,7 @@ export async function draftLeadReply(
         conversationKey: `lead:${leadId}`,
         actions,
         ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ourLast?.automated) } : null,
-        inbound: ordered.slice(lastOutbound + 1).filter((m: { direction: string }) => m.direction === 'inbound').map((m: { body_preview: string | null }) => m.body_preview ?? ''),
+        inbound: sinceTheirs(),
         language: theirs ?? 'es',
         newPersonReady: Boolean(lead.patient_id) || (known.name && known.email && known.phone),
         teamNames: team,
@@ -539,7 +567,9 @@ export async function draftLeadReply(
     alreadyBooked: accepted?.kind === 'booked' ? { input: accepted.input, details: accepted.details } : null,
     heldTime: accepted?.kind === 'held' ? accepted.slot : null,
     maxTokens: MAX_TOKENS,
-    system: withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first }))),
+    usClock: us,
+    ...(us && theirs ? { language: theirs } : {}),
+    system: withPlace(withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first })))),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(withDayMarks(dated, calendar.timeZone).map(({ role, content }: { role: 'user' | 'assistant'; content: string }) => ({ role, content })), images),
@@ -616,7 +646,7 @@ export async function draftLeadReply(
     // a draft. Cut off after the send but before the record, the next tick
     // used to answer the same message again; now the worst a cut-off can do
     // is leave this draft for a person to send -- never a second reply.
-    const { error: recordError } = await supabase.from('leads').update({ ai_draft_body: draft, ai_draft_created_at: new Date().toISOString(), ...(newestInboundAt ? { ai_drafted_through_at: newestInboundAt } : {}) }).eq('id', leadId).eq('account_id', accountId)
+    const { error: recordError } = await supabase.from('leads').update({ ai_draft_body: shown(draft), ai_draft_created_at: new Date().toISOString(), ...(newestInboundAt ? { ai_drafted_through_at: newestInboundAt } : {}) }).eq('id', leadId).eq('account_id', accountId)
     // Not recorded, not sent: a reply it could not mark would be sent again.
     if (recordError) throw new Error(`could not record the reply before sending: ${recordError.message}`)
     // Read again now: written from a diary or a conversation that has moved
@@ -640,7 +670,7 @@ export async function draftLeadReply(
     if (heldBack === 'person' || heldBack === 'diary') {
       await record(heldBack === 'person' ? 'held_person' : 'held_diary', run, { heldUntil: new Date(Date.now() + PERSON_ACTIVE_MINUTES * 60_000) })
     }
-    if (heldBack) return { status: 'drafted', draft }
+    if (heldBack) return { status: 'drafted', draft: shown(draft) }
     try {
       await sendAsReceptionist(opts.send.event, supabase, accountId, target, draft, replyChoices(run, null, draft))
     } catch (err) {
@@ -651,7 +681,7 @@ export async function draftLeadReply(
       // And a person is told, rather than finding the draft by chance.
       await handToPerson(supabase, accountId, leadId)
       await announceHandover(supabase, accountId, target, name, sendFailedReason(err))
-      return { status: 'drafted', draft }
+      return { status: 'drafted', draft: shown(draft) }
     }
     // Sent: no draft waiting any more.
     await record('sent', run)
@@ -681,7 +711,7 @@ export async function draftLeadReply(
   await supabase
     .from('leads')
     .update({
-      ai_draft_body: draft,
+      ai_draft_body: shown(draft),
       ai_draft_created_at: new Date().toISOString(),
       // Marked even when a person asked for this draft: they have an answer
       // to this message now, and the tick should not write a second one.
@@ -695,7 +725,7 @@ export async function draftLeadReply(
   if (hold === 'person') await record('held_person', run, { heldUntil: personActiveUntil(asTurns) })
   else if (hold === 'limit') await record('held_limit', run)
   else await record('drafted', run)
-  return { status: 'drafted', draft }
+  return { status: 'drafted', draft: shown(draft) }
 }
 
 /**

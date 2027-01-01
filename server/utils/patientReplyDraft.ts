@@ -1,3 +1,5 @@
+import { fromUsClock, plainUsAnswer, smsSection, toUsWords, usClinicSection } from '~/utils/receptionistUsClinic'
+import { smsKeyword } from '~/utils/smsText'
 import { withTeamBackOn } from '~/utils/receptionistHandover'
 import { bookedPriceCheck } from '~/utils/receptionistBookedPrice'
 import type { H3Event } from 'h3'
@@ -30,7 +32,7 @@ import { withoutAnsweredOtherDay } from '~/utils/whatsappCalendarWords'
 import { oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { isAiPaused } from '~/server/utils/receptionistPause'
-import { accountCurrency } from '~/server/utils/accountMoney'
+import { accountCurrency, accountRegionOf } from '~/server/utils/accountMoney'
 
 // A reply to a PATIENT's message in the Inbox, drafted by the receptionist
 // (Growth's AI receptionist, the one that drafts for leads -- same persona,
@@ -124,6 +126,11 @@ export async function draftPatientReply(
   // first, as the history reads); the rest still read as "[Voice note]".
   const waRows = [...((wa ?? []) as { id: string; direction: string; media_type?: string | null; media_storage_path?: string | null; media_mime_type?: string | null; transcript?: string | null }[])].reverse()
   await transcribeVoiceNotes(service, waRows, useRuntimeConfig().mistralApiKey)
+  // A US clinic: every time read on a 24-hour clock, as all the code below
+  // does, and told back in theirs when it is sent (utils/receptionistUsClinic.ts).
+  const us = (await accountRegionOf(service, accountId)) === 'us'
+  const read = (text: string) => (us ? fromUsClock(text) : text)
+  const shown = (text: string) => (us ? toUsWords(text) : text)
   const turns: Turn[] = withoutAnsweredOtherDay([
     // The phone's own "estamos cerrados" is nobody's answer, and read after
     // their message it hid that the message was still waiting (24 Dec 2026).
@@ -131,7 +138,7 @@ export async function draftPatientReply(
       direction: m.direction,
       // As the model reads it: a reminder marked as the system's, a voice
       // note or a photo as what it is rather than dropped (historyLine).
-      body: historyLine({ direction: m.direction, body: m.body_preview, automated: sentBySystem(m), sentByAi: m.sent_by_ai === true, templateName: m.template_name, mediaType: m.media_type, mediaFilename: m.media_filename, transcript: m.transcript }),
+      body: read(historyLine({ direction: m.direction, body: m.body_preview, automated: sentBySystem(m), sentByAi: m.sent_by_ai === true, templateName: m.template_name, mediaType: m.media_type, mediaFilename: m.media_filename, transcript: m.transcript })),
       media_type: m.media_type,
       media_storage_path: m.media_storage_path,
       media_mime_type: m.media_mime_type,
@@ -144,7 +151,7 @@ export async function draftPatientReply(
       campaign: m.rule_id && m.template_name && m.purpose !== 'recall' && campaignRules.has(m.rule_id) ? m.template_name : null,
       channel: m.channel ?? 'whatsapp',
     })),
-    ...((app ?? []) as Turn[]).map((m) => ({ ...m, body: historyLine({ direction: m.direction, body: m.body, sentByAi: m.sent_by_ai === true }), channel: 'app' })),
+    ...((app ?? []) as Turn[]).map((m) => ({ ...m, body: read(historyLine({ direction: m.direction, body: m.body, sentByAi: m.sent_by_ai === true })), channel: 'app' })),
   ]
     .filter((m) => m.body.trim().length > 0)
     .sort((a, b) => a.created_at.localeCompare(b.created_at)))
@@ -204,6 +211,11 @@ export async function draftPatientReply(
   // before any model is asked. The reminder flow records a confirmation.
   const lastOutbound = turns.map((m) => m.direction).lastIndexOf('outbound')
   const ours = lastOutbound >= 0 ? turns[lastOutbound]! : null
+  // STOP, START and HELP are dealt with as they arrive (api/sms/webhook.post.ts).
+  const newest = turns[turns.length - 1]!
+  if (newest.channel === 'sms' && smsKeyword(newest.body)) return leaveAlone()
+  // What the code may book a time from, with no model asked (plainUsAnswer).
+  const acceptable = (words: string[]) => (us ? plainUsAnswer(words) : words)
   if (isNoReplyMessage(turns.slice(lastOutbound + 1).map((m) => m.body), config.noReplyPhrases, ours ? { body: ours.body, automated: Boolean(ours.automated) } : null)) return leaveAlone()
 
   const nowIso = new Date().toISOString()
@@ -360,7 +372,7 @@ export async function draftPatientReply(
   // Sent rather than stored: asked for, on the channel they last wrote on
   // (WhatsApp or the app), and nothing in the conversation holding it back.
   const lastInbound = [...turns].reverse().find((m) => m.direction === 'inbound')
-  const channel: 'app' | 'whatsapp' | null = lastInbound?.channel === 'app' ? 'app' : lastInbound?.channel === 'whatsapp' ? 'whatsapp' : null
+  const channel: 'app' | 'whatsapp' | 'sms' | null = lastInbound?.channel === 'app' || lastInbound?.channel === 'whatsapp' || lastInbound?.channel === 'sms' ? lastInbound.channel : null
   const patientApp: PatientAppFacts = { exercises: exercisesError ? null : (exercises ?? 0), hasAccount: Boolean(patient.user_id), writingFromApp: channel === 'app', clinicCode: account?.slug ?? null }
   const asTurns = turns.map((m) => ({ direction: m.direction, sentByAi: m.sent_by_ai === true, automated: m.automated === true, createdAt: m.created_at, body: m.body }))
   let handoverOpen = false
@@ -373,7 +385,7 @@ export async function draftPatientReply(
   // A minor's record: nothing is sent to it (inboxSend refuses), so a reply
   // written to go out would fail at the last step and reach a person as an
   // error. It is a draft from the start, and a person is told why.
-  const minorsRecord = Boolean(patient.is_minor) && channel === 'whatsapp'
+  const minorsRecord = Boolean(patient.is_minor) && (channel === 'whatsapp' || channel === 'sms')
   // A time tapped from the times offered in the very reply that handed the
   // conversation over: booked in code through the handover, which stays the
   // colleague's for everything else (choseAutoOfferedTime).
@@ -383,7 +395,7 @@ export async function draftPatientReply(
       accountId,
       conversationKey: patientId,
       ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ours.automated) } : null,
-      inbound: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body),
+      inbound: acceptable(turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body)),
       teamNames: team,
     })
   const mayAutoSend = Boolean(opts.send) && channel !== null && (!handoverOpen || tapThroughHandover) && !minorsRecord
@@ -411,7 +423,8 @@ export async function draftPatientReply(
   // model, which reads what it said.
   // The language they write in, for the fixed words below (theirLanguage):
   // Spanish unless their own messages are clearly English.
-  const theirs = theirLanguage(turns.filter((m) => m.direction === 'inbound').map((m) => m.body))
+  // At a US clinic, English unless they are clearly Spanish.
+  const theirs = theirLanguage(turns.filter((m) => m.direction === 'inbound').map((m) => m.body)) ?? (us ? 'en' as const : null)
   if (turns.slice(lastOutbound + 1).some((m) => m.direction === 'inbound' && isUnheardVoiceNote(m.media_type, m.transcript)) && newestInboundAt && (opts.store || opts.send)) {
     const now = new Date().toISOString()
     const voiceNoteText = voiceNoteReply(theirs)
@@ -630,7 +643,13 @@ export async function draftPatientReply(
   const offeredBy = ours?.sent_by_ai === true ? 'you' as const : 'colleague' as const
   const answered = turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body)
   // Not one they tapped and then took back (takenBackTap).
-  const chosen = offer && !takenBackTap(answered) ? chosenOfferedTime(offer, answered.join(' ')) : null
+  const chosen = offer && !takenBackTap(answered) ? chosenOfferedTime(offer, (us ? plainUsAnswer(answered) : answered).join(' ')) : null
+  // Last in the prompt, after everything the clinics share: a US clinic's
+  // language and clock, and what a text message can hold.
+  const withPlace = <P extends { conversation: string }>(prompt: P): P => {
+    const extra = [us ? usClinicSection() : '', channel === 'sms' ? smsSection() : ''].filter(Boolean)
+    return extra.length ? { ...prompt, conversation: [prompt.conversation, ...extra].join('\n\n') } : prompt
+  }
   const withChosenTime = <P extends { conversation: string }>(prompt: P): P => (chosen ? { ...prompt, conversation: `${prompt.conversation}\n\n${chosenTimeNote(chosen, Boolean(book), ours ? { sentOn: clinicDateOf(new Date(ours.created_at), calendar.timeZone), today: clinicDateOf(new Date(), calendar.timeZone) } : undefined, offeredBy)}` } : prompt)
 
   // The clinic's monthly ceiling, if it set one: checked before the model is
@@ -654,7 +673,7 @@ export async function draftPatientReply(
         actions,
         ...(tapThroughColleague
           ? { ours: { createdAt: afterColleague!.offerAt, sentByAi: true, automated: false }, inbound: afterColleague!.inbound, tapsOnly: true }
-          : { ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ours.automated) } : null, inbound: turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body) }),
+          : { ours: ours ? { createdAt: ours.created_at, sentByAi: ours.sent_by_ai === true, automated: Boolean(ours.automated) } : null, inbound: acceptable(turns.slice(lastOutbound + 1).filter((m) => m.direction === 'inbound').map((m) => m.body)) }),
         language,
         newPersonReady: true,
         teamNames: team,
@@ -692,7 +711,8 @@ export async function draftPatientReply(
     heldTime: accepted?.kind === 'held' ? accepted.slot : null,
     language,
     maxTokens: MAX_TOKENS,
-    system: withAccepted(buildPatientReplyPrompt({ ...config, toneLine: toneWording(config.tone) }, { facts, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, family: { forNew: family.forNew, forReturning: family.forReturning, members: family.members }, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, app: patientApp, reactivationType, canStopFollowUps: Boolean(stopFollowUps), phoneSharers, earlierVisit, canStopEarlier: Boolean(stopEarlier) })),
+    usClock: us,
+    system: withPlace(withAccepted(buildPatientReplyPrompt({ ...config, toneLine: toneWording(config.tone) }, { facts, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, family: { forNew: family.forNew, forReturning: family.forReturning, members: family.members }, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, app: patientApp, reactivationType, canStopFollowUps: Boolean(stopFollowUps), phoneSharers, earlierVisit, canStopEarlier: Boolean(stopEarlier) }))),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(asHistory(withDayMarks(turns.map((m) => ({ direction: m.direction, content: m.body, at: m.created_at })), calendar.timeZone)), images),
@@ -766,7 +786,7 @@ export async function draftPatientReply(
     const { error: recordError } = await service.from('inbox_reply_drafts').upsert({
       account_id: accountId,
       conversation_key: patientId,
-      body: draft.slice(0, 4000),
+      body: shown(draft).slice(0, 4000),
       drafted_through_at: newestInboundAt,
       dismissed_at: null,
       // A tap booked through a handover leaves it as it was: what was handed
@@ -801,9 +821,9 @@ export async function draftPatientReply(
     if (heldBack === 'person' || heldBack === 'diary') {
       await record(heldBack === 'person' ? 'held_person' : 'held_diary', run, { heldUntil: new Date(Date.now() + PERSON_ACTIVE_MINUTES * 60_000) })
     }
-    if (heldBack) return { status: 'drafted', draft }
+    if (heldBack) return { status: 'drafted', draft: shown(draft) }
     try {
-      await sendAsReceptionist(opts.send.event, service, accountId, target, draft, replyChoices(run, patient.preferred_language, draft))
+      await sendAsReceptionist(opts.send.event, service, accountId, target, draft, replyChoices(run, us ? language : patient.preferred_language, draft))
     } catch (err) {
       // Refused (the window closed, "do not contact"...): it stays a waiting
       // draft, so a person still sees what it would have said -- and is told
@@ -813,7 +833,7 @@ export async function draftPatientReply(
       await record('send_failed', run, { handedOver: true })
       await service.from('inbox_reply_drafts').update({ handed_over_at: new Date().toISOString(), handover_lifts_on_reply: false }).eq('account_id', accountId).eq('conversation_key', patientId)
       await announceHandover(service, accountId, target, name, sendFailedReason(err))
-      return { status: 'drafted', draft }
+      return { status: 'drafted', draft: shown(draft) }
     }
     // Sent: dealt with, so it no longer shows as a draft.
     await record('sent', run)
@@ -835,7 +855,7 @@ export async function draftPatientReply(
     const handOverMinor = Boolean(opts.send) && minorsRecord && channel !== null && !handoverOpen
     const { error } = await service
       .from('inbox_reply_drafts')
-      .upsert({ account_id: accountId, conversation_key: patientId, body: draft.slice(0, 4000), drafted_through_at: newestInboundAt, dismissed_at: null, created_at: new Date().toISOString(), ...(handOverMinor ? { handed_over_at: new Date().toISOString(), handover_lifts_on_reply: false } : {}) })
+      .upsert({ account_id: accountId, conversation_key: patientId, body: shown(draft).slice(0, 4000), drafted_through_at: newestInboundAt, dismissed_at: null, created_at: new Date().toISOString(), ...(handOverMinor ? { handed_over_at: new Date().toISOString(), handover_lifts_on_reply: false } : {}) })
     if (error) throw new Error(`could not store the draft: ${error.message}`)
     if (handOverMinor) await announceHandover(service, accountId, { kind: 'patient', patientId, channel: channel! }, patient.first_name ?? 'Paciente', MINOR_RECORD_REASON)
     // Held back although it may send on its own: a person is in the
@@ -845,7 +865,7 @@ export async function draftPatientReply(
     else if (hold === 'limit') await record('held_limit', run)
     else await record('drafted', run)
   }
-  return { status: 'drafted', draft }
+  return { status: 'drafted', draft: shown(draft) }
 }
 
 /**

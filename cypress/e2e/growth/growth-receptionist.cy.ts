@@ -205,10 +205,9 @@ describe('Growth AI receptionist', () => {
     cy.visit('/growth/receptionist?growth=1')
 
     // Two different nothings, and the row each one lands on is the point.
-    // WhatsApp, Instagram, Messenger and the website chat are built and
-    // merely unconfigured on a fresh account; SMS does not exist at all. An
-    // owner comparing this screen to what they were sold has to be able to
-    // tell those apart.
+    // WhatsApp, Instagram, Messenger and the website chat are merely
+    // unconfigured on a fresh account; SMS is for US clinics, and is not
+    // listed for one that has no number.
     cy.get('[data-test="channel-whatsapp"]').should('contain', 'Not set up')
     cy.get('[data-test="channel-instagram"]').should('contain', 'Not set up')
     cy.get('[data-test="channel-instagram"]').should('not.contain', 'Not available yet')
@@ -216,7 +215,7 @@ describe('Growth AI receptionist', () => {
     cy.get('[data-test="channel-web-chat"]').should('contain', 'Not set up')
     cy.get('[data-test="channel-web-chat-setup"]').should('have.attr', 'href', '/settings/webchat')
     cy.get('[data-test="channel-instagram-setup"]').should('have.attr', 'href', '/settings/integrations')
-    cy.get('[data-test="channel-sms"]').should('contain', 'Not available yet')
+    cy.get('[data-test="channel-sms"]').should('not.exist')
   })
 
   it('calls Instagram connected once it is, and counts it as a live channel', () => {

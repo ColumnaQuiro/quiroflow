@@ -34,6 +34,20 @@ export function useMergeSamples() {
   const supabase = useSupabaseClient()
   const viewAs = useMergePreviewPatient()
 
+  // The phone is not among the clinic columns the store loads, so it is read
+  // once per clinic here. An invented number next to the clinic's real name
+  // and address reads as a wrong number on file.
+  const clinicPhones = useState<Record<string, string>>('automation-merge-clinic-phones', () => ({}))
+  watch(
+    () => store.currentClinicId,
+    async (id) => {
+      if (!id || id in clinicPhones.value) return
+      const { data, error } = await supabase.from('clinics').select('phone').eq('id', id).maybeSingle()
+      if (!error) clinicPhones.value = { ...clinicPhones.value, [id]: data?.phone ?? '' }
+    },
+    { immediate: true },
+  )
+
   const clinicName = computed(() => store.currentClinic?.name ?? '')
   const logoUrl = computed(() => {
     const path = store.currentClinic?.logo_storage_path ?? store.clinics.find((c) => c.logo_storage_path)?.logo_storage_path
@@ -46,6 +60,7 @@ export function useMergeSamples() {
     if (real) return real
     if (key === 'clinic_name') return clinicName.value
     if (key === 'clinic_address') return store.currentClinic?.address ?? ''
+    if (key === 'clinic_phone') return clinicPhones.value[store.currentClinicId ?? ''] ?? ''
     if (key === 'booking_link') return bookingUrl.value
     // The example amount in the clinic's currency; everything else as written.
     return mergeFieldSample(key, 'es', moneyCurrency())

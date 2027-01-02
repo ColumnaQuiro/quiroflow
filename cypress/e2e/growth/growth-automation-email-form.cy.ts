@@ -128,6 +128,19 @@ describe('Email step with a form', () => {
     })
   })
 
+  it("shows the clinic's own phone in the email, not an example one", () => {
+    cy.task('db:updateRows', { table: 'clinics', values: { phone: '+34 900 111 222' }, match: { id: account.clinicId } })
+    flow({
+      triggerEvent: 'appointment.booked',
+      enabled: false,
+      steps: [{ type: 'email', config: { subject: 'Hola', design: { version: 1, blocks: [{ id: 'b1', type: 'footer', html: '<p>{{clinic_phone}}</p>' }] } } }],
+    }).then((rule) => {
+      openStep(rule.id)
+      cy.get('[data-test="email-edit"]').click()
+      cy.get('[data-test="email-builder-canvas"]').its('0.contentDocument.body').should('contain.text', '+34 900 111 222')
+    })
+  })
+
   it('in dry run, records the email for a patient without making a copy of the form', () => {
     flow({
       triggerEvent: 'appointment.completed',

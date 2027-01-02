@@ -240,7 +240,7 @@ async function sendViaBrevo(apiKey: string, senderEmail: string, email: Outgoing
     } catch {
       // Not JSON: the raw text is the most useful thing to show.
     }
-    throw new EmailSendError(`Brevo rejected the email: ${detail}`, 'brevo', { 
+    throw new EmailSendError(`Brevo rejected the email: ${detail}`, 'brevo', {
       quota: brevoRefusedOnQuota(response.status, code, detail),
       refusedUs: brevoRefusedUs(response.status, detail),
       unavailable: response.status >= 500,

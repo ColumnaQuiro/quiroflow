@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import type { NuxtApp } from '#app'
-import { chargeWhileRaising, type RaisedReceipt } from '~/utils/tapCharge'
+import { chargeWhileRaising, readAhead, type RaisedReceipt } from '~/utils/tapCharge'
 
 // Tap to Pay: the phone itself takes the card, through Stripe Terminal
 // (@capacitor-community/stripe-terminal), on the clinic's own Stripe account.
@@ -214,6 +214,8 @@ interface EarlyCharge {
   locationId: string
   /** Null when it could not be opened: the charge then waits for the receipt, as ever. */
   intent: Promise<{ id: string; clientSecret: string } | null>
+  /** Settled once the phone has read it (or could not): what charge() waits for. */
+  ready: Promise<void>
 }
 
 /** Stripe's minimum charge (server/utils/terminalRules.ts). */
@@ -264,21 +266,25 @@ export function useTapToPay() {
   let earlyRefused = false
   /**
    * Gets everything the card screen waits for out of the way before the
-   * charge is pressed: the phone connected and the charge opened on Stripe
-   * for this amount. Nothing is charged by it, and it says nothing when it
+   * charge is pressed: the phone connected, and the charge opened on Stripe
+   * for this amount and read by the phone (preparePaymentIntent, which
+   * patches/ adds to the plugin: reading it on the press cost 0.3 s).
+   * Nothing is charged by it, and it says nothing when it
    * fails: the charge then takes the longer way.
    */
   function openEarly(amountCents: number, location: TerminalLocation) {
     if (earlyRefused || (early && early.amountCents === amountCents && early.locationId === location.locationId)) return
     dropEarly()
-    void connectPhone(location, setup.value?.merchantDisplayName).catch(() => {})
-    early = {
-      amountCents,
-      locationId: location.locationId,
-      intent: nuxtApp
-        .runWithContext(() => useStaffFetch<{ id: string; clientSecret: string }>('/api/terminal/payment-intent', { method: 'POST', body: { amountCents } }))
-        .catch(() => null),
-    }
+    const connected = connectPhone(location, setup.value?.merchantDisplayName)
+    connected.catch(() => {})
+    const intent = nuxtApp
+      .runWithContext(() => useStaffFetch<{ id: string; clientSecret: string }>('/api/terminal/payment-intent', { method: 'POST', body: { amountCents } }))
+      .catch(() => null)
+    const ready = readAhead(intent, connected, async (clientSecret) => {
+      const { StripeTerminal } = await terminalPlugin()
+      await StripeTerminal.preparePaymentIntent({ paymentIntent: clientSecret })
+    })
+    early = { amountCents, locationId: location.locationId, intent, ready }
   }
   /** Not wanted after all (another way to pay, another amount, the sheet closed): nothing is left open on Stripe. */
   function dropEarly() {
@@ -289,8 +295,11 @@ export function useTapToPay() {
   /** The charge opened early for exactly this, for charge() to use; null when there is none. */
   async function takeEarly(amountCents: number, location: TerminalLocation) {
     if (!early || early.amountCents !== amountCents || early.locationId !== location.locationId) return null
-    const { intent } = early
+    const { intent, ready } = early
     early = null
+    // Pressed before the phone finished reading it: that is waited for, not
+    // started again.
+    await ready
     return await intent
   }
 

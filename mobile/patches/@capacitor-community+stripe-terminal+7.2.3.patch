@@ -1,0 +1,178 @@
+diff --git a/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminal.kt b/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminal.kt
+index f89fd66..987b574 100644
+--- a/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminal.kt
++++ b/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminal.kt
+@@ -506,6 +506,32 @@ class StripeTerminal(
+         )
+     }
+ 
++    // QuiroFlow: reads the PaymentIntent ahead of the charge, so that
++    // collectPaymentMethod opens the card screen without asking Stripe first.
++    @Volatile
++    private var prepared: Pair<String, PaymentIntent>? = null
++
++    fun preparePaymentIntent(call: PluginCall) {
++        val clientSecret = call.getString("paymentIntent")
++        if (clientSecret == null) {
++            call.reject("The value of paymentIntent is not set correctly.")
++            return
++        }
++        Terminal.getInstance().retrievePaymentIntent(
++            clientSecret,
++            object : PaymentIntentCallback {
++                override fun onSuccess(paymentIntent: PaymentIntent) {
++                    prepared = Pair(clientSecret, paymentIntent)
++                    call.resolve()
++                }
++
++                override fun onFailure(e: TerminalException) {
++                    call.reject(e.localizedMessage)
++                }
++            }
++        )
++    }
++
+     fun collectPaymentMethod(call: PluginCall) {
+         val paymentIntent = call.getString("paymentIntent")
+         if (paymentIntent == null) {
+@@ -513,6 +539,13 @@ class StripeTerminal(
+             return
+         }
+         this.collectCall = call
++        // Used once: a second try reads it again, as it may have changed.
++        val ahead = prepared
++        prepared = null
++        if (ahead != null && ahead.first == paymentIntent) {
++            createPaymentIntentCallback.onSuccess(ahead.second)
++            return
++        }
+         Terminal.getInstance().retrievePaymentIntent(paymentIntent, createPaymentIntentCallback)
+     }
+ 
+diff --git a/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminalPlugin.kt b/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminalPlugin.kt
+index 2d079a3..cc1c291 100644
+--- a/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminalPlugin.kt
++++ b/node_modules/@capacitor-community/stripe-terminal/android/src/main/java/com/getcapacitor/community/stripe/terminal/StripeTerminalPlugin.kt
+@@ -158,6 +158,11 @@ class StripeTerminalPlugin : Plugin() {
+         implementation.disconnectReader(call)
+     }
+ 
++    @PluginMethod
++    fun preparePaymentIntent(call: PluginCall) {
++        implementation.preparePaymentIntent(call)
++    }
++
+     @PluginMethod
+     fun collectPaymentMethod(call: PluginCall) {
+         implementation.collectPaymentMethod(call)
+diff --git a/node_modules/@capacitor-community/stripe-terminal/dist/esm/definitions.d.ts b/node_modules/@capacitor-community/stripe-terminal/dist/esm/definitions.d.ts
+index 8119aeb..2a2c054 100644
+--- a/node_modules/@capacitor-community/stripe-terminal/dist/esm/definitions.d.ts
++++ b/node_modules/@capacitor-community/stripe-terminal/dist/esm/definitions.d.ts
+@@ -121,6 +121,10 @@ export interface StripeTerminalPlugin {
+     }>;
+     disconnectReader(): Promise<void>;
+     cancelDiscoverReaders(): Promise<void>;
++    /** QuiroFlow: reads the PaymentIntent ahead, for collectPaymentMethod to use. */
++    preparePaymentIntent(options: {
++        paymentIntent: string;
++    }): Promise<void>;
+     collectPaymentMethod(options: {
+         paymentIntent: string;
+     }): Promise<void>;
+diff --git a/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminal.swift b/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminal.swift
+index e2c8da6..c1c72cc 100644
+--- a/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminal.swift
++++ b/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminal.swift
+@@ -220,24 +220,55 @@ public class StripeTerminal: NSObject, DiscoveryDelegate, TerminalDelegate, Read
+         }
+     }
+ 
++    // QuiroFlow: reads the PaymentIntent ahead of the charge, so that
++    // collectPaymentMethod opens the card screen without asking Stripe first.
++    private var prepared: (clientSecret: String, paymentIntent: PaymentIntent)?
++
++    public func preparePaymentIntent(_ call: CAPPluginCall) {
++        guard let clientSecret = call.getString("paymentIntent") else {
++            call.reject("The value of paymentIntent is not set correctly.")
++            return
++        }
++        Terminal.shared.retrievePaymentIntent(clientSecret: clientSecret) { paymentIntent, error in
++            guard let paymentIntent = paymentIntent else {
++                call.reject(error?.localizedDescription ?? "The PaymentIntent could not be read.")
++                return
++            }
++            self.prepared = (clientSecret, paymentIntent)
++            call.resolve()
++        }
++    }
++
+     public func collectPaymentMethod(_ call: CAPPluginCall) {
+-        Terminal.shared.retrievePaymentIntent(clientSecret: call.getString("paymentIntent")!) { retrieveResult, retrieveError in
++        let clientSecret = call.getString("paymentIntent")!
++        // Used once: a second try reads it again, as it may have changed.
++        let ahead = self.prepared
++        self.prepared = nil
++        if let ahead = ahead, ahead.clientSecret == clientSecret {
++            self.collect(ahead.paymentIntent, call)
++            return
++        }
++        Terminal.shared.retrievePaymentIntent(clientSecret: clientSecret) { retrieveResult, retrieveError in
+             if let error = retrieveError {
+                 print("retrievePaymentIntent failed: \(error)")
+-                var errorDetails: [String: Any] = ["message": error.localizedDescription]
++                let errorDetails: [String: Any] = ["message": error.localizedDescription]
+                 call.reject(error.localizedDescription, nil, nil, errorDetails)
+             } else if let paymentIntent = retrieveResult {
+-                self.collectCancelable = Terminal.shared.collectPaymentMethod(paymentIntent) { collectResult, collectError in
+-                    if let error = collectError {
+-                        var errorDetails: [String: Any] = ["message": error.localizedDescription]
+-                        self.plugin?.notifyListeners(TerminalEvents.Failed.rawValue, data: errorDetails)
+-                        call.reject(error.localizedDescription, nil, nil, errorDetails)
+-                    } else if let paymentIntent = collectResult {
+-                        self.plugin?.notifyListeners(TerminalEvents.CollectedPaymentIntent.rawValue, data: [:])
+-                        self.paymentIntent = paymentIntent
+-                        call.resolve()
+-                    }
+-                }
++                self.collect(paymentIntent, call)
++            }
++        }
++    }
++
++    private func collect(_ paymentIntent: PaymentIntent, _ call: CAPPluginCall) {
++        self.collectCancelable = Terminal.shared.collectPaymentMethod(paymentIntent) { collectResult, collectError in
++            if let error = collectError {
++                let errorDetails: [String: Any] = ["message": error.localizedDescription]
++                self.plugin?.notifyListeners(TerminalEvents.Failed.rawValue, data: errorDetails)
++                call.reject(error.localizedDescription, nil, nil, errorDetails)
++            } else if let paymentIntent = collectResult {
++                self.plugin?.notifyListeners(TerminalEvents.CollectedPaymentIntent.rawValue, data: [:])
++                self.paymentIntent = paymentIntent
++                call.resolve()
+             }
+         }
+     }
+diff --git a/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminalPlugin.swift b/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminalPlugin.swift
+index 38c5d67..3e43cfd 100644
+--- a/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminalPlugin.swift
++++ b/node_modules/@capacitor-community/stripe-terminal/ios/Sources/StripeTerminalPlugin/StripeTerminalPlugin.swift
+@@ -15,6 +15,7 @@ public class StripeTerminalPlugin: CAPPlugin, CAPBridgedPlugin {
+         CAPPluginMethod(name: "connectReader", returnType: CAPPluginReturnPromise),
+         CAPPluginMethod(name: "getConnectedReader", returnType: CAPPluginReturnPromise),
+         CAPPluginMethod(name: "disconnectReader", returnType: CAPPluginReturnPromise),
++        CAPPluginMethod(name: "preparePaymentIntent", returnType: CAPPluginReturnPromise),
+         CAPPluginMethod(name: "collectPaymentMethod", returnType: CAPPluginReturnPromise),
+         CAPPluginMethod(name: "cancelCollectPaymentMethod", returnType: CAPPluginReturnPromise),
+         CAPPluginMethod(name: "confirmPaymentIntent", returnType: CAPPluginReturnPromise),
+@@ -70,6 +71,10 @@ public class StripeTerminalPlugin: CAPPlugin, CAPBridgedPlugin {
+         self.implementation.disconnectReader(call)
+     }
+ 
++    @objc func preparePaymentIntent(_ call: CAPPluginCall) {
++        self.implementation.preparePaymentIntent(call)
++    }
++
+     @objc func collectPaymentMethod(_ call: CAPPluginCall) {
+         self.implementation.collectPaymentMethod(call)
+     }

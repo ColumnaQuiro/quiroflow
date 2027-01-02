@@ -121,7 +121,9 @@ jobs:
         uses: actions/cache@v4
         with:
           path: mobile/node_modules
-          key: mobile-modules-${{ runner.os }}-node22-${{ hashFiles('mobile/package-lock.json') }}
+          # patches/ too: npm ci applies them (patch-package), so modules saved
+          # before a patch changed do not have it.
+          key: mobile-modules-${{ runner.os }}-node22-${{ hashFiles('mobile/package-lock.json', 'mobile/patches/**') }}
 
       - run: npm ci
         if: steps.modules.outputs.cache-hit != 'true'

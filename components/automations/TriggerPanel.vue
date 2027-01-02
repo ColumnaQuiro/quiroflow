@@ -149,6 +149,23 @@ watch(
   },
   { immediate: true },
 )
+
+// "Everyone" or "Only some". Everyone is chosen, never assumed: an audience
+// left empty still stops the switch-on (findProblems). What "Only some" held
+// is kept while the panel is open, so looking at the number for everyone does
+// not cost the conditions already written.
+const everyone = computed(() => segment.value.everyone === true)
+let narrowed: Record<string, any> | null = null
+function setEveryone(on: boolean) {
+  if (on === everyone.value) return
+  if (on) {
+    const { filters, rules, audience, exclude, patient_ids } = segment.value
+    narrowed = { filters, rules, audience, exclude, patient_ids }
+    setSegment({ everyone: true, filters: {}, rules: null, audience: null, exclude: [], patient_ids: [] })
+  } else {
+    setSegment({ ...(narrowed ?? {}), everyone: false })
+  }
+}
 function setExclude(i: number, ref: AudienceRef | null) {
   const next = [...(segment.value.exclude ?? [])]
   if (ref) next[i] = ref
@@ -181,7 +198,7 @@ const preview = computed(() => shared?.preview.value ?? null)
 const previewing = computed(() => shared?.previewing.value ?? false)
 const showSample = ref(false)
 watch(
-  () => isSegment.value && who.value === 'patients' && !segment.value.patient_ids?.length,
+  () => isSegment.value && !everyone.value && who.value === 'patients' && !segment.value.patient_ids?.length,
   (none) => {
     if (shared) shared.nobodyChosen.value = none
   },
@@ -201,7 +218,7 @@ function loadSaved() {
 function applyAudience(patch: Record<string, any>) {
   if (patch.audience) whoChoice.value = 'saved'
   else if (patch.filters || patch.rules) whoChoice.value = 'filters'
-  setSegment(patch)
+  setSegment({ ...patch, everyone: false })
 }
 
 const subjects = computed(() => TRIGGER_SUBJECTS)
@@ -464,20 +481,21 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
             <UiBtn class="min-w-0 flex-1" :disabled="exportsBlocked" data-test="audience-export-open" @click="audienceTools?.open('export')">{{ t('Export', 'Exportar') }}</UiBtn>
             <ExportTrialTip />
           </span>
-          <UiBtn v-if="who === 'filters'" class="col-span-2" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</UiBtn>
+          <UiBtn v-if="!everyone && who === 'filters'" class="col-span-2" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</UiBtn>
         </div>
         <AutomationsAudienceTools ref="audienceTools" bare :segment="segment" :is-marketing="rule.is_marketing" :count="preview?.count ?? null" :channels="flowChannels(b.draft.value.steps)" @update="applyAudience" />
 
         <div class="flex flex-col gap-2" data-test="segment-who">
           <span :class="SECTION">{{ t('Who', 'Quiénes') }}</span>
-          <span :class="SEGMENT_WRAP" role="group" :aria-label="t('Who', 'Quiénes')">
+          <AutomationsAudienceScope :everyone="everyone" :is-marketing="rule.is_marketing" :steps="b.draft.value.steps" :preview="preview" @update:everyone="setEveryone" />
+          <span v-if="!everyone" :class="SEGMENT_WRAP" role="group" :aria-label="t('Who', 'Quiénes')">
             <button type="button" :class="segmentBtn(who === 'filters')" :aria-pressed="who === 'filters'" data-test="segment-who-filters" @click="setWho('filters')">{{ t('Patients who…', 'Pacientes que…') }}</button>
             <button type="button" :class="segmentBtn(who === 'saved')" :aria-pressed="who === 'saved'" data-test="segment-who-saved" @click="setWho('saved')">{{ t('A list or segment', 'Una lista o un segmento') }}</button>
             <button type="button" :class="segmentBtn(who === 'patients')" :aria-pressed="who === 'patients'" data-test="segment-who-patients" @click="setWho('patients')">{{ t('Specific patients', 'Pacientes concretos') }}</button>
           </span>
         </div>
-        <AutomationsPatientPicker v-if="who === 'patients'" :model-value="segment.patient_ids ?? []" @update:model-value="setSegment({ patient_ids: $event })" />
-        <div v-if="savedAudienceMode" class="flex flex-col gap-2.5">
+        <AutomationsPatientPicker v-if="!everyone && who === 'patients'" :model-value="segment.patient_ids ?? []" @update:model-value="setSegment({ patient_ids: $event })" />
+        <div v-if="!everyone && savedAudienceMode" class="flex flex-col gap-2.5">
           <AutomationsAudiencePicker :model-value="segment.audience ?? null" test-id="segment-audience" @update:model-value="setSegment({ audience: $event })" />
           <div :class="LABEL">
             {{ t('Leave out whoever is in', 'Excepto quienes estén en') }}
@@ -492,7 +510,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           </div>
           <span :class="HINT">{{ t("Whoever is in it when the send goes out: the list, or the segment's own filters, decide who that is.", 'Quienes estén en ella cuando salga el envío: lo deciden la lista, o los filtros del propio segmento.') }}</span>
         </div>
-        <div v-if="who === 'filters'" class="flex flex-col gap-2">
+        <div v-if="!everyone && who === 'filters'" class="flex flex-col gap-2">
           <!-- A filter with no condition yet (none a group can be given today) keeps the old editor rather than being dropped. -->
           <AutomationsFilterEditor
             v-if="conditions.unconverted.length"

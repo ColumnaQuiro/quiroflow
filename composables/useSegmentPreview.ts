@@ -17,6 +17,8 @@ export interface SegmentPreview {
   alreadyIn: number
   whatsapp: number
   email: number
+  /** How many a message gets to on each channel: with the details for it and, for marketing, consent. */
+  reach: { whatsapp: number; email: number; any: number }
   sample: { id: string; name: string }[]
   /** Left after each row of the conditions' "all of these" block, for the "quedan N" beside it. */
   cumulativeRules?: number[]
@@ -38,7 +40,7 @@ export function useSegmentPreview(b: AutomationBuilder) {
     }
     const segment = rule.value.segment
     if (nobodyChosen.value && !segment?.patient_ids?.length) {
-      preview.value = { count: 0, chosen: null, alreadyIn: 0, whatsapp: 0, email: 0, sample: [] }
+      preview.value = { count: 0, chosen: null, alreadyIn: 0, whatsapp: 0, email: 0, reach: { whatsapp: 0, email: 0, any: 0 }, sample: [] }
       return
     }
     previewing.value = true

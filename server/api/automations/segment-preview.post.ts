@@ -94,6 +94,7 @@ export default defineEventHandler(async (event) => {
     alreadyIn,
     whatsapp: audience.whatsapp,
     email: audience.email,
+    reach: audience.reach,
     sample: (sample ?? []).map((p) => ({ id: p.id, name: `${p.first_name} ${p.last_name ?? ''}`.trim() })),
     ...(cumulative ? { cumulative } : {}),
     ...(cumulativeRules ? { cumulativeRules } : {}),

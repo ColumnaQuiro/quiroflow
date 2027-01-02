@@ -139,4 +139,38 @@ describe('Automations aimed at chosen patients, and limited to a list', () => {
       cy.get('[data-test="segment-count"]').should('contain', '1')
     })
   })
+
+  it('sends to everyone when that is chosen, and says how many it gets to', () => {
+    patient('Elsa', { marketingChannels: ['email'] }).then(() => {
+      patient('Fabio', { marketingChannels: ['whatsapp'] }).then(() => {
+        patient('Gema', { marketingChannels: [] }).then(() => {
+          cy.visit('/automations/new?kind=broadcast')
+          // Never assumed: a new send starts on "Only some".
+          cy.get('[data-test="segment-some"]').should('be.checked')
+          cy.get('[data-test="segment-everyone"]').check()
+          cy.get('[data-test="segment-who-filters"]').should('not.exist')
+          // An email send: Elsa. Fabio only accepted WhatsApp, Gema nothing.
+          cy.get('[data-test="segment-everyone-count"]').should('have.text', '1 patient')
+          cy.get('[data-test="segment-not-reached"]').should('contain', '1 of them')
+          // A service notice goes to all three.
+          cy.get('[data-test="service-toggle"]').click()
+          cy.get('[data-test="segment-everyone-count"]').should('have.text', '3 patients')
+          cy.get('[data-test="segment-some"]').check()
+          cy.get('[data-test="segment-who-filters"]').should('have.attr', 'aria-pressed', 'true')
+        })
+      })
+    })
+  })
+
+  it('enrols everyone who accepted marketing for a send saved as "Everyone"', () => {
+    patient('Hugo', { marketingChannels: ['email'] }).then((hugo) => {
+      patient('Irene', { marketingChannels: [] }).then((irene) => {
+        rule('segment', { isMarketing: true, entryMode: 'once_ever', segment: { everyone: true, filters: {}, rules: null, patient_ids: [], schedule: { kind: 'once' } } }, 'Feliz año')
+        tick()
+        tick()
+        emailsFor(hugo.id).should((rows) => expect(subjects(rows)).to.deep.eq(['Feliz año']))
+        emailsFor(irene.id).should('have.length', 0)
+      })
+    })
+  })
 })

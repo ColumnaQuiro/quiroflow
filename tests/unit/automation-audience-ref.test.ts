@@ -26,8 +26,8 @@ describe('saved audiences', () => {
     const base = { name: 'x', filters: {}, is_marketing: true, dry_run: false, entry_mode: 'once_ever' as const, exit_on: [], quiet_hours: null }
     const step = [{ id: 's', action_type: 'email', config: { subject: 'Hola', body: '<p>Hola</p>' }, parent_id: null, branch: null, position: 0 }]
     const group = (segment: Record<string, unknown>) => findProblems({ ...base, trigger_event: 'segment', segment: { schedule: { kind: 'once' }, ...segment } } as never, step, null)
-    expect(group({ filters: {} }).some((p) => p.message[0].includes('list or segment'))).toBe(true)
-    expect(group({ filters: {}, audience: { kind: 'list', id } }).some((p) => p.message[0].includes('list or segment'))).toBe(false)
+    expect(group({ filters: {} }).some((p) => p.message[0].includes('Choose who it goes to'))).toBe(true)
+    expect(group({ filters: {}, audience: { kind: 'list', id } }).some((p) => p.message[0].includes('Choose who it goes to'))).toBe(false)
     const entered = findProblems({ ...base, trigger_event: 'audience.entered', segment: null } as never, step, null)
     expect(entered.some((p) => p.message[0].startsWith('Choose the list or segment'))).toBe(true)
   })

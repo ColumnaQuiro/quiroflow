@@ -85,6 +85,7 @@ export default defineEventHandler(async (event) => {
   // A list takes from the day's budget for campaigns, not from the part kept
   // for reminders and confirmations (emailBudget.ts).
   const inBulk = <T>(send: () => Promise<T>) => withEmailScope({ kind: 'bulk', accountId: teamMember.account_id }, send).catch((e) => {
+    if (e instanceof EmailDeferred && e.reason === 'provider') throw createError({ statusCode: 503, statusMessage: 'Emails are not going out right now. Try again in half an hour.' })
     if (e instanceof EmailDeferred) throw createError({ statusCode: 429, statusMessage: "Today's limit of emails to lists has been reached. Send the rest tomorrow." })
     throw e
   })

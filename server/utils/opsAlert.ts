@@ -1,6 +1,8 @@
 import type { Json } from '~/types/database.types'
 import { serviceSupabase } from './serviceSupabase'
-import { deliverEmail } from './resend'
+import { FROM_EMAIL, deliverEmail } from './resend'
+import { withoutEmailScope } from './emailBudget'
+import { sendViaSes, sesRegionsFrom } from './sesEmail'
 
 // Facts about QuiroFlow's own providers (platform_status), and the email that
 // tells whoever runs the platform when one of them is about to stop working:
@@ -33,6 +35,10 @@ export async function readPlatformStatus<T = Record<string, unknown>>(key: strin
  * goes out through the same email path, and recording first is what stops
  * that path from alerting about itself in a loop; the cost is that a failed
  * alert is not retried until the window passes.
+ *
+ * When Resend and Brevo both refuse it -- which is what some of these alerts
+ * are about -- it goes through Amazon SES, if that is set up. An alert carries
+ * no patient data and no clinic's email.
  */
 export async function alertOps(name: string, subject: string, lines: string[], everyHours = 6): Promise<void> {
   try {
@@ -46,7 +52,13 @@ export async function alertOps(name: string, subject: string, lines: string[], e
     await writePlatformStatus(key, { sent_at: new Date().toISOString(), subject })
 
     const html = lines.map((l) => `<p style="margin:0 0 10px;font-size:14px;color:#15171E">${l}</p>`).join('')
-    await deliverEmail({ to, subject: `[QuiroFlow] ${subject}`, html })
+    const email = { to, subject: `[QuiroFlow] ${subject}`, html }
+    try {
+      await withoutEmailScope(() => deliverEmail(email))
+    } catch (e) {
+      if (sesRegionsFrom(config.emailSesRegions).size === 0) throw e
+      await sendViaSes({ ...email, fromName: 'QuiroFlow', fromAddress: FROM_EMAIL })
+    }
   } catch (e: any) {
     console.error(`[ops-alert] ${name} could not be sent`, e?.message ?? e)
   }

@@ -435,7 +435,7 @@ export const STEP_TYPES: StepDef[] = [
   { type: 'patient_type', label: ['Give or take a patient type', 'Poner o quitar tipo de paciente'], hint: ['Brings the exercises the type has', 'Trae los ejercicios que tenga el tipo'], group: 'actions', kind: 'action' },
   { type: 'assign_exercises', label: ['Assign exercises', 'Asignar ejercicios'], hint: ['A programme or a schedule by visit', 'Un programa o una pauta por visita'], group: 'actions', kind: 'action' },
   { type: 'notify', label: ['Notify someone on the team', 'Avisar a alguien del equipo'], hint: ['A notification on their phone and in the app', 'Un aviso en su móvil y en la app'], group: 'actions', kind: 'action' },
-  { type: 'webhook', label: ['Webhook', 'Webhook'], hint: ['Send the data to another app', 'Envía los datos a otra aplicación'], group: 'actions', kind: 'action' },
+  { type: 'webhook', label: ['Notify another program', 'Avisar a otro programa'], hint: ['Zapier, Make or your own, by webhook', 'Zapier, Make o el tuyo, por webhook'], group: 'actions', kind: 'action' },
   { type: 'lead_stage', label: ['Change lead stage', 'Cambiar etapa del lead'], hint: ['New, contacted, booked, lost…', 'Nuevo, contactado, cita, perdido…'], group: 'leads', kind: 'action', leadOnly: true },
   { type: 'lead_assign', label: ['Assign the lead', 'Asignar el lead'], hint: ['To someone on the team', 'A alguien del equipo'], group: 'leads', kind: 'action', leadOnly: true },
 ]
@@ -467,6 +467,9 @@ export const DELAY_UNITS = [
   { value: 'minutes', label: ['minutes', 'minutos'] as Pair, minutes: 1 },
   { value: 'hours', label: ['hours', 'horas'] as Pair, minutes: 60 },
   { value: 'days', label: ['days', 'días'] as Pair, minutes: 1440 },
+  // Only ways of typing it: what is stored is minutes, and it reads back in days.
+  { value: 'weeks', label: ['weeks', 'semanas'] as Pair, minutes: 10_080 },
+  { value: 'months', label: ['months (30 days)', 'meses (30 días)'] as Pair, minutes: 43_200 },
 ] as const
 
 export function splitMinutes(minutes: number): { value: number; unit: 'minutes' | 'hours' | 'days' } {
@@ -489,6 +492,8 @@ export interface WaitEventDef {
   value: string
   /** "Wait until they …" */
   until: Pair
+  /** The same under the step's kind («Esperar hasta»): «Hasta que reserve». */
+  headline: Pair
   /** Picker label, "Reserve una cita". */
   label: Pair
   met: Pair
@@ -497,13 +502,13 @@ export interface WaitEventDef {
 }
 
 export const WAIT_EVENTS: WaitEventDef[] = [
-  { value: 'appointment.booked', until: ['Wait until they book', 'Esperar hasta que reserve'], label: ['They book an appointment', 'Reserve una cita'], met: ['Booked', 'Reservó'], timeoutPrefix: ['Did not book in', 'No reservó en'] },
-  { value: 'whatsapp.replied', until: ['Wait until they reply', 'Esperar hasta que responda'], label: ['They reply on WhatsApp', 'Responda por WhatsApp'], met: ['Replied', 'Respondió'], timeoutPrefix: ['No reply in', 'No respondió en'] },
-  { value: 'invoice.paid', until: ['Wait until they pay', 'Esperar hasta que pague'], label: ['They pay what they owe', 'Pague lo pendiente'], met: ['Paid', 'Pagó'], timeoutPrefix: ['Did not pay in', 'No pagó en'] },
-  { value: 'email.opened', until: ['Wait until they open the email', 'Esperar hasta que abra el email'], label: ['They open the email', 'Abra el email'], met: ['Opened', 'Lo abrió'], timeoutPrefix: ['Not opened in', 'No lo abrió en'] },
-  { value: 'email.clicked', until: ['Wait until they click the email', 'Esperar hasta que haga clic'], label: ['They click a link in the email', 'Haga clic en el email'], met: ['Clicked', 'Hizo clic'], timeoutPrefix: ['No click in', 'No hizo clic en'] },
-  { value: 'appointment.checked_in', until: ['Wait until they check in', 'Esperar hasta que haga check-in'], label: ['They check in', 'Haga check-in'], met: ['Checked in', 'Hizo check-in'], timeoutPrefix: ['No check-in in', 'Sin check-in en'] },
-  { value: 'doc.completed', until: ['Wait until they complete the form', 'Esperar hasta que complete el formulario'], label: ['They complete a form', 'Complete un formulario'], met: ['Completed', 'Lo completó'], timeoutPrefix: ['Not completed in', 'No lo completó en'] },
+  { value: 'appointment.booked', until: ['Wait until they book', 'Esperar hasta que reserve'], headline: ['Until they book', 'Hasta que reserve'], label: ['They book an appointment', 'Reserve una cita'], met: ['Booked', 'Reservó'], timeoutPrefix: ['Did not book in', 'No reservó en'] },
+  { value: 'whatsapp.replied', until: ['Wait until they reply', 'Esperar hasta que responda'], headline: ['Until they reply', 'Hasta que responda'], label: ['They reply on WhatsApp', 'Responda por WhatsApp'], met: ['Replied', 'Respondió'], timeoutPrefix: ['No reply in', 'No respondió en'] },
+  { value: 'invoice.paid', until: ['Wait until they pay', 'Esperar hasta que pague'], headline: ['Until they pay', 'Hasta que pague'], label: ['They pay what they owe', 'Pague lo pendiente'], met: ['Paid', 'Pagó'], timeoutPrefix: ['Did not pay in', 'No pagó en'] },
+  { value: 'email.opened', until: ['Wait until they open the email', 'Esperar hasta que abra el email'], headline: ['Until they open the email', 'Hasta que abra el email'], label: ['They open the email', 'Abra el email'], met: ['Opened', 'Lo abrió'], timeoutPrefix: ['Not opened in', 'No lo abrió en'] },
+  { value: 'email.clicked', until: ['Wait until they click the email', 'Esperar hasta que haga clic'], headline: ['Until they click the email', 'Hasta que haga clic'], label: ['They click a link in the email', 'Haga clic en el email'], met: ['Clicked', 'Hizo clic'], timeoutPrefix: ['No click in', 'No hizo clic en'] },
+  { value: 'appointment.checked_in', until: ['Wait until they check in', 'Esperar hasta que haga check-in'], headline: ['Until they check in', 'Hasta que haga check-in'], label: ['They check in', 'Haga check-in'], met: ['Checked in', 'Hizo check-in'], timeoutPrefix: ['No check-in in', 'Sin check-in en'] },
+  { value: 'doc.completed', until: ['Wait until they complete the form', 'Esperar hasta que complete el formulario'], headline: ['Until they complete the form', 'Hasta que complete el formulario'], label: ['They complete a form', 'Complete un formulario'], met: ['Completed', 'Lo completó'], timeoutPrefix: ['Not completed in', 'No lo completó en'] },
 ]
 export const waitEventDef = (value: string) => WAIT_EVENTS.find((w) => w.value === value) ?? null
 

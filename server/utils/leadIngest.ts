@@ -1,3 +1,4 @@
+import { triggerLeadSourceMatches } from '~/utils/automationTriggerMatch'
 import { loose } from '~/server/utils/publicApiHandlers'
 import { definedOnly } from '~/server/utils/publicApiBody'
 import { insertLead, type LEAD_CHANNELS } from '~/server/utils/leads'
@@ -319,6 +320,8 @@ export async function fileLead(supabase: any, accountId: string, lead: LeadToFil
     const rules = await rulesForRaisedEvent(loose(supabase), accountId, 'lead.created')
 
     for (const rule of rules) {
+      // Only from the forms and ads the rule names, when it names any.
+      if (!triggerLeadSourceMatches(rule.atom.options, lead.source)) continue
       // One voice per person. Somebody the receptionist is already talking
       // to on WhatsApp does not also get the welcome drip: the two wrote over
       // each other, the drip welcoming at 9:00 somebody offered times at

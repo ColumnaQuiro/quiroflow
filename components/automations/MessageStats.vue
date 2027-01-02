@@ -1,9 +1,10 @@
 <script setup lang="ts">
-// Last 30 days of one channel, for a step or for the whole automation:
-// WhatsApp sent / delivered / read / failed, email sent / delivered / opened /
-// clicked / bounced. Rates are of what was DELIVERED -- an open rate diluted
-// by messages that never arrived measures the address list, not the message.
-// Test-mode rows are counted apart: they were recorded, not sent.
+// Last 30 days of one channel in a line of words, for the foot of a panel:
+// "41 enviados · 33 leídos · 3 con fallo". A step says the essentials; the
+// whole automation also says what was delivered, clicked and bounced.
+// Rates are of what was DELIVERED -- an open rate diluted by messages that
+// never arrived measures the address list, not the message. Test-mode rows
+// are counted apart: they were recorded, not sent.
 
 const props = defineProps<{
   channel: 'whatsapp' | 'email'
@@ -18,41 +19,37 @@ const props = defineProps<{
     recorded: number
   }
   hidden?: boolean
+  /** A step's: sent, read or opened, and failures when there are any. */
+  brief?: boolean
   testId?: string
 }>()
 const t = useT()
-const cells = computed(() => {
+interface Part { key: string; text: string; sub?: string; danger?: boolean }
+const parts = computed<Part[]>(() => {
   const s = props.stats
+  const sub = (n: number) => (props.brief ? undefined : formatPercent(n, s.delivered) || undefined)
+  const out: Part[] = [{ key: 'Sent', text: t(`${s.sent} sent`, `${s.sent} enviados`) }]
+  if (!props.brief) out.push({ key: 'Delivered', text: t(`${s.delivered} delivered`, `${s.delivered} entregados`) })
   if (props.channel === 'whatsapp') {
-    return [
-      { label: t('Sent', 'Enviados'), value: String(s.sent) },
-      { label: t('Delivered', 'Entregados'), value: String(s.delivered) },
-      { label: t('Read', 'Leídos'), value: String(s.read ?? 0), sub: formatPercent(s.read ?? 0, s.delivered) },
-      { label: t('Failed', 'Fallidos'), value: String(s.failed), danger: s.failed > 0 },
-    ]
+    out.push({ key: 'Read', text: t(`${s.read ?? 0} read`, `${s.read ?? 0} leídos`), sub: sub(s.read ?? 0) })
+    if (s.failed) out.push({ key: 'Failed', text: t(`${s.failed} failed`, `${s.failed} con fallo`), danger: true })
+    return out
   }
-  return [
-    { label: t('Sent', 'Enviados'), value: String(s.sent) },
-    { label: t('Delivered', 'Entregados'), value: String(s.delivered) },
-    { label: t('Opened', 'Abiertos'), value: String(s.opened ?? 0), sub: formatPercent(s.opened ?? 0, s.delivered) },
-    { label: t('Clicked', 'Clics'), value: String(s.clicked ?? 0), sub: formatPercent(s.clicked ?? 0, s.delivered) },
-    { label: t('Bounced / failed', 'Rebotados / fallidos'), value: String((s.bounced ?? 0) + s.failed), danger: (s.bounced ?? 0) + s.failed > 0 },
-  ]
+  out.push({ key: 'Opened', text: t(`${s.opened ?? 0} opened`, `${s.opened ?? 0} abiertos`), sub: sub(s.opened ?? 0) })
+  if (!props.brief) out.push({ key: 'Clicked', text: t(`${s.clicked ?? 0} clicked`, `${s.clicked ?? 0} con clic`), sub: sub(s.clicked ?? 0) })
+  const lost = (s.bounced ?? 0) + s.failed
+  if (lost) out.push({ key: 'Bounced / failed', text: t(`${lost} bounced or failed`, `${lost} rebotados o con fallo`), danger: true })
+  return out
 })
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-3" :data-test="testId">
-    <span class="text-[13px] font-normal text-ink-muted">{{ channel === 'whatsapp' ? 'WhatsApp' : 'Email' }} · {{ t('last 30 days', 'últimos 30 días') }}</span>
-    <p v-if="hidden" class="text-[12px] text-ink-muted">{{ t('Needs Inbox access.', 'Necesita acceso a la Bandeja.') }}</p>
-    <div v-else class="grid grid-cols-3 gap-x-3 gap-y-2">
-      <div v-for="c in cells" :key="c.label" class="flex flex-col" :data-test="`${testId}-${c.label}`">
-        <span class="text-[11px] text-ink-muted">{{ c.label }}</span>
-        <span class="tabular-nums text-[14px] font-normal" :class="c.danger ? 'text-danger-text' : 'text-ink-900'">
-          {{ c.value }}<span v-if="c.sub" class="ml-1 text-[11px] font-normal text-ink-muted">{{ c.sub }}</span>
-        </span>
-      </div>
-    </div>
-    <p v-if="!hidden && stats.recorded" class="text-[11.5px] text-warning-text">{{ t(`${stats.recorded} recorded in test mode, not sent.`, `${stats.recorded} registrados en modo prueba, sin enviar.`) }}</p>
-  </div>
+  <span :data-test="testId">
+    <template v-if="!brief">{{ channel === 'whatsapp' ? 'WhatsApp' : 'Email' }}: </template>
+    <template v-if="hidden">{{ t('needs Inbox access', 'necesita acceso a la Bandeja') }}</template>
+    <template v-else>
+      <template v-for="(p, i) in parts" :key="p.key"><template v-if="i"> · </template><span class="tabular-nums" :class="p.danger ? 'text-danger-text' : ''" :data-test="`${testId}-${p.key}`">{{ p.text }}<template v-if="p.sub"> ({{ p.sub }})</template></span></template>
+      <span v-if="stats.recorded" class="text-warning-text"> · {{ t(`${stats.recorded} recorded in test mode, not sent.`, `${stats.recorded} registrados en modo prueba, sin enviar.`) }}</span>
+    </template>
+  </span>
 </template>

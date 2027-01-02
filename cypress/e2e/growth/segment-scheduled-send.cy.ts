@@ -26,6 +26,7 @@ describe('Scheduling a group send', () => {
     cy.visit('/automations/new?kind=broadcast')
     // A send starts with an empty email; this one builds its own steps.
     cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-menu"]').click()
     cy.get('[data-test="step-remove"]').click()
     cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="segment-once-scheduled"]').click()
@@ -36,7 +37,7 @@ describe('Scheduling a group send', () => {
     cy.contains('11:30').should('be.visible')
     // Who the filter picks, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
-    cy.get('[data-test="service-reason-clinic"]').check()
+    cy.get('[data-test="service-reason"]').select('clinic')
     cy.get('[data-test="cond-add-all"]').select('tags')
     cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
     cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)

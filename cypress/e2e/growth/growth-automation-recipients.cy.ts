@@ -119,7 +119,7 @@ describe('Automations aimed at chosen patients, and limited to a list', () => {
         cy.location('pathname').should('eq', '/automations/new')
         // A one-off send, open on who it reaches.
         cy.get('[data-test="trigger-panel"]').should('be.visible')
-        cy.get('[data-test="segment-who-patients"]').should('have.attr', 'aria-pressed', 'true')
+        cy.get('[data-test="segment-who"]').should('have.value', 'patients')
         cy.get('[data-test="segment-patients-chosen"]').should('contain', 'Alba Prueba').and('contain', 'Bruno Prueba')
         // A marketing send: Bruno never agreed, so one of the two receives it.
         cy.get('[data-test="segment-count"]').should('contain', '1')
@@ -131,7 +131,7 @@ describe('Automations aimed at chosen patients, and limited to a list', () => {
   it('adds patients one by one in the builder', () => {
     patient('Dora', { marketingChannels: ['email'] }).then(() => {
       cy.visit('/automations/new?kind=broadcast')
-      cy.get('[data-test="segment-who-patients"]').click()
+      cy.get('[data-test="segment-who"]').select('patients')
       cy.get('[data-test="segment-count"]').should('contain', '0')
       cy.get('[data-test="segment-patients-search"]').type('Dora')
       cy.contains('[data-test="segment-patients-result"]', 'Dora Prueba').click()
@@ -145,18 +145,18 @@ describe('Automations aimed at chosen patients, and limited to a list', () => {
       patient('Fabio', { marketingChannels: ['whatsapp'] }).then(() => {
         patient('Gema', { marketingChannels: [] }).then(() => {
           cy.visit('/automations/new?kind=broadcast')
-          // Never assumed: a new send starts on "Only some".
-          cy.get('[data-test="segment-some"]').should('be.checked')
-          cy.get('[data-test="segment-everyone"]').check()
-          cy.get('[data-test="segment-who-filters"]').should('not.exist')
+          // Never assumed: a new send starts on conditions.
+          cy.get('[data-test="segment-who"]').should('have.value', 'filters')
+          cy.get('[data-test="segment-who"]').select('everyone')
+          cy.get('[data-test="cond-add-all"]').should('not.exist')
           // An email send: Elsa. Fabio only accepted WhatsApp, Gema nothing.
           cy.get('[data-test="segment-everyone-count"]').should('have.text', '1 patient')
           cy.get('[data-test="segment-not-reached"]').should('contain', '1 of them')
           // A service notice goes to all three.
           cy.get('[data-test="service-toggle"]').click()
           cy.get('[data-test="segment-everyone-count"]').should('have.text', '3 patients')
-          cy.get('[data-test="segment-some"]').check()
-          cy.get('[data-test="segment-who-filters"]').should('have.attr', 'aria-pressed', 'true')
+          cy.get('[data-test="segment-who"]').select('filters')
+          cy.get('[data-test="cond-add-all"]').should('exist')
         })
       })
     })

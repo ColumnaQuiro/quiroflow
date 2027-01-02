@@ -67,8 +67,8 @@ describe('Automation builder: step panels', () => {
       cy.get('select').should('have.value', 'days')
     })
     // The limit named where it is decided, rather than discovered by someone
-    // whose 30-second wait became 15 minutes.
-    cy.get('[data-test="inspector"]').should('contain', 'checked every 15 minutes')
+    // whose 30-second wait became 15 minutes: behind the "i" beside the field.
+    cy.get('[data-test="inspector"] [data-cy=info-tip][aria-label*="checked every 15 minutes"]').should('exist')
     // The regression: a Wait must not drag the webhook fields in with it.
     cy.contains('Signing secret').should('not.exist')
     cy.get('[data-test="webhook-url"]').should('not.exist')
@@ -277,9 +277,10 @@ describe('Automation builder: step panels', () => {
     cy.get('[data-test="email-builder-mobile"]').click()
     cy.get('[data-test="email-builder-canvas"]').should('have.css', 'width', '375px')
 
-    // Back on the flow, the drawer previews the same email, and Save stores the blocks.
+    // Back on the flow, the preview shows the same email, and Save stores the blocks.
     cy.get('[data-test="email-builder-done"]').click()
     cy.get('[data-test="email-builder"]').should('not.exist')
+    cy.get('[data-test="email-preview-open"]').click()
     cy.get('[data-test="email-preview-subject"]').should('have.text', 'Te echamos de menos, Lucía')
     cy.get('[data-test="email-preview"] iframe').should('have.attr', 'srcdoc').and('contain', 'Pide tu cita').and('contain', 'role="presentation"')
   })
@@ -314,7 +315,9 @@ describe('Automation builder: step panels', () => {
       cy.contains('[data-test^="node-"]', 'Gracias').click()
       cy.get('[data-test="email-builder"]').should('not.exist')
       cy.get('[data-test="email-body"]').should('contain', 'Gracias por venir')
+      cy.get('[data-test="email-preview-open"]').click()
       cy.get('[data-test="email-preview"] iframe').should('have.attr', 'srcdoc').and('contain', 'Reserva tu próxima cita').and('not.contain', 'role="presentation"')
+      cy.get('[data-cy=modal-close]').click()
       // Switched: the body comes along in a text block, and the button stays a button.
       cy.get('[data-test="email-switch-blocks"]').click()
       cy.get('[data-test="email-block-list"] li').should('have.length', 2)
@@ -334,6 +337,7 @@ describe('Automation builder: step panels', () => {
     cy.get('[data-test="email-builder-subject"]').type('Toca revisión')
     cy.get('[data-test="email-block-heading"]').click()
     cy.get('[data-test="block-heading"]').clear().type('Ya te toca la revisión')
+    cy.get('[data-cy="email-builder-menu"]').click()
     cy.get('[data-test="email-builder-save-template"]').click()
     cy.get('[data-test="email-template-name"]').clear().type('Revisión anual')
     cy.get('[data-cy="confirm-dialog-confirm"]').click()

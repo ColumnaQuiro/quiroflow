@@ -2,12 +2,15 @@
 import { AUDIENCE_FIELDS, FIELD_GROUPS, audienceFieldDef, defaultConditionValue, newCondition, type AudienceCondition, type FieldDef } from '~/utils/audienceRules'
 import { say } from '~/utils/automationCatalog'
 import { asAudienceRefs, type AudienceRef } from '~/utils/automationAudience'
-import { HINT } from '~/utils/automationUi'
+import { audienceConditionText } from '~/utils/automationDescribe'
 
 // One condition of a group send: field, how, value -- "Última visita · hace
 // más de · 90 días". The field picker is grouped as the catalog groups it
 // (utils/audienceRules.ts), and the value control follows from what the
 // operator asks for, so every row reads as one sentence.
+//
+// With `sentence` it IS one until it is opened: "Última visita: hace más de
+// 90 días", with what can be done to it under ···.
 
 const props = defineProps<{
   modelValue: AudienceCondition
@@ -15,9 +18,11 @@ const props = defineProps<{
   count?: number | null
   /** Fields not offered here. */
   hiddenFields?: string[]
+  sentence?: boolean
+  open?: boolean
   testId: string
 }>()
-const emit = defineEmits<{ 'update:modelValue': [value: AudienceCondition]; remove: [] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: AudienceCondition]; remove: []; toggle: [] }>()
 const t = useT()
 const b = useBuilder()
 
@@ -102,24 +107,39 @@ function setAudience(i: number, ref: AudienceRef | null) {
 }
 
 const fieldLabel = computed(() => (def.value ? say(t, def.value.label) : props.modelValue.field))
+const editing = computed(() => !props.sentence || props.open)
+/** "Última visita: hace más de 90 días". */
+const text = computed(() => {
+  const full = audienceConditionText(t, props.modelValue, b.lookup.value)
+  const rest = full.startsWith(fieldLabel.value) ? full.slice(fieldLabel.value.length).trim() : ''
+  return rest ? `${fieldLabel.value}: ${rest}` : full
+})
 </script>
 
 <template>
-  <div class="flex items-start gap-2" :data-test="testId">
-    <div class="flex min-w-0 flex-1 flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-2.5">
-      <div class="flex items-center gap-2">
-        <UiSelect class="min-w-0 flex-1" :model-value="modelValue.field" :aria-label="t('Condition', 'Condición')" data-test="cond-field" @update:model-value="setField(String($event))">
+  <div :class="sentence ? 'flex flex-col border-b border-line-divider' : ''" :data-test="testId">
+    <div v-if="sentence" class="flex min-h-[43px] items-center gap-3">
+      <!-- ui-primitives-ok: the whole line opens the condition -->
+      <button type="button" class="min-w-0 flex-1 rounded-ctlSm py-2 text-left text-[14.5px] leading-snug text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900" :aria-expanded="open" data-test="cond-sentence" @click="emit('toggle')">{{ text }}</button>
+      <span v-if="count !== null && count !== undefined" class="shrink-0 tabular-nums text-[13px] text-ink-muted" data-test="cond-left" :title="t('Patients left after this condition', 'Pacientes que quedan tras esta condición')">{{ t(`${count} left`, `quedan ${count}`) }}</span>
+      <UiMenu
+        :name="text"
+        :items="[
+          { label: open ? t('Close', 'Cerrar') : t('Change', 'Cambiar'), action: () => emit('toggle') },
+          { label: t('Remove', 'Quitar'), danger: true, cy: 'cond-menu-remove', action: () => emit('remove') },
+        ]"
+      />
+    </div>
+    <div v-if="editing" class="flex items-start gap-2" :class="sentence ? 'pb-3' : ''">
+    <div class="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
+        <UiSelect class="min-w-0 max-w-full flex-auto" :title="def ? say(t, def.hint) : undefined" :model-value="modelValue.field" :aria-label="t('Condition', 'Condición')" data-test="cond-field" @update:model-value="setField(String($event))">
           <optgroup v-for="g in groups" :key="g.key" :label="say(t, g.label)">
             <option v-for="f in g.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
           </optgroup>
         </UiSelect>
-        <span v-if="count !== null && count !== undefined" class="shrink-0 rounded-full bg-brand-tint px-2 py-0.5 tabular-nums text-[11.5px] font-normal text-brand-text" data-test="cond-left" :title="t('Patients left after this condition', 'Pacientes que quedan tras esta condición')">
-          {{ t(`${count} left`, `quedan ${count}`) }}
-        </span>
-      </div>
 
       <!-- A value drops under a long operator rather than shrink beside it. -->
-      <div v-if="def && op" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+      <template v-if="def && op">
         <UiSelect v-if="def.ops.length > 1" class="w-auto min-w-0 flex-auto" :model-value="op.op" :aria-label="t(`How: ${fieldLabel}`, `Cómo: ${fieldLabel}`)" data-test="cond-op" @update:model-value="setOp(String($event))">
           <option v-for="o in def.ops" :key="o.op" :value="o.op">{{ say(t, o.label) }}</option>
         </UiSelect>
@@ -170,9 +190,9 @@ const fieldLabel = computed(() => (def.value ? say(t, def.value.label) : props.m
           test-id="cond-value"
           @update:model-value="set({ value: $event })"
         />
-      </div>
+      </template>
 
-      <div v-if="op?.value === 'audiences'" class="flex flex-col gap-1.5">
+      <div v-if="op?.value === 'audiences'" class="flex w-full flex-col gap-2">
         <AutomationsAudiencePicker
           v-for="(ref, i) in [...audiences, null]"
           :key="ref ? `${ref.kind}:${ref.id}` : `new-${audiences.length}`"
@@ -183,7 +203,7 @@ const fieldLabel = computed(() => (def.value ? say(t, def.value.label) : props.m
         />
       </div>
 
-      <div v-if="def?.byType" class="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-700">
+      <div v-if="def?.byType" class="flex w-full flex-wrap items-center gap-2 text-[13px] text-ink-muted">
         <span>{{ t('Counting only', 'Contando solo') }}</span>
         <AutomationsMultiPick
           class="min-w-[120px] flex-1"
@@ -194,9 +214,8 @@ const fieldLabel = computed(() => (def.value ? say(t, def.value.label) : props.m
           @update:model-value="set({ types: $event.length ? $event : undefined })"
         />
       </div>
-
-      <p v-if="def" :class="HINT">{{ say(t, def.hint) }}</p>
     </div>
     <UiIconBtn icon="close" size="md" tone="danger" :label="t(`Remove condition: ${fieldLabel}`, `Quitar condición: ${fieldLabel}`)" data-test="cond-remove" @click="emit('remove')" />
+    </div>
   </div>
 </template>

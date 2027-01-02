@@ -159,7 +159,7 @@ const fields = computed<PickerVariable[]>(
 
 // ---- merge fields as chips
 
-const CHIP = 'rounded-[5px] border border-brand-tintBorder bg-brand-tint px-1 text-[12px] font-normal text-brand-text whitespace-nowrap'
+const CHIP = 'rounded-[5px] bg-surface-subtle px-1.5 py-0.5 font-normal text-ink-900 whitespace-nowrap'
 const escapeHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 const labelOf = (key: string) => fields.value.find((f) => f.key === key)?.label ?? key
 function chipNode(key: string) {
@@ -170,8 +170,10 @@ function chipNode(key: string) {
   span.textContent = labelOf(key)
   return span
 }
+// Only in the text: a field inside a tag (href="{{payment_link}}") is the
+// link's address, and a chip there would break the link in two.
 function toEditor(html: string) {
-  return html.replace(/\{\{(\w+)\}\}/g, (_, key: string) => `<span data-var="${key}" contenteditable="false" class="${CHIP}">${escapeHtml(labelOf(key))}</span>`)
+  return html.replace(/<[^>]*>|\{\{(\w+)\}\}/g, (raw: string, key?: string) => !key ? raw : `<span data-var="${key}" contenteditable="false" class="${CHIP}">${escapeHtml(labelOf(key))}</span>`)
 }
 function fromEditor() {
   const el = editorRef.value
@@ -270,40 +272,36 @@ function onEditorKeydown(e: KeyboardEvent) {
 function onInput() {
   emit('update:modelValue', fromEditor())
 }
-// In script, not the template: a "{{" in template text would open an interpolation.
-const fieldHint = computed(() => t('{ } Field, or typing {{, inserts their details.', '{ } Campo, o escribir {{, inserta sus datos.'))
+const imageHint = computed(() => t(`Image (up to ${(MAX_IMAGE_BYTES / (1024 * 1024)).toFixed(0)} MB); it can also be dragged in`, `Imagen (hasta ${(MAX_IMAGE_BYTES / (1024 * 1024)).toFixed(0)} MB); también puedes arrastrarla`))
 </script>
 
 <template>
   <div class="overflow-hidden rounded-ctl border border-line-control">
-    <div class="flex flex-wrap items-center gap-1 border-b border-line-control bg-surface-subtle px-2 py-1.5">
+    <div class="flex flex-wrap items-center gap-1 border-b border-line-divider px-2 py-1">
       <UiIconBtn :label="t('Bold', 'Negrita')" @click="exec('bold')"><span class="text-[13px] font-semibold">B</span></UiIconBtn>
       <UiIconBtn :label="t('Italic', 'Cursiva')" @click="exec('italic')"><span class="text-[13px] italic">I</span></UiIconBtn>
       <UiIconBtn :label="t('Underline', 'Subrayado')" @click="exec('underline')"><span class="text-[13px] underline">U</span></UiIconBtn>
-      <span class="mx-1 h-4 w-px bg-line-control"></span>
-      <!-- ui-primitives-ok: the words of a formatting bar, on its grey -->
-      <button type="button" class="rounded-ctlSm px-2 py-1 text-[12px] font-normal text-ink-600 hover:bg-line-faint" :title="t('Link (Ctrl/Cmd + K)', 'Enlace (Ctrl/Cmd + K)')" @click="insertLink">{{ t('Link', 'Enlace') }}</button>
-      <button type="button" class="rounded-ctlSm px-2 py-1 text-[12px] font-normal text-ink-600 hover:bg-line-faint" :disabled="uploading" @click="pickImage">
-        {{ uploading ? t('Uploading…', 'Subiendo…') : t('Image', 'Imagen') }}
-      </button>
+      <span class="mx-1 h-4 w-px bg-line-divider"></span>
+      <UiIconBtn :label="t('Link (Ctrl/Cmd + K)', 'Enlace (Ctrl/Cmd + K)')" @click="insertLink"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg></UiIconBtn>
+      <UiIconBtn :label="uploading ? t('Uploading…', 'Subiendo…') : imageHint" :disabled="uploading" @click="pickImage"><svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2" /><circle cx="9" cy="10" r="1.4" /><path d="M5 18l5-5 3 3 3-3 4 4" /></svg></UiIconBtn>
       <input ref="fileInputRef" type="file" accept="image/*" class="hidden" @change="onFileChosen" />
       <!-- ui-primitives-ok: the words of a formatting bar, on its grey -->
       <button
         ref="pickerButton"
         type="button"
-        class="ml-auto flex items-center gap-1.5 rounded-ctlSm px-2 py-1 text-[12px] font-normal text-ink-600 hover:bg-line-faint hover:text-brand-text touch:min-h-10"
+        class="ml-auto flex items-center gap-1.5 rounded-ctlSm px-2 py-1 text-[14px] font-normal text-ink-900 hover:bg-surface-subtle touch:min-h-10"
         :aria-expanded="!!open"
         data-test="email-body-fields"
         @mousedown.prevent
         @click="openFromToolbar"
-      ><span class="tabular-nums font-normal">{ }</span>{{ t('Field', 'Campo') }}</button>
+      ><span class="tabular-nums font-normal">{ }</span>{{ t('Variable', 'Variable') }}</button>
     </div>
     <div
       ref="editorRef"
       data-test="email-body"
       contenteditable="true"
-      class="min-h-[120px] px-3 py-2 text-[13.5px] font-normal text-ink-900 focus:outline-none [&_img]:max-w-full [&_a]:text-brand-text [&_a]:underline"
-      :class="dragOver ? 'bg-brand-tint' : ''"
+      class="min-h-[200px] px-3.5 py-3 text-[14.5px] leading-relaxed font-normal text-ink-900 focus:outline-none [&_img]:max-w-full [&_a]:underline"
+      :class="dragOver ? 'bg-surface-subtle' : ''"
       @input="onEditorInput"
       @keydown="onEditorKeydown"
       @paste="onPaste"
@@ -321,7 +319,6 @@ const fieldHint = computed(() => t('{ } Field, or typing {{, inserts their detai
       @pick="pick"
       @close="open = null"
     />
-    <p v-if="uploadError" class="border-t border-line-control px-3 py-1.5 text-[11.5px] text-danger-text">{{ uploadError }}</p>
-    <p class="border-t border-line-control px-3 py-1.5 text-[11px] text-ink-faint2">{{ fieldHint }} {{ t('Ctrl/Cmd + B, I, U for bold, italic and underline; Ctrl/Cmd + K, or paste a URL over selected text, to link it. Drag an image in, or use the Image button. Max', 'Ctrl/Cmd + B, I, U para negrita, cursiva y subrayado; Ctrl/Cmd + K, o pega una URL sobre el texto seleccionado, para enlazarlo. Arrastra una imagen, o usa el botón Imagen. Máx.') }} {{ (MAX_IMAGE_BYTES / (1024 * 1024)).toFixed(0) }} MB.</p>
+    <p v-if="uploadError" class="border-t border-line-divider px-3.5 py-2 text-[13px] text-danger-text">{{ uploadError }}</p>
   </div>
 </template>

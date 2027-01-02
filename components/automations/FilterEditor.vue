@@ -20,6 +20,8 @@ const props = defineProps<{
   /** Filters not offered for adding (a row already in use still shows, to be read and removed). */
   hiddenKeys?: FilterKey[]
   testPrefix?: string
+  /** Only the rows: what can be added is offered by the caller (`addable`, `add`). */
+  rowsOnly?: boolean
 }>()
 const emit = defineEmits<{ 'update:modelValue': [value: Record<string, any>] }>()
 
@@ -47,12 +49,11 @@ function remove(key: FilterKey) {
   for (const k of FILTER_KEYS[key]) delete next[k]
   emit('update:modelValue', next)
 }
-const adding = ref('')
 function add(key: string) {
   if (!key) return
   set(defaultFilterValue(key as FilterKey))
-  adding.value = ''
 }
+defineExpose({ offered, used, add })
 
 // Archived types are not offered for a new filter, but one the rule already
 // uses stays listed (ticked, marked) -- dropping it would untick it on the
@@ -98,10 +99,10 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2.5">
+  <div class="flex flex-col gap-3 empty:hidden">
     <div v-for="key in used" :key="key" class="flex items-start gap-2" :data-test="`${testPrefix ?? 'filter'}-${key}`">
-      <div class="flex min-w-0 flex-1 flex-col gap-1.5 rounded-ctl border border-line bg-surface-subtle p-2.5">
-        <span class="text-[12px] font-normal text-ink-700">{{ label(key) }}</span>
+      <div class="flex min-w-0 flex-1 flex-col gap-1.5">
+        <span class="text-[14.5px] leading-snug text-ink-900">{{ label(key) }}</span>
 
         <AutomationsMultiPick
           v-if="key === 'appointment_types'"
@@ -127,7 +128,7 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           :placeholder="t('Any practitioner', 'Cualquier profesional')"
           @update:model-value="set({ practitioner_ids: $event })"
         />
-        <div v-else-if="key === 'total_visits'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'total_visits'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('exactly', 'exactamente') }}</span>
           <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="modelValue.total_visits" :aria-label="label(key)" @update:model-value="set({ total_visits: Math.max(0, Math.round(Number($event) || 0)) })" />
           <span :class="HINT">{{ t('completed visits (of the chosen types, if any)', 'visitas completadas (de los tipos elegidos, si hay)') }}</span>
@@ -143,7 +144,7 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           <option value="yes">{{ t('has one', 'existe') }}</option>
           <option value="no">{{ t('has none', 'no existe') }}</option>
         </UiSelect>
-        <div v-else-if="key === 'last_visit'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'last_visit'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('more than', 'hace más de') }}</span>
           <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="lastVisitValue" :aria-label="label(key)" @update:model-value="setLastVisit(Number($event))" />
           <UiSelect class="min-w-0 w-28" :model-value="lastVisitUnit" :aria-label="t('Unit', 'Unidad')" @update:model-value="setLastVisit(lastVisitValue, String($event) as 'months' | 'days')">
@@ -152,27 +153,27 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           </UiSelect>
           <span :class="HINT">{{ t('ago', 'atrás') }}</span>
         </div>
-        <div v-else-if="key === 'last_visit_within'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'last_visit_within'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('at most', 'como mucho') }}</span>
           <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.last_visit_within_days) || 1" :aria-label="label(key)" @update:model-value="set({ last_visit_within_days: Math.max(1, Math.round(Number($event) || 1)) })" />
           <span :class="HINT">{{ t('days ago (with "Last visit", a band)', 'días atrás (con «Última visita», una franja)') }}</span>
         </div>
-        <div v-else-if="key === 'min_visits'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'min_visits'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('at least', 'al menos') }}</span>
           <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="modelValue.min_visits" :aria-label="label(key)" @update:model-value="set({ min_visits: Math.max(0, Math.round(Number($event) || 0)) })" />
           <span :class="HINT">{{ t('completed visits', 'visitas completadas') }}</span>
         </div>
-        <div v-else-if="key === 'max_visits'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'max_visits'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('at most', 'como mucho') }}</span>
           <AutomationsDraftInput type="number" min="0" class="w-20" :model-value="modelValue.max_visits" :aria-label="label(key)" @update:model-value="set({ max_visits: Math.max(0, Math.round(Number($event) || 0)) })" />
           <span :class="HINT">{{ t('completed visits', 'visitas completadas') }}</span>
         </div>
-        <div v-else-if="key === 'no_whatsapp_sent'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'no_whatsapp_sent'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('nothing sent in the last', 'sin ningún envío en los últimos') }}</span>
           <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.no_whatsapp_sent_days) || 1" :aria-label="label(key)" @update:model-value="set({ no_whatsapp_sent_days: Math.max(1, Math.round(Number($event) || 1)) })" />
           <span :class="HINT">{{ t('days, by anyone or any automation', 'días, por nadie ni por otra automatización') }}</span>
         </div>
-        <div v-else-if="key === 'care_plan_overdue'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700" data-cy="filter-care-plan-overdue">
+        <div v-else-if="key === 'care_plan_overdue'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900" data-cy="filter-care-plan-overdue">
           <span>{{ t('a visit overdue by', 'una visita atrasada') }}</span>
           <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.care_plan_overdue_days) || 1" :aria-label="label(key)" @update:model-value="set({ care_plan_overdue_days: Math.max(1, Math.round(Number($event) || 1)) })" />
           <span :class="HINT">{{ t('days or more, nothing booked', 'días o más, sin cita') }}</span>
@@ -204,7 +205,7 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           :placeholder="t('Choose locations', 'Elige sedes')"
           @update:model-value="set({ clinic_ids: $event })"
         />
-        <div v-else-if="key === 'audience'" class="flex flex-col gap-2 text-[13px] text-ink-700" data-test="filter-audience">
+        <div v-else-if="key === 'audience'" class="flex flex-col gap-2 text-[14.5px] text-ink-900" data-test="filter-audience">
           <span>{{ t('Is in any of', 'Está en alguna de') }}</span>
           <AutomationsAudiencePicker
             v-for="(a, i) in [...audienceRefs('in_audiences'), null]"
@@ -248,9 +249,9 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
         />
         <p v-else-if="key === 'reminder_unanswered'" :class="HINT">{{ t('Not if they already confirmed this appointment or asked to change it, answering a reminder. Confirming when it was booked does not count.', 'No si ya confirmó esta cita o pidió cambiarla al contestar un recordatorio. Confirmar al reservarla no cuenta.') }}</p>
         <p v-else-if="key === 'appointment_confirmed'" :class="HINT">{{ t('Only if they said they are coming: Yes to a confirmation or reminder, in the app, or by paying the deposit. Moving the appointment undoes it.', 'Solo si dijo que viene: «Sí» a una confirmación o un recordatorio, desde la app o pagando la señal. Si la cita se mueve, deja de contar.') }}</p>
-        <div v-else-if="key === 'visit_number'" class="flex flex-col gap-1.5 text-[13px] text-ink-700">
+        <div v-else-if="key === 'visit_number'" class="flex flex-col gap-1.5 text-[14.5px] text-ink-900">
           <label class="flex items-center gap-2">
-            <input type="checkbox" class="h-4 w-4 accent-brand" :checked="visitNumber.first !== false" :data-test="`${testPrefix ?? 'filter'}-visit-first`" @change="set({ visit_number: { ...visitNumber, first: ($event.target as HTMLInputElement).checked } })" />
+            <input type="checkbox" class="h-4 w-4 accent-ink-900" :checked="visitNumber.first !== false" :data-test="`${testPrefix ?? 'filter'}-visit-first`" @change="set({ visit_number: { ...visitNumber, first: ($event.target as HTMLInputElement).checked } })" />
             {{ t('Their first visit', 'Su primera visita') }}
           </label>
           <span class="flex flex-wrap items-center gap-2">
@@ -259,7 +260,7 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
             <span :class="HINT">{{ t('visits (0 = never), this one included', 'visitas (0 = nunca), contando esta') }}</span>
           </span>
         </div>
-        <div v-else-if="key === 'not_rated'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'not_rated'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('not asked "how did we do?" in the last', 'sin preguntarle «¿qué tal te hemos atendido?» en los últimos') }}</span>
           <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="Number(modelValue.not_rated_days) || 30" :aria-label="label(key)" @update:model-value="set({ not_rated_days: Math.max(1, Math.round(Number($event) || 30)) })" />
           <span :class="HINT">{{ t('days, by any automation', 'días, por ninguna automatización') }}</span>
@@ -272,14 +273,14 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
           :placeholder="t('Any of these types', 'Alguno de estos tipos')"
           @update:model-value="set({ patient_type_ids: $event })"
         />
-        <div v-else-if="key === 'age'" class="flex flex-wrap items-center gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'age'" class="flex flex-wrap items-center gap-2 text-[14.5px] text-ink-900">
           <span>{{ t('from', 'de') }}</span>
           <AutomationsDraftInput type="number" min="0" class="w-24" :model-value="modelValue.age_min ?? ''" :placeholder="t('any', 'cualquiera')" :aria-label="t('Minimum age', 'Edad mínima')" @update:model-value="set({ age_min: intOrUndefined($event) })" />
           <span>{{ t('to', 'a') }}</span>
           <AutomationsDraftInput type="number" min="0" class="w-24" :model-value="modelValue.age_max ?? ''" :placeholder="t('any', 'cualquiera')" :aria-label="t('Maximum age', 'Edad máxima')" @update:model-value="set({ age_max: intOrUndefined($event) })" />
           <span :class="HINT">{{ t('years. Patients with no date of birth do not match.', 'años. Quien no tiene fecha de nacimiento no coincide.') }}</span>
         </div>
-        <div v-else-if="key === 'contact'" class="grid grid-cols-2 gap-2 text-[13px] text-ink-700">
+        <div v-else-if="key === 'contact'" class="grid grid-cols-2 gap-2 text-[14.5px] text-ink-900">
           <UiSelect class="w-full min-w-0" :model-value="modelValue.has_email === undefined ? '' : String(modelValue.has_email)" :aria-label="t('Email', 'Email')" @update:model-value="set({ has_email: String($event) === '' ? undefined : String($event) === 'true' })">
             <option value="">{{ t('Email: either', 'Email: da igual') }}</option>
             <option value="true">{{ t('Has an email', 'Tiene email') }}</option>
@@ -311,13 +312,16 @@ function setLastVisit(value: number, unit = lastVisitUnit.value) {
       <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove filter', 'Quitar filtro')" @click="remove(key)" />
     </div>
 
-    <label v-if="offered.length > 0" class="flex items-center gap-2">
-      <span class="sr-only">{{ t('Add filter', 'Añadir filtro') }}</span>
-      <UiSelect v-model="adding" class="min-w-0 w-auto" :data-test="`${testPrefix ?? 'filter'}-add`" @change="add(adding)">
-        <option value="" disabled>+ {{ t('Add filter', 'Añadir filtro') }}</option>
-        <option v-for="f in offered" :key="f.key" :value="f.key">{{ say(t, f.label) }}</option>
-      </UiSelect>
-    </label>
-    <p v-else-if="used.length === 0" class="text-[12.5px] text-ink-muted">—</p>
+    <template v-if="!rowsOnly">
+      <AutomationsAddPick
+        v-if="offered.length > 0"
+        :text="t('Add a condition', 'Añadir condición')"
+        :label="t('Add filter', 'Añadir filtro')"
+        :groups="[{ label: t('Filters', 'Filtros'), options: offered.map((f) => ({ value: f.key, label: say(t, f.label) })) }]"
+        :data-test="`${testPrefix ?? 'filter'}-add`"
+        @pick="add"
+      />
+      <p v-else-if="used.length === 0" class="text-[13px] text-ink-muted">—</p>
+    </template>
   </div>
 </template>

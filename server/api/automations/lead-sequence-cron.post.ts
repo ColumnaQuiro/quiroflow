@@ -4,6 +4,7 @@ import { RUN_COLUMNS } from '~/server/utils/leadSequences'
 import { advanceRun, enrolDueSegments } from '~/server/utils/automationEngine'
 import { enrolAudienceEntries, enrolBonosRunningLow, enrolDateTriggers, enrolCarePlanMilestones, enrolCompletedDocs } from '~/server/utils/automationTriggers'
 import { enrolCreatedRows } from '~/server/utils/automationAtomRules'
+import { enrolBirthdays } from '~/server/utils/birthdayAutomations'
 import { sweepMetaConversions } from '~/server/utils/metaConversions'
 import { notifyWhatsAppDisconnections } from '~/server/utils/whatsappDisconnections'
 
@@ -61,6 +62,12 @@ export default defineEventHandler(async (event) => {
     enrolled += await enrolCreatedRows(supabase, origin)
   } catch (err) {
     console.error('[lead-sequence-cron] new-row enrolment failed:', (err as Error)?.message ?? err)
+  }
+  // Birthday messages with an hour of their own; the rest go with the daily cron.
+  try {
+    enrolled += await enrolBirthdays(supabase, origin, 'timed')
+  } catch (err) {
+    console.error('[lead-sequence-cron] birthday enrolment failed:', (err as Error)?.message ?? err)
   }
 
   // Only runs of a rule that is switched on. A paused automation pauses the

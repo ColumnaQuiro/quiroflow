@@ -31,12 +31,13 @@ describe('Segments that hold conditions', () => {
 
     const conditions = () => {
       cy.get('[data-test="service-toggle"]').click()
-      cy.get('[data-test="service-reason-clinic"]').check()
+      cy.get('[data-test="service-reason"]').select('clinic')
     }
 
     cy.visit('/automations/new?kind=broadcast')
     // A send starts with an empty email; this one builds its own steps.
     cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-menu"]').click()
     cy.get('[data-test="step-remove"]').click()
     cy.get('[data-test="node-trigger"]').click()
     conditions()
@@ -53,6 +54,7 @@ describe('Segments that hold conditions', () => {
     cy.get('[data-test="segment-count"]').should('contain', '2')
 
     // Nothing refused: the dialog opens with the conditions in it.
+    cy.get('[data-test="segment-more"]').click()
     cy.get('[data-test="audience-save"]').click()
     cy.get('[data-test="audience-save-unsupported"]').should('not.exist')
     cy.get('[data-test="audience-save-conditions"]').should('contain', `${p}-b`).and('contain', `${p}-x`)
@@ -80,6 +82,7 @@ describe('Segments that hold conditions', () => {
       cy.visit('/automations/new?kind=broadcast')
       // A send starts with an empty email; this one builds its own steps.
       cy.get('[data-test^="node-"]').contains('Email').click()
+      cy.get('[data-test="step-menu"]').click()
       cy.get('[data-test="step-remove"]').click()
       cy.get('[data-test="node-trigger"]').click()
       conditions()

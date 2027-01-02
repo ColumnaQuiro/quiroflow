@@ -148,7 +148,7 @@ export default defineEventHandler(async (event): Promise<AudiencePatientsRespons
 
   const [summary, practitioners, lastVisits, numbers, balances] = await Promise.all([
     // The Patients list's own Last visit / Next visit (deleted visits left out).
-    inChunks<{ patient_id: string; last_visit_at: string | null; next_visit_at: string | null }>(ids, (chunk) =>
+    inChunks<{ patient_id: string; last_visit_at: string | null; completed_count: number; next_visit_at: string | null }>(ids, (chunk) =>
       supabase.rpc('patient_list_visit_summary', { p_patient_ids: chunk }) as never,
     ),
     supabase
@@ -208,6 +208,7 @@ export default defineEventHandler(async (event): Promise<AudiencePatientsRespons
       channel: r.channel,
       reason: r.reason,
       lastVisitAt: s?.last_visit_at ?? null,
+      visits: s?.completed_count ?? 0,
       lastType: typeId ? (typeNameBy.get(typeId) ?? null) : null,
       nextVisitAt: s?.next_visit_at ?? null,
       practitioner: r.p.default_practitioner_id ? (practitionerBy.get(r.p.default_practitioner_id) ?? null) : null,

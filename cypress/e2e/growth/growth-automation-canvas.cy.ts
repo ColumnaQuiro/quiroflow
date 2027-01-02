@@ -321,6 +321,7 @@ describe('Automation canvas', () => {
           cy.visit(`/automations/${rule.id}`)
           cy.get('[data-test="canvas-fit"]').click()
           cy.get(`[data-test="node-${delay.id}"]`).click({ force: true })
+          cy.get('[data-test="step-menu"]').click()
           cy.get('[data-test="step-remove"]').click()
           // The auto-save stops and asks: nobody's place is decided by a timer.
           cy.get('[data-test="removed-steps-summary"]', { timeout: 15000 }).should('contain', '1 person')

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { layoutTree, type InsertPoint } from '~/utils/automationLayout'
 import type { CanvasJourney } from '~/utils/automationJourney'
-import { outletLabel, stepDetail, stepEyebrow, stepTitle, triggerDetail } from '~/utils/automationDescribe'
+import { outletLabel, stepDetail, stepEyebrow, stepHeadline, triggerDetail } from '~/utils/automationDescribe'
 import { say, stepDef, KIND_LABEL } from '~/utils/automationCatalog'
-import { atomTitle } from '~/utils/automationTriggerText'
+import { atomSentence } from '~/utils/automationTriggerText'
 
 // The builder's canvas: the automation laid out as a tree
 // (utils/automationLayout.ts), a "+" wherever a step can go, and zoom / pan /
@@ -224,7 +224,7 @@ function pickStep(type: string) {
           v-if="node.kind === 'trigger'"
           kind="trigger"
           :eyebrow="say(t, KIND_LABEL.trigger)"
-          :title="atomTitle(t, b.draft.value.rule.trigger, b.draft.value.rule.filters)"
+          :title="atomSentence(t, b.draft.value.rule.trigger, b.draft.value.rule.filters)"
           :detail="triggerDetail(t, b.draft.value.rule, b.lookup.value)"
           :stats="triggerStats"
           :run-state="journey ? 'ok' : undefined"
@@ -249,7 +249,7 @@ function pickStep(type: string) {
           :kind="stepDef(b.stepsById.value.get(node.id)!.action_type)?.kind ?? 'action'"
           :eyebrow="stepEyebrow(t, b.stepsById.value.get(node.id)!.action_type)"
           :type="b.stepsById.value.get(node.id)!.action_type"
-          :title="stepTitle(t, b.stepsById.value.get(node.id)!, b.lookup.value)"
+          :title="stepHeadline(t, b.stepsById.value.get(node.id)!, b.lookup.value)"
           :detail="stepDetail(t, b.stepsById.value.get(node.id)!, b.lookup.value, b.draft.value.rule)"
           :stats="statsLine(node.id, b.stepsById.value.get(node.id)!.action_type)"
           :run-state="journey ? (journey.steps[node.id]?.state ?? 'unreached') : undefined"

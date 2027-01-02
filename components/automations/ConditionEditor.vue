@@ -2,15 +2,21 @@
 import { AUDIENCE_FIELDS, FIELD_GROUPS, newCondition, normalizeGroups, type AudienceCondition, type AudienceRules } from '~/utils/audienceRules'
 import { say } from '~/utils/automationCatalog'
 import { HINT, SECTION } from '~/utils/automationUi'
+import type { AddPickGroup } from './AddPick.vue'
 
-// "Patients who…" of a group send: conditions in three blocks, as the one SQL
-// evaluator reads them (audience_rule_ids, utils/audienceRules.ts) --
+// "Patients who…" of a group send, and "only whoever meets this" of an event:
+// conditions in three blocks, as the one SQL evaluator reads them
+// (audience_rule_ids, utils/audienceRules.ts) --
 //
 //   all of these        every row, for the same patient
 //   or also             each group enough on its own, added to the above
 //   never               any row leaves the patient out, whatever else matches
 //
 // with "quedan N" beside each row of the first block when the count has it.
+//
+// `sentences` shows each condition as a line that opens to be edited, one at
+// a time: what a group is made of reads at a glance. Without it every row is
+// its fields, flat.
 
 const props = withDefaults(
   defineProps<{
@@ -22,19 +28,35 @@ const props = withDefaults(
     testPrefix?: string
     /** What no condition at all means here, in place of "every active patient". */
     emptyHint?: string
+    sentences?: boolean
+    /** More things to add, above the patient's conditions: an event's own filters. */
+    extraGroups?: AddPickGroup[]
+    /** The slot `before` holds conditions already, so "none yet" is not said. */
+    hasBefore?: boolean
+    /** No title over the first block: the caller draws it. */
+    untitled?: boolean
   }>(),
-  { counts: null, hiddenFields: () => [], testPrefix: 'cond', emptyHint: undefined },
+  { counts: null, hiddenFields: () => [], testPrefix: 'cond', emptyHint: undefined, sentences: false, extraGroups: () => [], hasBefore: false, untitled: false },
 )
-const emit = defineEmits<{ 'update:modelValue': [value: AudienceRules] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: AudienceRules]; 'pick-extra': [value: string] }>()
 const t = useT()
 
 const all = computed(() => props.modelValue.all ?? [])
 const anyOf = computed(() => props.modelValue.any_of ?? [])
 const never = computed(() => props.modelValue.never ?? [])
 
-const offered = computed(() =>
-  FIELD_GROUPS.map((g) => ({ ...g, fields: AUDIENCE_FIELDS.filter((f) => f.group === g.key && !props.hiddenFields.includes(f.field)) })).filter((g) => g.fields.length),
+const offered = computed<AddPickGroup[]>(() =>
+  FIELD_GROUPS.map((g) => ({
+    label: say(t, g.label),
+    options: AUDIENCE_FIELDS.filter((f) => f.group === g.key && !props.hiddenFields.includes(f.field)).map((f) => ({ value: f.field, label: say(t, f.label), hint: say(t, f.hint) })),
+  })).filter((g) => g.options.length),
 )
+const offeredAll = computed(() => [...props.extraGroups.filter((g) => g.options.length), ...offered.value])
+
+// The one row open for editing, in `sentences`: the last one added, or the
+// one tapped.
+const openRow = ref<string | null>(null)
+const toggle = (key: string) => (openRow.value = openRow.value === key ? null : key)
 
 function emitRules(patch: Partial<AudienceRules>) {
   // An "or also" group with nothing left goes, and with "all of these"
@@ -44,8 +66,10 @@ function emitRules(patch: Partial<AudienceRules>) {
 }
 function replaced<T>(list: T[], i: number, value: T | null): T[] {
   const next = [...list]
-  if (value === null) next.splice(i, 1)
-  else next[i] = value
+  if (value === null) {
+    next.splice(i, 1)
+    openRow.value = null
+  } else next[i] = value
   return next
 }
 
@@ -57,58 +81,68 @@ function setAny(g: number, i: number, c: AudienceCondition | null) {
 
 /** Which block an add-select is for, while a new group waits for its first row. */
 const pendingGroup = ref(false)
-// The four add-selects stay native: each goes back to its first line by hand
-// once something is chosen, and UiSelect would keep showing what was picked.
-function add(where: 'all' | 'never' | number | 'new-group', field: string, el: HTMLSelectElement) {
-  el.value = ''
+function add(where: 'all' | 'never' | number | 'new-group', field: string) {
   const c = newCondition(field)
-  if (!c) return
-  if (where === 'all') emitRules({ all: [...all.value, c] })
-  else if (where === 'never') emitRules({ never: [...never.value, c] })
-  else if (where === 'new-group') {
+  if (!c) {
+    if (where === 'all') emit('pick-extra', field)
+    return
+  }
+  if (where === 'all') {
+    openRow.value = `all-${all.value.length}`
+    emitRules({ all: [...all.value, c] })
+  } else if (where === 'never') {
+    openRow.value = `never-${never.value.length}`
+    emitRules({ never: [...never.value, c] })
+  } else if (where === 'new-group') {
     pendingGroup.value = false
+    openRow.value = `any-${anyOf.value.length}-0`
     emitRules({ any_of: [...anyOf.value, [c]] })
-  } else emitRules({ any_of: anyOf.value.map((group, gi) => (gi === where ? [...group, c] : group)) })
+  } else {
+    openRow.value = `any-${where}-${anyOf.value[where]?.length ?? 0}`
+    emitRules({ any_of: anyOf.value.map((group, gi) => (gi === where ? [...group, c] : group)) })
+  }
 }
 function removeGroup(g: number) {
   emitRules({ any_of: anyOf.value.filter((_, gi) => gi !== g) })
 }
 
 const countAt = (i: number) => props.counts?.[i] ?? null
+const rowsClass = computed(() => (props.sentences ? 'flex flex-col border-t border-line-divider' : 'flex flex-col gap-2'))
 </script>
 
 <template>
-  <div class="flex flex-col gap-3" :data-test="`${testPrefix}-editor`">
+  <div class="flex flex-col gap-5" :data-test="`${testPrefix}-editor`">
     <!-- All of these -->
     <section class="flex flex-col gap-2" :aria-label="t('Patients who meet all of these', 'Pacientes que cumplen todo esto')">
-      <span :class="SECTION">{{ t('Meet all of these', 'Cumplen todo esto') }}</span>
-      <p v-if="!all.length && !anyOf.length" :class="HINT" :data-test="`${testPrefix}-empty`">{{ emptyHint ?? t('No conditions yet: every active patient. Add one to narrow it down.', 'Sin condiciones todavía: todos los pacientes activos. Añade una para acotar.') }}</p>
-      <AutomationsConditionRow
-        v-for="(c, i) in all"
-        :key="`all-${i}`"
-        :model-value="c"
-        :count="countAt(i)"
-        :hidden-fields="hiddenFields"
-        :test-id="`${testPrefix}-all-${i}`"
-        @update:model-value="setAll(i, $event)"
-        @remove="setAll(i, null)"
-      />
-      <label class="flex items-center gap-2">
-        <span class="sr-only">{{ t('Add a condition', 'Añadir una condición') }}</span>
-        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-all`" @change="add('all', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
-          <option value="" disabled>+ {{ all.length ? t('And also…', 'Y además…') : t('Add a condition', 'Añadir una condición') }}</option>
-          <optgroup v-for="g in offered" :key="g.key" :label="say(t, g.label)">
-            <option v-for="f in g.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
-          </optgroup>
-        </select>
-      </label>
+      <span v-if="!untitled" :class="SECTION">{{ sentences ? t('Meet all of these', 'Cumplen todo esto') : t('Only whoever meets this', 'Solo a quien cumpla esto') }}</span>
+      <p v-if="!all.length && !anyOf.length && !hasBefore" :class="HINT" :data-test="`${testPrefix}-empty`">{{ emptyHint ?? t('No conditions yet: every active patient.', 'Sin condiciones todavía: todos los pacientes activos.') }}</p>
+      <slot name="before" />
+      <div v-if="all.length" :class="rowsClass">
+        <AutomationsConditionRow
+          v-for="(c, i) in all"
+          :key="`all-${i}`"
+          :model-value="c"
+          :count="countAt(i)"
+          :hidden-fields="hiddenFields"
+          :sentence="sentences"
+          :open="openRow === `all-${i}`"
+          :test-id="`${testPrefix}-all-${i}`"
+          @toggle="toggle(`all-${i}`)"
+          @update:model-value="setAll(i, $event)"
+          @remove="setAll(i, null)"
+        />
+      </div>
+      <div class="flex flex-wrap items-center gap-x-5">
+        <AutomationsAddPick :text="t('Add a condition', 'Añadir condición')" :label="t('Add a condition', 'Añadir condición')" :groups="offeredAll" :data-test="`${testPrefix}-add-all`" @pick="add('all', $event)" />
+        <slot name="beside-add" />
+      </div>
     </section>
 
     <!-- Or also -->
     <section
       v-for="(group, g) in anyOf"
       :key="`any-${g}`"
-      class="flex flex-col gap-2 rounded-card border border-dashed border-line-control p-2.5"
+      class="flex flex-col gap-2"
       :data-test="`${testPrefix}-group-${g}`"
       :aria-label="t('Or also, patients who meet all of these', 'O también, pacientes que cumplen todo esto')"
     >
@@ -116,63 +150,49 @@ const countAt = (i: number) => props.counts?.[i] ?? null
         <span :class="SECTION">{{ t('Or also, who meet all of these', 'O también, quienes cumplan todo esto') }}</span>
         <UiIconBtn icon="close" size="md" tone="danger" :label="t('Remove this group', 'Quitar este grupo')" :data-test="`${testPrefix}-remove-group-${g}`" @click="removeGroup(g)" />
       </div>
-      <AutomationsConditionRow
-        v-for="(c, i) in group"
-        :key="`any-${g}-${i}`"
-        :model-value="c"
-        :hidden-fields="hiddenFields"
-        :test-id="`${testPrefix}-any-${g}-${i}`"
-        @update:model-value="setAny(g, i, $event)"
-        @remove="setAny(g, i, null)"
-      />
-      <label class="flex items-center gap-2">
-        <span class="sr-only">{{ t('Add a condition to this group', 'Añadir una condición a este grupo') }}</span>
-        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-any-${g}`" @change="add(g, ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
-          <option value="" disabled>+ {{ t('And also…', 'Y además…') }}</option>
-          <optgroup v-for="og in offered" :key="og.key" :label="say(t, og.label)">
-            <option v-for="f in og.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
-          </optgroup>
-        </select>
-      </label>
+      <div :class="rowsClass">
+        <AutomationsConditionRow
+          v-for="(c, i) in group"
+          :key="`any-${g}-${i}`"
+          :model-value="c"
+          :hidden-fields="hiddenFields"
+          :sentence="sentences"
+          :open="openRow === `any-${g}-${i}`"
+          :test-id="`${testPrefix}-any-${g}-${i}`"
+          @toggle="toggle(`any-${g}-${i}`)"
+          @update:model-value="setAny(g, i, $event)"
+          @remove="setAny(g, i, null)"
+        />
+      </div>
+      <AutomationsAddPick :text="t('Add a condition', 'Añadir condición')" :label="t('Add a condition to this group', 'Añadir una condición a este grupo')" :groups="offered" :data-test="`${testPrefix}-add-any-${g}`" @pick="add(g, $event)" />
     </section>
 
-    <div v-if="pendingGroup" class="flex flex-col gap-2 rounded-card border border-dashed border-line-control p-2.5" :data-test="`${testPrefix}-group-new`">
+    <div v-if="pendingGroup" class="flex flex-col gap-2" :data-test="`${testPrefix}-group-new`">
       <span :class="SECTION">{{ t('Or also, who meet all of these', 'O también, quienes cumplan todo esto') }}</span>
-      <label class="flex items-center gap-2">
-        <span class="sr-only">{{ t('First condition of the group', 'Primera condición del grupo') }}</span>
-        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-new-group`" @change="add('new-group', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
-          <option value="" disabled>+ {{ t('Add a condition', 'Añadir una condición') }}</option>
-          <optgroup v-for="og in offered" :key="og.key" :label="say(t, og.label)">
-            <option v-for="f in og.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
-          </optgroup>
-        </select>
-      </label>
+      <AutomationsAddPick :text="t('Add a condition', 'Añadir condición')" :label="t('First condition of the group', 'Primera condición del grupo')" :groups="offered" :data-test="`${testPrefix}-add-new-group`" @pick="add('new-group', $event)" />
     </div>
-    <UiBtn v-else-if="all.length" variant="link" size="sm" :data-test="`${testPrefix}-add-group`" @click="pendingGroup = true" class="self-start touch:min-h-11">
-      + {{ t('Or also… (another group of patients)', 'O también… (otro grupo de pacientes)') }}
+    <UiBtn v-else-if="all.length" variant="link" tone="muted" :data-test="`${testPrefix}-add-group`" class="-mt-3 self-start touch:min-h-11" @click="pendingGroup = true">
+      {{ t('Or also another group of patients', 'O también otro grupo de pacientes') }}
     </UiBtn>
 
     <!-- Never -->
     <section class="flex flex-col gap-2" :aria-label="t('Never patients who meet any of these', 'Nunca a quienes cumplan alguna de estas')">
-      <span :class="SECTION">{{ t('Never to whoever meets any of these', 'Nunca a quienes cumplan alguna de estas') }}</span>
-      <AutomationsConditionRow
-        v-for="(c, i) in never"
-        :key="`never-${i}`"
-        :model-value="c"
-        :hidden-fields="hiddenFields"
-        :test-id="`${testPrefix}-never-${i}`"
-        @update:model-value="setNever(i, $event)"
-        @remove="setNever(i, null)"
-      />
-      <label class="flex items-center gap-2">
-        <span class="sr-only">{{ t('Add an exclusion', 'Añadir una exclusión') }}</span>
-        <select :class="UI_CONTROL_CLASS" value="" :data-test="`${testPrefix}-add-never`" @change="add('never', ($event.target as HTMLSelectElement).value, $event.target as HTMLSelectElement)">
-          <option value="" disabled>+ {{ t('Leave out…', 'Excluir a…') }}</option>
-          <optgroup v-for="g in offered" :key="g.key" :label="say(t, g.label)">
-            <option v-for="f in g.fields" :key="f.field" :value="f.field" :title="say(t, f.hint)">{{ say(t, f.label) }}</option>
-          </optgroup>
-        </select>
-      </label>
+      <span :class="SECTION">{{ t('Never to', 'Nunca a') }}</span>
+      <div v-if="never.length" :class="rowsClass">
+        <AutomationsConditionRow
+          v-for="(c, i) in never"
+          :key="`never-${i}`"
+          :model-value="c"
+          :hidden-fields="hiddenFields"
+          :sentence="sentences"
+          :open="openRow === `never-${i}`"
+          :test-id="`${testPrefix}-never-${i}`"
+          @toggle="toggle(`never-${i}`)"
+          @update:model-value="setNever(i, $event)"
+          @remove="setNever(i, null)"
+        />
+      </div>
+      <AutomationsAddPick :text="t('Leave out…', 'Excluir a…')" :label="t('Add an exclusion', 'Añadir una exclusión')" :groups="offered" :data-test="`${testPrefix}-add-never`" @pick="add('never', $event)" />
     </section>
   </div>
 </template>

@@ -173,7 +173,7 @@ describe('Automations aimed at lists and segments', () => {
       cy.get('[data-test^="node-"]').contains('Email').should('be.visible')
       // Who, on the flow's entry node.
       cy.get('[data-test="node-trigger"]').should('be.visible')
-      cy.get('[data-test="segment-who-saved"]').click()
+      cy.get('[data-test="segment-who"]').select('saved')
       cy.get('[data-test="segment-audience"]').find('option').contains('Boletín').then((opt) => {
         cy.get('[data-test="segment-audience"]').select(opt.val() as string)
       })

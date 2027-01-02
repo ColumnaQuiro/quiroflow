@@ -102,3 +102,31 @@ export function atomTitle(t: Translate, atom: TriggerAtom, filters?: Filters): s
   if (def.kind === 'event' && timing) return `${head} · ${(option || moment).toLowerCase()}, ${timing}`
   return `${head} · ${timing || option || moment.toLowerCase()}`
 }
+
+/**
+ * The trigger as a sentence, for its panel: "Cuando una cita se completa",
+ * "El día de su cumpleaños", "24 h antes de que empiece la cita".
+ */
+export function atomSentence(t: Translate, atom: TriggerAtom, filters?: Filters): string {
+  const def = momentDef(atom.subject, atom.moment)
+  if (!def || atom.subject === 'group') return atomTitle(t, atom, filters)
+  const timing = timingText(t, atom, filters)
+  if (timing && def.kind !== 'event') return timing
+  const moment = t(def.label[0], def.label[1])
+  const m = moment.charAt(0).toLowerCase() + moment.slice(1)
+  const said: Record<string, () => string> = {
+    appointment: () => t(`When an appointment ${m}`, `Cuando una cita ${m}`),
+    patient: () => t(`When a patient ${m}`, `Cuando un paciente ${m}`),
+    care_plan: () => t(`When a care plan ${m}`, `Cuando un plan de cuidado ${m}`),
+    bono: () => t(`When a bono ${m}`, `Cuando un bono ${m}`),
+    membership: () => t(`When a membership ${m}`, `Cuando una membresía ${m}`),
+    invoice: () => t(`When an invoice ${m}`, `Cuando una factura ${m}`),
+    form: () => t(`When a form ${m}`, `Cuando un formulario ${m}`),
+    rating: () => t(`When a rating ${m}`, `Cuando una valoración ${m}`),
+    referral: () => t(`When a referral ${m}`, `Cuando un referido ${m}`),
+    waitlist: () => t(`When the waitlist ${m}`, `Cuando la lista de espera ${m}`),
+    lead: () => (atom.moment === 'created' ? t('When a lead arrives', 'Cuando llega un lead') : t(`When a lead ${m}`, `Cuando un lead ${m}`)),
+  }
+  const sentence = said[atom.subject]?.() ?? atomTitle(t, atom, filters)
+  return timing ? `${sentence}, ${timing}` : sentence
+}

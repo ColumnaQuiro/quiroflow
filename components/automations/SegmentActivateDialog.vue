@@ -71,10 +71,10 @@ const when = computed(() => {
       <p v-if="paced" class="text-[14px] leading-relaxed text-ink-500" data-test="segment-activate-pace">
         {{ t(`${paced.limit} per day, the most recently seen first: about ${paced.days} day${paced.days === 1 ? '' : 's'}.`, `${paced.limit} al día, primero los vistos más recientemente: unos ${paced.days} día${paced.days === 1 ? '' : 's'}.`) }}
       </p>
-      <p v-if="isMarketing && preview" class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 text-[13px] text-ink-700">
+      <p v-if="isMarketing && preview" class="text-[13px] leading-relaxed text-ink-muted">
         {{ t('It is marketing: of them,', 'Es comercial: de ellos,') }} <strong>{{ preview.whatsapp }}</strong> {{ t('accepted WhatsApp and', 'aceptaron WhatsApp y') }} <strong>{{ preview.email }}</strong> {{ t('email.', 'email.') }}
       </p>
-      <p v-else class="rounded-ctl border border-line bg-surface-subtle px-3 py-2.5 text-[13px] text-ink-700" data-test="segment-activate-optout">
+      <p v-else class="text-[13px] leading-relaxed text-ink-muted" data-test="segment-activate-optout">
         {{ t('Not marketing: it goes out as part of their care, so no consent is checked. Anyone can refuse by replying: "No, gracias", BAJA or STOP marks them "do not contact" and ends their sequence; "Más adelante" parks them for two months.', 'No es comercial: va como parte de su tratamiento, así que no se comprueba consentimiento. Cualquiera puede negarse respondiendo: «No, gracias», BAJA o STOP lo marca como «no contactar» y termina su secuencia; «Más adelante» lo aparca dos meses.') }}
       </p>
     </div>

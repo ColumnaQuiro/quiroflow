@@ -18,7 +18,7 @@ import { templateForm } from '~/server/utils/whatsappTemplateForms'
 import { fillTemplateComponents, templateSendValues } from '~/server/utils/whatsappTemplateFill'
 import { sendableEmailAddress } from '~/utils/emailAddress'
 import { automationEmailHtml, unsubscribeHeaders, type UnsubscribeLinks } from '~/utils/automationEmail'
-import { asEmailDesign, emailDesignHasContent, emailDesignHtml, emailDesignTokens, emailStepSendsForm, type EmailTheme } from '~/utils/emailDesign'
+import { asEmailDesign, emailDesignHasContent, emailDesignHtml, emailDesignTokens, emailStepSendsForm, type EmailBranding } from '~/utils/emailDesign'
 import { serviceSupabase } from '~/server/utils/serviceSupabase'
 import { unsubscribeLinks } from '~/server/utils/unsubscribe'
 import { contactableTutor, tutorEmailNote } from '~/server/utils/minorTutor'
@@ -542,7 +542,7 @@ async function buildMergeContext(
     clinicLogoUrl: clinic?.logo_storage_path ? supabase.storage.from('clinic-logos').getPublicUrl(clinic.logo_storage_path).data.publicUrl : undefined,
     bookingUrl: account?.slug ? `${origin}/book/${account.slug}` : undefined,
     // The clinic's colours and typeface, for an email built from blocks.
-    emailBranding: (account?.email_branding as Partial<EmailTheme> | null) ?? undefined,
+    emailBranding: (account?.email_branding as EmailBranding | null) ?? undefined,
   }
 }
 
@@ -614,8 +614,9 @@ async function runForRecipient(
     if (!extraContext?.samples) await skipIfFormDone(supabase, accountId, recipient, config, [config.doc_template_id])
     const record = ruleId ? { supabase: serviceSupabase() ?? supabase, accountId, ruleId, actionId } : undefined
     // A marketing email carries a way out: the footer link and the
-    // List-Unsubscribe headers, signed for this one recipient.
-    const unsubscribe = isMarketing && ruleId ? unsubscribeLinks(origin, recipient.kind, recipient.id) : null
+    // List-Unsubscribe headers, signed for this one recipient. A service
+    // notice carries one only when its design asks for it.
+    const unsubscribe = (isMarketing || config.design?.unsubscribe === true) && ruleId ? unsubscribeLinks(origin, recipient.kind, recipient.id) : null
     // {{form_link}}: this step's own form, so resolved per step rather
     // than once per firing like the links above -- and by the email
     // itself, once it knows it can go out (see emailFormLink).

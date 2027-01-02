@@ -8,7 +8,8 @@ const props = defineProps<{ modelValue: number; label: string; suffix?: string; 
 const emit = defineEmits<{ 'update:modelValue': [minutes: number] }>()
 const t = useT()
 
-const unit = ref(splitMinutes(props.modelValue).unit)
+type Unit = (typeof DELAY_UNITS)[number]['value']
+const unit = ref<Unit>(splitMinutes(props.modelValue).unit)
 const amount = computed(() => {
   const per = DELAY_UNITS.find((u) => u.value === unit.value)!.minutes
   return Math.max(0, Math.round((Number(props.modelValue) || 0) / per))
@@ -36,8 +37,8 @@ function update(value: number, nextUnit = unit.value) {
 
 <template>
   <div class="flex flex-wrap items-center gap-2" :data-test="testId">
-    <AutomationsDraftInput type="number" min="1" class="w-20" :model-value="amount" :aria-label="label" @update:model-value="onInput($event)" />
-    <UiSelect class="min-w-0 w-32" :model-value="unit" :aria-label="t('Unit', 'Unidad')" @update:model-value="update(amount, String($event) as 'minutes' | 'hours' | 'days')">
+    <AutomationsDraftInput type="number" min="1" class="w-[90px]" :model-value="amount" :aria-label="label" @update:model-value="onInput($event)" />
+    <UiSelect class="min-w-0 w-[150px]" :model-value="unit" :aria-label="t('Unit', 'Unidad')" @update:model-value="update(amount, String($event) as Unit)">
       <option v-for="u in DELAY_UNITS" :key="u.value" :value="u.value">{{ say(t, u.label) }}{{ suffix ? ` ${suffix}` : '' }}</option>
     </UiSelect>
   </div>

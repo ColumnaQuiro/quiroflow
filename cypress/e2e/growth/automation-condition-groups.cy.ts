@@ -37,11 +37,12 @@ describe('Condition groups', () => {
     cy.visit('/automations/new?kind=broadcast')
     // A send starts with an empty email; this one builds its own steps.
     cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-menu"]').click()
     cy.get('[data-test="step-remove"]').click()
     cy.get('[data-test="node-trigger"]').click()
     // Who the conditions pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
-    cy.get('[data-test="service-reason-clinic"]').check()
+    cy.get('[data-test="service-reason"]').select('clinic')
     cy.get('[data-test="cond-empty"]').scrollIntoView().should('be.visible')
 
     // All of these: tagged "a" -- Uno and Tres.
@@ -63,7 +64,8 @@ describe('Condition groups', () => {
     cy.get('[data-test="cond-never-0"] [data-test="cond-value"]').type(`${p}-x`)
     cy.get('[data-test="segment-count"]').should('contain', '2')
     cy.get('[data-test="segment-see-list"]').click()
-    cy.get('[data-test="segment-count"]').should('contain', 'Uno').and('contain', 'Dos').and('not.contain', 'Tres').and('not.contain', 'Cuatro')
+    cy.get('[data-test="audience-table"]').should('contain', 'Uno').and('contain', 'Dos').and('not.contain', 'Tres').and('not.contain', 'Cuatro')
+    cy.get('[data-test="audience-table"] [data-cy=modal-close]').click()
 
     cy.get('[data-test="insert-root-root-0"]').click({ force: true })
     cy.get('[data-test="add-step-tag"]').click()

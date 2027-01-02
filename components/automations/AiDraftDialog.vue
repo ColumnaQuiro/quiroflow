@@ -2,6 +2,7 @@
 import { aiDraftServerMessage, aiDraftTimedOut } from '~/utils/aiDraftFailure'
 import type { AiAutomationDraft } from '~/utils/aiAutomationDraft'
 import { AI_AUTOMATION_MAX_DESCRIPTION } from '~/utils/aiAutomationDraft'
+import { LABEL } from '~/utils/automationUi'
 
 // The Automations page's "Create with AI": say what should happen and when,
 // and the model drafts the automation (server/api/automations/draft-automation.post.ts).
@@ -76,48 +77,31 @@ async function draft() {
 </script>
 
 <template>
-  <UiConfirmDialog
-    :title="t('Create an automation with AI', 'Crear una automatización con IA')"
-    :confirm-label="busy ? t('Drafting…', 'Creando…') : t('Draft it', 'Crear el borrador')"
-    :cancel-label="t('Cancel', 'Cancelar')"
-    :disabled="!description.trim()"
-    :busy="busy"
-    @confirm="draft"
-    @cancel="busy ? undefined : emit('cancel')"
-  >
-    <div class="flex flex-col gap-3" data-test="automation-ai-dialog">
-      <p class="text-[14px] leading-snug text-ink-700">
-        {{ t('Say what should start it and what should happen. It opens in the builder switched off, for you to check and complete; nothing is sent until you switch it on.', 'Di qué la inicia y qué debe pasar. Se abre en el editor desactivada, para que la revises y la completes; no se envía nada hasta que la actives.') }}
-      </p>
-      <label class="flex flex-col gap-1.5 text-[13px] font-normal text-ink-700">
+  <UiModal :title="t('Create with AI', 'Crear con IA')" :busy="busy" keep-on-backdrop @close="emit('cancel')">
+    <div class="flex flex-col gap-4" data-test="automation-ai-dialog">
+      <p class="-mt-2 text-[14px] leading-normal text-ink-muted">{{ t('Describe when it starts and what should happen. I prepare the draft, paused, for you to check.', 'Describe cuándo empieza y qué debe pasar. Te preparo el borrador, pausado, para que lo revises.') }}</p>
+      <label :class="LABEL">
         {{ t('What should it do?', '¿Qué debe hacer?') }}
         <UiTextarea
           v-model="description"
-          rows="5"
+          data-autofocus
+          rows="4"
           :maxlength="AI_AUTOMATION_MAX_DESCRIPTION"
           :disabled="busy"
           data-test="automation-ai-description"
           :placeholder="t('E.g. two days after a visit, ask happy patients for a Google review…', 'P. ej. dos días después de una visita, pedir una reseña en Google…')"
         />
       </label>
-      <div class="flex flex-wrap gap-2">
-        <!-- ui-primitives-ok: an example that fills the box, not an action -->
-        <button
-          v-for="ex in EXAMPLES"
-          :key="ex.label"
-          type="button"
-          :disabled="busy"
-          class="rounded-ctl border border-line-control px-3 py-1 text-[13px] font-normal text-ink-700 hover:border-brand hover:text-brand-text disabled:opacity-60"
-          @click="description = ex.text"
-        >
-          {{ ex.label }}
-        </button>
-      </div>
-      <p class="text-[12.5px] leading-snug text-ink-muted">
-        {{ t('It uses your approved WhatsApp templates and writes emails. Appointment types, forms and lists are for you to choose afterwards.', 'Usa tus plantillas de WhatsApp aprobadas y escribe emails. Los tipos de cita, formularios y listas los eliges tú después.') }}
+      <p class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-ink-muted">
+        {{ t('Examples:', 'Ejemplos:') }}
+        <UiBtn v-for="ex in EXAMPLES" :key="ex.label" variant="link" tone="ink" :disabled="busy" class="touch:min-h-11" @click="description = ex.text">{{ ex.label }}</UiBtn>
       </p>
       <p v-if="busy" class="text-[13px] text-ink-muted" role="status">{{ t('This can take up to half a minute.', 'Puede tardar hasta medio minuto.') }}</p>
-      <p v-if="error" class="text-[13.5px] text-danger-text" role="alert" data-test="automation-ai-error">{{ error }}</p>
+      <p v-if="error" class="text-[13px] text-danger-text" role="alert" data-test="automation-ai-error">{{ error }}</p>
     </div>
-  </UiConfirmDialog>
+    <template #footer>
+      <UiBtn variant="ghost" :disabled="busy" @click="emit('cancel')">{{ t('Cancel', 'Cancelar') }}</UiBtn>
+      <UiBtn variant="primary" :loading="busy" :disabled="!description.trim()" data-cy="confirm-dialog-confirm" @click="draft">{{ busy ? t('Drafting…', 'Creando…') : t('Create the draft', 'Crear el borrador') }}</UiBtn>
+    </template>
+  </UiModal>
 </template>

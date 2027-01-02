@@ -43,7 +43,7 @@ describe('Event automations: conditions on the patient', () => {
     cy.get('[data-test="node-trigger"]').click()
 
     // A tag is a condition now, not one of the event's own filters.
-    cy.get('[data-test="trigger-filter-add"] option[value="tag_contains"]').should('not.exist')
+    cy.get('[data-test="trigger-cond-add-all"] option[value="filter:tag_contains"]').should('not.exist')
     cy.get('[data-test="trigger-cond-add-all"]').select('tags')
     cy.get('[data-test="trigger-cond-all-0"] [data-test="cond-op"]').select('contains')
     cy.get('[data-test="trigger-cond-all-0"] [data-test="cond-value"]').type('vip')

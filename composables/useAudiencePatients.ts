@@ -14,6 +14,8 @@ import { normalizeFilters } from '~/utils/patientFilters'
 
 /** What a group send's `segment` holds that says who it reaches. */
 export interface AudienceSegmentDraft {
+  /** "Everyone", chosen on purpose (DraftRule.segment.everyone). */
+  everyone?: boolean
   filters?: Record<string, unknown> | null
   /** The conditions; once present they, not `filters`, say who it reaches. */
   rules?: AudienceRules | null

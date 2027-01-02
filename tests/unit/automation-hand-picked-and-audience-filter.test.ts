@@ -34,10 +34,13 @@ describe('patients chosen one by one', () => {
     const base = { name: 'x', filters: {}, is_marketing: true, dry_run: false, entry_mode: 'once_ever' as const, exit_on: [], quiet_hours: null }
     const step = [{ id: 's', action_type: 'email', config: { subject: 'Hola', body: '<p>Hola</p>' }, parent_id: null, branch: null, position: 0 }]
     const group = (segment: Record<string, unknown>) => findProblems({ ...base, trigger_event: 'segment', segment: { schedule: { kind: 'once' }, filters: {}, ...segment } } as never, step, null)
-    const everyone = (ps: { message: readonly [string, string] }[]) => ps.some((p) => p.message[0].includes('otherwise it is every patient'))
+    const everyone = (ps: { message: readonly [string, string] }[]) => ps.some((p) => p.message[0].includes('Choose who it goes to'))
     expect(everyone(group({ patient_ids: [] }))).toBe(true)
     expect(everyone(group({ patient_ids: ['not-an-id'] }))).toBe(true)
     expect(everyone(group({ patient_ids: [uuid(1)] }))).toBe(false)
+    // "Everyone" chosen on purpose is an answer; an empty audience is not.
+    expect(everyone(group({ everyone: true }))).toBe(false)
+    expect(everyone(group({ everyone: false }))).toBe(true)
   })
 })
 

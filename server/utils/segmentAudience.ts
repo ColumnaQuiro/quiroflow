@@ -5,6 +5,7 @@ import { localParts } from '~/utils/automationTiming'
 import { DEFAULT_CLINIC_TIMEZONE } from '~/utils/clinicClock'
 import { namedRecipients } from '~/server/utils/audienceMembers'
 import { audienceRuleIds } from '~/server/utils/audienceRuleIds'
+import { reachChannel, type AudienceChannel } from '~/utils/automationAudienceList'
 import { rulesRespectRecallQueue, segmentConditions, type AudienceRules } from '~/utils/audienceRules'
 
 // Who a segment matches today -- the live "143 patients match today" under the
@@ -40,6 +41,8 @@ interface PatientRow extends RecallQueueState {
   is_minor: boolean
   do_not_contact: boolean
   marketing_channels: string[] | null
+  has_phone: boolean | null
+  email: string | null
 }
 
 /** The patient columns withoutParkedRecalls reads. */
@@ -90,6 +93,11 @@ export interface SegmentAudience {
   whatsapp: number
   email: number
   /**
+   * Of those, how many a message really gets to on each channel: they have the
+   * details for it and, for marketing, accepted it. `any` is either of the two.
+   */
+  reach: { whatsapp: number; email: number; any: number }
+  /**
    * Asked for with `withLeftOut`: whoever the filters (or the list) match
    * but the send's own gates keep out, and which gate. The audience tools
    * show them as "left out" beside the list.
@@ -127,7 +135,7 @@ export async function segmentAudience(
     // reminders. enrolDueSegments leaves them out the same way.
     service
       .from('patients')
-      .select(`id, clinic_id, tags, is_minor, do_not_contact, marketing_channels, ${RECALL_QUEUE_COLUMNS}`)
+      .select(`id, clinic_id, tags, is_minor, do_not_contact, marketing_channels, has_phone, email, ${RECALL_QUEUE_COLUMNS}`)
       .eq('account_id', accountId)
       .neq('status', 'inactive')
       .order('id')
@@ -140,7 +148,7 @@ export async function segmentAudience(
   const withLeftOut = opts?.withLeftOut === true
   let candidates = withLeftOut ? patients : patients.filter((p) => !audienceGateReason(p, isMarketing))
   const finish = (matched: PatientRow[]): SegmentAudience => {
-    if (!withLeftOut) return audienceTotals(matched)
+    if (!withLeftOut) return audienceTotals(matched, isMarketing)
     const pass: PatientRow[] = []
     const leftOut: { id: string; reason: AudienceGateReason }[] = []
     for (const p of matched) {
@@ -148,7 +156,7 @@ export async function segmentAudience(
       if (reason) leftOut.push({ id: p.id, reason })
       else pass.push(p)
     }
-    return { ...audienceTotals(pass), leftOut }
+    return { ...audienceTotals(pass, isMarketing), leftOut }
   }
 
   // A saved list or segment, as enrolDueSegments takes it: its members within
@@ -296,8 +304,11 @@ export async function segmentAudience(
   return finish(candidates)
 }
 
-function audienceTotals(candidates: { id: string; marketing_channels: string[] | null }[]): SegmentAudience {
+function audienceTotals(candidates: Pick<PatientRow, 'id' | 'marketing_channels' | 'has_phone' | 'email'>[], isMarketing: boolean): SegmentAudience {
+  const reached = (channels: AudienceChannel[]) =>
+    candidates.filter((p) => reachChannel({ hasPhone: !!p.has_phone, hasEmail: !!p.email?.trim(), marketing: p.marketing_channels }, { isMarketing, channels }) !== 'none').length
   return {
+    reach: { whatsapp: reached(['whatsapp']), email: reached(['email']), any: reached(['whatsapp', 'email']) },
     ids: candidates.map((p) => p.id),
     whatsapp: candidates.filter((p) => (p.marketing_channels ?? []).includes('whatsapp')).length,
     email: candidates.filter((p) => (p.marketing_channels ?? []).includes('email')).length,

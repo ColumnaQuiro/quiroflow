@@ -98,6 +98,7 @@ export function sanitizeRule(body: any): DraftRule {
     const raw = plainObject(body.segment) ? body.segment : {}
     const schedule = plainObject(raw.schedule) ? raw.schedule : { kind: 'weekly', weekday: 1, time: '10:00' }
     segment = {
+      ...(raw.everyone === true ? { everyone: true } : {}),
       filters: plainObject(raw.filters) ? raw.filters : {},
       // The conditions (utils/audienceRules.ts), once the editor has written
       // them: they replace `filters`, which old rules keep until edited.
@@ -117,6 +118,10 @@ export function sanitizeRule(body: any): DraftRule {
       // How many enter per clinic day (enrolDueSegments); null is no cap.
       daily_limit: Number(raw.daily_limit) >= 1 ? Math.round(Number(raw.daily_limit)) : null,
     }
+    // "Everyone" with something narrowing it is not everyone: the engine reads
+    // what narrows it, so the word must not stay beside it.
+    const narrowed = segment.audience || segment.patient_ids?.length || Object.keys(segment.filters ?? {}).length || (segment.rules && !rulesAreEmpty(segment.rules))
+    if (narrowed) delete segment.everyone
   }
 
   // A lead gets a drip once: the unique (rule_id, lead_id) index says so

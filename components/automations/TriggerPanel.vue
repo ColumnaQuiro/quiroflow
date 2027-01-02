@@ -149,6 +149,43 @@ watch(
   },
   { immediate: true },
 )
+
+// "Everyone" or "Only some". Everyone is chosen, never assumed: an audience
+// left empty still stops the switch-on (findProblems). What "Only some" held
+// is kept while the panel is open, so looking at the number for everyone does
+// not cost the conditions already written.
+const everyone = computed(() => segment.value.everyone === true)
+let narrowed: Record<string, any> | null = null
+function setEveryone(on: boolean) {
+  if (on === everyone.value) return
+  if (on) {
+    const { filters, rules, audience, exclude, patient_ids } = segment.value
+    narrowed = { filters, rules, audience, exclude, patient_ids }
+    setSegment({ everyone: true, filters: {}, rules: null, audience: null, exclude: [], patient_ids: [] })
+  } else {
+    setSegment({ ...(narrowed ?? {}), everyone: false })
+  }
+}
+// The number beside "Everyone" is who the message gets to, on the channels
+// this automation sends by; without a message step yet, who enters.
+const sendsBy = computed(() => {
+  const types = b.draft.value.steps.map((s) => s.action_type)
+  return { email: types.includes('email'), whatsapp: types.includes('whatsapp_template') }
+})
+const reached = computed(() => {
+  const p = preview.value
+  if (!p) return null
+  const { email, whatsapp } = sendsBy.value
+  if (email && whatsapp) return p.reach.any
+  return email ? p.reach.email : whatsapp ? p.reach.whatsapp : p.count
+})
+const everyoneCount = computed(() => {
+  const p = preview.value
+  if (!everyone.value || !p || reached.value === null) return ''
+  if (sendsBy.value.email && sendsBy.value.whatsapp) return t(`${p.reach.email} by email · ${p.reach.whatsapp} by WhatsApp`, `${p.reach.email} por email · ${p.reach.whatsapp} por WhatsApp`)
+  return reached.value === 1 ? t('1 patient', '1 paciente') : t(`${reached.value} patients`, `${reached.value} pacientes`)
+})
+const notReached = computed(() => (everyone.value && preview.value && reached.value !== null ? preview.value.count - reached.value : 0))
 function setExclude(i: number, ref: AudienceRef | null) {
   const next = [...(segment.value.exclude ?? [])]
   if (ref) next[i] = ref
@@ -181,7 +218,7 @@ const preview = computed(() => shared?.preview.value ?? null)
 const previewing = computed(() => shared?.previewing.value ?? false)
 const showSample = ref(false)
 watch(
-  () => isSegment.value && who.value === 'patients' && !segment.value.patient_ids?.length,
+  () => isSegment.value && !everyone.value && who.value === 'patients' && !segment.value.patient_ids?.length,
   (none) => {
     if (shared) shared.nobodyChosen.value = none
   },
@@ -201,7 +238,7 @@ function loadSaved() {
 function applyAudience(patch: Record<string, any>) {
   if (patch.audience) whoChoice.value = 'saved'
   else if (patch.filters || patch.rules) whoChoice.value = 'filters'
-  setSegment(patch)
+  setSegment({ ...patch, everyone: false })
 }
 
 const subjects = computed(() => TRIGGER_SUBJECTS)
@@ -449,6 +486,9 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           <p v-if="preview?.chosen && preview.chosen > preview.count" :class="HINT" data-test="segment-count-left-out">
             {{ t(`${preview.chosen - preview.count} of the ${preview.chosen} chosen cannot receive it: no consent for this kind of message, archived, a minor or not to be contacted.`, `${preview.chosen - preview.count} de los ${preview.chosen} elegidos no pueden recibirlo: sin consentimiento para este tipo de mensaje, archivados, menores o «no contactar».`) }}
           </p>
+          <p v-if="notReached > 0" :class="HINT" data-test="segment-not-reached">
+            {{ t(`${notReached} of them will not get the message: no contact details for it, or they did not accept marketing that way.`, `A ${notReached} no les llegará el mensaje: no tienen ese dato de contacto o no aceptan publicidad por ahí.`) }}
+          </p>
           <p v-if="preview && preview.alreadyIn > 0" :class="HINT">{{ t(`${preview.alreadyIn} of them have already been through, so they will not enter again.`, `${preview.alreadyIn} ya han pasado por aquí, así que no volverán a entrar.`) }}</p>
           <ul v-if="showSample && preview" class="mt-1 max-h-48 overflow-y-auto rounded-ctl border border-brand-tintBorder bg-surface px-2.5 py-1.5 text-[12.5px] text-ink-700" data-test="segment-sample">
             <li v-for="p in preview.sample" :key="p.id" class="py-0.5"><NuxtLink :to="`/patients/${p.id}`" class="hover:underline">{{ p.name }}</NuxtLink></li>
@@ -464,20 +504,39 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
             <UiBtn class="min-w-0 flex-1" :disabled="exportsBlocked" data-test="audience-export-open" @click="audienceTools?.open('export')">{{ t('Export', 'Exportar') }}</UiBtn>
             <ExportTrialTip />
           </span>
-          <UiBtn v-if="who === 'filters'" class="col-span-2" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</UiBtn>
+          <UiBtn v-if="!everyone && who === 'filters'" class="col-span-2" data-test="audience-save" @click="audienceTools?.open('save')">{{ t('Save as segment', 'Guardar como segmento') }}</UiBtn>
         </div>
         <AutomationsAudienceTools ref="audienceTools" bare :segment="segment" :is-marketing="rule.is_marketing" :count="preview?.count ?? null" :channels="flowChannels(b.draft.value.steps)" @update="applyAudience" />
 
         <div class="flex flex-col gap-2" data-test="segment-who">
           <span :class="SECTION">{{ t('Who', 'Quiénes') }}</span>
-          <span :class="SEGMENT_WRAP" role="group" :aria-label="t('Who', 'Quiénes')">
+          <div class="flex flex-col gap-1.5" role="radiogroup" :aria-label="t('Who', 'Quiénes')">
+            <div class="flex items-center gap-1 rounded-ctl border pr-3 text-[13px] text-ink-700" :class="everyone ? 'border-brand-tintBorder bg-brand-tint' : 'border-line bg-surface'">
+              <label class="flex cursor-pointer items-center gap-2.5 py-2 pl-3 touch:min-h-11">
+                <input type="radio" name="segment-scope" class="h-4 w-4 accent-brand" :checked="everyone" data-test="segment-everyone" @change="setEveryone(true)" />
+                {{ t('Everyone', 'Todos') }}
+              </label>
+              <UiHelpIcon
+                data-test="segment-everyone-help"
+                :text="rule.is_marketing
+                  ? t('Every active patient who accepts marketing by the channel you use (email or WhatsApp). The rest cannot be sent it.', 'Todos los pacientes activos que aceptan publicidad por el canal que uses (email o WhatsApp). A los demás no se les puede enviar.')
+                  : t('Every active patient, whether or not they accept marketing. Only for service notices.', 'Todos los pacientes activos, acepten publicidad o no. Solo para avisos de servicio.')"
+              />
+              <span v-if="everyoneCount" class="ml-auto tabular-nums text-[12.5px] text-ink-muted" data-test="segment-everyone-count">{{ everyoneCount }}</span>
+            </div>
+            <label class="flex cursor-pointer items-center gap-2.5 rounded-ctl border px-3 py-2 text-[13px] text-ink-700 touch:min-h-11" :class="everyone ? 'border-line bg-surface' : 'border-brand-tintBorder bg-brand-tint'">
+              <input type="radio" name="segment-scope" class="h-4 w-4 accent-brand" :checked="!everyone" data-test="segment-some" @change="setEveryone(false)" />
+              {{ t('Only some', 'Solo algunos') }}
+            </label>
+          </div>
+          <span v-if="!everyone" :class="SEGMENT_WRAP" role="group" :aria-label="t('Who', 'Quiénes')">
             <button type="button" :class="segmentBtn(who === 'filters')" :aria-pressed="who === 'filters'" data-test="segment-who-filters" @click="setWho('filters')">{{ t('Patients who…', 'Pacientes que…') }}</button>
             <button type="button" :class="segmentBtn(who === 'saved')" :aria-pressed="who === 'saved'" data-test="segment-who-saved" @click="setWho('saved')">{{ t('A list or segment', 'Una lista o un segmento') }}</button>
             <button type="button" :class="segmentBtn(who === 'patients')" :aria-pressed="who === 'patients'" data-test="segment-who-patients" @click="setWho('patients')">{{ t('Specific patients', 'Pacientes concretos') }}</button>
           </span>
         </div>
-        <AutomationsPatientPicker v-if="who === 'patients'" :model-value="segment.patient_ids ?? []" @update:model-value="setSegment({ patient_ids: $event })" />
-        <div v-if="savedAudienceMode" class="flex flex-col gap-2.5">
+        <AutomationsPatientPicker v-if="!everyone && who === 'patients'" :model-value="segment.patient_ids ?? []" @update:model-value="setSegment({ patient_ids: $event })" />
+        <div v-if="!everyone && savedAudienceMode" class="flex flex-col gap-2.5">
           <AutomationsAudiencePicker :model-value="segment.audience ?? null" test-id="segment-audience" @update:model-value="setSegment({ audience: $event })" />
           <div :class="LABEL">
             {{ t('Leave out whoever is in', 'Excepto quienes estén en') }}
@@ -492,7 +551,7 @@ const subjects = computed(() => TRIGGER_SUBJECTS)
           </div>
           <span :class="HINT">{{ t("Whoever is in it when the send goes out: the list, or the segment's own filters, decide who that is.", 'Quienes estén en ella cuando salga el envío: lo deciden la lista, o los filtros del propio segmento.') }}</span>
         </div>
-        <div v-if="who === 'filters'" class="flex flex-col gap-2">
+        <div v-if="!everyone && who === 'filters'" class="flex flex-col gap-2">
           <!-- A filter with no condition yet (none a group can be given today) keeps the old editor rather than being dropped. -->
           <AutomationsFilterEditor
             v-if="conditions.unconverted.length"

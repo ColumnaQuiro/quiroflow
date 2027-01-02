@@ -47,6 +47,12 @@ export interface DraftRule {
   exit_on: string[]
   quiet_hours: { from: string; to: string; days?: number[] } | null
   segment: {
+    /**
+     * "Everyone" chosen on purpose, with nothing narrowing it. An audience left
+     * empty reaches the same people, so without this it is a mistake to stop
+     * (findProblems), not a choice. Consent and the other gates still apply.
+     */
+    everyone?: boolean
     filters?: Record<string, any>
     /** The conditions (utils/audienceRules.ts); once present they are who it reaches, and `filters` is left empty. */
     rules?: AudienceRules | null
@@ -258,8 +264,8 @@ export function findProblems(rule: DraftRule, steps: DraftStep[], templates: Tem
     const f = rule.segment?.filters ?? {}
     const named = !!asAudienceRef(rule.segment?.audience) || asPatientIds(rule.segment?.patient_ids).length > 0
     const conditions = segmentConditions(rule.segment).rules
-    if (!named && rulesAreEmpty(conditions)) {
-      add(null, 'Choose a list or segment, or at least one condition: otherwise it is every patient.', 'Elige una lista o un segmento, o al menos una condición: si no, serían todos los pacientes.')
+    if (!named && !rule.segment?.everyone && rulesAreEmpty(conditions)) {
+      add(null, 'Choose who it goes to: «Everyone», or only some with a list, a segment or a condition.', 'Elige a quién va: «Todos», o solo algunos con una lista, un segmento o una condición.')
     }
     // A condition with its list left empty ("Tipo de cita: la última fue …"
     // with no type ticked) matches nobody, which looks like a quiet week.

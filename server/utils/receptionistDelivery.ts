@@ -8,7 +8,7 @@ import type { ReceptionistRun } from '~/server/utils/receptionistModel'
 import type { ReplyOutcome } from '~/server/utils/receptionistTrace'
 import { isNoReply, PERSON_ACTIVE_MINUTES, replyActed } from '~/utils/receptionistAutoReply'
 import { REFUSED_REASON, saysNothing, sendFailedReason } from '~/utils/receptionistFollowThrough'
-import { withTeamBackOn } from '~/utils/receptionistHandover'
+import { withTeamBackOn, type TeamBackOn } from '~/utils/receptionistHandover'
 import { withoutStaleCorrection } from '~/utils/receptionistHistory'
 
 // The last layer: what happens to a reply once it is written. Recorded, held
@@ -61,7 +61,7 @@ interface Base {
   /** Where it goes when it is sent from here; null leaves it a draft. */
   send: { event: H3Event; target: ReceptionistTarget } | null
   /** The day the team is back when nobody can answer today (teamAnswersOn). */
-  teamBackOn: string | null
+  teamBackOn: TeamBackOn | null
   /** The language they write in, when it can be told. */
   theirs: 'es' | 'en' | null
 }
@@ -121,7 +121,7 @@ export async function deliverReply(given: Base & {
   /** When each of the receptionist's own replies went out. */
   ownSentAt: string[]
   /** What code writes in, and the language of the buttons under the reply. */
-  language: 'es' | 'en'
+  language: Parameters<typeof onlineBookingMeanwhile>[5]
   choicesLanguage: string | null
   /** The words as a person of this clinic reads them (toUsWords at a US one). */
   shown: (text: string) => string

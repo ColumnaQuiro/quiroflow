@@ -93,6 +93,41 @@ describe('Online booking windows per appointment type', () => {
     })
   })
 
+  it("copies another type's times, takes them back with Undo, and saves them", () => {
+    cy.get('@acct').then((account: any) => {
+      cy.get<{ id: string }>('@windowed').then((type) => {
+        cy.get<{ id: string }>('@open').then((open) => {
+          setWindows(type.id, WINDOWS)
+          cy.login(account.email, account.password)
+          cy.visit(`/settings/appointment-types/${open.id}#online`)
+          cy.get('[data-cy=type-page]').should('have.attr', 'data-ready', 'true')
+          cy.get('[data-cy=type-windows-none]').scrollIntoView().should('be.visible')
+
+          cy.get('[data-cy=type-windows-copy]').click()
+          cy.contains('[data-cy=type-windows-copy-from]', 'Valoración gratuita').should('contain', '4 ').click()
+          cy.get('[data-cy=type-windows-copy-menu]').should('not.exist')
+          cy.get('[data-cy=type-windows-copied]').should('contain', 'Valoración gratuita')
+          cy.get('[data-cy=hours-day][data-day=thu] [data-cy=hours-range]').should('have.length', 1)
+          cy.get('[data-cy=hours-day][data-day=fri] [data-cy=hours-range]').should('not.exist')
+
+          // Back to what it had: no set times at all.
+          cy.get('[data-cy=type-windows-copy-undo]').click()
+          cy.get('[data-cy=type-windows-none]').should('be.visible')
+          cy.get('[data-cy=type-windows-copied]').should('not.exist')
+
+          cy.get('[data-cy=type-windows-copy]').click()
+          cy.contains('[data-cy=type-windows-copy-from]', 'Valoración gratuita').click()
+          cy.contains('button', 'Save').click()
+          cy.contains(/^Saved$/).should('be.visible')
+          cy.get('[data-cy=type-windows-copied]').should('not.exist')
+          cy.task<{ row: { online_booking_windows: any } | null }>('db:appointmentTypeRow', { id: open.id }).then(({ row }) => {
+            expect(row!.online_booking_windows.all).to.deep.eq(WINDOWS.all)
+          })
+        })
+      })
+    })
+  })
+
   it('offers it on the booking page only inside its windows, and books one', () => {
     cy.get('@acct').then((account: any) => {
       cy.get<{ id: string }>('@windowed').then((type) => {

@@ -34,7 +34,7 @@
   "pages/practitioner.vue": 812,
   "pages/recalls.vue": 1173,
   "pages/settings/activity.vue": 878,
-  "pages/settings/appointment-types/[id].vue": 1465,
+  "pages/settings/appointment-types/[id].vue": 1426,
   "pages/settings/education/[id].vue": 665,
   "pages/settings/fields.vue": 652,
   "pages/settings/import.vue": 896,

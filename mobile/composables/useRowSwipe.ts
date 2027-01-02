@@ -1,10 +1,10 @@
 import type { Ref } from 'vue'
 
 // Swiping a row of a list to the left, as in WhatsApp: the row follows the
-// finger and its buttons fan out from the edge, each sliding out from under
-// the next; let go past half of them and they stay; carry on to the far side
-// and the last button takes over the whole width, and letting go there does it
-// (archives) with the row flying off and the ones below closing up.
+// finger and its buttons come in behind it, already at their full size, as one
+// strip fixed to its edge; let go past half of them and they stay; carry on to
+// the far side and the last button takes over the whole width, and letting go
+// there does it (archives) with the row flying off and the ones below closing up.
 //
 // Letting go hands the finger's own speed to a spring, which is what makes it
 // feel like one movement: a fixed-length animation starts at its own speed
@@ -16,7 +16,7 @@ import type { Ref } from 'vue'
 //
 // The markup (components/InboxListRow.vue): `data-row="<key>"` around
 // `data-acts` (the buttons, each as wide as the row and parked past its right
-// edge, its icon and label in a `data-act-label`) and `data-face` (what slides).
+// edge, its icon and label at its start) and `data-face` (what slides).
 const EASE = 'cubic-bezier(.22,1,.36,1)'
 const SLOP_PX = 8
 /** Faster than this, a short flick counts as a whole one (px/ms). */
@@ -42,10 +42,11 @@ export function releaseVelocity(pts: [x: number, t: number][], now: number): num
 }
 
 /** Where each button's left edge is, from the row's right edge, with `shown`
- *  px open and the last one `full` (0-1) of the way to taking them all. */
-export function actionOffsets(shown: number, count: number, full: number): number[] {
+ *  px open and the last one `full` (0-1) of the way to taking them all. They
+ *  keep their size and their place behind the row; below 0 is still outside. */
+export function actionOffsets(shown: number, slot: number, count: number, full: number): number[] {
   return Array.from({ length: count }, (_, i) => {
-    const own = (shown * (count - i)) / count
+    const own = shown - slot * i
     return i === count - 1 ? own + (shown - own) * full : own
   })
 }
@@ -66,7 +67,7 @@ interface Row {
   row: HTMLElement
   face: HTMLElement
   acts: HTMLElement
-  buttons: { el: HTMLElement; label: HTMLElement | null }[]
+  buttons: HTMLElement[]
   /** Where it is, how fast it goes (px/s) and where the spring takes it. */
   x: number
   v: number
@@ -95,7 +96,7 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
     const face = row.querySelector<HTMLElement>('[data-face]')
     const acts = row.querySelector<HTMLElement>('[data-acts]')
     if (!face || !acts) return null
-    const buttons = [...acts.children].map((b) => ({ el: b as HTMLElement, label: b.querySelector<HTMLElement>('[data-act-label]') }))
+    const buttons = [...acts.children] as HTMLElement[]
     const p: Row = { row, face, acts, buttons, x: 0, v: 0, to: 0, held: false, f: 0, fv: 0, full: false, frame: 0, at: 0 }
     rows.set(row, p)
     return p
@@ -103,21 +104,13 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
   function paint(p: Row) {
     const shown = Math.max(0, -p.x)
     const slot = opts.openWidth / p.buttons.length
-    // Wider than they need, the labels stay in the middle; the one taking
-    // over keeps its own at its leading edge.
-    const spare = Math.max(0, (shown - opts.openWidth) / p.buttons.length / 2)
     p.face.style.transform = shown ? `translate3d(${-shown}px,0,0)` : ''
     // Hidden once closed, so nothing of the buttons shows under a row and
     // they cannot be reached by a screen reader either.
     p.acts.style.visibility = shown ? 'visible' : 'hidden'
-    actionOffsets(shown, p.buttons.length, p.f).forEach((left, i) => {
-      const { el, label } = p.buttons[i]!
+    actionOffsets(shown, slot, p.buttons.length, p.f).forEach((left, i) => {
       // The first goes a pixel under the row, so no hairline shows between.
-      el.style.transform = `translate3d(${-left - (i ? 0 : 1)}px,0,0)`
-      if (!label) return
-      label.style.width = `${slot}px`
-      const by = spare * (i === p.buttons.length - 1 ? 1 - p.f : 1)
-      label.style.transform = by ? `translate3d(${by}px,0,0)` : ''
+      p.buttons[i]!.style.transform = `translate3d(${-left - (i ? 0 : 1)}px,0,0)`
     })
   }
   function tick(p: Row, now: number) {

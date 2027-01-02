@@ -63,10 +63,11 @@ describe('letting go of a swiped conversation', () => {
     expect(releaseVelocity(pts, 400)).toBe(0)
     expect(releaseVelocity([[300, 0]], 5)).toBe(0)
   })
-  it('fans the buttons out evenly, and the last one covers the rest', () => {
-    expect(actionOffsets(228, 3, 0)).toEqual([228, 152, 76])
-    expect(actionOffsets(114, 3, 0)).toEqual([114, 76, 38])
-    expect(actionOffsets(300, 3, 1)).toEqual([300, 200, 300])
+  it('brings the buttons in at full size behind the row, and the last one covers the rest', () => {
+    expect(actionOffsets(228, 76, 3, 0)).toEqual([228, 152, 76])
+    // Halfway: the first whole, half of the second, the third still outside.
+    expect(actionOffsets(114, 76, 3, 0)).toEqual([114, 38, -38])
+    expect(actionOffsets(300, 76, 3, 1)).toEqual([300, 224, 300])
   })
 })
 

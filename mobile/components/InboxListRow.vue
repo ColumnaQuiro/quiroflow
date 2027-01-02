@@ -43,19 +43,19 @@ const actLabel = 'flex h-full w-[76px] flex-col items-center justify-center gap-
   <div class="relative overflow-hidden bg-surface" :data-row="rowKey" data-cy="inbox-row">
     <div data-acts class="absolute inset-0 overflow-hidden" style="visibility: hidden">
       <button type="button" :class="[act, 'bg-chip-bg text-ink-900']" data-cy="inbox-swipe-more" @click="emit('more')">
-        <span data-act-label :class="actLabel">
+        <span :class="actLabel">
           <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" class="shrink-0" aria-hidden="true"><circle cx="3.5" cy="8" r="1.2" /><circle cx="8" cy="8" r="1.2" /><circle cx="12.5" cy="8" r="1.2" /></svg>
           {{ t('More', 'Más') }}
         </span>
       </button>
       <button type="button" :class="[act, 'bg-brand text-brand-on']" data-cy="inbox-swipe-unread" @click="emit('unread')">
-        <span data-act-label :class="actLabel">
+        <span :class="actLabel">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="M4 7.5l8 6 8-6" /></svg>
           {{ unread ? t('Read', 'Leída') : t('Unread', 'No leída') }}
         </span>
       </button>
       <button type="button" :class="[act, 'bg-ink-900 text-surface']" data-cy="inbox-swipe-archive" @click="emit('archive')">
-        <span data-act-label :class="actLabel">
+        <span :class="actLabel">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="shrink-0" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="4.5" rx="1.2" /><path d="M5 9v8.5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4" /></svg>
           {{ archived ? t('Unarchive', 'Desarchivar') : t('Archive', 'Archivar') }}
         </span>

@@ -7,6 +7,7 @@ import { receptionistOffersType } from '~/utils/receptionistTypes'
 import { DEPOSIT_DEFAULT_HOURS_TO_PAY, DEPOSIT_DEFAULT_REMINDER_HOURS } from '~/utils/depositRelease'
 import type { BusinessHours } from '~/utils/businessHours'
 import type { OnlineBookingWindows } from '~/utils/bookingSlots'
+import type { OnlineHoursSource } from '~/utils/onlineHoursCopy'
 import { bookingLinkQuery, bookingPageUrl } from '~/utils/bookingLink'
 import { fullWeek, hoursProblems, normalizeHours } from '~/utils/clinicHours'
 import { parseServiceTranslations, sameServiceText, SERVICE_NAME_MAX, serviceSource, TRANSLATED_LANGUAGES, type ServiceText, type ServiceTranslations, type TranslatedLanguage } from '~/utils/serviceTranslations'
@@ -114,7 +115,7 @@ const form = ref<Form | null>(null)
 const original = ref('')
 const archivedAt = ref<string | null>(null)
 const practitioners = ref<Practitioner[]>([])
-const otherActive = ref<{ id: string; name: string }[]>([])
+const otherActive = ref<OnlineHoursSource[]>([])
 const accountMaxDays = ref(90)
 // The locations with Sala abierta switched on: without one, «Con quién» is not shown.
 const openRoomClinics = ref<string[]>([])
@@ -193,7 +194,7 @@ async function load() {
     // not treat would be a price nobody can be booked at.
     teamDir.read('practitioners'),
     supabase.from('appointment_type_overrides').select('team_member_id, duration_minutes, price_cents, places_per_slot').eq('appointment_type_id', typeId),
-    supabase.from('appointment_types').select('id, name').is('archived_at', null).neq('id', typeId),
+    supabase.from('appointment_types').select('id, name, online_booking_windows').is('archived_at', null).neq('id', typeId).order('sort_order').order('name'),
     supabase.from('accounts').select('online_booking_max_days_ahead, stripe_publishable_key').eq('id', store.accountId!).maybeSingle(),
     supabase.from('clinics').select('name').eq('open_room', true).is('archived_at', null).order('name'),
   ])
@@ -206,7 +207,7 @@ async function load() {
   }
   openRoomClinics.value = (openRoomRes.data ?? []).map((c) => c.name)
   practitioners.value = peopleRes.data ?? []
-  otherActive.value = othersRes.data ?? []
+  otherActive.value = (othersRes.data ?? []).map((o) => ({ id: o.id, name: o.name, windows: o.online_booking_windows as OnlineBookingWindows | null }))
   accountMaxDays.value = accountRes.data?.online_booking_max_days_ahead ?? 90
   // Payment requires Stripe to be set up for the account at all (Settings >
   // Payments) -- the same precondition card-on-file has, so the switch is
@@ -432,16 +433,6 @@ async function fillTranslations(f: Form, before: Form) {
   if (!made) return
   for (const lang of needed) putTranslation(f, lang, made)
   f.translatedFrom = source
-}
-
-function setOwnWindows(id: string) {
-  if (!form.value) return
-  form.value.windowsOwn = { ...form.value.windowsOwn, [id]: fullWeek(form.value.windowsAll) }
-}
-function clearOwnWindows(id: string) {
-  if (!form.value) return
-  const { [id]: _, ...rest } = form.value.windowsOwn
-  form.value.windowsOwn = rest
 }
 
 // --- Validation -------------------------------------------------------------------
@@ -1158,47 +1149,17 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   <span class="text-[14px] text-ink-500">{{ t('days', 'días') }}</span>
                 </span>
               </label>
-              <div v-if="String(form.places).trim() === ''" @vue:mounted="(v: { el: unknown }) => route.query.at === 'hours' && (v.el as HTMLElement).scrollIntoView({ block: 'center' })" class="flex flex-col gap-3 border-t border-line-row py-3.5" data-cy="type-windows">
-                <div class="flex items-center gap-6">
-                  <span :class="labelCol">
-                    {{ t('When it is offered', 'Cuándo se ofrece') }}
-                    <span v-if="form.windowsOn" :class="hint">{{ t('Online only inside these times, when the practitioner also works. The team can still book it at any time.', 'Online solo dentro de estas horas, si el profesional también trabaja. El equipo puede darla a cualquier hora.') }}</span>
-                  </span>
-                  <UiBtn v-if="form.windowsOn" variant="ghost" data-cy="type-windows-clear" @click="form.windowsOn = false">{{ t('At any free time', 'En cualquier hueco') }}</UiBtn>
-                </div>
-                <template v-if="form.windowsOn">
-                  <SettingsClinicHoursEditor
-                    :model-value="form.windowsAll"
-                    :problems="windowProblems.all"
-                    :empty-note="t('No times yet: until you add one it is not offered online, except with a practitioner who has times of their own.', 'Aún sin horas: hasta que añadas alguna no se ofrece online, salvo con un profesional que tenga las suyas.')"
-                    @update:model-value="form.windowsAll = $event"
-                  />
-                  <div v-if="windowPractitioners.length > 1" class="flex flex-col gap-3 pt-1" data-cy="type-windows-practitioners">
-                    <span class="text-[13px] text-ink-700">{{ t('Other times for one practitioner', 'Otras horas para un profesional') }}</span>
-                    <div v-for="p in windowPractitioners" :key="p.id" class="flex flex-col gap-3 border-t border-line-row pt-3" data-cy="type-windows-practitioner">
-                      <div class="flex flex-wrap items-center gap-3">
-                        <span class="min-w-0 flex-1 text-[14px] text-ink-900">{{ p.full_name }}</span>
-                        <UiBtn v-if="form.windowsOwn[p.id]" variant="ghost" data-cy="type-windows-own-clear" @click="clearOwnWindows(p.id)">{{ t('Same as everyone', 'Las mismas que el resto') }}</UiBtn>
-                        <template v-else>
-                          <span class="text-[13.5px] text-ink-500">{{ t('Same as everyone', 'Las mismas que el resto') }}</span>
-                          <UiBtn data-cy="type-windows-own-set" @click="setOwnWindows(p.id)">{{ t('Set their own', 'Poner las suyas') }}</UiBtn>
-                        </template>
-                      </div>
-                      <SettingsClinicHoursEditor
-                        v-if="form.windowsOwn[p.id]"
-                        :model-value="form.windowsOwn[p.id]"
-                        :problems="windowProblems.own[p.id] ?? {}"
-                        :empty-note="t('No times yet: it is not offered online with them.', 'Aún sin horas: con este profesional no se ofrece online.')"
-                        @update:model-value="form.windowsOwn = { ...form.windowsOwn, [p.id]: $event }"
-                      />
-                    </div>
-                  </div>
-                </template>
-                <div v-else class="flex items-center gap-6" data-cy="type-windows-none">
-                  <span class="flex-1 text-[13px] leading-snug text-ink-500">{{ t("At any free time in the practitioner's hours. Set times if it is only booked online in certain slots, like first visits.", 'En cualquier hueco del horario del profesional. Pon unas horas si online solo se reserva en huecos concretos, como las primeras visitas.') }}</span>
-                  <UiBtn data-cy="type-windows-set" @click="form.windowsOn = true">{{ t('Only at set times', 'Solo a unas horas') }}</UiBtn>
-                </div>
-              </div>
+              <SettingsTypeOnlineHours
+                v-if="String(form.places).trim() === ''"
+                v-model:on="form.windowsOn"
+                v-model:all="form.windowsAll"
+                v-model:own="form.windowsOwn"
+                :practitioners="windowPractitioners"
+                :problems="windowProblems"
+                :others="otherActive"
+                :dirty="dirty"
+                @vue:mounted="(v: { el: unknown }) => route.query.at === 'hours' && (v.el as HTMLElement).scrollIntoView({ block: 'center' })"
+              />
               <label v-if="String(form.places).trim() === ''" :class="row">
                 <span :class="labelCol">
                   {{ t('Times shown per day', 'Huecos que se muestran por día') }}

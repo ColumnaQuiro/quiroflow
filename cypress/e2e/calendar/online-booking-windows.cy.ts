@@ -55,4 +55,29 @@ describe('Calendar: hours kept for online booking', () => {
       cy.get('[data-cy=online-booking-window]').should('not.exist')
     })
   })
+
+  it("opens a type's online hours from its name, and asks which when two share them", () => {
+    seed().then(({ account, firstVisitId }) => {
+      cy.login(account.email, account.password)
+      cy.visit('/calendar')
+      cy.calendarView('day')
+      cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
+      cy.contains('[data-cy=online-window-label]', 'Primera visita').click()
+      cy.location('pathname').should('eq', `/settings/appointment-types/${firstVisitId}`)
+      cy.location('hash').should('eq', '#online')
+      cy.get('[data-cy=type-windows]').should('be.visible')
+
+      // A second type kept for the same hour: one name for both, and a choice.
+      cy.task<{ id: string }>('db:createAppointmentType', { accountId: account.accountId, name: 'Valoración', onlineBookingEnabled: true }).then((second) => {
+        cy.task('db:updateRows', { table: 'appointment_types', values: { online_booking_windows: TEN_TO_ELEVEN }, match: { id: second.id } })
+        cy.visit('/calendar')
+        cy.calendarView('day')
+        cy.get('[data-cy=grid-scroller][data-view=day]').should('exist')
+        cy.contains('[data-cy=online-window-label]', 'Valoración').click()
+        cy.get('[data-cy=online-window-menu]').should('contain', 'Primera visita')
+        cy.contains('[data-cy=online-window-type]', 'Valoración').click()
+        cy.location('pathname').should('eq', `/settings/appointment-types/${second.id}`)
+      })
+    })
+  })
 })

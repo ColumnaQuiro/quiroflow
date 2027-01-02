@@ -19,7 +19,7 @@ import { orderTypes } from '~/utils/appointmentTypes'
 import { readCalendarReference } from '~/utils/calendarReference'
 import { applyCalendarAvisos, CALENDAR_SIZE_SCALE, clickOpensPanel, defaultCalendarView, loadCalendarView, saveCalendarView } from '~/utils/calendarView'
 import { gridBandMinutes, gridEndHour, gridLinearTops, gridOpenHourRange, gridMinuteAt, gridRowsPerHour, gridStretchedTops, gridYAt, type HourTops } from '~/utils/calendarRows'
-import { onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
+import { hhmmMinutes, onlineBookingBands, type PractitionerDay } from '~/utils/calendarBookingWindows'
 import { intersectWindows, typeWindowsOn, type OnlineBookingWindows } from '~/utils/bookingSlots'
 import { assignOverlapLayout, assignPlaceLayout, assignRowLayout, laneStyle, runRowsToTheirEnd, type Lanes, type RowBox } from '~/utils/calendarLayout'
 import { hasPlaceTypes, placeBandMinutes, placesOf, placeOfferStarts, planPlaces, summarisePlaces, type PlaceOffer, type PlacePlan, type PlaceTone, type PlaceTypeInfo } from '~/utils/calendarPlaces'
@@ -737,7 +737,7 @@ const absenceOpen = ref(false)
 const editingBlock = ref<AvailabilityBlock | null>(null)
 // fromGrid: the day, column and times came from a stretch dragged on the grid,
 // so the dialog shows them as context instead of asking for them again.
-const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId: string; practitionerId?: string; fromGrid?: boolean; clinicId?: string | null } | null>(null)
+const blockPrefill = ref<{ date: string; time: string; endTime?: string; roomId: string; practitionerId?: string; fromGrid?: boolean; clinicId?: string | null; band?: boolean } | null>(null)
 
 // "Display" toggles, in the toolbar's display popover (CalendarDisplayOptions).
 //
@@ -1802,8 +1802,8 @@ function blocksForRoom(roomId: string) {
 function blockAppliesToFilter(b: AvailabilityBlock) {
   return b.practitioner_id === null || b.practitioner_id === practitionerFilter.value || practitionerFilter.value === ALL_PRACTITIONERS
 }
-function openBlockCreateModal(roomId?: string) {
-  blockPrefill.value = { date: toDateKey(anchorDate.value), time: '09:00', roomId: roomId ?? '' }
+function openBlockCreateModal(band = false) {
+  blockPrefill.value = { date: toDateKey(anchorDate.value), time: '09:00', roomId: '', band }
   editingBlock.value = null
   blockModalOpen.value = true
 }
@@ -2063,17 +2063,13 @@ function practitionerDaysFor(date: Date, clinicId: string | null): PractitionerD
     typeDay: likeWeekdayOn(m.business_hours, dateKeyFor(date)) ?? null,
   }))
 }
-function hhmmMinutes(hhmm: string) {
-  const [h, m] = hhmm.split(':').map(Number)
-  return h * 60 + (m || 0)
-}
 function bookingBandRects(forDate: Date, tops: HourTops, clinicId: string | null) {
   return onlineBookingBands(appointmentTypes.value, dayKeyFor(forDate), practitionerDaysFor(forDate, clinicId)).flatMap((band) => {
     const from = Math.max(0, hhmmMinutes(band.from) - startHour.value * 60)
     const to = Math.min(totalMin.value, hhmmMinutes(band.to) - startHour.value * 60)
     if (to <= from) return []
     const top = gridYAt(tops, from)
-    return [{ key: `${band.from}-${band.to}`, top, height: gridYAt(tops, to) - top, color: band.types[0].color, label: band.types.map((x) => x.name).join(' · ') }]
+    return [{ key: `${band.from}-${band.to}`, top, height: gridYAt(tops, to) - top, color: band.types[0].color, types: band.types, label: band.types.map((x) => x.name).join(' · ') }]
   })
 }
 // Where the clinic painted a band of its own, it says what that time is for:
@@ -4417,6 +4413,9 @@ function showNowLineOn(day: Date) {
           <button v-if="!readOnly" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] text-ink-900 active:bg-surface-subtle" @click="phoneMenu(() => openBlockCreateModal())">
             {{ t('Block time', 'Bloquear horario') }}
           </button>
+          <button v-if="!readOnly" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] text-ink-900 active:bg-surface-subtle" @click="phoneMenu(() => openBlockCreateModal(true))">
+            {{ t('Add band', 'Añadir franja') }}
+          </button>
           <button v-if="can('payments_allocate')" type="button" role="menuitem" class="flex h-10 w-full items-center px-3.5 text-left text-[14px] text-ink-900 active:bg-surface-subtle" @click="phoneMenu(() => (cashShiftOpen = true))">
             {{ t('Cash shift', 'Turno de caja') }}
           </button>
@@ -4470,7 +4469,7 @@ function showNowLineOn(day: Date) {
       @toggle-today="toggleToday"
       @open-settings="settingsPanelOpen = true"
       @print="printCalendar"
-      @block-time="openBlockCreateModal()"
+      @block-time="openBlockCreateModal"
       @absence="absenceOpen = true"
     >
       <!-- Which visits stand out. In the list it has nothing to dim. -->
@@ -4802,7 +4801,7 @@ function showNowLineOn(day: Date) {
                   <div v-for="rect in closedRectsFor(anchorDate, col.clinicId, col.id)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }">
                   </div>
                   <div v-for="band in bookingBandsFor(anchorDate, col.clinicId)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1 text-[11.5px] font-normal text-ink-500" :style="bookingBandStyle(band, firstOfClinic(ci))">
-                    <span v-if="firstOfClinic(ci) && band.height >= 22" class="truncate">{{ band.label }} · {{ t('online', 'online') }}</span>
+                    <CalendarBookingBandLabel v-if="firstOfClinic(ci) && band.height >= 22" :types="band.types" :text="`${band.label} · ${t('online', 'online')}`" />
                   </div>
                   <div v-for="band in paintedBandsFor(anchorDate, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2.5 pr-2 pt-1" :style="paintedBandStyle(band, anchorDate, dayTops)">
                     <button v-if="paintedBandLabelled(band, firstOfClinic(ci) ? 0 : ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-1 text-[11px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
@@ -5096,7 +5095,7 @@ function showNowLineOn(day: Date) {
                   >
                     <div v-for="rect in closedRectsFor(day)" :key="rect.top" data-cy="closed-hours" class="cal-closed pointer-events-none absolute left-0 right-0" :style="{ top: `${rect.top}px`, height: `${rect.height}px` }" />
                     <div v-for="band in bookingBandsFor(day)" :key="band.key" data-cy="online-booking-window" class="pointer-events-none absolute left-0 right-0 flex items-start pl-2 pr-1 pt-1 text-[11px] font-normal text-ink-500" :style="bookingBandStyle(band, ci === 0)">
-                      <span v-if="ci === 0 && band.height >= 22" class="truncate">{{ band.label }}</span>
+                      <CalendarBookingBandLabel v-if="ci === 0 && band.height >= 22" :types="band.types" :text="band.label" />
                     </div>
                     <div v-for="band in paintedBandsFor(day, col.id)" :key="`band-${band.id}`" data-cy="cal-band" class="pointer-events-none absolute left-0 right-0 flex items-start pl-1.5 pr-1 pt-0.5" :style="paintedBandStyle(band, day, weekTops)">
                       <button v-if="paintedBandLabelled(band, ci)" type="button" class="pointer-events-auto relative z-[1] max-w-full truncate rounded-[4px] px-0.5 text-[11px] font-normal text-ink-600 hover:bg-surface/70" data-cy="cal-band-label" @click.stop="openBlockEditModal(band)">{{ band.note || t('Band', 'Franja') }}</button>
@@ -5429,6 +5428,7 @@ function showNowLineOn(day: Date) {
       :prefill-room-id="blockPrefill?.roomId"
       :prefill-practitioner-id="blockPrefill?.practitionerId || prefillPractitionerId"
       :from-grid="!editingBlock && !!blockPrefill?.fromGrid"
+      :new-band="!editingBlock && !!blockPrefill?.band"
       @close="blockModalOpen = false"
       @saved="onBlockSaved"
     />

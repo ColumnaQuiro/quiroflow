@@ -66,7 +66,8 @@ const emit = defineEmits<{
   'toggle-today': []
   'open-settings': []
   print: []
-  'block-time': []
+  /** Blocking a time, or painting a band behind it. */
+  'block-time': [band: boolean]
   absence: []
 }>()
 const practitioner = defineModel<string>('practitioner', { required: true })
@@ -396,9 +397,13 @@ const clinicChecked = (id: string) => !props.allClinicsOn && props.currentClinic
       </button>
       <div v-if="openPop === 'more'" role="menu" class="absolute right-0 top-[calc(100%+6px)] z-40 w-60 rounded-card border border-line bg-surface py-1 shadow-popover" data-cy="calendar-more-menu">
         <template v-if="!readOnly">
-          <button type="button" role="menuitem" data-cy="block-time-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => emit('block-time'))">
+          <button type="button" role="menuitem" data-cy="block-time-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => emit('block-time', false))">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" class="text-ink-faint" aria-hidden="true"><circle cx="8" cy="8" r="5.5" /><path d="M4.2 11.8l7.6-7.6" /></svg>
             {{ t('Block time', 'Bloquear horario') }}
+          </button>
+          <button type="button" role="menuitem" data-cy="band-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => emit('block-time', true))">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" class="text-ink-faint" aria-hidden="true"><path d="M3 3.5v9" /><rect x="5.5" y="3.5" width="8" height="9" rx="1.2" /></svg>
+            {{ t('Add band', 'Añadir franja') }}
           </button>
           <button type="button" role="menuitem" data-cy="absence-open" class="flex h-9 w-full items-center gap-2.5 px-3.5 text-left text-[13px] text-ink-900 hover:bg-surface-subtle touch:h-11" @click="fromToolbarMenu(() => emit('absence'))">
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" class="text-ink-faint" aria-hidden="true"><circle cx="8" cy="5.5" r="2.7" /><path d="M2.8 14c.6-2.6 2.6-4 5.2-4s4.6 1.4 5.2 4" /></svg>

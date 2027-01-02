@@ -31,6 +31,8 @@ const props = defineProps<{
   prefillPractitionerId?: string
   /** The day, column and times came from the grid: show them, don't ask. */
   fromGrid?: boolean
+  /** «Añadir franja»: a new one starts as a band, not a block. */
+  newBand?: boolean
   /** The clinic it is for (the column's, with all clinics on screen); the sidebar's when not given. */
   clinicId?: string | null
 }>()
@@ -141,7 +143,7 @@ const contextLine = computed(() => {
 // -- What it is -------------------------------------------------------------
 type Kind = BlockKind | 'band'
 const KINDS: { value: Kind; en: string; es: string }[] = [...BLOCK_KINDS, { value: 'band', en: 'Band (does not block)', es: 'Franja (no bloquea)' }]
-const kind = ref<Kind>(props.block?.band ? 'band' : blockKindOf(props.block?.kind))
+const kind = ref<Kind>(props.block?.band || (!props.block && props.newBand) ? 'band' : blockKindOf(props.block?.kind))
 const isBand = computed(() => kind.value === 'band')
 // Where it is kept, and where the one being edited was kept: changing Tipo
 // between a block and a band moves it from one table to the other.
@@ -488,11 +490,11 @@ const fieldId = useId()
       </UiField>
 
       <div v-if="!wholeDay" class="flex gap-3">
-        <UiField class="flex-1" :label="t('Start time', 'Inicio')">
-          <UiTimeInput v-model="startTime" required />
+        <UiField class="min-w-0 flex-1" :label="t('Start time', 'Inicio')">
+          <UiTimeInput v-model="startTime" required class="w-full" />
         </UiField>
-        <UiField class="flex-1" :label="t('End time', 'Fin')">
-          <UiTimeInput v-model="endTime" required />
+        <UiField class="min-w-0 flex-1" :label="t('End time', 'Fin')">
+          <UiTimeInput v-model="endTime" required class="w-full" />
         </UiField>
       </div>
 

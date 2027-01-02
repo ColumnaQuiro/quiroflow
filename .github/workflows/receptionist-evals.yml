@@ -20,14 +20,16 @@ name: Receptionist evals
 #
 # EVAL_ANTHROPIC_API_KEY is a repository secret holding a key kept for evals,
 # never the production one -- these calls are tests, and should not show as
-# the clinics' usage. A pull request from a fork gets no secrets, and a
-# repository without the secret has nothing to run with: both say so and
-# pass, rather than fail every pull request for a reason its author cannot
-# fix.
+# the clinics' usage. A pull request from a fork gets no secrets: it says so
+# and passes, since its author cannot fix that. One from this repository
+# FAILS without the secret. It used to warn and pass, and nobody read the
+# warning: the secret was never there, and every one of the first 120 runs
+# (23 Nov 2026 - 1 Jan 2027) was green without asking the model anything.
 on:
   pull_request:
     paths:
       - 'server/utils/receptionist*.ts'
+      - 'server/utils/receptionist/**'
       - 'server/utils/patientReplyDraft.ts'
       - 'utils/receptionist*.ts'
       - 'utils/patientReplyPrompt.ts'
@@ -54,10 +56,15 @@ jobs:
     steps:
       - name: Is there a key to run with?
         id: key
+        env:
+          FROM_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
         run: |
-          if [ -z "$ANTHROPIC_API_KEY" ]; then
-            echo "::warning title=Receptionist evals skipped::EVAL_ANTHROPIC_API_KEY is not set for this run (a fork, or the repository secret is missing). The receptionist's behaviour was NOT checked: run 'npm run eval:receptionist' by hand."
+          if [ -z "$ANTHROPIC_API_KEY" ] && [ "$FROM_FORK" = "true" ]; then
+            echo "::warning title=Receptionist evals skipped::A pull request from a fork gets no secrets. The receptionist's behaviour was NOT checked: run 'npm run eval:receptionist' by hand."
             echo "present=false" >> "$GITHUB_OUTPUT"
+          elif [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error title=Receptionist evals did not run::The repository secret EVAL_ANTHROPIC_API_KEY is missing, so the receptionist's behaviour was NOT checked. Add it under Settings > Secrets and variables > Actions, with a key kept for evals and not production's."
+            exit 1
           else
             echo "present=true" >> "$GITHUB_OUTPUT"
           fi
@@ -83,5 +90,7 @@ jobs:
       - run: npm ci
         if: steps.key.outputs.present == 'true' && steps.modules.outputs.cache-hit != 'true'
 
-      - run: npm run eval:receptionist
+      # Several cases at once: one after another, three runs of each take
+      # longer than the job is given.
+      - run: npm run eval:receptionist -- --sequence.concurrent --maxConcurrency=8
         if: steps.key.outputs.present == 'true'

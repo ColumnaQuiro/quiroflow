@@ -8,6 +8,7 @@
 //
 // A plain module (no Nuxt auto-imports).
 
+import { sentBySystem } from './receptionistAutoReply'
 import { HANDOVER_NOTE_PREFIX_EN } from './receptionistStaffNotesEn'
 
 export type SuggestionKind = 'new_card' | 'add_lines' | 'correct_line'
@@ -43,7 +44,7 @@ export interface SuggestionEpisodeMessage {
 
 export interface SuggestionEpisode {
   key: string
-  kind: 'handover' | 'team_after'
+  kind: 'handover' | 'team_after' | 'draft_replaced'
   reason?: string
   messages: SuggestionEpisodeMessage[]
 }
@@ -88,6 +89,8 @@ const HOUR = 3600_000
 const ANSWER_WITHIN_MS = 48 * HOUR
 /** How soon after the receptionist a person's message reads as following up on it. */
 const FOLLOW_UP_WITHIN_MS = 3 * HOUR
+/** How long after a draft the team's own message still reads as what they sent instead of it. */
+const DRAFT_ANSWER_WITHIN_MS = 24 * HOUR
 const MESSAGE_MAX = 400
 export const MAX_SUGGESTIONS = 5
 export const SUGGESTION_LINE_MAX = 300
@@ -154,11 +157,44 @@ export function teamAfterEpisode(key: string, messages: SuggestionSourceMessage[
   return null
 }
 
+/** Case, spacing and punctuation aside, the same words. */
+const sameWords = (text: string) => text.normalize('NFD').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase()
+
+/**
+ * A draft the receptionist left and what a person sent instead of it. At a
+ * clinic that only drafts, the receptionist never writes in the conversation,
+ * so neither of the two above ever finds anything there -- and it is where
+ * the team corrects it most: of the 61 drafts waiting at one such clinic in
+ * the last week of 2026, a person had written their own answer to 27 and
+ * sent none as it was. Null when the draft was sent as written (by the
+ * receptionist or a person) or nobody has written since.
+ */
+export function draftReplacedEpisode(key: string, draft: { body: string; at: string }, messages: SuggestionSourceMessage[]): SuggestionEpisode | null {
+  const body = draft.body.trim()
+  const drafted = sameWords(body)
+  // '-' is the mark left when there was nothing to answer, not a draft.
+  if (!drafted) return null
+  const all = sorted(messages)
+  const draftAt = new Date(draft.at).getTime()
+  if (all.some((m) => !m.inbound && sameWords(m.text).startsWith(drafted))) return null
+  const before = all.filter((m) => new Date(m.at).getTime() <= draftAt).slice(-4)
+  if (!before.some((m) => m.inbound)) return null
+  const next = all.filter((m) => {
+    const at = new Date(m.at).getTime()
+    return at > draftAt && at <= draftAt + DRAFT_ANSWER_WITHIN_MS
+  })
+  const first = next.findIndex((m) => !m.inbound)
+  // The receptionist answering it after all is not the team's word.
+  if (first < 0 || next[first]!.byAi) return null
+  return { key, kind: 'draft_replaced', messages: [...before.map(asEpisodeMessage), { from: 'receptionist', text: clip(body) }, ...next.slice(0, first + 2).map(asEpisodeMessage)] }
+}
+
 export const SUGGESTIONS_SYSTEM_PROMPT = `You help a chiropractic clinic in Spain improve what its AI receptionist knows. The receptionist answers patients and leads on WhatsApp and Instagram. Besides the clinic's settings, it knows a set of knowledge cards the clinic wrote: each card is one topic with a few short lines of fact it repeats to patients.
 
 You are given the clinic's cards and episodes from the last week:
 - "handed over": the receptionist passed the conversation to a person, with the reason it gave, and then a person from the clinic ("Team") answered.
 - "team wrote after": the receptionist answered, and shortly after a person from the clinic wrote in the same conversation, often to correct or complete it.
+- "draft replaced": the receptionist only left a draft, nobody received it, and a person from the clinic sent their own answer instead. Most differ only in wording: that is not a fact to learn. What matters is a fact the team gave that the draft lacked or had wrong.
 
 Propose changes to the cards that let the receptionist answer the same kind of question itself next time, using ONLY facts a person from the clinic actually wrote in these episodes. Never invent a fact, a number, a name or a place the team did not write.
 
@@ -213,6 +249,8 @@ export const SUGGESTIONS_SCHEMA = {
   additionalProperties: false,
 }
 
+const EPISODE_NAMES: Record<SuggestionEpisode['kind'], string> = { handover: 'handed over', team_after: 'team wrote after', draft_replaced: 'draft replaced' }
+
 const SPEAKER: Record<SuggestionEpisodeMessage['from'], string> = { patient: 'Patient', receptionist: 'Receptionist', team: 'Team' }
 
 export function suggestionsUserMessage(input: { personaName: string; cards: SuggestionCard[]; waiting: KnownSuggestion[]; dismissed: KnownSuggestion[]; episodes: SuggestionEpisode[] }): string {
@@ -222,7 +260,7 @@ export function suggestionsUserMessage(input: { personaName: string; cards: Sugg
   const known = (list: KnownSuggestion[]) => (list.length ? list.map((s) => `- ${s.title}: ${s.addLines.join(' / ')}`).join('\n') : '(none)')
   const episodes = input.episodes
     .map((e, i) => {
-      const head = `## Episode ${i + 1} · ${e.kind === 'handover' ? 'handed over' : 'team wrote after'}`
+      const head = `## Episode ${i + 1} · ${EPISODE_NAMES[e.kind]}`
       const reason = e.reason ? `Reason the receptionist gave: ${e.reason}` : null
       return [head, reason, ...e.messages.map((m) => `${SPEAKER[m.from]}: ${m.text}`)].filter(Boolean).join('\n')
     })
@@ -240,6 +278,18 @@ ${known(input.dismissed)}
 
 # Episodes
 ${episodes}`
+}
+
+/**
+ * Whether the system sent an outbound message, rather than a person or the
+ * receptionist (sentBySystem), for the episodes. `purpose` tells nothing by
+ * itself: 'other' is what every message a person writes is stored with, in
+ * the Inbox and from the phone. Read as "sent by an automation" it hid 99% of
+ * what the teams wrote, and the weekly run found 2 episodes across all the
+ * clinics in a week with 47 handovers answered (21-28 Dec 2026).
+ */
+export function systemSent(m: { template_name?: string | null; rule_id?: string | null; automation_action_id?: string | null; origin?: string | null; purpose?: string | null }): boolean {
+  return sentBySystem(m) || Boolean(m.purpose && m.purpose !== 'other')
 }
 
 /** For telling two suggestions apart: case, spacing and closing punctuation do not count. */

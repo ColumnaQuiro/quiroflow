@@ -722,6 +722,27 @@ model on every pull request that touches the receptionist; it needs the
 repository secret `EVAL_ANTHROPIC_API_KEY` (a key kept for evals, not
 production's) and skips with a warning without it.
 
+## The AI receptionist is layered: know which layer a change belongs to
+
+A reply goes through these in order, the same for a lead and a patient:
+
+1. **Context** -- who is writing, what is booked, what is free
+   (`receptionistDraft.ts` for leads, `patientReplyDraft.ts` for patients; these
+   two differ because the data does).
+2. **Policy** -- `utils/receptionistPolicy.ts`: what goes to a person whatever
+   the model thinks (a warning sign, a complaint, a refund). Strictest first,
+   and never looser than the prompt. Only a phrase nobody at a clinic would
+   argue with belongs here; "sometimes a reason" is the prompt's. Every new
+   pattern needs its list of sentences it must NOT match.
+3. **Decision** -- code when it can be certain (`acceptOfferedTime`), otherwise
+   the model (`receptionistModel.ts`).
+4. **Review** -- `REPLY_CHECKS` in `server/utils/receptionistReview.ts`: one
+   small check per thing a reply may get wrong, in a list whose order matters.
+   A new one is an entry there with a test, never a branch in the loop.
+5. **Delivery** -- `server/utils/receptionistDelivery.ts`: recorded, held back,
+   sent, handed over. One copy for both sides; what differs is only where the
+   conversation is kept (a `Desk`). A fix made here reaches leads and patients.
+
 ## A top-level import in `server/utils` loads for every route
 
 Nitro bundles every module under `server/utils` into the one chunk the

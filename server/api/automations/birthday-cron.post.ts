@@ -7,6 +7,7 @@ import { isBirthdayOn } from '~/utils/birthday'
 import { runInvoiceReminders } from '~/server/utils/invoiceReminders'
 import { rulesOnMoment } from '~/server/utils/automationAtomRules'
 import { shiftDate } from '~/utils/automationTriggerMatch'
+import { withTransientRetry } from '~/server/utils/supabaseRetry'
 
 // See server/utils/concurrency.ts -- bounds how many patients' birthday
 // actions run at once so a day with birthdays across many accounts still
@@ -121,13 +122,21 @@ export default defineEventHandler(async (event) => {
       // same local date -- a retried request, a manual run -- finds it taken.
       // Claimed rather than checked-then-written: two overlapping calls cannot
       // both win.
-      const { data: claimed, error } = await supabase
-        .from('automation_birthday_sends')
-        .upsert(
-          { rule_id: rule.id, patient_id: patient.id, local_date: localDate, account_id: patient.account_id },
-          { onConflict: 'rule_id,patient_id,local_date', ignoreDuplicates: true },
-        )
-        .select('rule_id')
+      //
+      // This runs once a day, so a claim lost to a passing 502 was that
+      // patient's birthday message gone for the year (it happened on 22 Dec
+      // and 1 Jan). It is asked again: repeating the upsert is harmless, and
+      // if the first one did land, the repeat finds the day taken and sends
+      // nothing -- never twice.
+      const { data: claimed, error } = await withTransientRetry(() =>
+        supabase
+          .from('automation_birthday_sends')
+          .upsert(
+            { rule_id: rule.id, patient_id: patient.id, local_date: localDate, account_id: patient.account_id },
+            { onConflict: 'rule_id,patient_id,local_date', ignoreDuplicates: true },
+          )
+          .select('rule_id'),
+      )
       if (error) {
         console.error(`[birthday-cron] could not claim rule ${rule.id} for patient ${patient.id}: ${error.message}`)
         continue

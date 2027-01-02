@@ -72,4 +72,25 @@ describe('Calendar bands', () => {
       cy.get('[data-cy=cal-band]').should('not.exist')
     })
   })
+
+  it('has its own entry in the menu, which opens the dialog as a band', () => {
+    cy.seedStaffAccount().then((account) => {
+      cy.login(account.email, account.password)
+      cy.visit('/calendar')
+      cy.get('[data-cy=calendar-view][data-view=workweek]').should('exist')
+      chooseFromCalendarMore('band-open', '[role=dialog]:contains("New band")')
+      cy.get('[data-cy=block-kind]').should('have.value', 'band')
+      cy.get('.fixed.inset-0.z-50').within(() => {
+        fieldByLabel('Name').type('Ajustes')
+        cy.contains('button', /^Save$/).click()
+      })
+      cy.get('.fixed.inset-0.z-50').should('not.exist')
+      cy.task<unknown[]>('db:selectRows', { table: 'calendar_bands', columns: 'id', match: { account_id: account.accountId, note: 'Ajustes' } }).should('have.length', 1)
+      cy.task<unknown[]>('db:selectRows', { table: 'availability_blocks', columns: 'id', match: { account_id: account.accountId } }).should('have.length', 0)
+
+      // «Block time» after it is a block again, not the last thing chosen.
+      chooseFromCalendarMore('block-time-open', '[role=dialog]:contains("Block time")')
+      cy.get('[data-cy=block-kind]').should('have.value', 'block')
+    })
+  })
 })

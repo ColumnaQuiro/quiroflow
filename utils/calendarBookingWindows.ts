@@ -97,3 +97,9 @@ export function onlineBookingBands(types: BookingWindowType[], dayKey: string, p
   }
   return bands
 }
+
+/** 'HH:MM' as minutes since midnight. */
+export function hhmmMinutes(hhmm: string) {
+  const [h, m] = hhmm.split(':').map(Number)
+  return h * 60 + (m || 0)
+}

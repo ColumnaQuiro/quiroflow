@@ -1,23 +1,55 @@
 import type { Ref } from 'vue'
 
 // Swiping a row of a list to the left, as in WhatsApp: the row follows the
-// finger and its buttons open out behind it; let go past half of them and they
-// stay; carry on to the far side and the last button takes over the whole
-// width, and letting go there does it (archives) with the row flying off and
-// the ones below closing up.
+// finger and its buttons come in behind it, already at their full size, as one
+// strip fixed to its edge; let go past half of them and they stay; carry on to
+// the far side and the last button takes over the whole width, and letting go
+// there does it (archives) with the row flying off and the ones below closing up.
 //
-// Everything is written straight to the row's elements. It used to go through
-// a ref in the Inbox's own template, so each touchmove drew 400 rows again,
-// which is what made the swipe feel heavy.
+// Letting go hands the finger's own speed to a spring, which is what makes it
+// feel like one movement: a fixed-length animation starts at its own speed
+// whatever the finger was doing, and that change of pace is what reads as
+// robotic. A row can also be caught again while it is still moving.
+//
+// Everything is written straight to the row's elements, once a frame and only
+// as transforms: nothing is laid out again and the 400 rows are not redrawn.
 //
 // The markup (components/InboxListRow.vue): `data-row="<key>"` around
-// `data-acts` (the buttons, 0 wide until swiped; the last one marked
-// `data-act-full`) and `data-face` (what slides).
+// `data-acts` (the buttons, each as wide as the row and parked past its right
+// edge, its icon and label at its start) and `data-face` (what slides).
 const EASE = 'cubic-bezier(.22,1,.36,1)'
 const SLOP_PX = 8
 /** Faster than this, a short flick counts as a whole one (px/ms). */
 const FLICK = 0.4
+/** How stiff the spring is (1/s): there in about a third of a second. */
+const SPRING = 17
 const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** A spring that never swings back by itself, `dt` seconds on (px and px/s). */
+export function springStep(x: number, v: number, target: number, dt: number, w = SPRING): { x: number; v: number } {
+  const from = x - target
+  const c = v + w * from
+  const e = Math.exp(-w * dt)
+  return { x: target + (from + c * dt) * e, v: (v - c * w * dt) * e }
+}
+
+/** The finger's speed as it lifts (px/ms); none if it had stopped first. */
+export function releaseVelocity(pts: [x: number, t: number][], now: number): number {
+  const last = pts[pts.length - 1]
+  if (!last || now - last[1] > 60) return 0
+  const first = pts.find((p) => last[1] - p[1] <= 90)!
+  return last[1] > first[1] ? (last[0] - first[0]) / (last[1] - first[1]) : 0
+}
+
+/** Where each button's left edge is, from the row's right edge, with `shown`
+ *  px open and the last one `full` (0-1) of the way to taking them all. They
+ *  keep their size and their place behind the row; below 0 is still outside. */
+export function actionOffsets(shown: number, slot: number, count: number, full: number): number[] {
+  return Array.from({ length: count }, (_, i) => {
+    const own = shown - slot * i
+    return i === count - 1 ? own + (shown - own) * full : own
+  })
+}
 
 /** How far across the finger has to go for the full swipe. */
 export function fullSwipeAt(rowWidth: number, openWidth: number): number {
@@ -31,41 +63,102 @@ export function swipeOutcome(o: { x: number; velocity: number; openWidth: number
   return o.velocity < -FLICK || o.x < -o.openWidth / 2 ? 'open' : 'close'
 }
 
-interface Parts { row: HTMLElement; face: HTMLElement; acts: HTMLElement; last: HTMLElement | null; full: boolean }
+interface Row {
+  row: HTMLElement
+  face: HTMLElement
+  acts: HTMLElement
+  buttons: HTMLElement[]
+  /** Where it is, how fast it goes (px/s) and where the spring takes it. */
+  x: number
+  v: number
+  to: number
+  /** The finger has it: `x` is the finger's, not the spring's. */
+  held: boolean
+  /** The last button taking over, 0 to 1, on a spring of its own. */
+  f: number
+  fv: number
+  full: boolean
+  frame: number
+  at: number
+}
 
 export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { openWidth: number; enabled: () => boolean; onFull: (key: string) => void }) {
-  let open: Parts | null = null
-  let drag: { p: Parts; x0: number; y0: number; base: number; x: number; live: boolean; grab: number; width: number; pts: [number, number][] } | null = null
+  let open: Row | null = null
+  let drag: { p: Row; x0: number; y0: number; base: number; live: boolean; grab: number; width: number; pts: [number, number][] } | null = null
   // The tap that ends a swipe, or closes an open row, opens nothing.
   let swallow = false
+  // Kept per row, so one caught while it still moves goes on from there.
+  const rows = new WeakMap<HTMLElement, Row>()
 
-  function partsOf(row: HTMLElement): Parts | null {
+  function rowOf(row: HTMLElement): Row | null {
+    const known = rows.get(row)
+    if (known) return known
     const face = row.querySelector<HTMLElement>('[data-face]')
     const acts = row.querySelector<HTMLElement>('[data-acts]')
-    return face && acts ? { row, face, acts, last: acts.querySelector<HTMLElement>('[data-act-full]'), full: false } : null
+    if (!face || !acts) return null
+    const buttons = [...acts.children] as HTMLElement[]
+    const p: Row = { row, face, acts, buttons, x: 0, v: 0, to: 0, held: false, f: 0, fv: 0, full: false, frame: 0, at: 0 }
+    rows.set(row, p)
+    return p
   }
-  function place(p: Parts, x: number, ms: number) {
-    const time = ms && !reduced() ? `${ms}ms ${EASE}` : '0ms'
-    p.face.style.transition = `transform ${time}`
+  function paint(p: Row) {
+    const shown = Math.max(0, -p.x)
+    const slot = opts.openWidth / p.buttons.length
+    p.face.style.transform = shown ? `translate3d(${-shown}px,0,0)` : ''
     // Hidden once closed, so nothing of the buttons shows under a row and
     // they cannot be reached by a screen reader either.
-    p.acts.style.transition = `width ${time}, visibility 0s ${x || !ms || reduced() ? '0ms' : `${ms}ms`}`
-    p.face.style.transform = x ? `translate3d(${x}px,0,0)` : ''
-    p.acts.style.width = `${Math.max(0, -x)}px`
-    p.acts.style.visibility = x ? 'visible' : 'hidden'
+    p.acts.style.visibility = shown ? 'visible' : 'hidden'
+    actionOffsets(shown, slot, p.buttons.length, p.f).forEach((left, i) => {
+      // The first goes a pixel under the row, so no hairline shows between.
+      p.buttons[i]!.style.transform = `translate3d(${-left - (i ? 0 : 1)}px,0,0)`
+    })
   }
-  function setFull(p: Parts, on: boolean) {
+  function tick(p: Row, now: number) {
+    p.frame = 0
+    const dt = Math.min(0.064, Math.max(0, (now - p.at) / 1000))
+    p.at = now
+    if (!p.held) {
+      const s = springStep(p.x, p.v, p.to, dt)
+      // Never past closed: there is nothing on that side.
+      const there = s.x >= 0 && p.to === 0 ? true : Math.abs(s.x - p.to) < 0.3 && Math.abs(s.v) < 10
+      p.x = there ? p.to : s.x
+      p.v = there ? 0 : s.v
+    }
+    const goal = p.full ? 1 : 0
+    const s = springStep(p.f, p.fv, goal, dt, 24)
+    const there = Math.abs(s.x - goal) < 0.002 && Math.abs(s.v) < 0.05
+    p.f = there ? goal : s.x
+    p.fv = there ? 0 : s.v
+    paint(p)
+    if (!there || (!p.held && p.x !== p.to)) run(p)
+  }
+  function run(p: Row) {
+    if (!p.frame) p.frame = requestAnimationFrame((now) => tick(p, now))
+  }
+  function wake(p: Row) {
+    if (p.frame) return
+    p.at = performance.now()
+    run(p)
+  }
+  function settle(p: Row, to: number, velocity = p.v) {
+    p.held = false
+    p.to = to
+    p.v = velocity
+    if (reduced()) {
+      p.x = to
+      p.v = 0
+    }
+    wake(p)
+  }
+  function setFull(p: Row, on: boolean) {
     if (p.full === on) return
     p.full = on
-    for (const b of p.acts.children) {
-      const el = b as HTMLElement
-      el.style.transition = reduced() ? 'none' : `flex-grow 220ms ${EASE}`
-      el.style.flexGrow = on && el !== p.last ? '0.0001' : '1'
-    }
+    if (reduced()) p.f = on ? 1 : 0
     if (on) navigator.vibrate?.(8)
+    wake(p)
   }
-  function close(ms = 300) {
-    if (open) place(open, 0, ms)
+  function close() {
+    if (open) settle(open, 0)
     open = null
   }
 
@@ -80,11 +173,10 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
       return
     }
     if (!row || e.touches.length !== 1 || !opts.enabled() || !target.closest('[data-face]')) return
-    const p = open ?? partsOf(row)
+    const p = rowOf(row)
     if (!p) return
     const touch = e.touches[0]!
-    const base = open ? -opts.openWidth : 0
-    drag = { p, x0: touch.clientX, y0: touch.clientY, base, x: base, live: false, grab: 0, width: row.offsetWidth, pts: [[touch.clientX, performance.now()]] }
+    drag = { p, x0: touch.clientX, y0: touch.clientY, base: p.x, live: false, grab: 0, width: row.offsetWidth, pts: [[touch.clientX, performance.now()]] }
   }
   function onMove(e: TouchEvent) {
     const d = drag
@@ -98,6 +190,8 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
         return
       }
       if (Math.abs(dx) < SLOP_PX) return
+      // From where it is now: it may still be moving.
+      d.base = d.p.x
       // Closed already, and nothing on the other side to show.
       if (dx > 0 && !d.base) {
         drag = null
@@ -105,15 +199,19 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
       }
       d.live = true
       d.grab = dx < 0 ? -SLOP_PX : SLOP_PX
+      d.p.held = true
+      d.p.v = 0
+      // Not pressed any more: it is being moved.
+      d.p.face.dataset.swiping = ''
     }
     if (!opts.enabled()) return onCancel()
     // Sideways now: the list must not scroll under the same finger.
     if (e.cancelable) e.preventDefault()
-    d.x = Math.max(-d.width, Math.min(0, d.base + dx - d.grab))
-    place(d.p, d.x, 0)
-    setFull(d.p, d.x < -fullSwipeAt(d.width, opts.openWidth))
+    d.p.x = Math.max(-d.width, Math.min(0, d.base + dx - d.grab))
+    wake(d.p)
+    setFull(d.p, d.p.x < -fullSwipeAt(d.width, opts.openWidth))
     d.pts.push([touch.clientX, performance.now()])
-    if (d.pts.length > 5) d.pts.shift()
+    if (d.pts.length > 12) d.pts.shift()
   }
   function onEnd() {
     const d = drag
@@ -121,20 +219,21 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
     if (!d) return
     if (!d.live) {
       // A tap on an open row closes it.
-      if (open && d.base) {
+      if (open) {
         close()
         swallow = true
       }
       return
     }
     swallow = true
-    const [a, b] = [d.pts[0]!, d.pts[d.pts.length - 1]!]
-    const outcome = swipeOutcome({ x: d.x, velocity: (b[0] - a[0]) / Math.max(1, b[1] - a[1]), openWidth: opts.openWidth, full: d.p.full })
+    delete d.p.face.dataset.swiping
+    const velocity = releaseVelocity(d.pts, performance.now())
+    const outcome = swipeOutcome({ x: d.p.x, velocity, openWidth: opts.openWidth, full: d.p.full })
     if (outcome === 'full') {
-      void fly(d.p)
+      void fly(d.p, velocity * 1000)
       return
     }
-    place(d.p, outcome === 'open' ? -opts.openWidth : 0, 340)
+    settle(d.p, outcome === 'open' ? -opts.openWidth : 0, velocity * 1000)
     open = outcome === 'open' ? d.p : null
   }
   // The system took the touch (a scroll, Android's back gesture): as it was.
@@ -142,8 +241,9 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
     const d = drag
     drag = null
     if (!d?.live) return
+    delete d.p.face.dataset.swiping
     setFull(d.p, false)
-    place(d.p, d.base, 260)
+    settle(d.p, open === d.p ? -opts.openWidth : 0, 0)
   }
   function onClick(e: MouseEvent) {
     if (!swallow) return
@@ -154,13 +254,13 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
   }
 
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
-  async function fly(p: Parts) {
+  async function fly(p: Row, velocity = 0) {
     open = null
     const key = p.row.dataset.row!
     if (!reduced()) {
       setFull(p, true)
       p.row.style.height = `${p.row.offsetHeight}px`
-      place(p, -p.row.offsetWidth, 260)
+      settle(p, -p.row.offsetWidth, Math.min(0, velocity))
       await wait(200)
       p.row.style.transition = `height 260ms ${EASE}`
       p.row.style.height = '0px'
@@ -171,16 +271,16 @@ export function useRowSwipe(list: Ref<HTMLElement | null | undefined>, opts: { o
     // Still in the list (it could not be archived, or the view keeps it).
     if (p.row.isConnected) reset(p)
   }
-  function reset(p: Parts) {
-    place(p, 0, 0)
-    setFull(p, false)
+  function reset(p: Row) {
+    Object.assign(p, { x: 0, v: 0, to: 0, held: false, f: 0, fv: 0, full: false })
+    paint(p)
     p.row.style.transition = ''
     p.row.style.height = ''
   }
   /** The same way out, from the row's own button. */
   function flyAway(key: string) {
     const row = [...(list.value?.querySelectorAll<HTMLElement>('[data-row]') ?? [])].find((r) => r.dataset.row === key)
-    const p = row && partsOf(row)
+    const p = row && rowOf(row)
     if (p) void fly(p)
     else opts.onFull(key)
   }

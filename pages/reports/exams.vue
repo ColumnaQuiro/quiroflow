@@ -106,11 +106,13 @@ const sortBtn = 'whitespace-nowrap py-1 text-[13px] font-normal text-ink-muted h
             <thead class="border-b border-line">
               <tr>
                 <th scope="col" :class="th" :aria-sort="ariaSort('date')">
+                  <!-- ui-primitives-ok: a column's heading, which sorts it -->
                   <button type="button" :class="sortBtn" data-cy="exams-sort-date" @click="sortBy('date')">{{ columns.date }}<span aria-hidden="true" class="ml-1" data-pdf-skip>{{ arrow('date') }}</span></button>
                 </th>
                 <th scope="col" :class="th">{{ columns.type }}</th>
                 <th scope="col" :class="th">{{ columns.name }}</th>
                 <th scope="col" :class="th" class="!text-right" :aria-sort="ariaSort('adjustments')">
+                  <!-- ui-primitives-ok: a column's heading, which sorts it -->
                   <button type="button" :class="sortBtn" data-cy="exams-sort-adjustments" @click="sortBy('adjustments')">{{ columns.adjustments }}<span aria-hidden="true" class="ml-1" data-pdf-skip>{{ arrow('adjustments') }}</span></button>
                 </th>
               </tr>

@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { App } from 'aws-cdk-lib'
 import { Match, Template } from 'aws-cdk-lib/assertions'
 import { BackupVaultStack } from '../lib/backup-vault-stack'
+import { EmailStack } from '../lib/email-stack'
 import { ManagementTrailStack } from '../lib/management-trail-stack'
 import { ACCESS_LOGS, DATABASE, HOST, NAMES, ORG } from '../lib/config'
 import { CRON_JOBS } from '../lib/crons'
@@ -19,7 +20,8 @@ function synth({ cronsEnabled = false, appCertificateArn = CERTIFICATE as string
   const vault = new BackupVaultStack(app, 'Vault', { env: { account: ORG.backupsAccount, region: ORG.region } })
   const management = new ManagementTrailStack(app, 'Management', { env: { account: ORG.managementAccount, region: ORG.region } })
   const review = new TrailReviewStack(app, 'Review', { env: { account: ORG.backupsAccount, region: ORG.region } })
-  return { prod, vault, t: { prod: Template.fromStack(prod), vault: Template.fromStack(vault), management: Template.fromStack(management), review: Template.fromStack(review) } }
+  const email = new EmailStack(app, 'Email', { env: { account: ORG.prodAccount, region: ORG.region } })
+  return { prod, vault, t: { email: Template.fromStack(email), prod: Template.fromStack(prod), vault: Template.fromStack(vault), management: Template.fromStack(management), review: Template.fromStack(review) } }
 }
 
 const { prod, vault, t } = synth()
@@ -327,4 +329,32 @@ test("the app's own role can send email and nothing else, and only the host may 
   assert.match(JSON.stringify(role.Properties.AssumeRolePolicyDocument), /HostRole/)
   const policies = Object.values(t.prod.findResources('AWS::IAM::Policy')).filter((p) => p.Properties.Roles.some((r: { Ref: string }) => r.Ref === id))
   assert.deepEqual(policies.flatMap((p) => p.Properties.PolicyDocument.Statement).flatMap((s) => s.Action), ['ses:SendEmail', 'ses:SendRawEmail'])
+})
+
+test('SES reports to the app over HTTPS, and stops mailing addresses that bounced or complained', () => {
+  t.email.hasResourceProperties('AWS::SES::ConfigurationSet', {
+    Name: NAMES.sesConfigurationSet,
+    SuppressionOptions: { SuppressedReasons: ['BOUNCE', 'COMPLAINT'] },
+  })
+  t.email.hasResourceProperties('AWS::SES::ConfigurationSetEventDestination', {
+    EventDestination: Match.objectLike({
+      Enabled: true,
+      MatchingEventTypes: ['delivery', 'open', 'click', 'bounce', 'complaint', 'reject'],
+    }),
+  })
+  // The webhook takes only signature version 2, and needs SNS's own envelope.
+  t.email.hasResourceProperties('AWS::SNS::Topic', { TopicName: NAMES.sesEventsTopic, SignatureVersion: '2' })
+  const [subscription] = Object.values(t.email.findResources('AWS::SNS::Subscription'))
+  assert.equal(subscription!.Properties.Endpoint, 'https://app.quiroflow.com/api/webhooks/ses')
+  assert.equal(subscription!.Properties.Protocol, 'https')
+  assert.ok(!subscription!.Properties.RawMessageDelivery)
+  // Only SES, for this configuration set, may publish.
+  t.email.hasResourceProperties('AWS::SNS::TopicPolicy', {
+    PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({
+      Effect: 'Allow',
+      Action: 'sns:Publish',
+      Principal: { Service: 'ses.amazonaws.com' },
+      Condition: { StringEquals: Match.objectLike({ 'AWS:SourceAccount': ORG.prodAccount }) },
+    })]) },
+  })
 })

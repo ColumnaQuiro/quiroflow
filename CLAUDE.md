@@ -628,6 +628,24 @@ a patient has to say which clinic it is for -- `accountId` on
 goes the old way. The domain, DKIM, MAIL FROM `ses.quiroflow.com` and the
 host role's `ses-send-quiroflow` policy were set up by hand, not in CDK.
 
+**What SES did with an email comes back through SNS** to
+`/api/webhooks/ses`, as Resend's and Brevo's events do to theirs. The
+configuration set and the topic are the CDK stack `QuiroflowEmail`;
+`NUXT_SES_CONFIGURATION_SET` and `NUXT_SES_EVENTS_TOPIC_ARN` turn them on. Set
+the first only once the stack is deployed: SES refuses every email that names
+a set it does not have.
+
+**The app itself never stops mailing an address that bounced.** Nothing that
+sends reads `email_messages.bounced_at`; each provider keeps a suppression
+list of its own, and they do not share it. So a provider taken into use starts
+by bouncing the addresses the last one had learned to skip, and SES puts an
+account under review at 5% bounces and stops it at 10%. Load the known ones
+into its list first (`infra/cdk/README.md`, "QuiroflowEmail").
+
+SES also takes only 14 emails a second, so `sendViaSes` spaces them 100 ms
+apart. That holds because the app is one process; a second one would need to
+share it.
+
 ## Text messages (SMS) are for US clinics, from a number of their own
 
 One Twilio account, QuiroFlow's, for every clinic

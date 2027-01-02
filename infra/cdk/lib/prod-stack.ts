@@ -71,7 +71,7 @@ export class ProdStack extends Stack {
 
     // ----------------------------------------------------------------- alarms
     const alarmTopic = new sns.Topic(this, 'AlarmTopic', {
-      topicName: 'quiroflow-prod-alarms',
+      topicName: NAMES.alarmTopic,
       displayName: 'QuiroFlow prod alarms',
       enforceSSL: true,
     })

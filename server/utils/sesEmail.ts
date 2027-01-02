@@ -11,6 +11,12 @@
 // send as that identity and nothing else (quiroflow-prod-app-mail): the host
 // refreshes them where AWS_CONFIG_FILE points (infra/docker/host).
 //
+// Opens, clicks, bounces and complaints come back through the configuration
+// set named in NUXT_SES_CONFIGURATION_SET (infra/cdk/lib/email-stack.ts) to
+// server/api/webhooks/ses.post.ts. Empty sends without one, and SES reports
+// nothing. Naming one that does not exist makes SES refuse every email, so it
+// is set after that stack is deployed.
+//
 // The message is sent raw, built here: SES's simple form cannot carry every
 // header the app sets (List-Unsubscribe) together with attachments.
 
@@ -125,6 +131,21 @@ export function buildMimeMessage(message: SesMessage, boundary = `qf-${crypto.ra
   return parts.join(CRLF)
 }
 
+/**
+ * SES takes 14 emails a second from the whole account and refuses the rest.
+ * Campaigns send five at a time from several crons, in the one process the
+ * app runs as, so sends are spaced here to stay under it with some to spare.
+ */
+export const SES_SEND_SPACING_MS = 100
+let nextSendAt = 0
+
+/** How long this send waits for its turn. */
+export function sesSendDelay(now = Date.now()): number {
+  const at = Math.max(now, nextSendAt)
+  nextSendAt = at + SES_SEND_SPACING_MS
+  return at - now
+}
+
 let client: SESv2Client | null = null
 
 /**
@@ -136,8 +157,12 @@ export async function sendViaSes(message: SesMessage): Promise<{ id: string | nu
   // Loaded here rather than at the top: see CLAUDE.md on server/utils imports.
   const { SESv2Client, SendEmailCommand } = await import('@aws-sdk/client-sesv2')
   client ??= new SESv2Client({ region: process.env.AWS_REGION || 'eu-west-1' })
+  const configurationSet = String(useRuntimeConfig().sesConfigurationSet ?? '').trim()
+  const delay = sesSendDelay()
+  if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay))
   const out = await client.send(
     new SendEmailCommand({
+      ...(configurationSet ? { ConfigurationSetName: configurationSet } : {}),
       Destination: { ToAddresses: [message.to] },
       Content: { Raw: { Data: Buffer.from(buildMimeMessage(message), 'utf8') } },
     }),

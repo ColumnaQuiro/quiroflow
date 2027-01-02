@@ -229,8 +229,10 @@
   "1 place left": "Resta 1 lugar",
   "1 practitioner": "1 profissional",
   "1 practitioner with own price": "1 profissional com preço próprio",
+  "1 practitioner with their own": "1 profissional com os seus",
   "1 problem": "1 problema",
   "1 product low on stock": "1 produto com pouco estoque",
+  "1 range": "1 intervalo",
   "1 rate": "1 tarifa",
   "1 re-exam": "1 reavaliação",
   "1 ready": "1 pronto",
@@ -2595,6 +2597,7 @@
   "Copy code": "Copiar código",
   "Copy email address": "Copiar endereço de e-mail",
   "Copy for automatic receipt emails sent to patients": "Texto dos e-mails automáticos de recibo enviados aos pacientes",
+  "Copy from another type": "Copiar de outro tipo",
   "Copy invite": "Copiar convite",
   "Copy its conditions": "Copiar as condições",
   "Copy key": "Copiar chave",
@@ -2606,6 +2609,7 @@
   "Copy the code": "Copiar o código",
   "Copy the link": "Copiar o link",
   "Copy the patient link": "Copiar o link do paciente",
+  "Copy the times of": "Copiar os horários de",
   "Copy the token now; it is not shown again.": "Copie o token agora; ele não é mostrado novamente.",
   "Copy the variable": "Copiar a variável",
   "Copy your booking link here.": "Copie aqui o seu link de agendamento.",
@@ -14211,11 +14215,7 @@
   "✓ Added": "✓ Adicionado",
   "✓ Done today": "✓ Feito hoje",
   "✓ In library": "✓ Na biblioteca",
-  "✓ Moved. Undo": "✓ Transferido. Desfazer",
-  "1 range": "1 intervalo",
-  "1 practitioner with their own": "1 profissional com os seus",
-  "Copy from another type": "Copiar de outro tipo",
-  "Copy the times of": "Copiar os horários de"
+  "✓ Moved. Undo": "✓ Transferido. Desfazer"
  },
  "p": {
   " (and {0} more)": " (e mais {0})",
@@ -14569,6 +14569,7 @@
   "Continues: {0}, until {1}": "Continua {0} · até {1}",
   "Conversation {0}": "Conversa {0}",
   "Conversion to visit {0}": "Conversão para consulta {0}",
+  "Copied from {0}": "Copiados de {0}",
   "Copy the {0} link": "Copiar o link do {0}",
   "Correct {0}": "Corrigir {0}",
   "Cost to the clinic for {0}": "Custo para a clínica de {0}",
@@ -16594,12 +16595,14 @@
   "{0} practitioners away": "{0} profissionais ausentes",
   "{0} practitioners away on {1}": "{0} profissionais ausentes em {1}",
   "{0} practitioners with own price": "{0} profissionais com preço próprio",
+  "{0} practitioners with their own": "{0} profissionais com os seus",
   "{0} previous notes": "{0} notas anteriores",
   "{0} problems": "{0} problemas",
   "{0} products low on stock": "{0} produtos com pouco estoque",
   "{0} proposes a correction to your clocking": "{0} propõe corrigir o seu ponto",
   "{0} range {1} closes": "{0|Monday=Segunda-feira|Tuesday=Terça-feira|Wednesday=Quarta-feira|Thursday=Quinta-feira|Friday=Sexta-feira|Saturday=Sábado|Sunday=Domingo}, intervalo {1}, fecha",
   "{0} range {1} opens": "{0|Monday=Segunda-feira|Tuesday=Terça-feira|Wednesday=Quarta-feira|Thursday=Quinta-feira|Friday=Sexta-feira|Saturday=Sábado|Sunday=Domingo}, intervalo {1}, abre",
+  "{0} ranges": "{0} intervalos",
   "{0} rates": "{0} tarifas",
   "{0} re-exams": "{0} reavaliações",
   "{0} ready": "{0} prontos",
@@ -16954,9 +16957,6 @@
   "“{0}” is now a type, with {1} patients": "«{0}» já é um tipo, com {1} pacientes",
   "“{0}” is now “{1}” on {2}": "«{0}» passou a ser «{1}» em {2}",
   "“{0}” sent to Meta for review again.": "“{0}” enviado de novo para análise na Meta.",
-  "“{0}” sent to Meta. It can be used once approved.": "“{0}” enviado à Meta. Pode ser usado assim que for aprovado.",
-  "{0} ranges": "{0} intervalos",
-  "{0} practitioners with their own": "{0} profissionais com os seus",
-  "Copied from {0}": "Copiados de {0}"
+  "“{0}” sent to Meta. It can be used once approved.": "“{0}” enviado à Meta. Pode ser usado assim que for aprovado."
  }
 }

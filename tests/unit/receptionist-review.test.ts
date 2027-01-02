@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => null }))
-
 import { NOT_SENT_NOTE, REPLY_CHECKS, reviewReply, sendBack, type ReplyCheck, type ReplyContext, type ReplyState } from '../../server/utils/receptionistReview'
+
+vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => null }))
 
 // The review layer on its own, without a model: the order of the checks, what
 // each verdict does, and that a check fires once. What each check looks for

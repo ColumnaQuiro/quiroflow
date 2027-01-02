@@ -12,13 +12,16 @@ import { confirmationInWords, confirmationIsPlain, offerInWords, slotClock, with
 import { clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
 import { colleaguePromise, colleaguePromiseReason } from '~/utils/receptionistFollowThrough'
 import { bareOnlyClaim, claimCovered, claimEndOnClosedDay, contradictingTimes, fullClaimNote, nextFreeNote, nextFreeTimes, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
-import { languageNote, languageProblem, theirLanguage } from '~/utils/receptionistLanguageCheck'
+import type { theirLanguage } from '~/utils/receptionistLanguageCheck';
+import { languageNote, languageProblem } from '~/utils/receptionistLanguageCheck'
 import { NO_TIME_SUITS_NOTE, REASON_TIMES_NOTE, REPEATED_OFFER_NOTE, closesWithWriteToUs, noTimeSuits, rejectedTimesNote, rejectedTimesOfferedAgain, sameTimesAsLastOffer } from '~/utils/receptionistRepeatOffer'
 import { shiftDate } from '~/utils/automationTriggerMatch'
-import { callsTimeInvalid, declinedNote, declinesForDistanceOrMoney, impossibleTime, impossibleTimeNote } from '~/utils/receptionistAskedTimes'
+import type { impossibleTime} from '~/utils/receptionistAskedTimes';
+import { callsTimeInvalid, declinedNote, declinesForDistanceOrMoney, impossibleTimeNote } from '~/utils/receptionistAskedTimes'
 import { withTeamBackOn } from '~/utils/receptionistHandover'
 import { bookedPriceNote, misstatedBookedPrice, withBookedPrice } from '~/utils/receptionistBookedPrice'
-import { ANNOUNCES_NO_TIMES_NOTE, CLOSED_DAY_NOTE, DENIED_FOR_THE_WEEK_NOTE, THEY_WILL_WRITE_NOTE, announcesNoTimes, closedDayAndNothingElse, deniesForTheWeek, noteToSelf, noteToSelfNote, offersToWrite, oneColleague, onlyTheirPractitioner, saysTheyWillWrite, teamGender, unansweredQuestion, unansweredQuestionNote, withRightWeek, withTeamGender, withoutClinicWord, withoutEmptyAnnouncement, withoutNotesToSelf, withoutOfferToWrite, withoutRepeats, wrongWeek, wrongWeekNote } from '~/utils/receptionistReplyChecks'
+import type { teamGender} from '~/utils/receptionistReplyChecks';
+import { ANNOUNCES_NO_TIMES_NOTE, CLOSED_DAY_NOTE, DENIED_FOR_THE_WEEK_NOTE, THEY_WILL_WRITE_NOTE, announcesNoTimes, closedDayAndNothingElse, deniesForTheWeek, noteToSelf, noteToSelfNote, offersToWrite, oneColleague, onlyTheirPractitioner, saysTheyWillWrite, unansweredQuestion, unansweredQuestionNote, withRightWeek, withTeamGender, withoutClinicWord, withoutEmptyAnnouncement, withoutNotesToSelf, withoutOfferToWrite, withoutRepeats, wrongWeek, wrongWeekNote } from '~/utils/receptionistReplyChecks'
 
 // The review layer: what stands between the words the model wrote and the
 // person they are for. receptionistModel.ts runs the tools; when the model

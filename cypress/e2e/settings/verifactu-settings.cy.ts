@@ -4,6 +4,8 @@
 describe('VeriFactu settings', () => {
   it('lets an owner choose test or live, and says why nothing is being sent', () => {
     cy.seedStaffAccount().then((account) => {
+      // Always ahead: a day already gone is refused.
+      const year = new Date().getFullYear() + 1
       cy.intercept('PUT', '/api/verifactu/settings').as('save')
       cy.login(account.email, account.password)
       cy.visit('/settings/verifactu')
@@ -24,7 +26,7 @@ describe('VeriFactu settings', () => {
       // No .clear(): typing YYYY-MM-DD into a native date input replaces the
       // value, and clearing one behaves differently across browsers.
       cy.get('[data-cy="verifactu-mode-live"]').check()
-      cy.get('[data-cy="verifactu-live-date"]').type('{selectall}2027-01-01')
+      cy.get('[data-cy="verifactu-live-date"]').type(`{selectall}${year}-01-01`)
       cy.get('[data-cy="verifactu-save"]').click()
       cy.get('[data-cy="verifactu-go-live-dialog"]').should('contain.text', 'cannot be switched off')
       cy.get('[data-cy="confirm-dialog-confirm"]').click()
@@ -32,7 +34,7 @@ describe('VeriFactu settings', () => {
       cy.task<{ verifactu_mode: string; verifactu_production_from: string }>('db:verifactuSettingsOf', { accountId: account.accountId }).then((row) => {
         expect(row.verifactu_mode).to.eq('live')
         // Midnight in Madrid, which is 23:00 UTC the day before.
-        expect(new Date(row.verifactu_production_from).toISOString()).to.eq('2026-12-31T23:00:00.000Z')
+        expect(new Date(row.verifactu_production_from).toISOString()).to.eq(`${year - 1}-12-31T23:00:00.000Z`)
       })
     })
   })

@@ -3,8 +3,10 @@ import {
   HANDOVER_NOTE_PREFIX,
   applySuggestion,
   cleanSuggestions,
+  draftReplacedEpisode,
   handoverEpisode,
   suggestionsUserMessage,
+  systemSent,
   teamAfterEpisode,
   type SuggestionCard,
   type SuggestionEpisode,
@@ -64,6 +66,49 @@ describe('teamAfterEpisode', () => {
 
   it('ignores a person writing hours later, about something else', () => {
     expect(teamAfterEpisode('p2', [msg('09:00', 'patient', 'Hola'), msg('09:01', 'ai', 'Hola, ¿en qué te ayudo?'), msg('15:00', 'team', 'Te esperamos el lunes')])).toBeNull()
+  })
+})
+
+describe('draftReplacedEpisode', () => {
+  const draft = { body: 'Mi compañera te confirmará si hay aparcamiento.', at: at('10:01') }
+  const asked = msg('10:00', 'patient', '¿Hay sitio para aparcar?')
+
+  it('takes the draft and what a person sent instead of it', () => {
+    const e = draftReplacedEpisode('p1', draft, [asked, msg('10:20', 'team', 'Sí, hay zona azul en la misma calle.')])
+    expect(e?.kind).toBe('draft_replaced')
+    expect(e?.messages).toEqual([
+      { from: 'patient', text: '¿Hay sitio para aparcar?' },
+      { from: 'receptionist', text: draft.body },
+      { from: 'team', text: 'Sí, hay zona azul en la misma calle.' },
+    ])
+  })
+
+  it('is nothing when the draft was sent as written, accents and punctuation aside', () => {
+    expect(draftReplacedEpisode('p1', draft, [asked, msg('10:20', 'team', 'mi companera te confirmara si hay aparcamiento')])).toBeNull()
+  })
+
+  it('is nothing when nobody answered, or the receptionist did in the end', () => {
+    expect(draftReplacedEpisode('p1', draft, [asked])).toBeNull()
+    expect(draftReplacedEpisode('p1', draft, [asked, msg('11:30', 'ai', 'Hola, te cuento.'), msg('11:40', 'team', 'Hay zona azul.')])).toBeNull()
+  })
+
+  it('is nothing for the mark left when there was nothing to answer', () => {
+    expect(draftReplacedEpisode('p1', { ...draft, body: '-' }, [asked, msg('10:20', 'team', 'Hay zona azul.')])).toBeNull()
+  })
+})
+
+describe('systemSent', () => {
+  it('reads what a person wrote as theirs: it is stored with purpose "other"', () => {
+    expect(systemSent({ purpose: 'other', origin: 'business_app' })).toBe(false)
+    expect(systemSent({ purpose: 'other' })).toBe(false)
+    expect(systemSent({ purpose: null })).toBe(false)
+  })
+
+  it('still leaves out reminders, campaigns and the phone\'s own away message', () => {
+    expect(systemSent({ purpose: 'confirmation' })).toBe(true)
+    expect(systemSent({ purpose: 'other', template_name: 'recordatorio' })).toBe(true)
+    expect(systemSent({ purpose: 'other', rule_id: 'r1' })).toBe(true)
+    expect(systemSent({ purpose: 'other', origin: 'auto_reply' })).toBe(true)
   })
 })
 

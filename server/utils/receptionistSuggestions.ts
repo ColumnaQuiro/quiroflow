@@ -9,8 +9,10 @@ import {
   SUGGESTIONS_SCHEMA,
   SUGGESTIONS_SYSTEM_PROMPT,
   cleanSuggestions,
+  draftReplacedEpisode,
   handoverEpisode,
   suggestionsUserMessage,
+  systemSent,
   teamAfterEpisode,
   type KnownSuggestion,
   type SuggestionCard,
@@ -32,7 +34,7 @@ import {
 export const SUGGESTIONS_MODEL = 'claude-haiku-5-5'
 export const SUGGESTIONS_FEATURE = 'receptionist_suggestions'
 const WINDOW_DAYS = 7
-const MAX_EPISODES = 40
+const MAX_DRAFT_CONVERSATIONS = 25
 const MAX_HANDOVER_CONVERSATIONS = 30
 const MAX_FOLLOW_UP_CONVERSATIONS = 25
 /** After this, a decided suggestion keeps its title and lines and loses its evidence. */
@@ -51,7 +53,7 @@ async function conversationMessages(service: Db, accountId: string, keys: string
   const out = new Map<string, SuggestionSourceMessage[]>(keys.map((k) => [k, []]))
   const patientIds = keys.filter((k) => !k.startsWith('lead:'))
   const leadIds = keys.filter((k) => k.startsWith('lead:')).map((k) => k.slice(5))
-  const columns = 'patient_id, lead_id, direction, body_preview, created_at, sent_by_ai, template_name, rule_id, automation_action_id, purpose'
+  const columns = 'patient_id, lead_id, direction, body_preview, created_at, sent_by_ai, template_name, rule_id, automation_action_id, origin, purpose'
   const asMessage = (r: any, text: string | null, automated: boolean): SuggestionSourceMessage => ({
     inbound: r.direction === 'inbound',
     text: text ?? '',
@@ -59,7 +61,7 @@ async function conversationMessages(service: Db, accountId: string, keys: string
     byAi: r.sent_by_ai === true,
     automated,
   })
-  const waAutomated = (r: any) => r.direction !== 'inbound' && Boolean(r.template_name || r.rule_id || r.automation_action_id || r.purpose)
+  const waAutomated = (r: any) => r.direction !== 'inbound' && systemSent(r)
 
   for (let i = 0; i < patientIds.length; i += 100) {
     const chunk = patientIds.slice(i, i + 100)
@@ -78,8 +80,22 @@ async function conversationMessages(service: Db, accountId: string, keys: string
   return out
 }
 
-/** The week's episodes: handovers the team answered, then the team writing right after the receptionist. */
-async function weekEpisodes(service: Db, accountId: string, now: Date): Promise<SuggestionEpisode[]> {
+/** The drafts left this week that are still the last one of their conversation, newest first. */
+async function weekDrafts(service: Db, accountId: string, since: string): Promise<Map<string, { body: string; at: string }>> {
+  const [patients, leads] = await Promise.all([
+    service.from('inbox_reply_drafts').select('conversation_key, body, created_at').eq('account_id', accountId).neq('body', '-').gte('created_at', since).order('created_at', { ascending: false }).limit(200),
+    service.from('leads').select('id, ai_draft_body, ai_draft_created_at').eq('account_id', accountId).not('ai_draft_body', 'is', null).is('deleted_at', null).gte('ai_draft_created_at', since).order('ai_draft_created_at', { ascending: false }).limit(200),
+  ])
+  for (const { error } of [patients, leads]) if (error) console.error('[receptionist-suggestions] could not read the drafts:', error.message)
+  const drafts = [
+    ...((patients.data ?? []) as { conversation_key: string; body: string; created_at: string }[]).map((d) => ({ key: d.conversation_key, body: d.body, at: d.created_at })),
+    ...((leads.data ?? []) as { id: string; ai_draft_body: string; ai_draft_created_at: string }[]).map((d) => ({ key: `lead:${d.id}`, body: d.ai_draft_body, at: d.ai_draft_created_at })),
+  ].sort((a, b) => b.at.localeCompare(a.at))
+  return new Map(drafts.map((d) => [d.key, { body: d.body, at: d.at }]))
+}
+
+/** The week's episodes: handovers the team answered, the team writing right after the receptionist, and drafts they answered in their own words. */
+export async function weekEpisodes(service: Db, accountId: string, now: Date): Promise<SuggestionEpisode[]> {
   const since = new Date(now.getTime() - WINDOW_DAYS * 86_400_000).toISOString()
   // A day earlier for the messages, so the question before a handover early in the week is there.
   const readFrom = new Date(now.getTime() - (WINDOW_DAYS + 1) * 86_400_000).toISOString()
@@ -99,39 +115,48 @@ async function weekEpisodes(service: Db, accountId: string, now: Date): Promise<
     if (!handovers.has(n.conversation_key) && handovers.size < MAX_HANDOVER_CONVERSATIONS) handovers.set(n.conversation_key, { body: n.body, at: n.created_at })
   }
 
-  // Conversations where a person wrote this week, other than those handed over.
-  const { data: teamRows } = await service
+  // Conversations the receptionist wrote in this week, other than those
+  // handed over: the only ones a person can have followed it up in. Newest
+  // first, and it is looked at below whether a person did.
+  const { data: aiRows, error: aiError } = await service
     .from('whatsapp_messages')
     .select('patient_id, lead_id, created_at')
     .eq('account_id', accountId)
     .eq('direction', 'outbound')
-    .eq('sent_by_ai', false)
-    .is('template_name', null)
-    .is('rule_id', null)
-    .is('automation_action_id', null)
-    .is('purpose', null)
+    .eq('sent_by_ai', true)
     .gte('created_at', since)
     .order('created_at', { ascending: false })
     .limit(2000)
+  if (aiError) console.error('[receptionist-suggestions] could not read its messages:', aiError.message)
   const followUps: string[] = []
-  for (const r of (teamRows ?? []) as { patient_id: string | null; lead_id: string | null }[]) {
+  for (const r of (aiRows ?? []) as { patient_id: string | null; lead_id: string | null }[]) {
     const key = keyOf(r)
     if (!key || handovers.has(key) || followUps.includes(key)) continue
     followUps.push(key)
-    if (followUps.length >= MAX_FOLLOW_UP_CONVERSATIONS) break
+    if (followUps.length >= MAX_FOLLOW_UP_CONVERSATIONS * 4) break
   }
+  const drafts = await weekDrafts(service, accountId, since)
+  const drafted = [...drafts.keys()].filter((key) => !handovers.has(key))
 
-  const messages = await conversationMessages(service, accountId, [...handovers.keys(), ...followUps], readFrom)
+  const messages = await conversationMessages(service, accountId, [...new Set([...handovers.keys(), ...followUps, ...drafted])], readFrom)
   const episodes: SuggestionEpisode[] = []
   for (const [key, note] of handovers) {
     const e = handoverEpisode(key, note, messages.get(key) ?? [])
     if (e) episodes.push(e)
   }
-  for (const key of followUps) {
-    const e = teamAfterEpisode(key, messages.get(key) ?? [])
-    if (e) episodes.push(e)
+  const take = (keys: string[], max: number, read: (key: string) => SuggestionEpisode | null) => {
+    const found: SuggestionEpisode[] = []
+    for (const key of keys) {
+      if (found.length >= max) break
+      const e = read(key)
+      if (e) found.push(e)
+    }
+    return found
   }
-  return episodes.slice(0, MAX_EPISODES)
+  const followed = take(followUps, MAX_FOLLOW_UP_CONVERSATIONS, (key) => teamAfterEpisode(key, messages.get(key) ?? []))
+  const told = new Set(followed.map((e) => e.key))
+  const replaced = take(drafted.filter((key) => !told.has(key)), MAX_DRAFT_CONVERSATIONS, (key) => draftReplacedEpisode(key, drafts.get(key)!, messages.get(key) ?? []))
+  return [...episodes, ...followed, ...replaced]
 }
 
 async function askModel(client: Anthropic, userMessage: string): Promise<unknown> {

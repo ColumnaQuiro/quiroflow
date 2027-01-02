@@ -1158,7 +1158,7 @@ const errorText = 'text-[13px] font-normal text-danger-text'
                   <span class="text-[14px] text-ink-500">{{ t('days', 'días') }}</span>
                 </span>
               </label>
-              <div v-if="String(form.places).trim() === ''" @vue:mounted="(v) => route.query.at === 'hours' && (v.el as HTMLElement).scrollIntoView({ block: 'center' })" class="flex flex-col gap-3 border-t border-line-row py-3.5" data-cy="type-windows">
+              <div v-if="String(form.places).trim() === ''" @vue:mounted="(v: { el: unknown }) => route.query.at === 'hours' && (v.el as HTMLElement).scrollIntoView({ block: 'center' })" class="flex flex-col gap-3 border-t border-line-row py-3.5" data-cy="type-windows">
                 <div class="flex items-center gap-6">
                   <span :class="labelCol">
                     {{ t('When it is offered', 'Cuándo se ofrece') }}

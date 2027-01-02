@@ -26,6 +26,24 @@ export interface TapChargeSteps {
   confirm: () => Promise<unknown>
 }
 
+/**
+ * Has the phone read a charge opened early before it is pressed, once it is
+ * connected, so that pressing only has to show the card screen. Never
+ * rejects: what could not be done ahead is done when the card is asked for.
+ */
+export async function readAhead(
+  opened: Promise<{ clientSecret: string } | null>,
+  connected: Promise<unknown>,
+  prepare: (clientSecret: string) => Promise<unknown>,
+): Promise<void> {
+  try {
+    const intent = await opened
+    if (!intent) return
+    await connected
+    await prepare(intent.clientSecret)
+  } catch {}
+}
+
 const isReceipt = (r: RaisedReceipt): r is string => r !== null && r !== 'settled'
 
 /** 'confirmed' when the card was charged; otherwise what the receipt came to, with nothing charged. */

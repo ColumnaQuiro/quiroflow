@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { chargeWhileRaising, type RaisedReceipt } from '../../mobile/utils/tapCharge'
+import { chargeWhileRaising, readAhead, type RaisedReceipt } from '../../mobile/utils/tapCharge'
 
 // A Tap to Pay charge whose card screen is up while the receipt is still
 // being raised. What must never happen: a card charged for a receipt that is
@@ -92,5 +92,34 @@ describe('chargeWhileRaising', () => {
     receipt.resolve('inv-1')
     expect(await done).toBe('Canceled')
     expect(steps.confirm).not.toHaveBeenCalled()
+  })
+})
+
+describe('readAhead', () => {
+  const opened = Promise.resolve({ clientSecret: 'pi_1_secret' })
+
+  it('reads the charge only once the phone is connected', async () => {
+    const connected = deferred<undefined>()
+    const prepare = vi.fn(async () => {})
+    const done = readAhead(opened, connected.promise, prepare)
+    await opened
+    await Promise.resolve()
+    expect(prepare).not.toHaveBeenCalled()
+    connected.resolve(undefined)
+    await done
+    expect(prepare).toHaveBeenCalledExactlyOnceWith('pi_1_secret')
+  })
+
+  it('has nothing to read when the charge could not be opened', async () => {
+    const prepare = vi.fn(async () => {})
+    await readAhead(Promise.resolve(null), Promise.resolve(), prepare)
+    expect(prepare).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the phone does not connect', () => Promise.reject(new Error('no reader')), async () => {}],
+    ['the charge cannot be read', () => Promise.resolve(), async () => Promise.reject(new Error('offline'))],
+  ])('leaves it for the press when %s', async (_why, connect, prepare) => {
+    await expect(readAhead(opened, connect(), prepare)).resolves.toBeUndefined()
   })
 })

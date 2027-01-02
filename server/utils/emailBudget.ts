@@ -37,7 +37,7 @@ export type EmailKind = 'transactional' | 'bulk'
 export type EmailProvider = 'resend' | 'brevo' | 'ses'
 
 /** Why a send was put off rather than made. */
-export type DeferralReason = 'full' | 'share' | 'quota'
+export type DeferralReason = 'full' | 'share' | 'quota' | 'provider'
 
 interface EmailScope {
   kind: EmailKind
@@ -57,6 +57,15 @@ export function withEmailScope<T>(s: EmailScope, fn: () => Promise<T>): Promise<
 
 export function currentEmailScope(): EmailScope | null {
   return scope.getStore() ?? null
+}
+
+/**
+ * Runs `fn` outside any scope. For QuiroFlow's own mail sent from the middle
+ * of a clinic's campaign -- an ops alert -- which must neither take a slot
+ * from that campaign nor wait behind it.
+ */
+export function withoutEmailScope<T>(fn: () => Promise<T>): Promise<T> {
+  return scope.exit(fn)
 }
 
 /**
@@ -83,15 +92,16 @@ export class EmailDeferred extends Error {
 function deferralMessage(reason: DeferralReason, retryAt: Date) {
   if (reason === 'share') return `Waiting its turn: other clinics' campaigns are sending today. Trying again at ${retryAt.toISOString()}.`
   if (reason === 'quota') return `The email providers refused on their daily quota. Waiting for it to reset at ${retryAt.toISOString()}.`
+  if (reason === 'provider') return `The email provider is not accepting emails right now. Trying again at ${retryAt.toISOString()}.`
   return `Today's email budget for campaigns is spent. Waiting for it to reset at ${retryAt.toISOString()}.`
 }
 
-/** How long a clinic past its fair share waits before asking again. */
+/** How long a clinic past its fair share, or one whose provider is failing, waits before asking again. */
 export const SHARE_RETRY_MINUTES = 30
 
 /** When a deferred send should be tried again, at the earliest. */
 export function deferralRetryAt(reason: DeferralReason, now = new Date()): Date {
-  if (reason === 'share') return new Date(now.getTime() + SHARE_RETRY_MINUTES * 60_000)
+  if (reason === 'share' || reason === 'provider') return new Date(now.getTime() + SHARE_RETRY_MINUTES * 60_000)
   return nextBudgetDay(now)
 }
 
@@ -192,7 +202,38 @@ export async function observeResendDailyUsage(used: number): Promise<void> {
   if (error) console.error('[email-budget] could not record Resend usage', error.message)
 }
 
-/** A provider refused on quota: it is worth no more today than what it already took. */
+/**
+ * Whether Resend's day is used up: it has refused on quota, or has already
+ * taken its daily limit. It does not refuse at the limit. On 2 Jan 2027 it
+ * took about 200 on a limit of 100, and the last ones were accepted and then
+ * never sent (email.failed, reached_daily_quota), which nothing retries.
+ */
+export function resendDaySpent(
+  usage: { resend_sent: number; resend_observed: number | null; resend_exhausted_at: string | null } | null,
+  limit: number | null,
+): 'no' | 'limit' | 'refused' {
+  if (usage?.resend_exhausted_at) return 'refused'
+  if (!usage || limit === null) return 'no'
+  return Math.max(usage.resend_sent, usage.resend_observed ?? 0) >= limit ? 'limit' : 'no'
+}
+
+/** resendDaySpent for today. 'no' when it cannot be read: this fails open too. */
+export async function resendSpentToday(): Promise<'no' | 'limit' | 'refused'> {
+  const service = serviceSupabase()
+  if (!service) return 'no'
+  const { data, error } = await service
+    .from('email_daily_usage')
+    .select('resend_sent, resend_observed, resend_exhausted_at')
+    .eq('day', new Date().toISOString().slice(0, 10))
+    .maybeSingle()
+  if (error) {
+    console.error('[email-budget] could not read today\'s usage', error.message)
+    return 'no'
+  }
+  return resendDaySpent(data, emailLimits().resend)
+}
+
+/** A provider refused on quota, or refuses QuiroFlow altogether: it is worth no more today than what it already took. */
 export async function markProviderExhausted(provider: EmailProvider): Promise<void> {
   const service = serviceSupabase()
   if (!service) return

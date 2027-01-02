@@ -618,6 +618,15 @@ month in a day) and `NUXT_EMAIL_TRANSACTIONAL_RESERVE` (empty = a quarter of
 the day). A provider that refuses on quota is marked exhausted for the day
 whatever the config says, so a wrong limit costs a deferral, not lost email.
 
+**Resend is not asked past its daily limit.** It does not refuse at 100: on
+2 Jan 2027 it took about 200, and accepted the last few without ever sending
+them. Past the limit `sendWithFallback` goes straight to Brevo.
+
+**Brevo only accepts IP addresses authorised in its account** (Security >
+Authorised IPs). A new server address refuses every email until it is added
+there. That raises the `brevo-down` alert, which goes out through Amazon SES
+when neither provider will take it, and campaigns wait meanwhile.
+
 **Amazon SES sends for the clinics `NUXT_EMAIL_SES_REGIONS` lists**
 (`server/utils/sesEmail.ts`), by `accounts.region`: empty is nobody, `us`
 the US clinics, `us,eu` everyone. It exists for HIPAA: Resend and Brevo sign

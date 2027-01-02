@@ -1,5 +1,5 @@
 // Every email QuiroFlow sends goes through deliverEmail(). Resend is the
-// primary provider. Brevo is the fallback for when Resend refuses with 429:
+// primary provider. Brevo takes over once Resend's day is used up or it refuses with 429:
 // the free plan stops at 100 emails a day, and a Monday with a weekly recall
 // campaign plus the day's appointment reminders reached it on 26 Oct 2026,
 // after which nothing went out -- confirmations and reminders included --
@@ -32,6 +32,7 @@ import {
   observeResendDailyUsage,
   recordEmailSent,
   releaseBulkEmail,
+  resendSpentToday,
   type EmailProvider,
 } from './emailBudget'
 
@@ -70,18 +71,26 @@ export class EmailSendError extends Error {
   constructor(
     message: string,
     readonly provider: EmailProvider,
-    options?: { cause?: unknown; quota?: boolean },
+    options?: { cause?: unknown; quota?: boolean; unavailable?: boolean; refusedUs?: boolean },
   ) {
     super(message, options)
     this.quota = options?.quota ?? false
+    this.refusedUs = options?.refusedUs ?? false
+    this.unavailable = this.refusedUs || (options?.unavailable ?? false)
   }
 
   /** Refused on the provider's quota: the same email will go through once it resets. */
   readonly quota: boolean
+
+  /** The provider is failing, whatever the email: the same one may go through later. */
+  readonly unavailable: boolean
+
+  /** It is QuiroFlow's account the provider refuses, until a person fixes it there. */
+  readonly refusedUs: boolean
 }
 
 const FROM_NAME = 'QuiroFlow'
-const FROM_EMAIL = 'notifications@quiroflow.com'
+export const FROM_EMAIL = 'notifications@quiroflow.com'
 
 /**
  * A display name safe to put in a From header: no quotes, angle brackets,
@@ -201,7 +210,7 @@ export function brevoMessageKey(messageId: string): string {
 }
 
 async function sendViaBrevo(apiKey: string, senderEmail: string, email: OutgoingEmail): Promise<{ id: string | null }> {
-  const response = await fetch('https://api.brevo.com/v3/smtp/email', {
+  const request = {
     method: 'POST',
     headers: { 'api-key': apiKey, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: JSON.stringify({
@@ -213,7 +222,13 @@ async function sendViaBrevo(apiKey: string, senderEmail: string, email: Outgoing
       ...(email.attachments ? { attachment: email.attachments.map((a) => ({ name: a.filename, content: a.content })) } : {}),
       ...(email.headers ? { headers: email.headers } : {}),
     }),
-  })
+  }
+  let response: Response
+  try {
+    response = await fetch('https://api.brevo.com/v3/smtp/email', request)
+  } catch (e: any) {
+    throw new EmailSendError(`Brevo could not be reached: ${e?.message ?? e}`, 'brevo', { cause: e, unavailable: true })
+  }
   if (!response.ok) {
     const text = await response.text()
     let detail = text
@@ -225,7 +240,11 @@ async function sendViaBrevo(apiKey: string, senderEmail: string, email: Outgoing
     } catch {
       // Not JSON: the raw text is the most useful thing to show.
     }
-    throw new EmailSendError(`Brevo rejected the email: ${detail}`, 'brevo', { quota: brevoRefusedOnQuota(response.status, code, detail) })
+    throw new EmailSendError(`Brevo rejected the email: ${detail}`, 'brevo', { 
+      quota: brevoRefusedOnQuota(response.status, code, detail),
+      refusedUs: brevoRefusedUs(response.status, detail),
+      unavailable: response.status >= 500,
+    })
   }
   try {
     const body = (await response.json()) as { messageId?: string }
@@ -258,8 +277,50 @@ export function brevoRefusedOnQuota(status: number, code: string, detail: string
 }
 
 /**
- * Sends one email, falling back to Brevo when Resend answers 429 (daily or
- * monthly quota, or its per-second rate limit) and a Brevo key is configured.
+ * Whether Brevo's refusal is about QuiroFlow's account rather than the email:
+ * a bad key, or a server whose IP is not on the account's authorised list.
+ * Every email will be refused the same way until a person fixes it there.
+ */
+export function brevoRefusedUs(status: number, detail: string): boolean {
+  return status === 401 || status === 403 || /unrecogni[sz]ed IP/i.test(detail)
+}
+
+/**
+ * Sends through Brevo in Resend's place. When Brevo cannot send at all it is
+ * marked as worth nothing more today, so campaigns stop counting on its 300,
+ * and whoever runs the platform is told: on 2 Jan 2027 it refused every
+ * email because the server's IP was not authorised, while the alert said
+ * Brevo was sending.
+ */
+async function sendInsteadViaBrevo(brevoKey: string, brevoSender: string, email: OutgoingEmail): Promise<{ id: string | null; provider: EmailProvider }> {
+  try {
+    return { ...(await sendViaBrevo(brevoKey, brevoSender, email)), provider: 'brevo' }
+  } catch (e) {
+    if (e instanceof EmailSendError && (e.unavailable || e.quota)) {
+      if (e.quota || e.refusedUs) await markProviderExhausted('brevo')
+      await alertOps(
+        'brevo-down',
+        'Email is not going out: Resend is used up and Brevo is refusing',
+        [
+          e.message,
+          'Confirmations and reminders may fail until this is fixed or Resend\'s quota resets at 00:00 UTC. Campaigns wait on their own.',
+          'If it names an IP address, authorise it in Brevo under Security > Authorised IPs.',
+        ],
+        6,
+      )
+    }
+    throw e
+  }
+}
+
+/**
+ * Sends one email through Resend, or through Brevo (when its key is set) once
+ * Resend's day is used up or it answers 429 (quota, or its per-second rate
+ * limit). Resend is not asked past its daily limit, because it accepts some
+ * of those and never sends them (resendDaySpent). The exception is a
+ * transactional email Brevo could not take: Resend may still send it, and
+ * that beats not trying.
+ *
  * Any other Resend refusal is NOT retried elsewhere: an unverified domain or a
  * suppressed address would fail the same way on Brevo, and hiding it behind a
  * second provider only makes it harder to see. Throws EmailSendError.
@@ -274,28 +335,56 @@ async function sendWithFallback(email: OutgoingEmail): Promise<{ id: string | nu
     throw new EmailSendError('Email sending is not configured (missing RESEND_API_KEY)', 'resend')
   }
 
+  let brevoError: EmailSendError | null = null
+  if (brevoKey) {
+    const spent = await resendSpentToday()
+    if (spent !== 'no') {
+      try {
+        return await sendInsteadViaBrevo(brevoKey, brevoSender, email)
+      } catch (e) {
+        const brevoCannot = e instanceof EmailSendError && (e.unavailable || e.quota)
+        if (!brevoCannot || spent === 'refused' || currentEmailScope()?.kind === 'bulk') throw e
+        brevoError = e
+      }
+    }
+  }
+
   const first = await sendViaResend(config.resendApiKey, email)
   if (first.ok) return { id: first.id, provider: 'resend' }
   const resendQuota = resendRefusedOnQuota(first.status, first.name, first.detail)
   if (resendQuota) await markProviderExhausted('resend')
+  // Brevo has already had its turn at this one.
+  if (first.status === 429 && brevoError) throw brevoError
 
+  if (first.status === 429 && brevoKey) {
+    console.warn(`[email] Resend refused with 429 (${first.detail}); sending through Brevo instead`)
+    const sent = await sendInsteadViaBrevo(brevoKey, brevoSender, email)
+    // Only now is it true that Brevo is sending.
+    if (resendQuota) {
+      await alertOps(
+        'resend-quota',
+        'Resend refused an email on quota: Brevo is sending instead',
+        [
+          `Resend answered 429: ${first.detail}`,
+          'Emails are going out through Brevo (300 a day on its free plan) until Resend\'s quota resets.',
+          'The admin panel\'s Platform page shows what is left.',
+        ],
+        12,
+      )
+    }
+    return sent
+  }
   if (first.status === 429) {
     await alertOps(
       'resend-quota',
-      brevoKey ? 'Resend refused an email on quota: Brevo is sending instead' : 'Resend refused an email on quota and there is no fallback',
+      'Resend refused an email on quota and there is no fallback',
       [
         `Resend answered 429: ${first.detail}`,
-        brevoKey
-          ? 'Emails are going out through Brevo (300 a day on its free plan) until Resend\'s quota resets.'
-          : 'Nothing is going out by email -- confirmations and reminders included -- until the quota resets. Set NUXT_BREVO_API_KEY for a fallback, or move Resend to a paid plan.',
+        'Nothing is going out by email -- confirmations and reminders included -- until the quota resets. Set NUXT_BREVO_API_KEY for a fallback, or move Resend to a paid plan.',
         'The admin panel\'s Platform page shows what is left.',
       ],
       12,
     )
-  }
-  if (first.status === 429 && brevoKey) {
-    console.warn(`[email] Resend refused with 429 (${first.detail}); sending through Brevo instead`)
-    return { ...(await sendViaBrevo(brevoKey, brevoSender, email)), provider: 'brevo' }
   }
   throw new EmailSendError(`Resend rejected the email: ${first.detail}`, 'resend', { quota: resendQuota })
 }
@@ -349,6 +438,10 @@ export async function deliverEmail(email: OutgoingEmail): Promise<{ id: string |
       await markProviderExhausted(e.provider)
       if (scope) throw new EmailDeferred('quota', deferralRetryAt('quota'))
     }
+    // A campaign waits out a provider that is down instead of spending its
+    // three attempts on it. Asking again takes a new slot, and by then Brevo's
+    // share is no longer counted if it refuses us (sendInsteadViaBrevo).
+    if (bulk && e instanceof EmailSendError && e.unavailable) throw new EmailDeferred('provider', deferralRetryAt('provider'))
     throw e
   }
   await recordEmailSent(sent.provider, bulk ? 'bulk' : 'transactional')

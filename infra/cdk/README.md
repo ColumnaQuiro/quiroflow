@@ -19,12 +19,13 @@ npx cdk synth --strict
 
 ## What it creates
 
-Four stacks, all in **eu-west-1**:
+Five stacks, all in **eu-west-1**:
 
 | Stack | Account | Holds |
 |---|---|---|
 | `QuiroflowBackupVault` | quiroflow-backups `901869887818` | The copy of backups and files that prod cannot delete |
 | `QuiroflowProd` | quiroflow-prod `353744712717` | Everything that runs, CloudFront included |
+| `QuiroflowEmail` | quiroflow-prod `353744712717` | What SES did with each email, told to the app |
 | `QuiroflowManagementTrail` | the organization's management account `881777829440` | The record of what is done there, and nothing else |
 | `QuiroflowTrailReview` | quiroflow-backups `901869887818` | The daily look at both audit trails |
 
@@ -118,6 +119,47 @@ To see what it would say about the last 24 hours without emailing anybody:
 aws lambda invoke --function-name quiroflow-trail-review --cli-binary-format raw-in-base64-out \
   --payload '{"dryRun":true}' --profile quiroflow-backups --region eu-west-1 /dev/stdout
 ```
+
+### QuiroflowEmail
+
+The SES configuration set `quiroflow-prod`, which the app's sends name; the SNS
+topic `quiroflow-prod-ses-events`, where SES reports deliveries, opens, clicks,
+bounces, complaints and rejections; and the topic's HTTPS subscription to
+`https://app.quiroflow.com/api/webhooks/ses`. An alarm emails when the app is
+not taking them. The set also has SES stop trying an address that bounced for
+good or complained.
+
+It is a stack of its own so that deploying it cannot touch the host. The
+sending identity (domain, DKIM, MAIL FROM) is still made by hand.
+
+Turning it on, in this order:
+
+1. In `quiroflow/prod/app-env`, set `NUXT_SES_EVENTS_TOPIC_ARN` to
+   `arn:aws:sns:eu-west-1:353744712717:quiroflow-prod-ses-events`.
+2. Publish a release that has `/api/webhooks/ses`. Nothing is sent differently
+   yet.
+3. `npx cdk deploy QuiroflowEmail --profile quiroflow-prod`. SNS asks the app to
+   confirm the subscription, and the app does it by itself. Check that SNS >
+   Subscriptions says **Confirmed**; if it says Pending, press
+   **Request confirmation**.
+4. Set `NUXT_SES_CONFIGURATION_SET` to `quiroflow-prod` in the same secret and
+   run the "Deploy to AWS" workflow again for the same tag. **Never before step
+   3**: SES refuses every email that names a set it does not have.
+5. Send a patient email from a clinic that goes through SES, open it and click
+   a link, and check that its row in `email_messages` has `delivered_at`,
+   `first_opened_at` and `first_clicked_at`. For a bounce, send to
+   `bounce@simulator.amazonses.com`.
+6. Before more clinics send through SES, load the addresses that Resend and
+   Brevo already know are dead into SES > Suppression list (bulk actions take a
+   CSV of `address,BOUNCE` or `address,COMPLAINT`): both providers' own lists,
+   plus `email_messages` where `bounce_kind = 'Permanent'` or `complained_at` is
+   set. They are patients' addresses: keep the file out of the repository and
+   delete it afterwards. SES reviews an account at 5% bounces and stops it at
+   10%, US clinics included.
+7. Set `NUXT_EMAIL_SES_REGIONS` to `us,eu` and run the workflow again.
+
+To go back, put the variable from step 7 (or step 4) as it was and run the
+workflow again.
 
 ### The origin's shared header
 
@@ -568,7 +610,7 @@ Prices are from the AWS Price List API on 17 Dec 2026.
 | EventBridge Scheduler, ~0.2 M invocations | first 14 M free | $0 |
 | CloudFront: transfer and requests | 1 TB and 10 M requests free | $0 |
 | CloudFront Functions | 2 M free, then $0.10/M | ~$0–0.30 |
-| CloudWatch: 11 alarms, 5 custom metrics (3 agent, 2 backup) | 10 alarms and 10 metrics free, then $0.10 per alarm | $0.10 |
+| CloudWatch: 12 alarms, 5 custom metrics (3 agent, 2 backup) | 10 alarms and 10 metrics free, then $0.10 per alarm | $0.20 |
 | SNS email, SSM parameter, document and Session Manager, ACM, S3 gateway endpoint, AWS-managed KMS keys | free | $0 |
 | CDK bootstrap (2 environments) | | ~$0.05 |
 | **Total** | | **≈ $50–52** |

@@ -2,15 +2,17 @@
 import { App, Tags } from 'aws-cdk-lib'
 import { ORG, TAGS } from '../lib/config'
 import { BackupVaultStack } from '../lib/backup-vault-stack'
+import { EmailStack } from '../lib/email-stack'
 import { ManagementTrailStack } from '../lib/management-trail-stack'
 import { TrailReviewStack } from '../lib/trail-review-stack'
 import { ProdStack } from '../lib/prod-stack'
 
 const app = new App()
 
-// Four stacks, four deploys, the vault first (README.md):
+// Five stacks, five deploys, the vault first (README.md):
 //   QuiroflowBackupVault  quiroflow-backups / eu-west-1  replication target
 //   QuiroflowProd         quiroflow-prod    / eu-west-1  everything that runs, CloudFront included
+//   QuiroflowEmail        quiroflow-prod    / eu-west-1  SES's delivery events, on their way to the app
 //   QuiroflowManagementTrail  management account / eu-west-1  its audit trail, nothing else
 //   QuiroflowTrailReview  quiroflow-backups / eu-west-1  the daily look at both trails
 new BackupVaultStack(app, 'QuiroflowBackupVault', {
@@ -39,6 +41,11 @@ new ProdStack(app, 'QuiroflowProd', {
   terminationProtection: true,
   cronsEnabled,
   appCertificateArn: appCertificateArn || undefined,
+})
+
+new EmailStack(app, 'QuiroflowEmail', {
+  env: { account: ORG.prodAccount, region: ORG.region },
+  description: 'QuiroFlow: SES configuration set, and its delivery events posted to the app',
 })
 
 for (const [key, value] of Object.entries(TAGS)) Tags.of(app).add(key, value)

@@ -163,6 +163,11 @@ export const NAMES = {
   managementTrail: 'quiroflow-management',
   replicationRole: 'quiroflow-prod-s3-replication',
   appMailRole: 'quiroflow-prod-app-mail',
+  alarmTopic: 'quiroflow-prod-alarms',
+  /** NUXT_SES_CONFIGURATION_SET in the app-env secret. */
+  sesConfigurationSet: 'quiroflow-prod',
+  /** Its ARN is NUXT_SES_EVENTS_TOPIC_ARN in the app-env secret. */
+  sesEventsTopic: 'quiroflow-prod-ses-events',
   cronQueue: 'quiroflow-prod-cron',
   cronDlq: 'quiroflow-prod-cron-dlq',
   scheduleGroup: 'quiroflow-prod',

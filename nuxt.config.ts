@@ -440,6 +440,12 @@ export default defineNuxtConfig({
     // everyone. See server/utils/sesEmail.ts. Leave it empty until SES is out
     // of its sandbox, which only delivers to verified addresses.
     emailSesRegions: '',
+    // What SES did with each email (infra/cdk/lib/email-stack.ts): the
+    // configuration set its sends name, and the SNS topic whose events
+    // /api/webhooks/ses accepts. Empty: no events, and that endpoint refuses
+    // everything. Set the first only once that stack is deployed.
+    sesConfigurationSet: '',
+    sesEventsTopicArn: '',
     // Text messages for US clinics (server/utils/twilioSms.ts), from
     // QuiroFlow's own Twilio account: NUXT_TWILIO_ACCOUNT_SID and
     // NUXT_TWILIO_AUTH_TOKEN. The token also proves that a request to our

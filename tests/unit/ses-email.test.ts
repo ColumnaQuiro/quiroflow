@@ -1,5 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { buildMimeMessage, encodeHeaderText, sesRegionsFrom } from '../../server/utils/sesEmail'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { buildMimeMessage, encodeHeaderText, sendViaSes, sesRegionsFrom, sesSendDelay } from '../../server/utils/sesEmail'
+
+const sent: Record<string, unknown>[] = []
+vi.mock('@aws-sdk/client-sesv2', () => ({
+  SendEmailCommand: class { constructor(readonly input: Record<string, unknown>) {} },
+  SESv2Client: class {
+    async send(command: { input: Record<string, unknown> }) {
+      sent.push(command.input)
+      return { MessageId: '0102' }
+    }
+  },
+}))
 
 // server/utils/sesEmail.ts: the raw message SES sends for the clinics
 // NUXT_EMAIL_SES_REGIONS lists.
@@ -63,5 +74,27 @@ describe('the raw message', () => {
     const attachment = raw.split('--B\r\n')[2]!.split('\r\n\r\n')[1]!.split('\r\n--B--')[0]!
     expect(decode(attachment)).to.eq('%PDF-1.4 test')
     expect(raw.endsWith('--B--\r\n')).to.eq(true)
+  })
+})
+
+describe('sending it', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const message = { fromName: 'Clinic', fromAddress: 'notifications@quiroflow.com', to: 'pat@example.com', subject: 'x', html: 'x' }
+
+  it('names the configuration set, so SES reports what happened, only when one is set', async () => {
+    vi.stubGlobal('useRuntimeConfig', () => ({ sesConfigurationSet: 'set-1' }))
+    expect(await sendViaSes(message)).to.deep.eq({ id: 'ses:0102' })
+    expect(sent.at(-1)!.ConfigurationSetName).to.eq('set-1')
+    vi.stubGlobal('useRuntimeConfig', () => ({ sesConfigurationSet: '' }))
+    await sendViaSes(message)
+    expect('ConfigurationSetName' in sent.at(-1)!).to.eq(false)
+  })
+
+  it('spaces a burst under SES’s 14 a second, and does not hold up a send on its own', () => {
+    const t = Date.now() + 60_000
+    const delays = Array.from({ length: 20 }, () => sesSendDelay(t))
+    expect(delays[0]).to.eq(0)
+    expect(delays.filter((d) => d < 1000).length).to.be.at.most(13)
+    expect(sesSendDelay(t + 10_000)).to.eq(0)
   })
 })

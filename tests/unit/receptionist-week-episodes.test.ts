@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('~/server/utils/anthropicClient', () => ({ createAnthropicClient: vi.fn() }))
-vi.mock('~/server/utils/receptionist', () => ({ receptionistHandlesNewLeads: vi.fn() }))
-
 import { weekEpisodes } from '../../server/utils/receptionistSuggestions'
 import { HANDOVER_NOTE_PREFIX } from '../../utils/receptionistSuggestions'
+
+vi.mock('~/server/utils/anthropicClient', () => ({ createAnthropicClient: vi.fn() }))
+vi.mock('~/server/utils/receptionist', () => ({ receptionistHandlesNewLeads: vi.fn() }))
 
 // The weekly run read almost nothing from 2 Dec 2026 to 2 Jan 2027: it took
 // every message stored with a purpose for an automation's, and a person's is

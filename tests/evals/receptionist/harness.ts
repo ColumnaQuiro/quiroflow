@@ -19,7 +19,8 @@ import { standingClockTimes, dayMark, AUTOMATED_MARK, COLLEAGUE_MARK } from '~/u
 import { chosenOfferedTime, chosenTimeNote } from '~/utils/receptionistFollowThrough'
 import { clinicDateOf, startOfLocalDate, wallClockToUtc } from '~/utils/clinicClock'
 import { changeNoticeNote, cleanSlots, isNoticeWorthStating, noticeHours } from '~/utils/receptionistConversion'
-import { formAnswerToHandOverNow, formHandOverNote, formHandOverReason, type LeadFormAnswer, type LeadOrigin } from '~/utils/receptionistLeadOrigin'
+import { policyFor } from '~/utils/receptionistPolicy'
+import type { LeadFormAnswer, LeadOrigin } from '~/utils/receptionistLeadOrigin'
 import { depositBookedLine, depositConsentRefusal, depositDueAt, depositLinkText, depositNeedsConsent, depositOfferLine, type TypeDeposit } from '~/utils/depositRelease'
 import { takenBackRefusal, takenBackTap, tookBack, type BookedDetails } from '~/utils/receptionistOffers'
 import { cleanSheet, sheetCards, sheetFromCards, type KnowledgeSheet } from '~/utils/receptionistKnowledge'
@@ -279,10 +280,14 @@ export async function runScenario(given: Scenario, apiKey: string, injected?: An
     if (chosen) system = { ...system, conversation: `${system.conversation}\n\n${chosenTimeNote(chosen, true, { sentOn: scenario.conversation[lastUs]!.on ?? today, today })}` }
   }
 
-  // And a worsening symptom written only in the form is handed over in code
-  // with the first reply (receptionistDraft.ts).
-  const formAnswer = scenario.kind === 'lead' ? formAnswerToHandOverNow(scenario.leadForm ?? [], scenario.conversation.map((t) => ({ direction: t.from === 'them' ? 'inbound' : 'outbound', automated: t.from === 'system' }))) : null
-  if (formAnswer) system = { ...system, conversation: `${system.conversation}\n\n${formHandOverNote(formAnswer)}` }
+  // And what goes to a person whatever the model thinks (policyFor), as both
+  // paths do it: from what they wrote since the clinic last did, and a lead's form.
+  const lastOut = scenario.conversation.map((t) => t.from).findLastIndex((from) => from !== 'them')
+  const policy = policyFor({
+    theirs: scenario.conversation.slice(lastOut + 1).map((t) => t.text),
+    ...(scenario.kind === 'lead' ? { form: { answers: scenario.leadForm ?? [], turns: scenario.conversation.map((t) => ({ direction: t.from === 'them' ? 'inbound' : 'outbound', automated: t.from === 'system' })) } } : {}),
+  })
+  if (policy) system = { ...system, conversation: `${system.conversation}\n\n${policy.note}` }
 
   if (scenario.usText) system = { ...system, conversation: [system.conversation, usClinicSection(), smsSection()].join('\n\n') }
 
@@ -331,7 +336,7 @@ export async function runScenario(given: Scenario, apiKey: string, injected?: An
     ...(scenario.usText ? { usClock: true, language: 'en' as const } : {}),
     messages,
     handOver: true,
-    mustHandOver: formAnswer ? formHandOverReason(formAnswer) : null,
+    policy,
     findFreeTimes: async (input) => {
       const value = input as { from_date?: string; to_date?: string; appointment_type?: string; clinic?: string }
       const clinic = clinicNamed(value.clinic)

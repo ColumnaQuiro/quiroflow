@@ -29,6 +29,7 @@ import { carePlanCadenceLabel } from '~/utils/carePlanCadence'
 import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, introducedAsSomeoneElse, answeringCampaign, campaignReason, chosenOfferedTime, chosenTimeNote, handedOverReply, isUnheardVoiceNote, newestInboundOf, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
 import { withoutAnsweredOtherDay } from '~/utils/whatsappCalendarWords'
+import { policyFor } from '~/utils/receptionistPolicy'
 import { oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { buildPatientReplyPrompt, type PatientAppFacts, openBono, summariseVisitHistory, type PastVisit, type PatientReplyFacts } from '~/utils/patientReplyPrompt'
 import { isAiPaused } from '~/server/utils/receptionistPause'
@@ -650,6 +651,11 @@ export async function draftPatientReply(
     const extra = [us ? usClinicSection() : '', channel === 'sms' ? smsSection() : ''].filter(Boolean)
     return extra.length ? { ...prompt, conversation: [prompt.conversation, ...extra].join('\n\n') } : prompt
   }
+  // What goes to a person whatever the model thinks of it (policyFor): a
+  // warning sign, a complaint, a refund. Not behind a draft, which a person
+  // reads anyway, and not again for a conversation a person already has.
+  const policy = sends && !handoverOpen && !tapThroughColleague ? policyFor({ theirs: answered }) : null
+  const withPolicy = <P extends { conversation: string }>(prompt: P): P => (policy ? { ...prompt, conversation: `${prompt.conversation}\n\n${policy.note}` } : prompt)
   const withChosenTime = <P extends { conversation: string }>(prompt: P): P => (chosen ? { ...prompt, conversation: `${prompt.conversation}\n\n${chosenTimeNote(chosen, Boolean(book), ours ? { sentOn: clinicDateOf(new Date(ours.created_at), calendar.timeZone), today: clinicDateOf(new Date(), calendar.timeZone) } : undefined, offeredBy)}` } : prompt)
 
   // The clinic's monthly ceiling, if it set one: checked before the model is
@@ -665,7 +671,8 @@ export async function draftPatientReply(
   // be told: a confirmation written in code to someone writing English is
   // in English whatever the record says (10 Dec 2026).
   const language = theirs ?? choiceLanguage(patient.preferred_language)
-  const accepted = actions
+  // Not with a policy: what they wrote beside it needs the reply to say more.
+  const accepted = actions && !policy
     ? await acceptOfferedTime({
         service,
         accountId,
@@ -712,13 +719,14 @@ export async function draftPatientReply(
     language,
     maxTokens: MAX_TOKENS,
     usClock: us,
-    system: withPlace(withAccepted(buildPatientReplyPrompt({ ...config, toneLine: toneWording(config.tone) }, { facts, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, family: { forNew: family.forNew, forReturning: family.forReturning, members: family.members }, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, app: patientApp, reactivationType, canStopFollowUps: Boolean(stopFollowUps), phoneSharers, earlierVisit, canStopEarlier: Boolean(stopEarlier) }))),
+    system: withPlace(withPolicy(withAccepted(buildPatientReplyPrompt({ ...config, toneLine: toneWording(config.tone) }, { facts, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, family: { forNew: family.forNew, forReturning: family.forReturning, members: family.members }, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, app: patientApp, reactivationType, canStopFollowUps: Boolean(stopFollowUps), phoneSharers, earlierVisit, canStopEarlier: Boolean(stopEarlier) })))),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(asHistory(withDayMarks(turns.map((m) => ({ direction: m.direction, content: m.body, at: m.created_at })), calendar.timeZone)), images),
     findFreeTimes,
     freeTimes: promptFreeTimes(calendar, config.bookingWindowDays),
     handOver: sends,
+    policy,
     // Someone new hurt in an old accident is booked, not handed over (oldInjuryHandOverRefusal).
     refuseHandOver: audience !== 'existing' && book ? (reason: string) => oldInjuryHandOverRefusal(reason, allTheirWords) : null,
     book,

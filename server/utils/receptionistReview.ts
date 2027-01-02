@@ -10,6 +10,7 @@ import { FIXED_IN_CODE, draftBookingClaim, draftClaimNote, fixStyle, styleNote, 
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
 import { confirmationInWords, confirmationIsPlain, offerInWords, slotClock, withOfferLead, withoutRestartedParagraphs, withoutSelfCorrection, wordsMatchOffer, type BookedDetails } from '~/utils/receptionistOffers'
 import { clockTimes, misstatedVisitNote, misstatedVisitTime, offeredTimeCount, tooManyTimesNote, unbookedClaim, unbookedClaimNote } from '~/utils/receptionistHistory'
+import type { PolicyDecision } from '~/utils/receptionistPolicy'
 import { colleaguePromise, colleaguePromiseReason } from '~/utils/receptionistFollowThrough'
 import { bareOnlyClaim, claimCovered, claimEndOnClosedDay, contradictingTimes, fullClaimNote, nextFreeNote, nextFreeTimes, noFreeTimeClaim, onlyClaimNote, onlyFreeTimeClaim, otherFreeTimes, skippedFreeTime, skippedNote, type FreeTimesSource } from '~/utils/receptionistFullClaims'
 import type { theirLanguage } from '~/utils/receptionistLanguageCheck';
@@ -82,8 +83,8 @@ export interface ReplyContext {
   language: SlotLanguage
   /** A clock time of theirs that cannot be one ("13:90"). */
   impossible: ReturnType<typeof impossibleTime>
-  /** A handover decided before the model was asked. */
-  mustHandOver: string | null
+  /** A handover decided before the model was asked (policyFor). */
+  policy: PolicyDecision | null
   /** Their last message, whole. */
   theirLastWords: string
   /** The clinic's last message, to tell an offer of the same times again. */
@@ -443,7 +444,7 @@ const SLIPS: [string, (d: ReplyDraft) => string | null][] = [
   ['question_unanswered_rewritten', (d) => { const what = d.on.opts.questionsFirst || goesToAPerson(d) ? null : unansweredQuestion(d.on.theirLastWords, d.text); return what && unansweredQuestionNote(what) }],
 ]
 
-const goesToAPerson = (d: ReplyDraft) => Boolean(d.did.handedOver || d.on.mustHandOver)
+const goesToAPerson = (d: ReplyDraft) => Boolean(d.did.handedOver || d.on.policy)
 
 /** Sent back only while nothing has been done that a second round could do again (utils/receptionistReplyChecks.ts). */
 function slips(d: ReplyDraft): Verdict {
@@ -661,15 +662,15 @@ function promiseKept(d: ReplyDraft): Verdict {
 }
 
 /**
- * Decided before the model was asked (mustHandOver): it goes to a person with
+ * Decided before the model was asked (policyFor): it goes to a person with
  * the reply, whatever the model made of it. Its own reason, when it gave one,
  * is kept; a "no reply" has nothing to go with.
  */
 function handoverDecidedBefore(d: ReplyDraft): Verdict {
   const { did } = d
-  if (d.on.mustHandOver && !did.handedOver && says(d.text)) {
-    did.handedOver = d.on.mustHandOver
-    did.checks.push('form_handed_over')
+  if (d.on.policy && !did.handedOver && says(d.text)) {
+    did.handedOver = d.on.policy.reason
+    did.checks.push(d.on.policy.check)
   }
   return null
 }

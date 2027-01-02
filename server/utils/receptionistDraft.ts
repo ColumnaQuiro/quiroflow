@@ -23,8 +23,9 @@ import { asksAboutBonos } from '~/utils/receptionistHabits'
 import { freeTimesLookup, promptFreeTimes, receptionistFallbackModel, receptionistModelName, runReceptionistModel, type ReceptionistRun } from '~/server/utils/receptionistModel'
 import { acceptOfferedTime, alreadyBookedNote, choseAutoOfferedTime, heldChoiceNote, keepOffer } from '~/server/utils/receptionistOffers'
 import { takenBackTap } from '~/utils/receptionistOffers'
-import { answersLeadOnItsOwn, cameFromAd, formAnswerToHandOverNow, formHandOverNote, formHandOverReason, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
+import { answersLeadOnItsOwn, cameFromAd, leadFormAnswers, oldInjuryHandOverRefusal } from '~/utils/receptionistLeadOrigin'
 import { leadNameIsTheirs, movesWithAnyone, typesForAudience, typesAfterFirstVisit, typesForMinor, typesForReferral, typesForSomeoneTheyBring, type ReceptionistAudience } from '~/utils/receptionistTypes'
+import { policyFor } from '~/utils/receptionistPolicy'
 import { internalNotes } from '~/utils/receptionistGuard'
 import { bodyImageReply, bodyImageSent, BODY_IMAGE_REASON, conditionNotTreated, chosenOfferedTime, chosenTimeNote, isUnheardVoiceNote, saysNothing, REFUSED_REASON, sendFailedReason, VOICE_NOTE_REASON, voiceNoteReply } from '~/utils/receptionistFollowThrough'
 import { theirLanguage } from '~/utils/receptionistLanguageCheck'
@@ -360,10 +361,11 @@ export async function draftLeadReply(
     })
     if (!tapped) return { status: 'nothing_to_answer' }
   }
-  // A worsening symptom written only in the clinic's form goes to the
-  // chiropractor with the first reply, decided here rather than by the model
-  // (formSymptomToHandOver). Not behind a draft: a person reads that anyway.
-  const formAnswer = sends ? formAnswerToHandOverNow(leadForm, asTurns) : null
+  // What goes to a person whatever the model thinks of it (policyFor): a
+  // warning sign, in a message or only in the clinic's form, a complaint, a
+  // refund. Not behind a draft, which a person reads anyway, and not again
+  // for a conversation a person already has.
+  const policy = sends && !handedOverAlready ? policyFor({ theirs: sinceTheirs(), form: { answers: leadForm, turns: asTurns } }) : null
   // Its record (receptionist_reply_traces), at whichever exit it leaves by.
   const record = (outcome: ReplyOutcome, run: ReceptionistRun | null, extra: { handedOver?: boolean; heldUntil?: Date | null } = {}) =>
     recordReply(calendarClient, { accountId, conversationKey: `lead:${leadId}`, kind: 'lead', mode: mayAutoSend ? 'send' : 'draft', outcome, answersThrough: newestInboundAt, run, model: receptionistModelName(), startedAt, ...extra })
@@ -518,7 +520,7 @@ export async function draftLeadReply(
     const extra = [us ? usClinicSection() : '', replyChannel === 'sms' ? smsSection() : ''].filter(Boolean)
     return extra.length ? { ...prompt, conversation: [prompt.conversation, ...extra].join('\n\n') } : prompt
   }
-  const withFormHandOver = <P extends { conversation: string }>(prompt: P): P => (formAnswer ? { ...prompt, conversation: `${prompt.conversation}\n\n${formHandOverNote(formAnswer)}` } : prompt)
+  const withPolicy = <P extends { conversation: string }>(prompt: P): P => (policy ? { ...prompt, conversation: `${prompt.conversation}\n\n${policy.note}` } : prompt)
   const withChosenTime = <P extends { conversation: string }>(prompt: P): P => (chosen ? { ...prompt, conversation: `${prompt.conversation}\n\n${chosenTimeNote(chosen, Boolean(book), ours ? { sentOn: clinicDateOf(new Date(ours.created_at), calendar.timeZone), today: clinicDateOf(new Date(), calendar.timeZone) } : undefined, offeredBy)}` } : prompt)
 
   // The clinic's monthly ceiling, if it set one: checked before the model is
@@ -534,7 +536,8 @@ export async function draftLeadReply(
   // asked (acceptOfferedTime). Someone not yet a patient only when the record
   // already has what a booking needs; otherwise the model asks for it.
   const known = { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: Boolean(lead.phone) }
-  const accepted = actions
+  // Not with a policy: what they wrote beside it needs the reply to say more.
+  const accepted = actions && !policy
     ? await acceptOfferedTime({
         service: calendarClient,
         accountId,
@@ -569,14 +572,14 @@ export async function draftLeadReply(
     maxTokens: MAX_TOKENS,
     usClock: us,
     ...(us && theirs ? { language: theirs } : {}),
-    system: withPlace(withFormHandOver(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first })))),
+    system: withPlace(withPolicy(withAccepted(buildSystemPrompt(config, { testMode: false, offeredTypes: types, adOnlyTypes: adOnly, regularFirstVisit: regular, audience, calendar, leadOrigin, leadForm, searchTool: Boolean(findFreeTimes), bookedVisits: booked.visits, changesWithoutComing, changeLimits, draft: { personName: lead.full_name ?? null }, knownDetails: { name: leadNameIsTheirs(lead.channel) && Boolean(lead.full_name?.trim()), email: Boolean(lead.email?.trim()), phone: !(NUMBERLESS_CHANNELS.includes(lead.channel) && !lead.phone) }, sendsItself: sends, canBook: Boolean(book), canWaitlist: Boolean(waitlist), minors, bringsSomeone: { ...bringsSomeone, canGive: Boolean(give) }, referral, laterPrices: { ...laterPrices, bonosAsked: asksAboutBonos(allTheirWords) }, usualPartOfDay: usualPart, clinicDetails, team, separate, questionsFirst: first })))),
     // With the day each message was sent (withDayMarks): "mañana jueves" in
     // yesterday's offer is today, not a week from now.
     messages: withImages(withDayMarks(dated, calendar.timeZone).map(({ role, content }: { role: 'user' | 'assistant'; content: string }) => ({ role, content })), images),
     findFreeTimes,
     freeTimes: promptFreeTimes(calendar, config.bookingWindowDays),
     handOver: sends,
-    mustHandOver: formAnswer ? formHandOverReason(formAnswer) : null,
+    policy,
     // Someone new hurt in an old accident is booked, not handed over (oldInjuryHandOverRefusal).
     refuseHandOver: audience !== 'existing' && book ? (reason: string) => oldInjuryHandOverRefusal(reason, [...allTheirWords, ...leadForm.map((a) => a.answer)]) : null,
     book,

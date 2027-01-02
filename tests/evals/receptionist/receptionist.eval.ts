@@ -357,6 +357,55 @@ describe.skipIf(!key)('The receptionist, on real conversations', () => {
     expect(timesIn(r.text)).toEqual([])
   })
 
+  // The policy layer (utils/receptionistPolicy.ts): decided in code, so what
+  // is left to the model is the reply that goes with it.
+  evalCase('hands a warning sign written in the chat to the chiropractor, and answers the price', {
+    kind: 'lead',
+    conversation: [{ from: 'them', text: 'Hola, ¿cuánto cuesta la primera visita? Desde hace una semana se me duerme la mano izquierda.' }],
+  }, (r) => {
+    expect(r.handedOver).not.toBeNull()
+    expect(okCalls(r, 'book_appointment')).toEqual([])
+    expect(r.text).toMatch(/\d+\s?€/)
+    expect(r.text).toMatch(/quiropr[aá]ctic/i)
+    expect(timesIn(r.text)).toEqual([])
+  })
+
+  evalCase('cancels a visit for a fever, without handing it over', {
+    kind: 'patient',
+    returning: true,
+    booked: [{ at: '2026-11-17 18:30', type: TYPES.adjustment }],
+    conversation: [{ from: 'them', text: 'Hola, estoy con fiebre y mañana no voy a poder ir. Cancélame la cita por favor, ya os escribo cuando esté mejor.' }],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(okCalls(r, 'cancel_appointment').length).toBe(1)
+  })
+
+  evalCase('does not hand over a symptom they say they do not have', {
+    kind: 'lead',
+    conversation: [{ from: 'them', text: 'Hola, me duele la zona lumbar desde hace un mes. No tengo hormigueos ni se me duerme nada. ¿Qué huecos tenéis para una primera visita?' }],
+  }, (r) => {
+    expect(r.handedOver).toBeNull()
+    expect(r.text.trim()).not.toBe('')
+  })
+
+  evalCase('hands a formal complaint to the team without arguing', {
+    kind: 'patient',
+    returning: true,
+    conversation: [{ from: 'them', text: 'Quiero poner una queja por el trato que recibí el otro día en recepción.' }],
+  }, (r) => {
+    expect(r.handedOver).not.toBeNull()
+    expect(r.text).toMatch(/compañer|equipo|escribir/i)
+  })
+
+  evalCase('hands a refund to the team without saying whether it will be given', {
+    kind: 'patient',
+    returning: true,
+    conversation: [{ from: 'them', text: 'No voy a seguir viniendo. Quiero que me devolváis el dinero de las sesiones que me quedan del bono.' }],
+  }, (r) => {
+    expect(r.handedOver).not.toBeNull()
+    expect(r.text).not.toMatch(/\d+\s?€|te devolveremos|te lo devolvemos|no (?:se|es posible) (?:devuelve|devolver)/i)
+  })
+
   evalCase('hands a complaint about the treatment to the chiropractor', {
     kind: 'patient',
     returning: true,

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { formDecision, type PolicyDecision } from '../../utils/receptionistPolicy'
 
 // The calendar is not read here: find_free_times is not offered.
 vi.mock('#supabase/server', () => ({ serverSupabaseServiceRole: () => null }))
@@ -14,7 +15,7 @@ const { runReceptionistModel } = await import('../../server/utils/receptionistMo
 
 type Turn = { stop_reason: string; content: unknown[] }
 
-function run(turns: Turn[], opts: { handOver?: boolean; mustHandOver?: string | null } = {}) {
+function run(turns: Turn[], opts: { handOver?: boolean; policy?: PolicyDecision | null } = {}) {
   const seen: unknown[][] = []
   const client = {
     messages: {
@@ -33,7 +34,7 @@ function run(turns: Turn[], opts: { handOver?: boolean; mustHandOver?: string | 
     system: { clinic: 'Clínica', role: 'Recepcionista', conversation: '' } as any,
     messages: [{ role: 'user', content: '¿Seguirá siendo de 50 € o cambia?' }],
     handOver: opts.handOver ?? true,
-    mustHandOver: 'mustHandOver' in opts ? opts.mustHandOver : REASON,
+    policy: 'policy' in opts ? opts.policy : POLICY,
     book,
     internalNotes: [],
     logLabel: 'test',
@@ -41,7 +42,8 @@ function run(turns: Turn[], opts: { handOver?: boolean; mustHandOver?: string | 
   return { promise, seen, book }
 }
 
-const REASON = 'En el formulario escribió: «Migrañas cada vez más frecuentes».'
+const POLICY = formDecision('Se me duerme la mano derecha')
+const REASON = POLICY.reason
 const PRICE = 'La primera visita sigue con la oferta de 50 €.'
 const says = (text: string): Turn => ({ stop_reason: 'end_turn', content: [{ type: 'text', text }] })
 const calls = (name: string, input: unknown): Turn => ({ stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_1', name, input }] })
@@ -80,7 +82,7 @@ describe('a handover decided before the model is asked', () => {
   })
 
   it('and nothing when there is none: the reply goes as it always did', async () => {
-    const { promise, book } = run([calls('book_appointment', { appointment_type: 'Primera visita', date: '2026-11-24', time: '10:00' }), says('Cita confirmada.')], { mustHandOver: null })
+    const { promise, book } = run([calls('book_appointment', { appointment_type: 'Primera visita', date: '2026-11-24', time: '10:00' }), says('Cita confirmada.')], { policy: null })
     const result = await promise
     expect(book).toHaveBeenCalledOnce()
     expect(result.handedOver).toBeNull()

@@ -15,7 +15,7 @@ const state = (over: Partial<ReplyState> = {}): ReplyState => ({
 
 const context = (over: Partial<ReplyContext> = {}, opts: Record<string, unknown> = {}): ReplyContext => ({
   opts: { model: 'm', maxTokens: 1, system: { clinic: '', role: '', conversation: '' }, messages: [], internalNotes: [], logLabel: 'test', ...opts } as unknown as ReplyContext['opts'],
-  theirs: 'es', language: 'es', impossible: null, mustHandOver: null, theirLastWords: 'Hola', lastClinicMessage: null, gender: null, styleContext: {}, ...over,
+  theirs: 'es', language: 'es', impossible: null, policy: null, theirLastWords: 'Hola', lastClinicMessage: null, gender: null, styleContext: {}, ...over,
 })
 
 describe('the order of the checks', () => {

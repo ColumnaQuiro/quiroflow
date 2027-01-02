@@ -11,6 +11,7 @@ import { isNoReply, replyActed } from '~/utils/receptionistAutoReply'
 import type { StyleContext } from '~/utils/receptionistStyle'
 import { receptionistSystemBlocks, withTailBreakpoint, type ReceptionistPrompt } from '~/utils/receptionistPrompt'
 import { reviewReply, sendBack, type ReplyContext, type ReplyState } from '~/server/utils/receptionistReview'
+import { bookingRefusal, type PolicyDecision } from '~/utils/receptionistPolicy'
 import { clinicForCall, configAtClinic, typeForItsClinic } from '~/server/utils/receptionistClinics'
 import { ADD_TO_WAITLIST, ASK_WHY_CANCELLED, BOOK_APPOINTMENT, CANCEL_APPOINTMENT, GIVE_VISIT_TO, OFFER_TIMES, RECORD_CANCELLATION_REASON, STOP_EARLIER_TIME_OFFERS, STOP_FOLLOW_UPS, WRITE_BACK_ON, type OfferDraft, type OfferHints } from '~/server/utils/receptionistBooking'
 import type { OfferedSlot, SlotLanguage } from '~/utils/receptionistConversion'
@@ -452,13 +453,12 @@ async function runOnce(
      */
     handOver?: boolean
     /**
-     * A handover decided before the model was asked, with its reason (a
-     * form answer describing a worsening symptom: formSymptomToHandOver).
-     * The reply goes with it whether or not the model called
-     * hand_over_to_colleague, and book_appointment is refused meanwhile.
-     * Only with `handOver`: a draft is read by a person anyway.
+     * A handover decided before the model was asked (policyFor). The reply
+     * goes with it whether or not the model called hand_over_to_colleague,
+     * and a new visit is not booked meanwhile when it says so. Only with
+     * `handOver`: a draft is read by a person anyway.
      */
-    mustHandOver?: string | null
+    policy?: PolicyDecision | null
     /**
      * Why a hand_over_to_colleague with this reason is refused, or null when
      * it stands: someone new whose only reason is an old accident is booked,
@@ -653,7 +653,7 @@ async function runOnce(
     ...(offerTimes ? [OFFER_TIMES] : []),
     ...(opts.writeBack ? [WRITE_BACK_ON] : []),
   ]
-  const mustHandOver = opts.handOver ? opts.mustHandOver?.trim() || null : null
+  const policy = opts.handOver ? opts.policy ?? null : null
   if (opts.alreadyBooked) {
     for (const t of clockTimes(JSON.stringify(opts.alreadyBooked.input))) did.done.add(t)
     toolUses.push({ name: 'book_appointment', input: opts.alreadyBooked.input, ok: true })
@@ -667,7 +667,7 @@ async function runOnce(
     theirs,
     language,
     impossible,
-    mustHandOver,
+    policy,
     theirLastWords,
     lastClinicMessage: lastAssistant ? messageText(lastAssistant.content) : null,
     gender: teamGender(opts.teamNames ?? [], opts.style?.knowledge ?? ''),
@@ -725,8 +725,9 @@ async function runOnce(
       results.push(
         await (async (): Promise<Anthropic.ToolResultBlockParam> => {
         let result: { content: string; isError: boolean }
-        if (use.name === 'book_appointment' && opts.book && mustHandOver) {
-          result = { content: 'Not booked: what they wrote in the clinic\'s form goes to the chiropractor first. Do not say anything is booked and do not offer times: tell them the chiropractor will write to them. Still answer anything else they asked that you can answer (a price, the address, the hours).', isError: true }
+        const held = use.name === 'book_appointment' ? bookingRefusal(policy, use.input) : null
+        if (held && opts.book) {
+          result = { content: held, isError: true }
         } else if (use.name === 'book_appointment' && opts.book) {
           result = await opts.book(use.input).catch((err) => {
             console.error('[receptionist] book_appointment failed:', (err as Error)?.message ?? err)
@@ -817,7 +818,7 @@ async function runOnce(
           const reason = String((use.input as { reason?: unknown })?.reason ?? '').trim().slice(0, 300)
           // The handover stands either way: a reason that says nothing is
           // asked for again, never a cause to lose the handover itself.
-          const refusal = mustHandOver ? null : opts.refuseHandOver?.(reason) ?? null
+          const refusal = policy ? null : opts.refuseHandOver?.(reason) ?? null
           if (refusal) {
             result = { content: refusal, isError: true }
           } else if (handoverReasonSaysNothing(reason)) {
@@ -825,10 +826,10 @@ async function runOnce(
             result = { content: `Your colleagues have been told, but "${reason}" tells them nothing. Call hand_over_to_colleague again with the reason as one full sentence in Spanish: what the person needs and why you handed it over.`, isError: true }
           } else {
             did.handedOver = reason
-            // Handed over for what their form said, not for what they asked:
+            // Handed over for something they wrote beside what they asked:
             // the question still gets its answer in the last message.
-            result = mustHandOver
-              ? { content: 'Done: the chiropractor has been told, and you will not answer in this conversation until someone at the clinic has. Now write your last message, in two parts: first answer what they asked in their last message (a price they asked for, written as your list of prices writes it), then tell them you have passed what they described on to the chiropractor, who will write to them. Do not offer times and do not promise when.', isError: false }
+            result = policy
+              ? { content: policy.handedOver, isError: false }
               : { content: opts.teamBackOn ? `Done: your colleagues have been told, and you will not answer in this conversation until one of them has. ${teamBackOnNote(opts.teamBackOn)} Now write your last message.` : 'Done: your colleagues have been told, and you will not answer in this conversation until one of them has. Now write your last message: tell them your colleague will pick this up shortly. Do not promise a time.', isError: false }
           }
         } else {

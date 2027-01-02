@@ -371,13 +371,13 @@ describe('Scheduled and manual automation sends', () => {
   })
 
   describe('Send test to me', () => {
-    it('calls a webhook step for real and reports success', () => {
+    it('never calls the other program: a flow with only a webhook has nothing to send', () => {
       cy.task<{ url: string }>('db:startWebhookReceiver').then(({ url }) => {
         cy.login(account.email, account.password)
-        cy.request({ method: 'POST', url: '/api/automations/send-test', body: { actions: [{ action_type: 'webhook', config: { url } }] } }).then((res) => {
-          expect(res.body).to.deep.eq({ sent: true, email: null, whatsappNumber: null })
+        cy.request({ method: 'POST', url: '/api/automations/send-test', body: { actions: [{ action_type: 'webhook', config: { url } }] }, failOnStatusCode: false }).then((res) => {
+          expect(res.status).to.eq(400)
         })
-        cy.task<string[]>('db:webhookReceiverHits').should('deep.eq', ['manual'])
+        cy.task<string[]>('db:webhookReceiverHits').should('deep.eq', [])
       })
     })
 

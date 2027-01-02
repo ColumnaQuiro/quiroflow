@@ -38,6 +38,20 @@ export function triggerDocMatches(filters: Filters, templateId: string | null): 
   return ids.length === 0 || (!!templateId && ids.includes(templateId))
 }
 
+/**
+ * lead.created: the form or ad it came from (leads.source). Only some of them
+ * when the rule names them -- naming none is nobody, not everybody -- and
+ * never one it leaves out.
+ */
+export function triggerLeadSourceMatches(options: Filters, source: string | null | undefined): boolean {
+  const names = (v: unknown) => (Array.isArray(v) ? v.map(norm).filter(Boolean) : null)
+  const from = norm(source)
+  const never = names(options?.trigger_lead_not_sources)
+  if (from && never?.includes(from)) return false
+  const only = names(options?.trigger_lead_sources)
+  return !only || (!!from && only.includes(from))
+}
+
 /** lead.stage_changed: the stage it was moved to. */
 export function triggerStageMatches(filters: Filters, stage: string): boolean {
   const want = filters?.trigger_lead_stage

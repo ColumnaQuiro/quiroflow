@@ -43,17 +43,19 @@ describe('Segment trigger', () => {
     cy.visit('/automations/new?kind=broadcast')
     // A send starts with an empty email; this one builds its own steps.
     cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-menu"]').click()
     cy.get('[data-test="step-remove"]').click()
     cy.get('[data-test="node-trigger"]').click()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
-    cy.get('[data-test="service-reason-clinic"]').check()
+    cy.get('[data-test="service-reason"]').select('clinic')
     cy.get('[data-test="cond-add-all"]').select('tags')
     cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
     cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
     cy.get('[data-test="segment-count"]').should('contain', '3')
     cy.get('[data-test="segment-see-list"]').click()
-    cy.get('[data-test="segment-count"]').should('contain', 'Ana').and('not.contain', 'Menor').and('not.contain', 'Archivada').and('not.contain', 'Fuera')
+    cy.get('[data-test="audience-table"]').should('contain', 'Ana').and('not.contain', 'Menor').and('not.contain', 'Archivada').and('not.contain', 'Fuera')
+    cy.get('[data-test="audience-table"] [data-cy=modal-close]').click()
 
     cy.get('[data-test="insert-root-root-0"]').click({ force: true })
     cy.get('[data-test="add-step-tag"]').click()
@@ -123,11 +125,12 @@ describe('Segment trigger', () => {
     cy.visit('/automations/new?kind=broadcast')
     // A send starts with an empty email; this one builds its own steps.
     cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-menu"]').click()
     cy.get('[data-test="step-remove"]').click()
     cy.get('[data-test="node-trigger"]').click()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
-    cy.get('[data-test="service-reason-clinic"]').check()
+    cy.get('[data-test="service-reason"]').select('clinic')
     cy.get('[data-test="cond-add-all"]').select('tags')
     cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
     cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
@@ -138,8 +141,8 @@ describe('Segment trigger', () => {
     cy.get('[data-test="cond-all-1"] [data-test="cond-value"]').type('{selectall}21')
     cy.get('[data-test="segment-count"]').should('contain', '3')
     cy.get('[data-test="segment-see-list"]').click()
-    cy.get('[data-test="segment-count"]').should('contain', 'Dosvisitas').and('not.contain', 'Pospuesta').and('not.contain', 'Descartada')
-    cy.get('[data-test="segment-see-list"]').click()
+    cy.get('[data-test="audience-table"]').should('contain', 'Dosvisitas').and('not.contain', 'Pospuesta').and('not.contain', 'Descartada')
+    cy.get('[data-test="audience-table"] [data-cy=modal-close]').click()
     // ...and at most 120 days ago.
     cy.get('[data-test="cond-add-all"]').select('last_visit')
     cy.get('[data-test="cond-all-2"] [data-test="cond-op"]').select('less_than_days')
@@ -155,12 +158,15 @@ describe('Segment trigger', () => {
     cy.get('[data-test="cond-all-3"] [data-test="cond-value"]').type('{selectall}1')
     cy.get('[data-test="segment-count"]').should('contain', '1')
     cy.get('[data-test="segment-see-list"]').click()
-    cy.get('[data-test="segment-count"]').should('contain', 'Unavisita').and('not.contain', 'Dosvisitas').and('not.contain', 'Reciente').and('not.contain', 'Antigua').and('not.contain', 'Nunca')
+    cy.get('[data-test="audience-table"]').should('contain', 'Unavisita').and('not.contain', 'Dosvisitas').and('not.contain', 'Reciente').and('not.contain', 'Antigua').and('not.contain', 'Nunca')
+    cy.get('[data-test="audience-table"] [data-cy=modal-close]').click()
     // Two or more: the other side of the split.
     cy.get('[data-test="cond-all-3"] [data-test="cond-op"]').select('gte')
     cy.get('[data-test="cond-all-3"] [data-test="cond-value"]').type('{selectall}2')
     cy.get('[data-test="segment-count"]').should('contain', '1')
-    cy.get('[data-test="segment-count"]').should('contain', 'Dosvisitas').and('not.contain', 'Unavisita')
+    cy.get('[data-test="segment-see-list"]').click()
+    cy.get('[data-test="audience-table"]').should('contain', 'Dosvisitas').and('not.contain', 'Unavisita')
+    cy.get('[data-test="audience-table"] [data-cy=modal-close]').click()
 
     cy.get('[data-test="insert-root-root-0"]').click({ force: true })
     cy.get('[data-test="add-step-tag"]').click()
@@ -213,11 +219,12 @@ describe('Segment trigger', () => {
         cy.visit('/automations/new?kind=broadcast')
         // A send starts with an empty email; this one builds its own steps.
         cy.get('[data-test^="node-"]').contains('Email').click()
+        cy.get('[data-test="step-menu"]').click()
         cy.get('[data-test="step-remove"]').click()
         cy.get('[data-test="node-trigger"]').click()
         // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
         cy.get('[data-test="service-toggle"]').click()
-        cy.get('[data-test="service-reason-clinic"]').check()
+        cy.get('[data-test="service-reason"]').select('clinic')
         // Archived patients never receive a send, so "Estado" is not offered.
         cy.get('[data-test="cond-add-all"] option[value="status"]').should('not.exist')
         cy.get('[data-test="cond-add-all"]').select('tags')
@@ -232,8 +239,8 @@ describe('Segment trigger', () => {
         cy.get('[data-test="cond-all-1"]').contains('label', massage.name).find('input').check()
         cy.get('[data-test="segment-count"]').should('contain', '2')
         cy.get('[data-test="segment-see-list"]').click()
-        cy.get('[data-test="segment-count"]').should('contain', 'Dosmasajes').and('contain', 'Unmasaje').and('not.contain', 'Ajustes').and('not.contain', 'Reservada').and('not.contain', 'Nunca')
-        cy.get('[data-test="segment-see-list"]').click()
+        cy.get('[data-test="audience-table"]').should('contain', 'Dosmasajes').and('contain', 'Unmasaje').and('not.contain', 'Ajustes').and('not.contain', 'Reservada').and('not.contain', 'Nunca')
+        cy.get('[data-test="audience-table"] [data-cy=modal-close]').click()
         cy.get('[data-test="cond-all-1"] [data-test="cond-value"]').type('{selectall}2')
         cy.get('[data-test="segment-count"]').should('contain', '1')
 
@@ -278,13 +285,15 @@ describe('Segment trigger', () => {
     cy.visit('/automations/new?kind=broadcast')
     // A send starts with an empty email; this one builds its own steps.
     cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-menu"]').click()
     cy.get('[data-test="step-remove"]').click()
     cy.get('[data-test="node-trigger"]').click()
     cy.get('[data-test="node-trigger"]').click()
-    cy.get('[data-test="segment-daily-limit"]').type('2')
+    cy.get('[data-test="segment-more"]').click()
+    cy.get('[data-test="segment-daily-limit"]').type('2').blur()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
-    cy.get('[data-test="service-reason-clinic"]').check()
+    cy.get('[data-test="service-reason"]').select('clinic')
     cy.get('[data-test="cond-add-all"]').select('tags')
     cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
     cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
@@ -343,11 +352,12 @@ describe('Segment trigger', () => {
     cy.visit('/automations/new?kind=broadcast')
     // A send starts with an empty email; this one builds its own steps.
     cy.get('[data-test^="node-"]').contains('Email').click()
+    cy.get('[data-test="step-menu"]').click()
     cy.get('[data-test="step-remove"]').click()
     cy.get('[data-test="node-trigger"]').click()
     // Who the filters pick, not marketing consent: as a service notice it reaches everyone who matches.
     cy.get('[data-test="service-toggle"]').click()
-    cy.get('[data-test="service-reason-clinic"]').check()
+    cy.get('[data-test="service-reason"]').select('clinic')
     cy.get('[data-test="cond-add-all"]').select('tags')
     cy.get('[data-test="cond-all-0"] [data-test="cond-op"]').select('contains')
     cy.get('[data-test="cond-all-0"] [data-test="cond-value"]').type(tag)
@@ -357,7 +367,8 @@ describe('Segment trigger', () => {
     cy.get('[data-test="cond-all-1"] [data-test="cond-value"]').type('{selectall}7')
     cy.get('[data-test="segment-count"]').should('contain', '1')
     cy.get('[data-test="segment-see-list"]').click()
-    cy.get('[data-test="segment-count"]').should('contain', 'Atrasada').and('not.contain', 'Reservada').and('not.contain', 'Sinplan')
+    cy.get('[data-test="audience-table"]').should('contain', 'Atrasada').and('not.contain', 'Reservada').and('not.contain', 'Sinplan')
+    cy.get('[data-test="audience-table"] [data-cy=modal-close]').click()
 
     cy.get('[data-test="insert-root-root-0"]').click({ force: true })
     cy.get('[data-test="add-step-tag"]').click()

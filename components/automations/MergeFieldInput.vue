@@ -6,7 +6,7 @@ import type { PickerVariable } from './VariablePicker.vue'
 // the field ends up holding plain {{key}} text, exactly as typing it by hand
 // would, so nothing downstream changes.
 
-defineProps<{ modelValue: string; variables: PickerVariable[]; placeholder?: string; testId?: string }>()
+const props = defineProps<{ modelValue: string; variables: PickerVariable[]; placeholder?: string; label?: string; testId?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
 const t = useT()
 
@@ -36,6 +36,10 @@ function onInput(value: string) {
   if (q !== null) open.value = { at: caretPoint(), typed: true, query: q }
   else if (open.value?.typed) open.value = null
 }
+function onBlur() {
+  focused.value = false
+  if (open.value?.typed) open.value = null
+}
 function onKeydown(e: KeyboardEvent) {
   if (open.value?.typed) picker.value?.handleKey(e)
 }
@@ -61,6 +65,16 @@ function pick(key: string) {
     el.setSelectionRange(start + token.length, start + token.length)
   })
 }
+
+// Left alone, the fields read as their names on a grey chip: «Llamar a
+// Nombre del paciente». Under it the text stays what it is, {{first_name}},
+// which is what shows while somebody is writing in it.
+const focused = ref(false)
+const parts = computed(() => props.modelValue.split(/(\{\{\w+\}\})/).filter(Boolean).map((p) => {
+  const key = /^\{\{(\w+)\}\}$/.exec(p)?.[1]
+  return { text: key ? (props.variables.find((v) => v.key === key)?.label ?? key) : p, chip: !!key }
+}))
+const drawn = computed(() => !focused.value && parts.value.some((p) => p.chip))
 </script>
 
 <template>
@@ -68,13 +82,19 @@ function pick(key: string) {
     <UiInput
       ref="field"
       class="w-full min-w-0 pr-10"
+      :class="drawn ? '!text-transparent' : ''"
       :model-value="modelValue"
       :placeholder="placeholder"
+      :aria-label="label"
       :data-test="testId"
       @update:model-value="onInput(String($event ?? ''))"
       @keydown="onKeydown"
-      @blur="open?.typed && (open = null)"
+      @focus="focused = true"
+      @blur="onBlur"
     />
+    <div v-if="drawn" class="pointer-events-none absolute inset-y-0 left-0 right-10 flex items-center overflow-hidden whitespace-pre px-3 text-[14px] text-ink-900" aria-hidden="true">
+      <template v-for="(p, i) in parts" :key="i"><span v-if="p.chip" class="rounded-[5px] bg-surface-subtle px-1.5 py-0.5">{{ p.text }}</span><span v-else>{{ p.text }}</span></template>
+    </div>
     <button
       ref="button"
       type="button"

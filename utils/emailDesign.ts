@@ -34,6 +34,17 @@ export interface EmailTheme {
   font: EmailFont
 }
 
+/** What the clinic sets for all its emails (accounts.email_branding): the look, and the words its footers carry. */
+export type EmailBranding = Partial<EmailTheme> & {
+  /** Plain text, one line per line. Stands in for the standard footer; a footer written by hand in an email stays as it is. */
+  footer?: string
+}
+
+/** The footer a new email starts with. */
+export const DEFAULT_FOOTER_HTML = '<p>{{clinic_name}}<br>{{clinic_address}}<br>{{clinic_phone}}</p>'
+/** The same, as the clinic edits it. */
+export const DEFAULT_FOOTER_TEXT = '{{clinic_name}}\n{{clinic_address}}\n{{clinic_phone}}'
+
 /** Where a button or a linked image goes: a merge-field link, or an address of the clinic's own. */
 export type EmailLink =
   | { kind: 'booking' }
@@ -71,6 +82,8 @@ export interface EmailDesign {
   preheader?: string
   /** This email's own departures from the clinic's branding. */
   theme?: Partial<EmailTheme>
+  /** Carry the unsubscribe line although it is not marketing, which always does. */
+  unsubscribe?: boolean
   blocks: EmailBlock[]
 }
 
@@ -142,7 +155,7 @@ export function newEmailBlock(type: EmailBlockType, lang: 'es' | 'en' = 'es'): E
     case 'spacer':
       return { id, type, height: 24 }
     case 'footer':
-      return { id, type, html: '<p>{{clinic_name}}<br>{{clinic_address}}<br>{{clinic_phone}}</p>' }
+      return { id, type, html: DEFAULT_FOOTER_HTML }
     case 'app_buttons':
       return { id, type, align: 'center' }
   }
@@ -288,7 +301,7 @@ export interface EmailRenderContext {
   clinicName?: string | null
   logoUrl?: string | null
   /** The clinic's branding (accounts.email_branding); the design's own theme goes over it. */
-  branding?: Partial<EmailTheme> | null
+  branding?: EmailBranding | null
   unsubscribe?: UnsubscribeLinks | null
   /** HTML put first inside the card, such as the note a tutor gets. */
   prefixHtml?: string
@@ -406,8 +419,14 @@ function blockHtml(b: EmailBlock, theme: EmailTheme, fontStack: string, ctx: Ema
     case 'app_buttons':
       return row(appButtons(b.align, fontStack, ctx.language), `8px ${PAD - 6}px 12px`)
     case 'footer':
-      return row(styleTextHtml(b.html, { ...theme, textColor: mix(theme.textColor, theme.contentColor, 0.65) }, fontStack).replace(/font-size:15px/g, 'font-size:12.5px'), `16px ${PAD}px 24px`)
+      return row(styleTextHtml(footerHtml(b.html, ctx.branding), { ...theme, textColor: mix(theme.textColor, theme.contentColor, 0.65) }, fontStack).replace(/font-size:15px/g, 'font-size:12.5px'), `16px ${PAD}px 24px`)
   }
+}
+
+/** The standard footer says what the clinic set for every email; one written for this email says its own. */
+function footerHtml(html: string, branding?: EmailBranding | null): string {
+  const own = typeof branding?.footer === 'string' ? branding.footer.trim() : ''
+  return own && html === DEFAULT_FOOTER_HTML ? `<p>${esc(own).replace(/\r?\n/g, '<br>')}</p>` : html
 }
 
 // A colour part-way from `a` towards `b`: the divider and the footer's text,

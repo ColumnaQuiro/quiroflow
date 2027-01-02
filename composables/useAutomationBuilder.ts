@@ -289,7 +289,7 @@ export function useAutomationBuilder() {
       supabase.from('lead_events').select('body').eq('account_id', store.accountId ?? '').eq('kind', 'qualification').order('occurred_at', { ascending: false }).limit(300),
       // Patient types and exercises, for the type trigger, the type and
       // exercise steps, and the "patient type" condition.
-      supabase.from('patient_types').select('id, name').is('archived_at', null).order('name'),
+      supabase.from('patient_types').select('id, name, color, exercise_program_id, exercise_schedule_id').is('archived_at', null).order('name'),
       supabase.from('exercise_programs').select('id, name').order('name'),
       supabase.from('exercise_schedules').select('id, name').order('name'),
     ])
@@ -301,7 +301,7 @@ export function useAutomationBuilder() {
       roles: (roles.data ?? []) as { id: string; name: string }[],
       memberships: (memberships.data ?? []) as { id: string; name: string }[],
       clinics: store.clinics.map((c) => ({ id: c.id, name: c.name })),
-      patientTypes: (patientTypes.data ?? []) as { id: string; name: string }[],
+      patientTypes: patientTypes.data ?? [],
       exercisePrograms: (programs.data ?? []) as { id: string; name: string }[],
       exerciseSchedules: (schedules.data ?? []) as { id: string; name: string }[],
     }

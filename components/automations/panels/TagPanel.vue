@@ -1,58 +1,61 @@
 <script setup lang="ts">
-import { HINT, LABEL, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { LINE, ROWS, SECTION } from '~/utils/automationUi'
 
 // Add or remove a tag on the patient's record. Tags are free text in
-// patients.tags, so the list offered is the ones the clinic already uses.
+// patients.tags, so what is offered is what the clinic already uses, with how
+// many patients carry each; anything else typed is a new one.
 
 const props = defineProps<{ stepId: string }>()
 const b = useBuilder()
 const t = useT()
 const supabase = useSupabaseClient()
+const store = useAccountStore()
 const config = computed(() => b.stepsById.value.get(props.stepId)!.config)
 const set = (patch: Record<string, any>) => b.updateStepConfig(props.stepId, patch)
 
-const known = ref<string[]>([])
+const known = ref<{ tag: string; count: number }[]>([])
+const loaded = ref(false)
 onMounted(async () => {
-  // A sample is enough to suggest from; these are suggestions, not a filter.
-  const { data } = await supabase.from('patients').select('tags').not('tags', 'eq', '{}').limit(1000)
-  const all = new Set<string>()
-  for (const row of data ?? []) for (const tag of (row.tags as string[] | null) ?? []) if (tag && tag.length < 40) all.add(tag)
-  known.value = [...all].sort((a, c) => a.localeCompare(c)).slice(0, 200)
+  const { data } = await supabase.rpc('account_patient_tags', { p_account_id: store.accountId! })
+  known.value = (data ?? []).filter((x) => x.tag.length < 40).map((x) => ({ tag: x.tag, count: Number(x.patient_count) }))
+  loaded.value = true
 })
 
-// Suggestions drawn as chips under the field rather than a <datalist>.
-// Headless Electron -- what CI runs Cypress in -- segfaults (exit 139) when
-// a datalist's popup opens, and this one opens whenever the clinic already
-// has tags: it took down the whole growth-automations shard, intermittently,
-// on the first spec that typed here. Chips also show the same way in every
-// browser, where a datalist's popup does not.
-const suggestions = computed(() => {
-  const typed = String(config.value.tag ?? '').trim().toLowerCase()
-  return known.value.filter((tag) => tag.toLowerCase() !== typed && (!typed || tag.toLowerCase().includes(typed))).slice(0, 8)
+const typed = computed(() => String(config.value.tag ?? '').trim())
+const isNewTag = computed(() => loaded.value && !!typed.value && !known.value.some((x) => x.tag === typed.value))
+
+// A list under the field rather than a <datalist>. Headless Electron -- what
+// CI runs Cypress in -- segfaults (exit 139) when a datalist's popup opens,
+// and this one opens whenever the clinic already has tags. The chosen one
+// first; while a new one is being typed, only those that look like it.
+const rows = computed(() => {
+  const q = typed.value.toLowerCase()
+  const chosen = known.value.find((x) => x.tag === typed.value)
+  const rest = known.value.filter((x) => x !== chosen && (chosen || !q || x.tag.toLowerCase().includes(q)))
+  return [...(chosen ? [chosen] : []), ...rest].slice(0, 8)
 })
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div :class="SEGMENT_WRAP" role="group">
-      <button type="button" :class="segmentBtn(config.mode !== 'remove')" :aria-pressed="config.mode !== 'remove'" @click="set({ mode: 'add' })">{{ t('Add', 'Añadir') }}</button>
-      <button type="button" :class="segmentBtn(config.mode === 'remove')" :aria-pressed="config.mode === 'remove'" data-test="tag-remove" @click="set({ mode: 'remove' })">{{ t('Remove', 'Quitar') }}</button>
+  <div class="flex flex-col gap-6">
+    <AutomationsInlineRadios
+      :model-value="config.mode === 'remove' ? 'remove' : 'add'"
+      :label="t('What it does', 'Qué hace')"
+      :options="[{ value: 'add', label: t('Add', 'Añadir'), test: 'tag-add' }, { value: 'remove', label: t('Remove', 'Quitar'), test: 'tag-remove' }]"
+      @update:model-value="set({ mode: $event })"
+    />
+    <div class="flex flex-col gap-2">
+      <label :for="`tag-${stepId}`" :class="SECTION">{{ t('Tag', 'Etiqueta') }}</label>
+      <UiInput :id="`tag-${stepId}`" class="w-full min-w-0" :model-value="config.tag ?? ''" :placeholder="t('Search or create a tag', 'Buscar o crear una etiqueta')" autocomplete="off" data-test="tag-input" @update:model-value="set({ tag: String($event) })" />
+      <p v-if="isNewTag" class="text-[13px] text-ink-muted" data-test="tag-new">{{ t(`"${typed}" is a new tag.`, `«${typed}» es una etiqueta nueva.`) }}</p>
+      <div v-if="rows.length" :class="[ROWS, 'border-t-0']" role="radiogroup" :aria-label="t('Tags the clinic uses', 'Etiquetas de la clínica')" data-test="tag-suggestions">
+        <!-- ui-primitives-ok: a line of a list that is chosen whole -->
+        <button v-for="(x, i) in rows" :key="x.tag" type="button" role="radio" :aria-checked="x.tag === typed" class="flex items-center gap-3 py-2.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink-900" @click="set({ tag: x.tag })">
+          <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border" :class="x.tag === typed ? 'border-ink-900' : 'border-line-control'" aria-hidden="true"><span v-if="x.tag === typed" class="h-2 w-2 rounded-full bg-ink-900" /></span>
+          <span class="min-w-0 flex-1 truncate" :class="LINE">{{ x.tag }}</span>
+          <span class="shrink-0 text-[13px] tabular-nums text-ink-muted">{{ i === 0 ? t(`${x.count} patient${x.count === 1 ? '' : 's'}`, `${x.count} paciente${x.count === 1 ? '' : 's'}`) : x.count }}</span>
+        </button>
+      </div>
     </div>
-    <label :class="LABEL">
-      {{ t('Tag', 'Etiqueta') }}
-      <UiInput class="w-full min-w-0" :model-value="config.tag ?? ''" data-test="tag-input" @update:model-value="set({ tag: String($event) })" />
-    </label>
-    <div v-if="suggestions.length" class="-mt-2 flex flex-wrap gap-1.5" data-test="tag-suggestions">
-      <button
-        v-for="tag in suggestions"
-        :key="tag"
-        type="button"
-        class="rounded-ctl bg-chip-bg px-2.5 py-0.5 text-[12px] text-chip-text hover:bg-brand-tint hover:text-brand-text"
-        @click="set({ tag })"
-      >
-        {{ tag }}
-      </button>
-    </div>
-    <p :class="HINT">{{ t('Removing tags from an automation does not depend on the "Remove tags" permission: whoever sets up the automation decides.', 'Quitar etiquetas desde una automatización no depende del permiso «Quitar etiquetas»: lo decide quien la configura.') }}</p>
   </div>
 </template>

@@ -16,6 +16,7 @@ const { preference } = useLang()
 const b = useBuilder()
 const { fields } = useMergeSamples()
 
+const open = ref(false)
 const description = ref('')
 const busy = ref(false)
 const error = ref('')
@@ -60,7 +61,8 @@ async function write() {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2 rounded-ctl border border-line bg-surface-subtle p-2.5" data-test="email-ai-write">
+  <UiBtn v-if="!open" variant="link" tone="ink" size="lg" class="self-start touch:min-h-11" data-test="email-ai-open" @click="open = true">{{ t('Write with AI', 'Escribir con IA') }}</UiBtn>
+  <div v-else class="flex flex-col gap-3 border-b border-line-divider pb-5" data-test="email-ai-write">
     <label :class="LABEL">
       {{ t('Write with AI', 'Escribir con IA') }}
       <UiTextarea
@@ -72,11 +74,11 @@ async function write() {
         :placeholder="t('E.g. thank them for their first visit and remind them to book the next one', 'P. ej. agradece su primera visita y recuérdale reservar la siguiente')"
       />
     </label>
-    <UiBtn size="sm" variant="primary" class="self-start" :disabled="busy || !description.trim()" data-test="email-ai-go" @click="write">
+    <UiBtn class="self-start" :disabled="busy || !description.trim()" data-test="email-ai-go" @click="write">
       {{ busy ? t('Writing…', 'Escribiendo…') : t('Write the email', 'Escribir el email') }}
     </UiBtn>
     <p v-if="busy" :class="HINT" role="status">{{ t('This can take up to half a minute.', 'Puede tardar hasta medio minuto.') }}</p>
-    <p v-if="error" class="text-[12.5px] text-danger-text" role="alert" data-test="email-ai-error">{{ error }}</p>
+    <p v-if="error" class="text-[13px] text-danger-text" role="alert" data-test="email-ai-error">{{ error }}</p>
     <p v-if="!busy && !error" :class="HINT">{{ t('Read it before you save: anything in [square brackets] is for you to fill in.', 'Léelo antes de guardar: lo que esté [entre corchetes] es para que lo completes.') }}</p>
   </div>
 </template>

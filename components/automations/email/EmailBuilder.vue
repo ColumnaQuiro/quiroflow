@@ -1,18 +1,16 @@
 <script setup lang="ts">
 import {
   blockId,
-  EMAIL_BLOCK_TYPES,
-  EMAIL_FONTS,
   emailDesignHtml,
   emailDesignExcerpt,
   newEmailBlock,
-  resolveEmailTheme,
   type EmailBlock,
   type EmailBlockType,
   type EmailDesign,
+  type EmailBranding,
   type EmailTheme,
 } from '~/utils/emailDesign'
-import { HINT, LABEL } from '~/utils/automationUi'
+import { HINT, LABEL, SECTION } from '~/utils/automationUi'
 
 // The full-screen email editor, opened from an email step's drawer: the
 // blocks on the left, the email itself in the middle -- the real HTML a
@@ -32,7 +30,7 @@ const b = useBuilder()
 const t = useT()
 const supabase = useSupabaseClient()
 const store = useAccountStore()
-const { fields, fillHtml, fillText, clinicName, logoUrl, viewAs } = useMergeSamples()
+const { fields, fillHtml, fillText, clinicName, logoUrl } = useMergeSamples()
 
 const stepConfig = computed(() => b.stepsById.value.get(props.stepId)?.config ?? {})
 const config = computed<Record<string, any>>(() => (props.field ? (stepConfig.value[props.field] ?? {}) : stepConfig.value))
@@ -56,6 +54,7 @@ function setBlocks(blocks: EmailBlock[]) {
 
 const selectedId = ref<string | null>(design.value.blocks.find((x) => x.type === 'text')?.id ?? null)
 const selected = computed(() => design.value.blocks.find((x) => x.id === selectedId.value) ?? null)
+const selectedIndex = computed(() => design.value.blocks.findIndex((x) => x.id === selectedId.value))
 
 function updateBlock(id: string, patch: Partial<EmailBlock>) {
   setBlocks(design.value.blocks.map((x) => (x.id === id ? ({ ...x, ...patch } as EmailBlock) : x)))
@@ -106,64 +105,92 @@ const BLOCK_LABEL: Record<EmailBlockType, readonly [string, string]> = {
   app_buttons: ['App buttons', 'Botones de la app'],
   footer: ['Footer', 'Pie'],
 }
-// 24x18 line drawings of each block, stroke only, in the text colour.
+const BLOCKS: EmailBlockType[] = ['header', 'heading', 'text', 'image', 'button', 'columns', 'divider', 'spacer', 'app_buttons', 'footer']
+// 24x24 line drawings of each block, stroke only, in the text colour.
 const BLOCK_ICON: Record<EmailBlockType, string> = {
-  header: 'M2 2h20v6H2zM6 12h12M8 15h8',
-  heading: 'M3 4v10M13 4v10M3 9h10M17 7l2-2v9',
-  text: 'M3 4h18M3 8h18M3 12h18M3 16h11',
-  image: 'M2 2h20v14H2zM2 13l6-5 5 4 3-2 6 4',
-  button: 'M3 5h18a2 2 0 0 1 0 8H3a2 2 0 0 1 0-8z',
-  columns: 'M2 2h9v14H2zM13 2h9v14h-9z',
-  divider: 'M2 9h20',
-  spacer: 'M12 2v14M8 5l4-3 4 3M8 13l4 3 4-3',
-  app_buttons: 'M1 5h10a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H1zM13 5h10v8H13zM4 9h5M16 9h5',
-  footer: 'M6 6h12M8 10h8M2 14h20',
+  header: 'M4 5h16v14H4zM4 10h16',
+  heading: 'M6 5v14M18 5v14M6 12h12',
+  text: 'M4 6h16M4 10h16M4 14h16M4 18h10',
+  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-2 4 4M15.5 9.5h.01',
+  button: 'M5 8h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zM9 12h6',
+  columns: 'M4 5h7v14H4zM13 5h7v14h-7z',
+  divider: 'M4 12h16',
+  spacer: 'M12 4v16M8.5 7.5L12 4l3.5 3.5M8.5 16.5L12 20l3.5-3.5',
+  app_buttons: 'M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM11 18h2',
+  footer: 'M4 5h16v14H4zM4 15h16',
 }
-function rowLabel(block: EmailBlock) {
-  const name = t(...BLOCK_LABEL[block.type])
-  const line = fillText(block.type === 'heading' || block.type === 'text' ? emailDesignExcerpt({ version: 1, blocks: [block] }) : block.type === 'button' ? block.text : '')
-  return line ? `${name} · ${line}` : name
+/** What a block says, beside its kind: «Texto  Hola Lucía, te recordamos…». */
+function excerpt(block: EmailBlock) {
+  if (block.type === 'header') return logoUrl.value ? 'Logo' : clinicName.value
+  if (block.type === 'heading' || block.type === 'text') return fillText(emailDesignExcerpt({ version: 1, blocks: [block] }))
+  if (block.type === 'button') return fillText(block.text)
+  if (block.type === 'image') return block.alt
+  if (block.type === 'footer') return marketing.value || design.value.unsubscribe ? t('Unsubscribe', 'Darse de baja') : clinicName.value
+  return ''
 }
 
-// ---- branding: the clinic's, and this email's changes to it
+// ---- branding: the clinic's (BrandPanel changes it)
 
-const clinicBranding = ref<Partial<EmailTheme> | null>(null)
+const clinicBranding = ref<EmailBranding | null>(null)
 const { can } = usePermission()
 const canManageEmail = computed(() => can('communication_config'))
 onMounted(async () => {
   const { data } = await supabase.from('accounts').select('email_branding').eq('id', store.accountId!).maybeSingle()
-  clinicBranding.value = (data?.email_branding as Partial<EmailTheme> | null) ?? null
+  clinicBranding.value = (data?.email_branding as EmailBranding | null) ?? null
 })
-const theme = computed(() => resolveEmailTheme(clinicBranding.value, design.value.theme))
-const ownTheme = computed(() => design.value.theme ?? {})
-function setTheme(key: keyof EmailTheme, value: string) {
-  setDesign({ ...design.value, theme: { ...ownTheme.value, [key]: value } })
+/** One of this email's own colours given up for the clinic's, or all of them. */
+function clearOwnTheme(key?: keyof EmailTheme) {
+  const rest = { ...(design.value.theme ?? {}) }
+  if (key) Reflect.deleteProperty(rest, key)
+  setDesign({ ...design.value, theme: key && Object.keys(rest).length ? rest : undefined })
 }
-const savingBranding = ref(false)
-const brandingMessage = ref('')
-async function saveAsClinicBranding() {
-  savingBranding.value = true
-  brandingMessage.value = ''
-  const next = { ...(clinicBranding.value ?? {}), ...ownTheme.value }
-  const { error } = await supabase.from('accounts').update({ email_branding: next }).eq('id', store.accountId!)
-  savingBranding.value = false
-  if (error) {
-    brandingMessage.value = error.message
+
+// ---- dragging: a kind of block onto the email, or a block to another place
+
+const dragging = ref<{ add: EmailBlockType } | { move: string } | null>(null)
+/** The block it would land before; 'end' for after the last. */
+const landAt = ref<string | null>(null)
+function startDrag(e: DragEvent, what: NonNullable<typeof dragging.value>) {
+  dragging.value = what
+  e.dataTransfer?.setData('text/plain', 'block')
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copyMove'
+}
+function endDrag() {
+  dragging.value = null
+  landAt.value = null
+}
+/** Above the middle of a block is before it; below, before the next one. */
+function aim(id: string | null, e: DragEvent, el: Element | null) {
+  if (!dragging.value) return
+  e.preventDefault()
+  const blocks = design.value.blocks
+  const i = blocks.findIndex((x) => x.id === id)
+  if (i < 0 || !el) {
+    landAt.value = 'end'
     return
   }
-  clinicBranding.value = next
-  // Now the clinic's, so this email follows it like every other.
-  setDesign({ ...design.value, theme: undefined })
-  brandingMessage.value = t("Saved as the clinic's branding.", 'Guardada como la marca de la clínica.')
+  const box = el.getBoundingClientRect()
+  landAt.value = e.clientY < box.top + box.height / 2 ? id : (blocks[i + 1]?.id ?? 'end')
 }
-const COLOR_FIELDS: { key: Exclude<keyof EmailTheme, 'font'>; label: readonly [string, string] }[] = [
-  { key: 'brandColor', label: ['Buttons and links', 'Botones y enlaces'] },
-  { key: 'buttonTextColor', label: ['Button text', 'Texto del botón'] },
-  { key: 'headingColor', label: ['Headings', 'Títulos'] },
-  { key: 'textColor', label: ['Text', 'Texto'] },
-  { key: 'backgroundColor', label: ['Background', 'Fondo'] },
-  { key: 'contentColor', label: ['Card', 'Tarjeta'] },
-]
+function land(e: DragEvent) {
+  const what = dragging.value
+  const before = landAt.value
+  endDrag()
+  if (!what || !before) return
+  e.preventDefault()
+  const blocks = [...design.value.blocks]
+  let block: EmailBlock
+  if ('add' in what) block = newEmailBlock(what.add, 'es')
+  else {
+    const from = blocks.findIndex((x) => x.id === what.move)
+    if (from < 0 || before === what.move) return
+    block = blocks.splice(from, 1)[0]!
+  }
+  const at = blocks.findIndex((x) => x.id === before)
+  blocks.splice(at < 0 ? blocks.length : at, 0, block)
+  setBlocks(blocks)
+  selectedId.value = block.id
+}
 
 // ---- the canvas: the real email, in a frame
 
@@ -180,7 +207,7 @@ const html = computed(() =>
       clinicName: clinicName.value,
       logoUrl: logoUrl.value,
       branding: clinicBranding.value,
-      unsubscribe: marketing.value ? { page: '#', oneClick: '#' } : null,
+      unsubscribe: marketing.value || design.value.unsubscribe ? { page: '#', oneClick: '#' } : null,
       markBlocks: true,
     }),
   ),
@@ -190,12 +217,16 @@ const frameWidth = computed(() => (device.value === 'mobile' ? 375 : 664))
 // is shown scaled down rather than cut off.
 const scale = computed(() => Math.min(1, (stageWidth.value - 32) / frameWidth.value))
 
-// The app's indigo, carried into the frame as a variable, so the outline
-// around the selected block follows the app's theme.
+// The block under the pointer, the one selected (a black outline) and where
+// a dragged one would land.
 function editorStyle() {
-  const brand = getComputedStyle(document.documentElement).getPropertyValue('--color-brand').trim()
-  return `:root{--qf-brand:${brand}}[data-block]{cursor:pointer}[data-block]:hover>td{box-shadow:inset 0 0 0 1px rgb(var(--qf-brand) / .45)}` +
-    (selectedId.value ? `[data-block="${CSS.escape(selectedId.value)}"]>td{box-shadow:inset 0 0 0 2px rgb(var(--qf-brand))}` : '') +
+  const ink = getComputedStyle(document.documentElement).getPropertyValue('--color-ink-900').trim()
+  const line = '2px solid rgb(var(--qf-ink))'
+  const at = dragging.value ? landAt.value : null
+  const mark = !at ? '' : at === 'end' ? `[data-block]:last-child>td{border-bottom:${line}}` : `[data-block="${CSS.escape(at)}"]>td{border-top:${line}}`
+  return `:root{--qf-ink:${ink}}[data-block]{cursor:pointer}[data-block]>td{outline:1px solid transparent;outline-offset:-1px;border-radius:8px}[data-block]:hover>td{outline-color:rgb(var(--qf-ink) / .25)}` +
+    (selectedId.value ? `[data-block="${CSS.escape(selectedId.value)}"]>td{outline-color:rgb(var(--qf-ink))!important}` : '') +
+    mark +
     'a{cursor:pointer}'
 }
 function measure() {
@@ -219,6 +250,11 @@ function onLoad() {
     const el = (e.target as Element | null)?.closest?.('[data-block]')
     if (el) selectedId.value = el.getAttribute('data-block')
   })
+  doc.addEventListener('dragover', (e) => {
+    const el = (e.target as Element | null)?.closest?.('[data-block]') ?? null
+    aim(el?.getAttribute('data-block') ?? null, e, el)
+  })
+  doc.addEventListener('drop', land)
   measure()
 }
 watch(html, (next) => {
@@ -229,7 +265,7 @@ watch(html, (next) => {
   doc.body.innerHTML = parsed.body.innerHTML
   nextTick(measure)
 })
-watch(selectedId, () => {
+watch([selectedId, landAt], () => {
   const el = frame.value?.contentDocument?.getElementById('qf-editor')
   if (el) el.textContent = editorStyle()
 })
@@ -252,6 +288,7 @@ useFocusTrap(panel, () => {
   if (!document.querySelector('[data-test="variable-picker"]')) emit('close')
 })
 const sendTestOpen = ref(false)
+const senderOpen = ref(false)
 
 // ---- the clinic's saved templates
 
@@ -300,22 +337,28 @@ async function openSave() {
 
 <template>
   <Teleport to="body">
-    <div ref="panel" role="dialog" aria-modal="true" :aria-label="t('Email editor', 'Editor de email')" class="fixed inset-0 z-50 flex flex-col bg-surface-page" data-test="email-builder"> <!-- ui-primitives-ok: a full-screen editor, with its own bar -->
-      <header class="flex shrink-0 flex-wrap items-center gap-2.5 border-b border-line bg-surface px-4 py-2.5">
-        <UiBtn data-test="email-builder-back" @click="emit('close')"><UiChevron dir="left" />{{ t('Back to the flow', 'Volver al flujo') }}</UiBtn>
-        <span class="min-w-0 truncate text-[12.5px] text-ink-muted">{{ b.draft.value.rule.name }} <span class="text-ink-faint3" aria-hidden="true">/</span> <strong class="text-[14px] font-semibold text-ink-900">{{ config.subject || t('Email', 'Email') }}</strong><span v-if="field" class="ml-1.5 text-ink-muted" data-test="email-builder-fallback">· {{ t('if it cannot go by WhatsApp', 'si no se puede por WhatsApp') }}</span></span>
+    <div ref="panel" role="dialog" aria-modal="true" :aria-label="t('Email editor', 'Editor de email')" class="fixed inset-0 z-50 flex flex-col bg-surface text-[14px]" data-test="email-builder"> <!-- ui-primitives-ok: a full-screen editor, with its own bar -->
+      <header class="flex shrink-0 flex-wrap items-center gap-3 border-b border-line px-4 py-3 sm:px-6">
+        <UiBtn variant="ghost" class="-ml-2 !px-2" data-test="email-builder-back" @click="emit('close')"><UiChevron dir="left" />{{ t('Back to the flow', 'Volver al flujo') }}</UiBtn>
+        <span class="h-5 w-px bg-line" aria-hidden="true" />
+        <span class="min-w-0 truncate text-[14.5px] text-ink-muted">{{ b.draft.value.rule.name }}<span v-if="field" data-test="email-builder-fallback"> · {{ t('if it cannot go by WhatsApp', 'si no se puede por WhatsApp') }}</span></span>
         <span class="flex-1" />
-        <span class="inline-flex rounded-ctl border border-line-control bg-surface p-0.5" role="group" :aria-label="t('Preview size', 'Tamaño de la vista previa')">
-          <button type="button" class="h-8 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-10" :class="device === 'desktop' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'" :aria-pressed="device === 'desktop'" data-test="email-builder-desktop" @click="device = 'desktop'">{{ t('Desktop', 'Escritorio') }}</button>
-          <button type="button" class="h-8 rounded-ctlSm px-3 text-[12.5px] font-normal touch:h-10" :class="device === 'mobile' ? 'bg-brand-tint text-brand-text' : 'text-ink-muted hover:text-ink-700'" :aria-pressed="device === 'mobile'" data-test="email-builder-mobile" @click="device = 'mobile'">{{ t('Mobile', 'Móvil') }}</button>
+        <span v-if="savedNote" class="text-[13px] text-ink-muted" role="status" data-test="email-template-saved">{{ savedNote }}</span>
+        <span class="inline-flex gap-0.5" role="group" :aria-label="t('Preview size', 'Tamaño de la vista previa')">
+          <!-- ui-primitives-ok: the two widths of the preview, the one on in grey -->
+          <button type="button" class="h-9 rounded-ctl px-3 text-[14px] touch:h-11" :class="device === 'desktop' ? 'bg-surface-subtle text-ink-900' : 'text-ink-muted hover:text-ink-900'" :aria-pressed="device === 'desktop'" data-test="email-builder-desktop" @click="device = 'desktop'">{{ t('Desktop', 'Escritorio') }}</button>
+          <!-- ui-primitives-ok: as above -->
+          <button type="button" class="h-9 rounded-ctl px-3 text-[14px] touch:h-11" :class="device === 'mobile' ? 'bg-surface-subtle text-ink-900' : 'text-ink-muted hover:text-ink-900'" :aria-pressed="device === 'mobile'" data-test="email-builder-mobile" @click="device = 'mobile'">{{ t('Mobile', 'Móvil') }}</button>
         </span>
-        <span v-if="savedNote" class="text-[12.5px] text-ink-muted" role="status" data-test="email-template-saved">{{ savedNote }}</span>
-        <UiBtn v-if="canManageEmail" data-test="email-builder-save-template" @click="openSave">{{ t('Save as template', 'Guardar como plantilla') }}</UiBtn>
         <UiBtn data-test="email-builder-send-test" @click="sendTestOpen = true">{{ t('Send test', 'Enviar prueba') }}</UiBtn>
         <UiBtn variant="primary" data-test="email-builder-done" @click="emit('close')">{{ t('Done', 'Hecho') }}</UiBtn>
+        <UiMenu :label="t('More for this email', 'Más de este email')" cy="email-builder-menu">
+          <UiMenuItem v-if="canManageEmail" data-test="email-builder-save-template" @select="openSave">{{ t('Save as template', 'Guardar como plantilla') }}</UiMenuItem>
+          <UiMenuItem data-test="email-builder-sender" @select="senderOpen = true">{{ t('Sender and replies', 'Remitente y respuestas') }}</UiMenuItem>
+        </UiMenu>
       </header>
 
-      <div class="grid shrink-0 items-start gap-3 border-b border-line bg-surface px-4 py-3 md:grid-cols-[1.3fr_1fr] xl:grid-cols-[1.4fr_1.1fr_1fr_1fr]">
+      <div class="grid shrink-0 items-start gap-x-4 gap-y-3 border-b border-line px-4 py-3.5 sm:px-6 md:grid-cols-[1.4fr_1fr]">
         <label :class="LABEL">
           {{ t('Subject', 'Asunto') }}
           <AutomationsMergeFieldInput :model-value="config.subject ?? ''" :variables="fields" :placeholder="t('What the patient sees in their inbox', 'Lo que el paciente ve en su bandeja')" test-id="email-builder-subject" @update:model-value="patchConfig({ subject: $event })" />
@@ -324,114 +367,119 @@ async function openSave() {
           {{ t('Preview text', 'Texto de vista previa') }}
           <AutomationsMergeFieldInput :model-value="design.preheader ?? ''" :variables="fields" :placeholder="t('Shown after the subject in the inbox', 'Se ve tras el asunto en la bandeja')" test-id="email-builder-preheader" @update:model-value="setDesign({ ...design, preheader: $event })" />
         </label>
-        <AutomationsEmailSenderFields compact :config="config" @update="patchConfig" />
       </div>
 
-      <div class="grid min-h-0 flex-1 grid-cols-[220px_minmax(0,1fr)_280px] xl:grid-cols-[248px_minmax(0,1fr)_320px]">
-        <!-- left: blocks and branding -->
-        <aside class="flex min-h-0 flex-col border-r border-line bg-surface">
-          <nav v-glide role="tablist" class="flex shrink-0 gap-1 border-b border-line px-3">
-            <button v-for="x in [{ key: 'blocks', label: t('Blocks', 'Bloques') }, { key: 'templates', label: t('Templates', 'Plantillas') }, { key: 'brand', label: t('Branding', 'Marca') }]" :key="x.key" type="button" role="tab" :aria-selected="railTab === x.key" class="-mb-px h-10 border-b-2 px-2 text-[13px] font-normal touch:h-11" :class="railTab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-700'" :data-test="`email-tab-${x.key}`" @click="railTab = x.key as 'blocks'">{{ x.label }}</button>
+      <div class="grid min-h-0 flex-1" :class="railTab === 'blocks' ? 'grid-cols-[230px_minmax(0,1fr)_280px] xl:grid-cols-[260px_minmax(0,1fr)_340px]' : 'grid-cols-[270px_minmax(0,1fr)_280px] xl:grid-cols-[300px_minmax(0,1fr)_340px]'">
+        <!-- left: blocks, templates and branding -->
+        <aside class="flex min-h-0 flex-col border-r border-line">
+          <nav v-glide role="tablist" class="flex shrink-0 gap-6 border-b border-line px-5">
+            <button v-for="x in [{ key: 'blocks', label: t('Blocks', 'Bloques') }, { key: 'templates', label: t('Templates', 'Plantillas') }, { key: 'brand', label: t('Branding', 'Marca') }]" :key="x.key" type="button" role="tab" :aria-selected="railTab === x.key" class="-mb-px h-11 border-b-2 text-[14.5px] font-normal" :class="railTab === x.key ? 'border-brand text-ink-900' : 'border-transparent text-ink-muted hover:text-ink-900'" :data-test="`email-tab-${x.key}`" @click="railTab = x.key as 'blocks'">{{ x.label }}</button>
           </nav>
-          <div v-if="railTab === 'blocks'" class="min-h-0 flex-1 overflow-y-auto p-3">
-            <p class="mb-2 text-[13px] font-normal text-ink-muted">{{ t('Add', 'Añadir') }}</p>
-            <div class="grid grid-cols-2 gap-1.5 xl:grid-cols-3">
-              <button
-                v-for="type in EMAIL_BLOCK_TYPES"
-                :key="type"
-                type="button"
-                class="flex flex-col items-center gap-1 rounded-ctl border border-line bg-surface px-1 pb-1.5 pt-2 text-[11.5px] font-normal text-ink-600 hover:border-brand-tintBorder hover:bg-brand-tint hover:text-brand-text touch:min-h-11"
-                :data-test="`email-add-${type}`"
-                @click="addBlock(type)"
-              >
-                <svg viewBox="0 0 24 18" class="h-[18px] w-6" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="BLOCK_ICON[type]" /></svg>
-                {{ t(...BLOCK_LABEL[type]) }}
-              </button>
+          <div class="min-h-0 flex-1 overflow-y-auto px-5 py-5">
+            <div v-if="railTab === 'blocks'" class="flex flex-col gap-6">
+              <div class="flex flex-col gap-1">
+                <span :class="SECTION">{{ t('Drag onto the email', 'Arrastra al email') }}</span>
+                <!-- ui-primitives-ok: a kind of block, dragged or pressed -->
+                <button
+                  v-for="type in BLOCKS"
+                  :key="type"
+                  type="button"
+                  draggable="true"
+                  class="-mx-2 flex h-9 cursor-grab items-center gap-3 rounded-ctl px-2 text-left text-[14.5px] text-ink-900 hover:bg-surface-subtle active:cursor-grabbing touch:h-11"
+                  :data-test="`email-add-${type}`"
+                  @click="addBlock(type)"
+                  @dragstart="startDrag($event, { add: type })"
+                  @dragend="endDrag"
+                >
+                  <svg viewBox="0 0 24 24" class="h-4 w-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path :d="BLOCK_ICON[type]" /></svg>
+                  {{ t(...BLOCK_LABEL[type]) }}
+                </button>
+              </div>
+              <div class="flex flex-col gap-1">
+                <span :class="SECTION">{{ t('In this email', 'En este email') }}</span>
+                <ol class="flex flex-col" data-test="email-block-list" @dragover="aim(null, $event, null)" @drop="land">
+                  <li
+                    v-for="block in design.blocks"
+                    :key="block.id"
+                    draggable="true"
+                    class="-mx-2 rounded-ctl border-t-2"
+                    :class="[block.id === selectedId ? 'bg-surface-subtle' : 'hover:bg-surface-subtle', landAt === block.id ? 'border-ink-900' : 'border-transparent']"
+                    @dragstart="startDrag($event, { move: block.id })"
+                    @dragend="endDrag"
+                    @dragover.stop="aim(block.id, $event, $event.currentTarget as Element)"
+                  >
+                    <!-- ui-primitives-ok: a row of the email's outline -->
+                    <button type="button" class="flex h-8 w-full items-center gap-2 px-2 text-left text-[14px] touch:h-11" :aria-pressed="block.id === selectedId" :data-test="`email-block-${block.type}`" @click="selectedId = block.id">
+                      <span class="shrink-0 text-ink-muted">{{ t(...BLOCK_LABEL[block.type]) }}</span>
+                      <span class="truncate text-ink-900">{{ excerpt(block) }}</span>
+                    </button>
+                  </li>
+                </ol>
+                <p v-if="!design.blocks.length" :class="HINT">{{ t('Empty. Add a block above.', 'Vacío. Añade un bloque arriba.') }}</p>
+              </div>
             </div>
-            <p class="mb-2 mt-5 text-[13px] font-normal text-ink-muted">{{ t('In this email', 'En este email') }}</p>
-            <ol class="flex flex-col gap-0.5" data-test="email-block-list">
-              <li
-                v-for="(block, i) in design.blocks"
-                :key="block.id"
-                class="group flex items-center gap-1 rounded-ctlSm pl-2"
-                :class="block.id === selectedId ? 'bg-brand-tint' : 'hover:bg-surface-subtle'"
-              >
-                <button type="button" class="min-w-0 flex-1 truncate py-1.5 text-left text-[12.5px] touch:min-h-11" :class="block.id === selectedId ? 'font-semibold text-brand-text' : 'text-ink-700'" :data-test="`email-block-${block.type}`" @click="selectedId = block.id">{{ rowLabel(block) }}</button>
-                <UiIconBtn icon="chevron-up" :disabled="i === 0" :label="t('Move up', 'Subir')" @click="move(block.id, -1)" />
-                <UiIconBtn icon="chevron-down" :disabled="i === design.blocks.length - 1" :label="t('Move down', 'Bajar')" @click="move(block.id, 1)" />
-              </li>
-            </ol>
-            <p v-if="!design.blocks.length" :class="HINT">{{ t('Empty. Add a block above.', 'Vacío. Añade un bloque arriba.') }}</p>
-          </div>
-          <div v-else-if="railTab === 'templates'" class="min-h-0 flex-1 overflow-y-auto p-3">
-            <AutomationsEmailTemplatesPanel :current="design" :templates="templates" :loaded="templatesLoaded" :load-error="templatesError" :can-manage="canManageEmail" @apply="applyTemplate" @remove="onRemoveTemplate" />
-          </div>
-          <div v-else class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3" data-test="email-branding">
-            <p :class="HINT">{{ t("This email follows the clinic's branding. A change here is for this email only, unless you save it for all of them.", 'Este email sigue la marca de la clínica. Lo que cambies aquí es solo para este email, salvo que lo guardes para todos.') }}</p>
-            <label v-for="f in COLOR_FIELDS" :key="f.key" class="flex items-center justify-between gap-2 text-[12.5px] font-normal text-ink-700">
-              <span>{{ t(f.label[0], f.label[1]) }}<span v-if="ownTheme[f.key]" class="ml-1 font-normal text-ink-muted">· {{ t('this email', 'este email') }}</span></span>
-              <span class="flex items-center gap-1.5">
-                <span class="tabular-nums text-[11px] font-normal uppercase text-ink-muted">{{ theme[f.key] }}</span>
-                <input type="color" class="h-8 w-9 cursor-pointer rounded-ctlSm border border-line-control bg-surface p-0.5 touch:h-11 touch:w-11" :value="theme[f.key]" :aria-label="t(f.label[0], f.label[1])" :data-test="`email-color-${f.key}`" @input="setTheme(f.key, ($event.target as HTMLInputElement).value)" />
-              </span>
-            </label>
-            <label :class="LABEL">
-              {{ t('Typeface', 'Tipo de letra') }}
-              <UiSelect class="w-full" :model-value="theme.font" @update:model-value="setTheme('font', String($event))">
-                <option v-for="f in EMAIL_FONTS" :key="f.value" :value="f.value">{{ f.label }}</option>
-              </UiSelect>
-            </label>
-            <p :class="HINT">{{ t('Fonts every mail client has, so the email looks the same everywhere.', 'Tipos que tienen todos los programas de correo, para que se vea igual en todas partes.') }}</p>
-            <div v-if="Object.keys(ownTheme).length" class="flex flex-col gap-2 border-t border-line-divider pt-3">
-              <UiBtn v-if="canManageEmail" :disabled="savingBranding" data-test="email-branding-save" @click="saveAsClinicBranding">{{ savingBranding ? t('Saving…', 'Guardando…') : t("Use for all the clinic's emails", 'Usar en todos los emails de la clínica') }}</UiBtn>
-              <UiBtn variant="ghost" @click="setDesign({ ...design, theme: undefined })">{{ t("Back to the clinic's branding", 'Volver a la marca de la clínica') }}</UiBtn>
-            </div>
-            <p v-if="brandingMessage" class="text-[12px] text-ink-muted" role="status">{{ brandingMessage }}</p>
+            <AutomationsEmailTemplatesPanel v-else-if="railTab === 'templates'" :current="design" :templates="templates" :loaded="templatesLoaded" :load-error="templatesError" :can-manage="canManageEmail" @apply="applyTemplate" @remove="onRemoveTemplate" />
+            <AutomationsEmailBrandPanel
+              v-else
+              :branding="clinicBranding"
+              :own="design.theme"
+              :logo-url="logoUrl"
+              :can-manage="canManageEmail"
+              :marketing="marketing"
+              :unsubscribe="!!design.unsubscribe"
+              @branding="clinicBranding = $event"
+              @clear-own="clearOwnTheme"
+              @unsubscribe="setDesign({ ...design, unsubscribe: $event || undefined })"
+            />
           </div>
         </aside>
 
         <!-- middle: the email -->
-        <main ref="stage" class="min-h-0 overflow-y-auto px-4 py-6" :aria-label="t('The email', 'El email')">
+        <main ref="stage" class="min-h-0 overflow-y-auto bg-surface-subtle px-4 py-6" :aria-label="t('The email', 'El email')" @dragover="aim(null, $event, null)" @drop="land">
           <div class="mx-auto mb-4 max-w-[600px]"><AutomationsEmailViewAs /></div>
           <div class="mx-auto" :style="{ width: `${frameWidth * scale}px`, height: `${frameHeight * scale}px` }">
             <iframe
               ref="frame"
               :srcdoc="initialHtml"
               sandbox="allow-same-origin"
-              class="block origin-top-left border-0 bg-surface"
-              :class="device === 'mobile' ? 'rounded-[22px] shadow-popover' : 'rounded-card'"
+              class="block origin-top-left rounded-card border-0 bg-surface"
               :style="{ width: `${frameWidth}px`, height: `${frameHeight}px`, transform: `scale(${scale})` }"
               :title="t('Email preview', 'Vista previa del email')"
               data-test="email-builder-canvas"
               @load="onLoad"
             />
           </div>
-          <p class="mx-auto mt-3 max-w-[600px] text-center text-[12px] text-ink-muted">{{ viewAs ? t(`Filled in with ${viewAs.name}'s details. Click a part of the email to change it.`, `Rellenado con los datos de ${viewAs.name}. Pulsa una parte del email para cambiarla.`) : t('Filled in with an example patient. Click a part of the email to change it.', 'Rellenado con un paciente de ejemplo. Pulsa una parte del email para cambiarla.') }}</p>
         </main>
 
         <!-- right: the selected block -->
-        <aside class="flex min-h-0 flex-col border-l border-line bg-surface">
-          <div class="min-h-0 flex-1 overflow-y-auto p-4">
-            <AutomationsEmailBlockSettings
-              v-if="selected"
-              :key="selected.id"
-              :block="selected"
-              :variables="fields"
-              :has-logo="!!logoUrl"
-              :marketing="marketing"
-              :form-title="formTitle"
-              @update="updateBlock(selected.id, $event)"
-            />
-            <p v-else class="text-[13px] text-ink-muted">{{ t('Click a part of the email, or a block on the left, to change it.', 'Pulsa una parte del email, o un bloque a la izquierda, para cambiarlo.') }}</p>
-          </div>
-          <div v-if="selected" class="flex items-center justify-between gap-2 border-t border-line-divider px-4 py-3">
-            <UiBtn size="sm" data-test="email-block-duplicate" @click="duplicate(selected.id)">{{ t('Duplicate', 'Duplicar') }}</UiBtn>
-            <UiIconBtn icon="trash" tone="danger" :label="t('Remove block', 'Quitar bloque')" data-test="email-block-remove" @click="remove(selected.id)" />
-          </div>
+        <aside class="min-h-0 overflow-y-auto border-l border-line px-5 py-5 xl:px-6">
+          <AutomationsEmailBlockSettings
+            v-if="selected"
+            :key="selected.id"
+            :block="selected"
+            :variables="fields"
+            :has-logo="!!logoUrl"
+            :marketing="marketing"
+            :form-title="formTitle"
+            @update="updateBlock(selected.id, $event)"
+          >
+            <template #menu>
+              <UiMenu :label="t('More for this block', 'Más de este bloque')" cy="email-block-menu">
+                <UiMenuItem :disabled="selectedIndex === 0" @select="move(selected.id, -1)">{{ t('Move up', 'Subir') }}</UiMenuItem>
+                <UiMenuItem :disabled="selectedIndex === design.blocks.length - 1" @select="move(selected.id, 1)">{{ t('Move down', 'Bajar') }}</UiMenuItem>
+                <UiMenuItem data-test="email-block-duplicate" @select="duplicate(selected.id)">{{ t('Duplicate', 'Duplicar') }}</UiMenuItem>
+                <UiMenuItem danger data-test="email-block-remove" @select="remove(selected.id)">{{ t('Remove', 'Quitar') }}</UiMenuItem>
+              </UiMenu>
+            </template>
+          </AutomationsEmailBlockSettings>
+          <p v-else :class="HINT">{{ t('Click a part of the email to change it.', 'Pulsa una parte del email para cambiarla.') }}</p>
         </aside>
       </div>
 
       <AutomationsSendTestDialog v-if="sendTestOpen" @close="sendTestOpen = false" />
+      <UiModal v-if="senderOpen" :title="t('Sender and replies', 'Remitente y respuestas')" @close="senderOpen = false">
+        <AutomationsEmailSenderFields :config="config" @update="patchConfig" />
+      </UiModal>
       <AutomationsEmailSaveTemplateDialog
         v-if="saveOpen"
         :suggested-name="b.draft.value.rule.name"

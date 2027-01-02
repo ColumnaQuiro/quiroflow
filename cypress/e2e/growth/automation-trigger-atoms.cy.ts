@@ -63,7 +63,7 @@ describe('Automation triggers as atoms', () => {
     cy.get('[data-test="trigger-timing-now"]').should('not.exist')
     cy.get('[data-test="trigger-amount"]').should('have.value', '24')
     cy.get('[data-test="trigger-unit"]').should('have.value', 'hours')
-    cy.get('[data-test="trigger-before"]').should('have.attr', 'aria-pressed', 'true')
+    cy.get('[data-test="trigger-direction"]').should('have.value', 'before')
     cy.get('[data-test="trigger-timing-text"]').should('contain', '24 h')
     // Only booked visits, unless the clinic says otherwise: on the entry node.
     cy.get('[data-test="trigger-filter-appointment_status"]').should('be.visible')
@@ -84,6 +84,7 @@ describe('Automation triggers as atoms', () => {
 
     // A moment no old trigger had is saved as one only the atoms say.
     cy.get('[data-test="node-trigger"]').click()
+    cy.get('[data-test="trigger-change"]').click()
     cy.get('[data-test="trigger-subject"]').select('patient')
     cy.get('[data-test="trigger-moment"]').select('created')
     cy.get('[data-test="node-trigger"]').click()
@@ -109,6 +110,9 @@ describe('Automation triggers as atoms', () => {
       cy.visit(`/automations/${r.id}`)
       cy.get('[data-test="node-trigger"]').should('contain', '3 days after it ends')
       cy.get('[data-test="node-trigger"]').click()
+      // Said as a sentence; its parts open with "Change".
+      cy.get('[data-test="trigger-summary"]').should('contain', '3 days after')
+      cy.get('[data-test="trigger-change"]').click()
       cy.get('[data-test="trigger-subject"]').should('have.value', 'appointment')
       cy.get('[data-test="trigger-moment"]').should('have.value', 'end')
       cy.get('[data-test="trigger-amount"]').should('have.value', '3')

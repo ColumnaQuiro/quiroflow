@@ -1232,12 +1232,29 @@ async function applyStep(supabase: any, run: SequenceRun, rule: EngineRule, subj
         const { data: subscription } = await supabase.from('subscriptions').select('plan_id, growth_addon, status, comped').eq('account_id', run.account_id).maybeSingle()
         if (!hasGrowth(subscription)) return { status: 'skipped', detail: 'Growth is not on the subscription.' }
 
+        // Either step can say who takes care of the lead; the stage one may
+        // leave that as it is.
+        const memberId = String(config.team_member_id ?? '')
+        const { data: member } = memberId
+          ? await supabase.from('team_members').select('id, full_name').eq('id', memberId).eq('account_id', run.account_id).is('deleted_at', null).maybeSingle()
+          : { data: null }
+        const assign = async () => {
+          if (!member) return null
+          const { error } = await supabase.from('leads').update({ owner_team_member_id: member.id }).eq('id', subject.lead.id)
+          return error ? `Could not assign the lead: ${error.message}` : null
+        }
+
         if (action.action_type === 'lead_stage') {
           const stage = config.stage
           if (!isLeadStage(stage)) return { status: 'failed', detail: `Unknown lead stage "${String(stage)}".` }
           if (rule.dry_run) return testMode(`the lead was not moved to ${STAGE_TITLES[stage as LeadStage]}.`)
+          // Before the move: the automations that start on the new stage read
+          // the lead, and its owner with it.
+          const problem = await assign()
+          if (problem) return { status: 'failed', detail: problem }
+          const assigned = member ? ` Assigned to ${member.full_name}.` : ''
           const before = subject.lead.stage
-          if (before === stage) return { status: 'applied', detail: `Already in ${STAGE_TITLES[stage as LeadStage]}.` }
+          if (before === stage) return { status: 'applied', detail: `Already in ${STAGE_TITLES[stage as LeadStage]}.${assigned}` }
           const { error } = await supabase.from('leads').update({ stage }).eq('id', subject.lead.id)
           if (error) return { status: 'failed', detail: `Could not move the lead: ${error.message}` }
           // The same timeline entry a drag on the board writes.
@@ -1249,17 +1266,13 @@ async function applyStep(supabase: any, run: SequenceRun, rule: EngineRule, subj
             detail: `From ${STAGE_TITLES[before as LeadStage] ?? before} (automation: ${rule.name})`,
           })
           await fireLeadStageTrigger(supabase, run.account_id, subject.lead.id, stage, origin, { skipRuleId: rule.id })
-          return { status: 'applied', detail: `Moved to ${STAGE_TITLES[stage as LeadStage]}.` }
+          return { status: 'applied', detail: `Moved to ${STAGE_TITLES[stage as LeadStage]}.${assigned}` }
         }
 
-        const memberId = String(config.team_member_id ?? '')
-        const { data: member } = memberId
-          ? await supabase.from('team_members').select('id, full_name').eq('id', memberId).eq('account_id', run.account_id).is('deleted_at', null).maybeSingle()
-          : { data: null }
         if (!member) return { status: 'failed', detail: 'The team member to assign is not in this clinic.' }
         if (rule.dry_run) return testMode(`the lead was not assigned to ${member.full_name}.`)
-        const { error } = await supabase.from('leads').update({ owner_team_member_id: member.id }).eq('id', subject.lead.id)
-        if (error) return { status: 'failed', detail: `Could not assign the lead: ${error.message}` }
+        const problem = await assign()
+        if (problem) return { status: 'failed', detail: problem }
         return { status: 'applied', detail: `Assigned to ${member.full_name}.` }
       }
 

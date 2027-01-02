@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { EMAIL_LINK_KINDS, type EmailBlock, type EmailLink } from '~/utils/emailDesign'
-import { HINT, LABEL, NOTE, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
+import { HINT, LABEL, NOTE, SECTION, SEGMENT_WRAP, segmentBtn } from '~/utils/automationUi'
 import type { PickerVariable } from '../VariablePicker.vue'
 
 // The settings of the block selected on the email canvas, on the editor's
@@ -60,8 +60,14 @@ const title = computed(() => t(...TITLES[props.block.type]))
 </script>
 
 <template>
-  <div class="flex flex-col gap-4" data-test="block-settings">
-    <strong class="text-[14px] font-semibold text-ink-900">{{ title }}</strong>
+  <div class="flex flex-col gap-5" data-test="block-settings">
+    <div class="flex items-center justify-between gap-2">
+      <div class="flex flex-col gap-0.5">
+        <span :class="SECTION">{{ t('Block', 'Bloque') }}</span>
+        <h2 class="text-[18px] font-semibold leading-tight text-ink-900">{{ title }}</h2>
+      </div>
+      <slot name="menu" />
+    </div>
     <input ref="fileInput" type="file" accept="image/*" class="hidden" @change="onFile" />
 
     <template v-if="block.type === 'header'">
@@ -145,7 +151,7 @@ const title = computed(() => t(...TITLES[props.block.type]))
     </template>
 
     <template v-else-if="block.type === 'columns'">
-      <section v-for="i in ([0, 1] as const)" :key="i" class="flex flex-col gap-2.5 rounded-ctl border border-line p-3">
+      <section v-for="i in ([0, 1] as const)" :key="i" class="flex flex-col gap-2.5">
         <span class="text-[13px] font-normal text-ink-muted">{{ i === 0 ? t('Left', 'Izquierda') : t('Right', 'Derecha') }}</span>
         <div class="flex flex-wrap items-center gap-2">
           <img v-if="block.columns[i].image?.src" :src="block.columns[i].image!.src" alt="" class="h-12 w-16 rounded-ctlSm border border-line object-cover" />

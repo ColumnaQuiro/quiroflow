@@ -30,6 +30,8 @@ export interface AudiencePatientRow {
   channel: AudienceChannel | 'none' | null
   reason: AudienceReason
   lastVisitAt: string | null
+  /** Completed visits. */
+  visits: number
   /** The type of their last completed visit (list only, not the export). */
   lastType: string | null
   nextVisitAt: string | null

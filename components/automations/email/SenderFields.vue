@@ -39,7 +39,7 @@ const customEmailInvalid = computed(() => replyTo.value.kind === 'custom' && !!r
 </script>
 
 <template>
-  <div :class="compact ? 'contents' : 'grid gap-3 sm:grid-cols-2'" data-test="email-sender">
+  <div :class="compact ? 'contents' : 'flex flex-col gap-5'" data-test="email-sender">
     <div class="flex flex-col gap-1.5">
       <label :class="LABEL">
         {{ t('From', 'De') }}
@@ -57,7 +57,7 @@ const customEmailInvalid = computed(() => replyTo.value.kind === 'custom' && !!r
         data-test="email-from-name"
         @update:model-value="emit('update', { from: { kind: 'custom', name: String($event) } })"
       />
-      <p v-if="!compact" :class="HINT">{{ from.kind === 'practitioner' ? t("Each patient's usual practitioner; the clinic for anyone without one.", 'El profesional habitual de cada paciente; la clínica para quien no tenga.') : t("The clinic's name, the patient's usual practitioner, or another name.", 'El nombre de la clínica, el profesional habitual del paciente u otro nombre.') }}</p>
+      <p v-if="!compact && from.kind === 'practitioner'" :class="HINT">{{ t("Each patient's usual practitioner; the clinic for anyone without one.", 'El profesional habitual de cada paciente; la clínica para quien no tenga.') }}</p>
     </div>
     <div class="flex flex-col gap-1.5">
       <label :class="LABEL">
@@ -78,7 +78,6 @@ const customEmailInvalid = computed(() => replyTo.value.kind === 'custom' && !!r
       />
       <p v-if="customEmailInvalid" :class="NOTE">{{ t("That is not an email address, so replies go to the clinic's email.", 'Eso no es una dirección de email, así que las respuestas van al email de la clínica.') }}</p>
       <p v-else-if="replyTo.kind === 'clinic' && !clinicEmail" :class="NOTE" data-test="email-reply-to-missing">{{ t('The clinic has no email in Settings > Clinics, so a reply reaches nobody. Add one there, or write another address.', 'La clínica no tiene email en Ajustes > Clínicas, así que una respuesta no le llega a nadie. Añádelo allí o escribe otra dirección.') }}</p>
-      <p v-else-if="!compact" :class="HINT">{{ t("The clinic's general email, or another one.", 'El email general de la clínica, u otro.') }}</p>
     </div>
   </div>
 </template>

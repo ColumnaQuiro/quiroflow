@@ -46,9 +46,9 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDocClick))
       <label
         v-for="o in options"
         :key="o.value"
-        class="flex cursor-pointer items-center gap-2 rounded-ctlSm px-2 py-1.5 text-[13px] text-ink-700 hover:bg-surface-subtle touch:min-h-11"
+        class="flex cursor-pointer items-center gap-2 rounded-ctlSm px-2 py-1.5 text-[14px] text-ink-900 hover:bg-surface-subtle touch:min-h-11"
       >
-        <input type="checkbox" class="h-4 w-4 accent-brand" :checked="modelValue.includes(o.value)" @change="toggle(o.value)" />
+        <input type="checkbox" class="h-4 w-4 accent-ink-900" :checked="modelValue.includes(o.value)" @change="toggle(o.value)" />
         <span :class="o.muted ? 'text-ink-muted' : ''">{{ o.label }}</span>
       </label>
       <p v-if="options.length === 0" class="px-2 py-1.5 text-[12px] text-ink-muted">—</p>

@@ -31,9 +31,8 @@ const SUB = 'mt-0.5 text-[13px] text-ink-muted'
       </section>
 
       <section id="marketing" aria-labelledby="h-marketing" :class="SECTION">
-        <h2 id="h-marketing" :class="H2">{{ t('Communication preferences', 'Preferencias de comunicación') }}</h2>
-        <p :class="SUB">{{ t('Decides who receives the messages.', 'Afecta a quién recibe los mensajes.') }}</p>
-        <AutomationsServiceSwitch divided class="mt-2" />
+        <h2 id="h-marketing" :class="H2">{{ t('Commercial messages', 'Mensajes comerciales') }}</h2>
+        <AutomationsServiceSwitch bare class="mt-3" />
       </section>
 
       <section id="prueba" aria-labelledby="h-prueba" :class="SECTION">

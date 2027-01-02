@@ -5,7 +5,7 @@
 // on purpose: an empty image sends nothing, and the editor shows where one
 // can go.
 
-import { blockId, type EmailBlock, type EmailDesign } from './emailDesign'
+import { blockId, DEFAULT_FOOTER_HTML, type EmailBlock, type EmailDesign } from './emailDesign'
 import type { Pair } from './automationCatalog'
 
 export interface EmailStarter {
@@ -20,36 +20,68 @@ const header = (): EmailBlock => ({ id: blockId(), type: 'header', align: 'cente
 const heading = (text: string): EmailBlock => ({ id: blockId(), type: 'heading', text, align: 'left' })
 const text = (html: string): EmailBlock => ({ id: blockId(), type: 'text', html })
 const image = (): EmailBlock => ({ id: blockId(), type: 'image', src: '', alt: '', link: null })
-const button = (label: string, kind: 'booking' | 'review' = 'booking'): EmailBlock => ({ id: blockId(), type: 'button', text: label, link: { kind }, align: 'center' })
-const footer = (): EmailBlock => ({ id: blockId(), type: 'footer', html: '<p>{{clinic_name}}<br>{{clinic_address}}<br>{{clinic_phone}}</p>' })
+const button = (label: string, kind: 'booking' | 'review' | 'pay' = 'booking'): EmailBlock => ({ id: blockId(), type: 'button', text: label, link: { kind }, align: 'center' })
+const footer = (): EmailBlock => ({ id: blockId(), type: 'footer', html: DEFAULT_FOOTER_HTML })
 
 export const EMAIL_STARTERS: EmailStarter[] = [
   {
-    key: 'letter',
-    name: ['Plain letter', 'Carta sencilla'],
-    description: ['A greeting, your words and the footer. Reads like a personal email.', 'Un saludo, tus palabras y el pie. Se lee como un email personal.'],
-    subject: '{{first_name}}, un mensaje de {{clinic_name}}',
+    key: 'payment',
+    name: ['Payment reminder', 'Recordatorio de pago'],
+    description: ['Invoice, amount and a button to pay', 'Factura, importe y botón de pago'],
+    subject: 'Tu factura {{invoice_number}} de {{clinic_name}}',
     design: () => ({
       version: 1,
       blocks: [
-        text('<p>Hola {{first_name}}:</p><p>Escribe aquí tu mensaje.</p><p>Un saludo,<br>{{practitioner_first_name}}</p>'),
+        header(),
+        text('<p>Hola {{first_name}},</p><p>Te recordamos que la factura {{invoice_number}} tiene pendientes {{invoice_amount_owed}}. Puedes pagarla con tarjeta con el botón de abajo.</p><p>Si ya la has pagado, no hagas caso de este mensaje. ¡Gracias!</p>'),
+        button('Pagar ahora', 'pay'),
         footer(),
       ],
     }),
   },
   {
-    key: 'check_up',
-    name: ['Check-up reminder', 'Recordatorio de revisión'],
-    description: ['For someone whose next visit is due. One clear button to book.', 'Para quien le toca volver. Un botón claro para reservar.'],
-    subject: '{{first_name}}, ¿cómo va esa espalda?',
+    key: 'birthday',
+    name: ['Birthday', 'Cumpleaños'],
+    description: ['A greeting with a picture', 'Felicitación con foto'],
+    subject: '¡Feliz cumpleaños, {{first_name}}!',
     design: () => ({
       version: 1,
-      preheader: 'Han pasado unos meses desde tu última visita',
       blocks: [
         header(),
-        heading('Hola {{first_name}}, hace tiempo que no te vemos'),
-        text('<p>Tu última visita fue en {{last_visit_month}}. Si la espalda vuelve a avisar, mejor no esperar: {{practitioner_first_name}} tiene huecos esta semana.</p>'),
+        image(),
+        heading('¡Feliz cumpleaños, {{first_name}}!'),
+        text('<p>Todo el equipo de {{clinic_name}} te desea un día estupendo.</p>'),
+        footer(),
+      ],
+    }),
+  },
+  {
+    key: 'miss_you',
+    name: ['We miss you', 'Te echamos de menos'],
+    description: ['For someone who has not been in for months', 'Para quien lleva meses sin venir'],
+    subject: '{{first_name}}, hace {{time_since_last_visit}} que no te vemos',
+    design: () => ({
+      version: 1,
+      blocks: [
+        header(),
+        heading('Hola {{first_name}}, te echamos de menos'),
+        text('<p>Han pasado {{time_since_last_visit}} desde tu última visita. Si quieres retomar el cuidado de tu espalda, aquí estamos.</p>'),
         button('Reservar mi cita'),
+        footer(),
+      ],
+    }),
+  },
+  {
+    key: 'welcome',
+    name: ['Welcome', 'Bienvenida'],
+    description: ['Before their first visit', 'Antes de su primera visita'],
+    subject: '{{first_name}}, te esperamos en {{clinic_name}}',
+    design: () => ({
+      version: 1,
+      blocks: [
+        header(),
+        heading('Hola {{first_name}}, nos alegra conocerte'),
+        text('<p>Tu primera visita es el {{next_appointment}}. Ven con ropa cómoda y, si tienes radiografías o informes, tráelos.</p><p>Nos encontrarás en {{clinic_address}}.</p>'),
         footer(),
       ],
     }),
@@ -57,7 +89,7 @@ export const EMAIL_STARTERS: EmailStarter[] = [
   {
     key: 'newsletter',
     name: ['Newsletter', 'Boletín'],
-    description: ['A picture, news from the clinic and two things side by side.', 'Una imagen, noticias de la clínica y dos cosas una al lado de la otra.'],
+    description: ['A heading, two pieces of news and a button', 'Título, dos noticias y un botón'],
     subject: 'Novedades de {{clinic_name}}',
     design: () => ({
       version: 1,
@@ -80,9 +112,39 @@ export const EMAIL_STARTERS: EmailStarter[] = [
     }),
   },
   {
+    key: 'letter',
+    name: ['Plain letter', 'Carta sencilla'],
+    description: ['Reads like a personal email', 'Se lee como un email personal'],
+    subject: '{{first_name}}, un mensaje de {{clinic_name}}',
+    design: () => ({
+      version: 1,
+      blocks: [
+        text('<p>Hola {{first_name}}:</p><p>Escribe aquí tu mensaje.</p><p>Un saludo,<br>{{practitioner_first_name}}</p>'),
+        footer(),
+      ],
+    }),
+  },
+  {
+    key: 'check_up',
+    name: ['Check-up reminder', 'Recordatorio de revisión'],
+    description: ['For someone whose next visit is due', 'Para quien le toca volver'],
+    subject: '{{first_name}}, ¿cómo va esa espalda?',
+    design: () => ({
+      version: 1,
+      preheader: 'Han pasado unos meses desde tu última visita',
+      blocks: [
+        header(),
+        heading('Hola {{first_name}}, hace tiempo que no te vemos'),
+        text('<p>Tu última visita fue en {{last_visit_month}}. Si la espalda vuelve a avisar, mejor no esperar: {{practitioner_first_name}} tiene huecos esta semana.</p>'),
+        button('Reservar mi cita'),
+        footer(),
+      ],
+    }),
+  },
+  {
     key: 'offer',
     name: ['Offer or bono', 'Oferta o bono'],
-    description: ['An offer with its conditions in small print under the button.', 'Una oferta con sus condiciones en letra pequeña bajo el botón.'],
+    description: ['With its conditions under the button', 'Con sus condiciones bajo el botón'],
     subject: '{{first_name}}, una propuesta para ti',
     design: () => ({
       version: 1,

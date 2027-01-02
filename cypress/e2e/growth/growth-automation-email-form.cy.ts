@@ -65,7 +65,8 @@ describe('Email step with a form', () => {
       cy.visit(`/automations/${ruleId}`)
       cy.get('[data-test="canvas-fit"]').click()
       cy.get(`[data-test="node-${email!.id}"]`).click({ force: true })
-      // Below the sender fields and the message in the drawer: scrolled to, as a person would.
+      // Folded under "More options", which opens on its own once a form is chosen.
+      cy.get('[data-test="email-more"]').scrollIntoView().click()
       cy.get('[data-test="email-form-select"]').scrollIntoView().should('be.visible')
     })
   }
@@ -80,7 +81,9 @@ describe('Email step with a form', () => {
       cy.get('[data-test="email-form-select"]').select('Cuestionario de salud')
       cy.get('[data-test="email-form-button"]').should('be.checked')
       cy.get('[data-test="email-form-linked"]').should('contain', 'Cuestionario de salud')
+      cy.get('[data-test="email-preview-open"]').click()
       cy.get('[data-test="email-preview"] iframe').should('have.attr', 'srcdoc').and('contain', '/doc/ejemplo').and('contain', 'Rellenar el formulario')
+      cy.get('[data-cy=modal-close]').click()
       autoSaved()
       steps(rule.id).then(([email]) => {
         expect(email!.config.doc_template_id).to.eq(formId)

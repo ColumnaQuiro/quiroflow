@@ -11,6 +11,7 @@ import {
   KIND_LABEL,
   LEAD_STAGE_OPTIONS,
   CONSENT_CHANNEL_OPTIONS,
+  EMAIL_MERGE_FIELDS,
   VALUELESS_OPS,
   conditionFieldDef,
   durationText,
@@ -38,7 +39,7 @@ export interface NameLookup {
   /** Forms, with their questions, for conditions on an answer. */
   docTemplates?: { id: string; title: string; fields: { id: string; label: string }[] }[]
   /** Patient types, exercise programmes and schedules, for the steps and conditions on them. */
-  patientTypes?: { id: string; name: string }[]
+  patientTypes?: { id: string; name: string; color?: string | null; exercise_program_id?: string | null; exercise_schedule_id?: string | null }[]
   exercisePrograms?: { id: string; name: string }[]
   exerciseSchedules?: { id: string; name: string }[]
   /** Patient lists and segments, for the "in a list or segment" filter. */
@@ -61,6 +62,15 @@ export function stepKindLabel(t: Translate, type: string): string {
   return say(t, KIND_LABEL[def?.kind ?? 'action'])
 }
 
+/** Where a webhook goes, as its step is called: "hooks.zapier.com". */
+function webhookHost(url: unknown): string {
+  try {
+    return new URL(String(url ?? '')).hostname
+  } catch {
+    return ''
+  }
+}
+
 /** The eyebrow over a node: "WhatsApp", "Espera", "Si / si no". */
 export function stepEyebrow(t: Translate, type: string): string {
   const def = stepDef(type)
@@ -69,7 +79,15 @@ export function stepEyebrow(t: Translate, type: string): string {
   // «Espera», «Esperar hasta», «Si / si no». The kind is in the icon.
   if (type === 'wait_until') return t('Wait until', 'Esperar hasta')
   if (type === 'delay') return stepKindLabel(t, type)
-  return say(t, def.label)
+  return say(t, SHORT_LABEL[type] ?? def.label)
+}
+
+const SHORT_LABEL: Record<string, readonly [string, string]> = {
+  branch: ['If / else', 'Si / no'],
+  tag: ['Tag', 'Etiqueta'],
+  patient_type: ['Patient type', 'Tipo de paciente'],
+  notify: ['Notify the team', 'Avisar al equipo'],
+  lead_stage: ['Lead stage', 'Etapa del lead'],
 }
 
 export function stepTitle(t: Translate, step: DraftStep, lookup: NameLookup): string {
@@ -80,7 +98,7 @@ export function stepTitle(t: Translate, step: DraftStep, lookup: NameLookup): st
     case 'email':
       return c.subject ? t(`Email "${c.subject}"`, `Email «${c.subject}»`) : t('Email · no subject yet', 'Email · sin asunto')
     case 'webhook':
-      return 'Webhook'
+      return webhookHost(c.url) || t('Notify another program', 'Avisar a otro programa')
     case 'delay':
       if (isVisitWait(c)) {
         const before = Number(c.before_visit_minutes) || 0
@@ -116,10 +134,12 @@ export function stepTitle(t: Translate, step: DraftStep, lookup: NameLookup): st
         : to.team_member_id
           ? (lookup.members.find((m) => m.id === to.team_member_id)?.full_name ?? t('a person', 'una persona'))
           : to.practitioner_of_appointment
-            ? t('the practitioner', 'el profesional')
+            ? '@practitioner'
             : to.patients_practitioner
               ? t('their practitioner', 'su profesional')
               : t('someone', 'alguien')
+      // «Al», not «a el».
+      if (who === '@practitioner') return t('Notify the practitioner', 'Avisar al profesional')
       return t(`Notify ${who}`, `Avisar a ${who}`)
     }
     case 'lead_stage': {
@@ -133,6 +153,55 @@ export function stepTitle(t: Translate, step: DraftStep, lookup: NameLookup): st
     default:
       return step.action_type
   }
+}
+
+/**
+ * The step's name where its kind already stands over it (a node on the
+ * canvas, the head of its panel): «recuperar_revision» under «WhatsApp»,
+ * «Hasta que reserve» under «Esperar hasta». Everywhere else, stepTitle.
+ */
+export function stepHeadline(t: Translate, step: DraftStep, lookup: NameLookup): string {
+  const c = step.config ?? {}
+  switch (step.action_type) {
+    case 'whatsapp_template':
+      return String(c.template_name ?? '') || t('Choose a template', 'Elige una plantilla')
+    case 'email':
+      return String(c.subject ?? '').trim() ? fieldsInWords(t, String(c.subject)) : t('No subject yet', 'Sin asunto')
+    case 'wait_until': {
+      const ev = waitEventDef(String(c.event ?? ''))
+      return ev ? say(t, ev.headline) : stepTitle(t, step, lookup)
+    }
+    case 'tag': {
+      const tag = String(c.tag ?? '').trim()
+      if (!tag) return t('Choose a tag', 'Elige una etiqueta')
+      return c.mode === 'remove' ? t(`Remove "${tag}"`, `Quitar «${tag}»`) : t(`Add "${tag}"`, `Añadir «${tag}»`)
+    }
+    case 'patient_type': {
+      const name = lookup.patientTypes?.find((x) => x.id === c.type_id)?.name
+      if (!name) return t('Choose a type', 'Elige un tipo')
+      return c.mode === 'remove' ? t(`Take away "${name}"`, `Quitar «${name}»`) : t(`Give "${name}"`, `Poner «${name}»`)
+    }
+    case 'assign_exercises': {
+      const name = c.schedule_id
+        ? lookup.exerciseSchedules?.find((x) => x.id === c.schedule_id)?.name
+        : lookup.exercisePrograms?.find((x) => x.id === c.program_id)?.name
+      return name ?? t('Choose a programme', 'Elige un programa')
+    }
+    case 'lead_stage': {
+      const stage = LEAD_STAGE_OPTIONS.find((s) => s.value === c.stage)
+      return stage ? t(`Move to "${stage.label[0]}"`, `Pasar a «${stage.label[1]}»`) : stepTitle(t, step, lookup)
+    }
+    default:
+      return stepTitle(t, step, lookup)
+  }
+}
+
+/** "¡Hola, {{first_name}}!" as the person reads it: "¡Hola, Nombre del paciente!". */
+function fieldsInWords(t: Translate, text: string): string {
+  return text.replace(/\{\{(\w+)\}\}/g, (raw, key: string) => {
+    const field = EMAIL_MERGE_FIELDS.find((f) => f.value === key)
+    return field ? say(t, field.label) : raw
+  })
 }
 
 export function conditionText(t: Translate, cond: { field?: string; op?: string; value?: unknown; doc_template_id?: string; doc_field_id?: string; answer_key?: string; since_start?: boolean }, lookup: NameLookup): string {
@@ -203,7 +272,7 @@ export function stepDetail(t: Translate, step: DraftStep, lookup: NameLookup, ru
     }
     case 'email': {
       const design = asEmailDesign(c.design)
-      return (design ? emailDesignExcerpt(design) : htmlToLine(c.body ?? '')).slice(0, 110)
+      return fieldsInWords(t, design ? emailDesignExcerpt(design) : htmlToLine(c.body ?? '')).slice(0, 110)
     }
     case 'webhook': {
       try {

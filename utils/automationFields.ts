@@ -7,7 +7,7 @@
 // (clinics.timezone), the way its region writes them (a US clinic: month
 // first, 12-hour clock), and the clinic's name, phone and address are fields of
 // their own, so a clinic's template can say how to reach that location.
-import type { EmailTheme } from './emailDesign'
+import type { EmailBranding } from './emailDesign'
 import { earlierVisitLanguage, earlierVisitWhen } from './earlierVisitOffer'
 import { mergeFieldSample } from './mergeFieldSamples'
 import type { AccountRegion, MoneyCurrency } from './money'
@@ -68,7 +68,7 @@ export interface MergeContext {
   /** The account's online booking page, for an email step's booking button. */
   bookingUrl?: string
   /** accounts.email_branding: an email built from blocks takes its colours and typeface from it. */
-  emailBranding?: Partial<EmailTheme>
+  emailBranding?: EmailBranding
   /** The patient's default practitioner's first name; {{practitioner_first_name}} falls back to clinicName. */
   practitionerFirstName?: string
   /** The triggering appointment's practitioner's first name; {{appointment_practitioner_first_name}} falls back to clinicName. */
@@ -99,6 +99,12 @@ export interface MergeContext {
    * empty value is the truth and the step's own fallback decides.
    */
   samples?: boolean
+  /**
+   * "Send test to me" again: the values to use whatever the recipient's own
+   * are -- the example patient's, a real patient's, or the ones typed in the
+   * dialog (utils/testSendValues.ts). Never set for a real send.
+   */
+  overrides?: Record<string, string>
   /** The account's currency, for the example amounts of a test send. Left out: euros. */
   sampleCurrency?: MoneyCurrency
 }
@@ -208,6 +214,8 @@ export function leadAnswersFromEvents(events: { body?: unknown }[]): LeadAnswer[
 }
 
 export function automationFieldValue(recipient: MergeRecipient, source: string, context?: MergeContext): string {
+  const override = context?.overrides?.[source]
+  if (override) return override
   const value = fieldValue(recipient, source, context)
   // A lead's answer is left to withAnswerFallback: the step's own fallback
   // ("lo que nos contaste") reads better in a test than "[answer_…]".

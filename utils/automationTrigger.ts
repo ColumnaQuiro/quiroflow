@@ -148,7 +148,7 @@ export const TRIGGER_MOMENTS: MomentDef[] = [
   { subject: 'patient', moment: 'type_added', label: ['Is given a patient type', 'Recibe un tipo de paciente'], hint: ["Settings > Patient types. Use it to send that type's forms or welcome.", 'Ajustes › Tipos de paciente. Sirve para enviar los formularios o la bienvenida de ese tipo.'], kind: 'event', appointmentContext: false },
   { subject: 'patient', moment: 'type_removed', label: ['Loses a patient type', 'Pierde un tipo de paciente'], hint: ["When the type is taken off the patient's record.", 'Cuando se quita el tipo de la ficha.'], kind: 'event', appointmentContext: false },
   { subject: 'patient', moment: 'entered_audience', label: ['Enters a list or segment', 'Entra en una lista o segmento'], hint: ['When someone is added to the list, or starts matching the segment (checked every 15 minutes).', 'Cuando alguien se añade a la lista, o empieza a cumplir el segmento (se comprueba cada 15 minutos).'], kind: 'event', appointmentContext: false, scanned: true },
-  { subject: 'patient', moment: 'birthday', label: ['Has a birthday', 'Cumple años'], hint: ["Their date of birth, in the clinic's day. Checked once a day.", 'Su fecha de nacimiento, en el día de la clínica. Se comprueba una vez al día.'], kind: 'date', directions: ['before', 'after'], units: DAYS, appointmentContext: false, scanned: true },
+  { subject: 'patient', moment: 'birthday', label: ['Has a birthday', 'Cumple años'], hint: ["Their date of birth, in the clinic's day.", 'Su fecha de nacimiento, en el día de la clínica.'], kind: 'date', directions: ['before', 'after'], units: DAYS, allowsAt: true, appointmentContext: false, scanned: true },
   { subject: 'patient', moment: 'date_field', label: ['Reaches a date on their record', 'Llega a una fecha de su ficha'], hint: ['A date field of your own (a due date, an operation). Each day from 9:00.', 'Un campo de fecha propio (una fecha de parto, una operación). Cada día desde las 9:00.'], kind: 'date', directions: ['before', 'after'], units: DAYS, appointmentContext: false, scanned: true },
   { subject: 'patient', moment: 'last_visit', label: ['Has not been back since a visit', 'No ha vuelto desde una visita'], hint: ['Counted from their last completed visit, only while it is still their last. Each day from 9:00.', 'Contando desde su última visita completada, solo mientras siga siendo la última. Cada día desde las 9:00.'], kind: 'date', directions: ['after'], units: DAYS, appointmentContext: false, scanned: true },
   // ---- care plan
@@ -204,6 +204,9 @@ export function atomProblem(a: TriggerAtom | null | undefined): TriggerPair | nu
     if (def.kind !== 'event' && def.directions && !def.directions.includes(t.direction)) return ['This date can only be counted forward.', 'Esta fecha solo se puede contar hacia delante.']
     if (def.kind !== 'event' && def.units && !def.units.includes(t.unit)) return ['This date is counted in days.', 'Esta fecha se cuenta en días.']
     if (t.at && (!def.allowsAt || t.unit !== 'days' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(t.at))) return ['The time of day is not valid here.', 'La hora del día no es válida aquí.']
+  }
+  if (a.subject === 'lead' && a.moment === 'created' && Array.isArray(a.options?.trigger_lead_sources) && !a.options.trigger_lead_sources.length) {
+    return ['Choose at least one form or ad, or take them from any.', 'Elige al menos un formulario o anuncio, o que valga cualquiera.']
   }
   return null
 }
@@ -420,6 +423,8 @@ export function legacyFromAtom(a: TriggerAtom, filters: Filters = {}): { trigger
   if (a.send_to === 'referrer') {
     return a.subject === 'appointment' && a.moment === 'completed' && !t ? { trigger_event: 'referral.visit_completed', settings: {} } : null
   }
+  // No old trigger knew where a lead came from either: it would take them all.
+  if (a.subject === 'lead' && a.moment === 'created' && (o.trigger_lead_sources || o.trigger_lead_not_sources)) return null
   for (const [event, [s, m]] of Object.entries(SAME_EVENT)) {
     if (a.subject === s && a.moment === m && !t) return { trigger_event: event, settings: {} }
   }

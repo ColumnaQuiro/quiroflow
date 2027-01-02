@@ -38,6 +38,7 @@ describe('Writing an automation email with AI', () => {
   it('asks before replacing the email, then fills in the blocks and the subject', () => {
     cy.intercept('POST', '/api/automations/draft-email', { statusCode: 200, body: DRAFT }).as('draft')
     cy.get('[data-test="email-tab-templates"]').click()
+    cy.get('[data-test="email-ai-open"]').click()
     cy.get('[data-test="email-ai-go"]').should('be.disabled')
     cy.get('[data-test="email-ai-description"]').type('Agradece su primera visita')
     cy.get('[data-test="email-ai-go"]').click()
@@ -69,6 +70,7 @@ describe('Writing an automation email with AI', () => {
   it('keeps the email as it was when the person says no', () => {
     cy.intercept('POST', '/api/automations/draft-email', { statusCode: 200, body: DRAFT }).as('draft')
     cy.get('[data-test="email-tab-templates"]').click()
+    cy.get('[data-test="email-ai-open"]').click()
     cy.get('[data-test="email-ai-description"]').type('Agradece su primera visita')
     cy.get('[data-test="email-ai-go"]').click()
     cy.wait('@draft')
@@ -80,6 +82,7 @@ describe('Writing an automation email with AI', () => {
   it('says so when writing with AI is unavailable', () => {
     // Not stubbed: without an Anthropic key (as in CI) the route says it is not available.
     cy.get('[data-test="email-tab-templates"]').click()
+    cy.get('[data-test="email-ai-open"]').click()
     cy.get('[data-test="email-ai-description"]').type('Recuérdale que le toca revisión')
     cy.get('[data-test="email-ai-go"]').click()
     cy.get('[data-test="email-ai-error"]').should('contain', 'not available')

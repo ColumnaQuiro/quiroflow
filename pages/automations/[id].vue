@@ -673,10 +673,9 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
           <div class="relative min-w-0 flex-1">
             <AutomationsFlowCanvas :popover-menu="wide" />
           </div>
-          <!-- Wide enough to edit a step in (half the space, up to 600px),
-               with the flow still beside it. -->
-          <aside v-if="wide && b.selection.value" class="w-[min(600px,50%)] shrink-0 border-l border-line bg-surface shadow-drawer" :aria-label="t('Selected step', 'Paso seleccionado')">
-            <AutomationsInspector @close="b.selection.value = null" />
+          <!-- The selected step, with the flow still beside it. -->
+          <aside v-if="wide && b.selection.value" class="w-[min(500px,50%)] shrink-0 border-l border-line bg-surface" :aria-label="t('Selected step', 'Paso seleccionado')">
+            <AutomationsInspector @close="b.selection.value = null" @people="setTab('people')" @settings="setTab('settings')" />
           </aside>
           <!-- Narrower than that, the same drawer over the canvas, closed with Done. -->
           <div v-if="sheetOpen" class="absolute inset-0 z-10 bg-scrim/20" aria-hidden="true" @click="b.selection.value = null" />
@@ -684,10 +683,10 @@ const sheetOpen = computed(() => !wide.value && b.selection.value !== null && ta
             v-if="sheetOpen"
             role="dialog"
             :aria-label="t('Selected step', 'Paso seleccionado')"
-            class="absolute inset-y-0 right-0 z-20 flex w-full max-w-[600px] flex-col border-l border-line bg-surface shadow-drawer"
+            class="absolute inset-y-0 right-0 z-20 flex w-full max-w-[500px] flex-col border-l border-line bg-surface shadow-drawer"
             data-test="inspector-sheet"
           >
-            <AutomationsInspector sheet @close="b.selection.value = null" />
+            <AutomationsInspector sheet @close="b.selection.value = null" @people="setTab('people')" @settings="setTab('settings')" />
           </div>
         </div>
       </template>

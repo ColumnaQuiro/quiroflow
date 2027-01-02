@@ -56,6 +56,7 @@ const allGroups = computed(() => [
     label: t('Schedule & patients', 'Agenda y pacientes'),
     items: [
       { to: '/reports/statistics', label: t('Statistics', 'Estadísticas'), description: t('Visit-type counts, conversion, and retention', 'Recuentos por tipo de visita, conversión y retención'), icon: ICONS.chartBar },
+      { to: '/reports/exams', label: t('Exams', 'Exámenes'), description: t('Each exam and the adjustments since', 'Cada examen y los ajustes desde entonces'), icon: ICONS.badgeCheck },
       { to: '/reports/upcoming-visits', label: t('Upcoming Visits', 'Próximas visitas'), description: t('Appointment distribution across the month', 'Distribución de citas a lo largo del mes'), icon: ICONS.calendar },
       { to: '/reports/appointment-distribution', label: t('Appointment Distribution', 'Distribución de citas'), description: t('Volume and show-up rate by shift and time of day', 'Volumen y tasa de asistencia por turno y hora del día'), icon: ICONS.squares },
       { to: '/reports/patient-flow', label: t('Patient Flow', 'Flujo de pacientes'), description: t('Time in the clinic and punctuality', 'Tiempo en la clínica y puntualidad'), icon: ICONS.squares },

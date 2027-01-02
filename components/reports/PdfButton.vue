@@ -95,17 +95,21 @@ async function download() {
        the ··· holding «Añadir a una página de informes» when this report has
        sections a page can take. -->
   <span class="inline-flex items-center gap-0.5" data-pdf-skip>
-    <UiIconBtn
-      icon="download"
-      size="md"
-      :label="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
-      data-cy="report-pdf"
-      :data-pdf-result="lastResult"
-      :loading="busy"
-      :disabled="!target || exportsBlocked"
-      :data-tip="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
-      @click="download"
-    />
+    <!-- A report with its own Export menu draws that instead, around the
+         same download (components/reports/ExportMenu.vue). -->
+    <slot :download="download" :busy="busy">
+      <UiIconBtn
+        icon="download"
+        size="md"
+        :label="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
+        data-cy="report-pdf"
+        :data-pdf-result="lastResult"
+        :loading="busy"
+        :disabled="!target || exportsBlocked"
+        :data-tip="busy ? t('Preparing…', 'Preparando…') : t('Download PDF', 'Descargar PDF')"
+        @click="download"
+      />
+    </slot>
     <ExportTrialTip />
     <ReportsAddToPageMenu :report="title" />
   </span>
